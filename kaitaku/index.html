@@ -531,6 +531,50 @@ button.rc:disabled{opacity:.35;filter:saturate(.3)}
 .fc .art{width:100%;height:28px;border-radius:4px;background:var(--rf);display:grid;place-items:center;overflow:hidden}
 .fc .art svg{width:30px;height:24px}
 .ri.rr{width:15px;height:15px;vertical-align:-3px}
+
+/* ---- 2026-11-29: 設定画面（ひとり・部屋・パーティ共通）をスクロールなしで1画面に ---- */
+.suh{grid-template-columns:1fr auto 1fr}
+.suh .hl{display:flex;gap:6px;justify-self:start}
+.suh .rc0{justify-self:end}
+.suh .bk.rb{width:48px}.suh .bk.rb svg{width:30px;height:28px}
+.card2 .tx{display:flex;flex-direction:column;align-items:center;gap:6px}
+.card2 .tx h2{display:none}
+@media (orientation:portrait){
+  #lobby.su-scr{overflow:hidden}
+  .su{height:100%;min-height:0;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 10px calc(74px + env(safe-area-inset-bottom))}
+  .suh .bk,.suh .rc0{height:38px}.suh .bk{width:58px}.suh .bk.rb{width:44px}.suh h1{font-size:19px;letter-spacing:1px}
+  .suf{flex:1;min-height:0;padding:10px;gap:8px;overflow:hidden}
+  .suf section{gap:6px}
+  .suf section+section{padding-top:8px}
+  .sl{display:grid;grid-template-columns:6.6em 1fr;align-items:center;gap:6px}
+  .sl .slt{text-align:left;font-size:13px;margin:0;letter-spacing:0;white-space:nowrap}.sl .slt b{font-size:17px}
+  .slw{padding:2px 8px 1px}.cfgR{margin:4px 0;height:12px}
+  .cfgR::-webkit-slider-thumb{width:16px;height:28px}
+  .tk{padding:0 8px}.tk i{font-size:9px}.tk i.on{font-size:11px}
+  .cks{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;margin:0}
+  .ck{font-size:13px;gap:6px;letter-spacing:0}.ck .box{width:32px;height:32px;padding:3px}.ck .q{width:24px;height:28px;font-size:15px}
+  .sup h3{font-size:13px}
+  .pr{min-height:44px}.pr .hx{width:42px;height:46px}.pr .hx i{width:36px;height:40px}.pr .hx svg{width:28px;height:30px;margin-top:8px}
+  .pr .pn{min-height:38px;padding:3px 6px 3px 18px}.pr .nm1{font-size:16px}.pr .df{min-height:30px;font-size:15px}
+  .pr .x{width:40px;height:40px;font-size:24px}.pr .x0{width:40px}
+  .sup .add{min-height:40px;font-size:16px;margin:0}
+  .spc{font-size:11px}
+  .sui{flex:1;min-height:0;container-type:size}
+  .card2{flex:1;min-height:0;flex-direction:row;align-items:center;gap:10px;padding:8px 12px;rotate:-.6deg;overflow:hidden}
+  .card2>h2{display:none}.card2 .tx h2{display:block;font-size:16px}
+  .card2 .mini{flex:none;width:auto;height:100%;max-height:120px;max-width:40%}
+  .card2 .tx{flex:1;min-width:0;align-items:flex-start;gap:3px}
+  .card2 p{font-size:11.5px;line-height:1.45}.card2 .tags{display:none}.card2 .np{font-size:11px}
+  .sus{height:56px;font-size:22px;bottom:calc(10px + env(safe-area-inset-bottom))}
+  .su .wait{bottom:calc(12px + env(safe-area-inset-bottom));padding:12px}
+  .su .wait.sm{display:none}
+}
+.spc.need{color:#ffd27a}
+/* 島のカードの高さが足りないとき（小さいスマホ・4人）は説明を省く */
+@container (max-height:96px){.card2 p,.card2 .np{display:none}.card2{padding:4px 12px}}
+@container (max-height:40px){.card2{display:none}}
+@media (orientation:landscape){.spc.need{display:none}
+  .cks{gap:4px}.ck{font-size:13px;gap:8px}.ck .box{width:28px;height:28px;padding:3px}.ck .q{width:22px;height:25px;font-size:14px}}
 </style>
 </head>
 <body>
@@ -1701,18 +1745,17 @@ function renderSetup() {
     ${x.bot && edit ? `<button class="x" data-a="bdel-${x.i}" aria-label="${esc(x.name)}をはずす">✕</button>` : `<span class="x0"></span>`}</div>`;
   const big = c.size === "big";
   let h = `<div class="su">
-    <header class="suh"><button class="bk" data-a="su-back" aria-label="もどる"><svg viewBox="0 0 40 24"><path d="M3 12L15 2v6h22v8H15v6z" fill="#e8b84a" stroke="#4a2a08" stroke-width="2" stroke-linejoin="round"/></svg></button>
+    <header class="suh"><div class="hl"><button class="bk" data-a="su-back" aria-label="もどる"><svg viewBox="0 0 40 24"><path d="M3 12L15 2v6h22v8H15v6z" fill="#e8b84a" stroke="#4a2a08" stroke-width="2" stroke-linejoin="round"/></svg></button><button class="bk rb" data-a="rules" aria-label="あそびかた"><svg viewBox="-16 -15 32 30"><use href="#ic-book"/></svg></button></div>
       <h1>ゲームの設定</h1>${online ? `<div class="rc0"><small>${PARTY ? "パーティ" : "部屋番号"}</small><b>${PARTY ? esc(PARTY.code) : conn ? "…" : esc(L.code || host.code)}</b></div>` : `<span class="rc0 sp"></span>`}</header>
     <div class="suf">
-      <section class="sur">${sl("target", "勝利点", "点")}${sl("setupN", "はじめの村", "こ")}<div class="cks">${["size", "pm", "bmap", "bdice"].map(ck).join("")}</div>
-        <button class="rl" data-a="rules">あそびかた</button></section>
+      <section class="sur">${sl("target", "勝利点", "点")}${sl("setupN", "はじめの村", "こ")}<div class="cks">${["size", "pm", "bmap", "bdice"].map(ck).join("")}</div></section>
       <section class="sup"><h3>遊ぶ人 <small>${seats.length} / 4人</small></h3>${seats.map(row).join("")}
         ${edit && seats.length < 4 ? `<button class="add" data-a="bot-add">＋ CPUを追加</button>` : ""}
         ${online && L.specs && L.specs.length ? `<div class="spc">観戦: ${L.specs.map(esc).join("、")}</div>` : ""}
-        ${online && isHost && !PARTY ? `<div class="spc">友だちに部屋番号を教えてね（2〜4人）</div>` : ""}</section>
-      <section class="sui"><div class="card2"><h2>${big ? "大きい島" : "ふつうの島"}</h2>${islandMini(c.size)}
+        ${online && isHost && !PARTY ? `<div class="spc">友だちに部屋番号を教えてね（2〜4人）</div>` : ""}${edit && !conn && seats.length < 2 ? `<div class="spc need">CPU を入れて 2人以上で始められます</div>` : ""}</section>
+      <section class="sui"><div class="card2"><h2>${big ? "大きい島" : "ふつうの島"}</h2>${islandMini(c.size)}<div class="tx"><h2>${big ? "大きい島" : "ふつうの島"}</h2>
         <p>${big ? "37マスの大きな島。港が11か所あり、じっくり長い勝負になります。" : "19マスのちょうどいい島。はじめての人にもぴったりです。"}</p>
-        <div class="tags"><span>勝利点 ${c.target}</span><span>はじめの村 ${c.setupN}</span>${c.bmap ? "<span>バランスマップ</span>" : ""}${c.bdice ? "<span>バランスダイス</span>" : ""}</div><small class="np">2〜4人</small></div></section>
+        <div class="tags"><span>勝利点 ${c.target}</span><span>はじめの村 ${c.setupN}</span>${c.bmap ? "<span>バランスマップ</span>" : ""}${c.bdice ? "<span>バランスダイス</span>" : ""}</div><small class="np">2〜4人</small></div></div></section>
     </div>
     ${conn ? `<div class="wait">${isHost ? "部屋を準備しています…" : "ホストにつないでいます…"}</div>`
       : edit ? `<button class="play sus" data-a="su-start" ${seats.length < 2 ? "disabled" : ""}>スタート<svg viewBox="-13 -13 26 26"><use href="#ic-die"/></svg></button>${seats.length < 2 ? `<div class="wait sm">CPU を入れて 2人以上で始められます</div>` : ""}`
