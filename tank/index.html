@@ -296,6 +296,11 @@ button.pol:active{transform:rotate(var(--r)) scale(.96)}
 .ragain:active{transform:translateY(5px);box-shadow:inset 0 3px 0 #fff6,0 1px 0 #7d241b}
 .rbtn{border:3px solid #8a5a2b;border-radius:12px;background:linear-gradient(#f4dcae,#e2bf85);color:var(--ink);font-weight:900;font-size:14px;padding:8px 14px;box-shadow:inset 0 2px 0 #fffb,0 5px 0 #8a5a2b;white-space:nowrap}
 .rbtn:active{transform:translateY(4px);box-shadow:0 1px 0 #8a5a2b}
+.card.rc{position:relative}.card.rc h2{padding:0 66px}
+.hchip{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:3px;padding:4px 8px;font-size:12px;font-weight:900;color:var(--ink);border:2px solid var(--edge);border-radius:9px;background:linear-gradient(#f4dcae,#e2bf85);box-shadow:inset 0 2px 0 #fffb,0 3px 0 #8a5a2b}
+.hchip svg{width:20px;height:12px;color:#c83b30}
+.hchip:active{transform:translateY(3px);box-shadow:0 0 0 #8a5a2b}
+@media (orientation:landscape) and (max-height:560px){.card.rc{width:min(580px,100%)}.card.rc table.res td{padding:4px 10px}.card.rc .btn{padding:7px 12px;margin-top:8px}}
 /* ---- あそびかた ---- */
 .modal{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:16px;background:#2a180aa6}
 .modal .card{width:min(560px,100%);max-height:calc(100% - 8px);overflow:auto;margin:0}
@@ -2156,11 +2161,11 @@ function lobbyHTML() {
     <div class="lbl">CPU <small>${host.bots}体</small></div><div class="opts">${LV.map((l, i) => opt("hl", i, l.name, i === host.cpuLv)).join("")}
       ${isHost ? `<button class="add" data-a="bot+" ${lobbyPs.length >= MAX_PLAYERS ? "disabled" : ""}>＋追加</button><button class="add" data-a="bot-" ${host.bots ? "" : "disabled"}>－へらす</button>` : ""}</div>
     ${lobbySpecs.length ? `<div class="lnote">観戦: ${lobbySpecs.map(esc).join("、")}</div>` : ""}</div>`;
-  const ticket = `<div class="ticket"><small>部屋番号</small><b>${esc(host.code)}</b><i></i>${isHost ? `<button data-a="share">招待リンクを送る</button>` : `<span>${lobbyPs.length} / ${MAX_PLAYERS}人</span>`}</div>`;
+  const ticket = `<div class="ticket"><small>${PARTY ? "パーティ" : "部屋番号"}</small><b>${esc(PARTY ? PARTY.code : host.code)}</b><i></i>${isHost && !PARTY ? `<button data-a="share">招待リンクを送る</button>` : `<span>${lobbyPs.length} / ${MAX_PLAYERS}人</span>`}</div>`;
   const why = lobbyPs.length < 2 ? "CPUを入れて 2人以上で始められます" : !teamsReady() ? "赤と青に1人以上ずつ必要です" : "";
   const go = isHost ? `<div class="lgo">${why ? `<div class="lwhy">${why}</div>` : ""}<button class="play" data-a="start" ${why ? "disabled" : ""}>スタート<svg viewBox="0 0 48 32"><use href="#i-tank"/></svg></button></div>`
     : `<div class="lgo"><div class="lwait">${spectating ? "観戦: " : ""}ホストがスタートするのを<br>待っています…</div></div>`;
-  const back = `<button class="dback lb" data-a="leave" aria-label="部屋を出る"><svg viewBox="0 0 40 24" style="color:#c83b30"><use href="#i-back"/></svg>退出</button>`;
+  const back = `<button class="dback lb" data-a="leave" aria-label="部屋を出る"><svg viewBox="0 0 40 24" style="color:#c83b30"><use href="#i-back"/></svg>${PARTY ? "一覧" : "退出"}</button>`;
   return `<div class="lob ${port ? "p" : "l"}"><div class="a-back">${back}</div><div class="a-tk">${ticket}</div><div class="a-ph">${photos}</div><div class="a-cd">${card}</div><div class="a-go">${go}</div></div>`;
 }
 
@@ -2336,7 +2341,8 @@ function renderUI() {
   for (const id of LAY_IDS) $(id).classList.remove("sel");
   if (PARTY) {
     const inLobby = screen === "connecting" || screen === "lobby";
-    if (inLobby) { ykgLobby.open(partyLobbyOpts()); s.classList.add("hidden"); s.innerHTML = ""; return; }
+    // 2026-11-29: パーティでも部屋の画面は自前の「写真」の画面にする（つながるまでだけ共通の画面）
+    if (screen === "connecting") { ykgLobby.open(partyLobbyOpts()); s.classList.add("hidden"); s.innerHTML = ""; return; }
     ykgLobby.close();
   }
   if (inGame && !overInfo && !roundInfo) { s.classList.add("hidden"); s.innerHTML = ""; return; }
@@ -2354,7 +2360,7 @@ function renderUI() {
     const title = r.timeUp ? "時間切れ（引き分け）" : S.team ? (r.wteam < 0 ? "引き分け" : `<span style="color:${TEAM_CSS[r.wteam]}">${TEAM_NAME[r.wteam]}チーム</span>がとった！`) : w ? (w.id === myId ? "あなたがとった！" : `${esc(w.name)} がとった！`) : "引き分け";
     const list = S.team ? [0, 1].map(k => `<tr><td><span class="dot" style="background:${TEAM_CSS[k]}"></span>${TEAM_NAME[k]}チーム</td><td>${stars(S.ts[k] || 0)}</td></tr>`).join("")
       : S.players.filter(p => !p.gone).map(p => `<tr><td><span class="dot" style="background:${css(p.color)}"></span>${esc(p.name)}${p.id === myId ? "（自分）" : ""}</td><td>${stars(S.score.get(p.id) || 0)}</td></tr>`).join("");
-    h = `<div class="card"><h2>ラウンド${r.n}: ${title}</h2><table class="res">${list}</table>
+    h = `<div class="card rc">${r.over ? "" : `<button class="hchip" data-a="quitask"><svg viewBox="0 0 40 24"><use href="#i-back"/></svg>${PARTY ? "一覧" : "ホーム"}</button>`}<h2>ラウンド${r.n}: ${title}</h2><table class="res">${list}</table>
       ${r.over ? `<div class="note">決着！</div>` : readyBox() + prepButtons()}</div>`;
   } else if (screen === "prep") {
     h = `<div class="card"><h2>バトルの準備</h2><div class="note" style="margin-bottom:6px">弾・機体・タイヤを選んで「準備OK」</div>${readyBox()}${prepButtons()}
@@ -2385,6 +2391,7 @@ $("screen").addEventListener("click", async e => {
   else if (a === "force") { if (mode === "host") checkReady(true); }
   else if (a === "games") toGames();
   else if (a === "noop") return;
+  else if (a === "quitask") ask(PARTY ? "ゲーム一覧へ戻りますか？" : "試合をやめて、ホームにもどりますか？", leave);
   else if (a === "go-setup") { fixName(); errMsg = ""; screen = "setup"; renderUI(); }
   else if (a === "go-train") { fixName(); errMsg = ""; startPractice(true); }
   else if (a === "go-stages") { screen = "stages"; renderUI(); }
