@@ -245,6 +245,14 @@ button.pol:active{transform:rotate(var(--r)) scale(.96)}
 .tgh small{font-size:11px}
 .tgn{grid-column:1/-1;font-size:12px;font-weight:800;color:var(--ink2);padding:18px 0;text-align:center}
 .tgin{display:block;width:100%;margin-top:10px;border:2px solid var(--tc);border-radius:9px;background:#fffaf0;color:var(--ink);font-weight:900;font-size:13px;padding:5px}
+/* 2026-11-29: 横画面ボタン（黄色いカードを黒いダブルクリップでとめる） */
+.a-back{display:flex;gap:14px;align-items:flex-start}
+.clipb{position:relative;width:66px;margin-top:10px;padding:10px 2px 4px;border:0;border-radius:4px;background:#f2c14a;color:var(--ink);font-size:10.5px;font-weight:900;display:flex;flex-direction:column;align-items:center;gap:1px;transform:rotate(2deg);filter:drop-shadow(3px 6px 4px #3e240f55)}
+.clipb svg{width:24px;height:22px;fill:none}
+.clipb .clip{position:absolute;left:50%;top:-6px;width:30px;height:12px;margin-left:-15px;background:#2b2b2e;border-radius:3px 3px 1px 1px;box-shadow:0 2px 2px #0005}
+.clipb .clip::before{content:"";position:absolute;left:4px;right:4px;top:-11px;height:12px;border:2.4px solid #c9ced4;border-bottom:0;border-radius:3px 3px 0 0}
+.clipb:active{transform:rotate(2deg) translateY(3px)}
+.lob.p .clipb{margin-top:16px}
 .bench{margin-top:14px;border-radius:10px;padding:6px 10px 8px;background:linear-gradient(#b98a52,#8a5a2b);box-shadow:inset 0 2px 0 #fff4,0 5px 0 #5a3416,0 8px 10px #0004;color:#fff7e6}
 .bench .bh{font-size:11px;font-weight:900;letter-spacing:2px}
 .bench .bs{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 6px;min-height:22px}
@@ -252,6 +260,23 @@ button.pol:active{transform:rotate(var(--r)) scale(.96)}
 .bench .bs span.me{box-shadow:0 0 0 2px #d8473b}
 .bench .bs em{font-style:normal;font-size:11px;opacity:.75}
 .bench .bb{width:100%;border:2px solid #5a3416;border-radius:8px;background:#fff7e6;color:var(--ink);font-weight:900;font-size:13px;padding:4px}
+/* 2026-11-29: 縦画面でも1画面に収める（写真は横に4枚、観戦席は1行） */
+.lob.p{gap:10px;padding-top:calc(8px + env(safe-area-inset-top))}
+.lob.p .pols{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px 2px 0}
+.lob.p .pol{padding:5px 5px 26px}
+.lob.p .pol .pic{aspect-ratio:1}
+.lob.p .pol b{font-size:11.5px;bottom:12px}
+.lob.p .pol small{font-size:8.5px}
+.lob.p .pol.empty .pic{font-size:9.5px}
+.lob.p .pols.two{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:6px}.lob.p .pols.two .pol{padding:3px 3px 22px}.lob.p .pols.two .pol b{font-size:10px;bottom:10px}.lob.p .pols.two .pol small{display:none}.lob.p .tg{padding:4px 6px 6px}.lob.p .tgh{margin-bottom:4px;font-size:12px}.lob.p .tgin{margin-top:6px;padding:3px;font-size:12px}.lob.p .tgn{padding:10px 0}.lob.p .lnote{margin-top:3px}
+.lob.p .bench{display:flex;align-items:center;gap:8px;margin-top:12px;padding:6px 8px}
+.lob.p .bench .bs{flex:1;margin:0;min-width:0}
+.lob.p .bench .bb{width:auto;flex:none;padding:4px 10px;font-size:12px}
+.lob.p .ticket{padding:6px 14px}
+.lob.p .ticket b{font-size:28px}
+.lob.p .lcard{padding:4px 12px 8px}
+.lob.p .lcard .opts{gap:2px 8px}.lob.p .lcard .opts button,.lob.p .lcard .opts span{font-size:12.5px;padding:2px 3px}.lob.p .lcard .lbl{margin-top:3px}
+.lob.p .play{font-size:22px;padding:6px 14px}
 .pol.join .pic{background:#e3eefc;color:#2c5ea8;outline:2px dashed #3c7fd8;outline-offset:-6px}
 .pol.join b{color:#2c5ea8}
 .lnote{font-size:11.5px;font-weight:800;color:var(--ink2);text-align:center;margin-top:6px}
@@ -2224,7 +2249,7 @@ function lobbyHTML() {
   // 観戦席（木のベンチ）。押すと自分が座る／遊ぶ側へもどる
   const bench = `<div class="bench"><div class="bh">観戦席</div><div class="bs">${lobbySpecs.length ? lobbySpecs.map(n => `<span${spectating && n === myName() ? ' class="me"' : ""}>${esc(n)}</span>`).join("") : `<em>だれもいない</em>`}</div>
     ${spectating ? `<button class="bb" data-a="seat-play">遊ぶ側へもどる</button>` : `<button class="bb" data-a="seat-spec">観戦席にすわる</button>`}</div>`;
-  return `<div class="lob ${port ? "p" : "l"}"><div class="a-back">${back}</div><div class="a-tk">${ticket}${port ? "" : bench}</div><div class="a-ph">${photos}${port ? bench : ""}</div><div class="a-cd">${card}</div><div class="a-go">${go}</div></div>`;
+  return `<div class="lob ${port ? "p" : "l"}"><div class="a-back">${back}${canRot() ? `<button class="clipb" data-a="rot" aria-label="画面の向きを変える"><i class="clip"></i><svg viewBox="0 0 24 24"><use href="#i-rot"/></svg>${port ? "横画面" : "縦画面"}</button>` : ""}</div><div class="a-tk">${ticket}${port ? "" : bench}</div><div class="a-ph">${photos}${port ? bench : ""}</div><div class="a-cd">${card}</div><div class="a-go">${go}</div></div>`;
 }
 
 // ================= 2026-11-28: 試合の結果（案3: 優勝の写真 ＋ 成績表）=================
