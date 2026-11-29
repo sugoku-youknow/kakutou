@@ -936,6 +936,19 @@ function resize() {
   ov.width = W * d; ov.height = H * d; octx.setTransform(d, 0, 0, d, 0, 0);
 }
 addEventListener("resize", resize); resize();
+// 2026-11-29: iPhone で回したとき、resize の瞬間の innerWidth/innerHeight が回す前のままのことがあり、
+// 横画面なのに 90° 回ったまま（ボタンが別の場所）になることがあった（タンクファイトと同じ直し方）。
+// 少しあとにもう一度読み直し、ページのずれ（scroll）も 0 に戻す。0.7 秒ごとの見張りでも、ずれていたら合わせ直す。
+let ppSW = innerWidth, ppSH = innerHeight;
+const ppTyping = () => { const a = document.activeElement; return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA"); };
+function afterTurn() {
+  try { if (!ppTyping()) { if (scrollX || scrollY) scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } } catch (e) {}
+  if (ppSW !== innerWidth || ppSH !== innerHeight || rotOn !== (innerHeight > innerWidth)) { ppSW = innerWidth; ppSH = innerHeight; moveP.id = null; swP.id = null; resize(); }
+}
+for (const ev of ["orientationchange", "resize"]) addEventListener(ev, () => { afterTurn(); setTimeout(afterTurn, 150); setTimeout(afterTurn, 600); });
+if (window.visualViewport) visualViewport.addEventListener("resize", () => setTimeout(afterTurn, 50));
+setInterval(afterTurn, 700);
+addEventListener("scroll", () => { if ((scrollX || scrollY) && !ppTyping()) scrollTo(0, 0); }, { passive: true });
 
 // ===== 試合の状態 =====
 const ball = { p: V(0, 1, HL + 0.3), v: V(), w: V() };

@@ -5646,6 +5646,20 @@ addEventListener("resize", () => {
     uiKey = ""; renderUI();                       // 縦・横が変わった: 並べ直す
   }
 });
+// 2026-11-29: iPhone で回したとき、大きさが遅れて変わるとメニューが縦用の並びのまま残ることがある（タンクファイトと同じ直し方）。
+// 少しあとにもう一度、向きが並びと合っているかを見て、合っていなければ並べ直す。ページのずれ（scroll）も 0 に戻す。
+function ymAfterTurn() {
+  const a = document.activeElement, typing = !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA");
+  try { if (!typing) { if (scrollX || scrollY) scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } } catch (e) {}
+  if (!(uiKey === "title" || uiKey === "stage" || uiKey === "chars" || uiKey === "solo" || uiKey === "online")) return;
+  const st = document.getElementById("ymSt"); if (!st) return;
+  if (st.dataset.o && st.dataset.o !== (ymPort() ? "p" : "l") && !typing) { uiKey = ""; renderUI(); }
+  else ymFit();
+}
+for (const ev of ["orientationchange", "resize"]) addEventListener(ev, () => { setTimeout(ymAfterTurn, 150); setTimeout(ymAfterTurn, 600); });
+if (window.visualViewport) visualViewport.addEventListener("resize", () => setTimeout(ymAfterTurn, 50));
+setInterval(() => { const st = document.getElementById("ymSt"); if (st && st.dataset.o && st.dataset.o !== (ymPort() ? "p" : "l")) ymAfterTurn(); }, 700);
+addEventListener("scroll", () => { const a = document.activeElement; if ((scrollX || scrollY) && !(a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA"))) scrollTo(0, 0); }, { passive: true });
 
 // ---------- ホーム ----------
 const YM_DESC = {

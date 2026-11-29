@@ -256,11 +256,24 @@ function updateXray() {
   xray.position.copy(meshes[i].position); xray.quaternion.copy(meshes[i].quaternion); xray.scale.set(BL, heights[i], BW);
 }
 
+let jgW = 0, jgH = 0;
 function resize() {
+  jgW = innerWidth; jgH = innerHeight;
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 }
 addEventListener("resize", resize); resize();
+// 2026-11-29: iPhone で回したとき、大きさが遅れて変わる・ページが少しずれたままになると、
+// 見えているブロックと触って選ばれるブロックがずれる（タンクファイトと同じ直し方）。少しあとにも合わせ直し、ずれを 0 に戻す。
+const jgTyping = () => { const a = document.activeElement; return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA"); };
+function afterTurn() {
+  try { if (!jgTyping()) { if (scrollX || scrollY) scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } } catch (e) {}
+  if (jgW !== innerWidth || jgH !== innerHeight) resize();
+}
+for (const ev of ["orientationchange", "resize"]) addEventListener(ev, () => { afterTurn(); setTimeout(afterTurn, 150); setTimeout(afterTurn, 600); });
+if (window.visualViewport) visualViewport.addEventListener("resize", () => setTimeout(afterTurn, 50));
+setInterval(afterTurn, 700);
+addEventListener("scroll", () => { if ((scrollX || scrollY) && !jgTyping()) scrollTo(0, 0); }, { passive: true });
 
 const cam = { yaw: 0.65, pitch: 0.28, dist: 18, ty: 5, goal: null };
 const PITCH_MIN = -0.25, PITCH_MAX = 1.4;   // 見上げる〜ほぼ真上から   // goal: 自動で視点の高さを合わせる先
