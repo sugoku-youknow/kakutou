@@ -96,6 +96,8 @@
   .sheetbox .party { margin:0 0 16px; }
   .sheetclose { display:block; margin:0 auto; padding:10px 34px; font:inherit; font-weight:900; font-size:16px; color:#fff; border:3px solid #fff; border-radius:99px; background:linear-gradient(#9aa4dd,#7a85c9); box-shadow:0 4px 0 #5a65a8; cursor:pointer; }
   .avlabel { margin:12px 0 6px; font-size:13px; color:var(--sub); font-weight:900; }
+  .avsec { display:flex; align-items:center; justify-content:space-between; }
+  .party .avsec button { font-size:12px; padding:4px 12px; border-radius:999px; }
   .avpick { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
   .party .avb { padding:3px; border-radius:16px; aspect-ratio:1; border:3px solid #fff; background:#fff; box-shadow:0 3px 0 var(--edge); text-shadow:none; display:grid; place-items:center; }
   .party .avb.sel { border-color:var(--orange); background:#fff4de; box-shadow:0 3px 0 #cc7410; }
@@ -257,7 +259,7 @@ function setAv(i) {
 const avBtn = i => `<button class="avb${i === myAv() ? " sel" : ""}" data-av="${i}" aria-label="キャラ${i + 1}">${avImg(i)}</button>`;
 // 隠しキャラが出ていないときも、いま選んでいる隠しキャラだけは並べる（選びなおせなくならないように）
 const avPickHtml = () => `<div class="avlabel" data-secret>キャラをえらぶ</div><div class="avpick">${AV_NORMAL.map(avBtn).join("")}</div>`
-  + (secretOn() ? `<div class="avlabel">かくしキャラ</div><div class="avpick">${AV_SECRET.map(avBtn).join("")}</div>`
+  + (secretOn() ? `<div class="avlabel avsec">かくしキャラ<button data-unsecret>かくす</button></div><div class="avpick">${AV_SECRET.map(avBtn).join("")}</div>`
      : AV_SECRET.includes(myAv()) ? `<div class="avpick" style="margin-top:6px">${avBtn(myAv())}</div>` : "");
 const saveParty = () => { if (party) party.av = myAv(); partyStore.set(party); };
 
@@ -457,6 +459,7 @@ function leaveParty() {
 
 document.getElementById("party").addEventListener("click", e => {
   const avb = e.target.closest("[data-av]"); if (avb) { setAv(avb.dataset.av); return; }
+  if (e.target.closest("[data-unsecret]")) { store.set("ykg-av-secret", ""); render(); toast("かくしキャラをかくしました"); return; }
   if (e.target.closest("[data-secret]")) {
     const now = Date.now(); secretTaps = now - secretT < 1500 ? secretTaps + 1 : 1; secretT = now;
     if (secretTaps >= 7 && !secretOn()) { store.set("ykg-av-secret", "1"); secretTaps = 0; render(); toast("かくしキャラが出てきた！"); }
