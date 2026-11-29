@@ -155,14 +155,14 @@ let playerName = '';
 async function hostRoom(name, code) {
   const c = await network.createRoom(name, code);
   lobbyReady = true;
-  document.getElementById('room-code-display').textContent = c;
+  document.getElementById('room-code-display').textContent = PARTY ? 'パーティ' : c;
   setupWaitingScreen(true);
   showScreen('waiting');
 }
 async function joinRoom(name, code) {
   await network.joinRoom(code, name);
   lobbyReady = true;
-  document.getElementById('room-code-display').textContent = code;
+  document.getElementById('room-code-display').textContent = PARTY ? 'パーティ' : code;
   setupWaitingScreen(false);
   showScreen('waiting');
 }

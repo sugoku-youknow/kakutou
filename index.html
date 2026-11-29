@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
 <title>you know games</title>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="party-beacon.js?v=8"></script>
+<script src="party-beacon.js?v=9"></script>
 <script>
 // 招待リンクの読みかえ。前からの「?zone=」（シールドファイト）と「?room=」（ジェンガ）は、そのゲームのページへそのまま送る
 (function () {
@@ -207,13 +207,14 @@ document.getElementById("install").onclick = () => { if (!installEvt) return; in
 if (/iPhone|iPad/.test(navigator.userAgent) && !standalone)
   document.getElementById("foot").textContent = "アプリのように使うには: 共有ボタン（□↑）→「ホーム画面に追加」";
 // ================= パーティ =================
-// 最初に 1 回だけ、ホストが部屋を作り、ゲストが 1 桁の番号で入る。そのあとはホストがゲームを選ぶと、
+// 最初に 1 回だけ、ホストが部屋を作り、ゲストは「入室」を押すだけで入る（2026-11-29: 友達だけで使うので番号は 1 つに固定。画面には出さない）。そのあとはホストがゲームを選ぶと、
 // みんなの画面も同じゲームへ移って自動で部屋に入る（番号を入れ直さない）。ゲームから戻ってきても、パーティはそのまま。
 // 状態は sessionStorage の ykg-party（{ role: "host" | "guest", code, name, spec }）に置き、ゲームのページもこれを読む。
 //   name: パーティの中での名前（ホストが重ならないようにする。途中で変えられる）/ spec: 観戦する（ゲストだけ）
 // 成績（勝ち・負け）はホストの端末の sessionStorage ykg-stats（{ 名前: { w, l } }）。パーティを解散すると消える。
 // ゲームのページ（ホスト側）は、勝ち負けが決まると ykg-results に { game, w: [名前], l: [名前] } を足しておき、ゲーム一覧に戻ったときにここで集計する。
 const PP = "ykg-party-";   // PeerJS の ID の頭（ゲームのページとは別の ID を使う）
+const CODE = "0";          // パーティの番号（いつもこれ。ゲームのページも party.code から部屋の ID を作る）
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -279,7 +280,7 @@ document.getElementById("sheetclose").onclick = () => { sheetEl.hidden = true; }
 sheetEl.addEventListener("click", e => { if (e.target === sheetEl) sheetEl.hidden = true; });
 function partyBtnLabel() {
   const t = document.getElementById("partybtnt"); if (!t) return;
-  t.textContent = party ? (party.role === "host" ? "パーティ中（ホスト・番号 " : "パーティ中（番号 ") + party.code + "）" : "みんなで遊ぶ";
+  t.textContent = party ? (party.role === "host" ? "パーティ中（ホスト）" : "パーティ中") : "みんなで遊ぶ";
 }
 function render() {
   partyBtnLabel();
@@ -295,8 +296,8 @@ function render() {
       <input id="pname" maxlength="12" placeholder="なまえ" value="${esc(store.get("ykg-name") || "")}">
       ${avPickHtml()}
       <div class="row"><button class="main" data-p="host">ホスト（部屋を作る）</button></div>
-      <div class="row"><input id="pcode" inputmode="numeric" maxlength="1" placeholder="番号" value="${esc(store.get("ykg-last") || "")}"><button class="blue" data-p="join">入室</button></div>
-      <div class="note">入室するときは、最初に 1 回だけ、ホストの番号（1けた）を入れます。あとはホストがゲームを選ぶと、みんな一緒にそのゲームへ移ります。ひとりで遊ぶときは、下のゲームをそのまま選んでください。</div>
+      <div class="row"><button class="blue" data-p="join">入室</button></div>
+      <div class="note">だれか 1 人が「ホスト」、ほかの人は「入室」を押します。あとはホストがゲームを選ぶと、みんな一緒にそのゲームへ移ります。ひとりで遊ぶときは、下のゲームをそのまま選んでください。</div>
       ${errMsg ? `<div class="err">${esc(errMsg)}</div>` : ""}`;
     const n = document.getElementById("pname"); n.oninput = () => store.set("ykg-name", n.value);
   } else {
@@ -304,8 +305,7 @@ function render() {
     const nameBox = document.getElementById("pname");
     const typing = nameBox && document.activeElement === nameBox ? nameBox.value : null;   // 名前を入力中なら消さない
     el.innerHTML = `<h2>${host ? "あなたがホスト" : "パーティに参加中"}</h2>
-      <div style="display:flex;align-items:flex-end;gap:12px"><div class="code">${esc(party.code)}</div>
-        <div class="note" style="margin:0">${host ? "この番号をゲストに伝えてください" : status === "joined" ? "ホストがゲームを選ぶのを待っています" : "ホストを探しています…"}</div></div>
+      <div class="note" style="margin:0">${host ? (party.code === "…" ? "部屋を作っています…" : "みんなに「入室」を押してもらってください") : status === "joined" ? "ホストがゲームを選ぶのを待っています" : "ホストを探しています…（ホストが部屋を作るまで待ちます）"}</div>
       <div class="members">${members.map(m => `<span class="${m.name === party.name ? "me" : ""}">${m.av != null ? avImg(m.av) : ""}${esc(m.name)}${m.host ? "（ホスト）" : m.spec ? "（観戦）" : ""}</span>`).join("")}</div>
       ${avPickHtml()}
       <div class="row"><input id="pname" maxlength="12" value="${esc(typing ?? party.name)}"><button data-p="rename" style="flex:0 0 auto">名前を変える</button></div>
@@ -353,7 +353,7 @@ let goingTo = null;   // ホストが選んだゲーム（移る途中）
 function hostParty(code, again) {
   if (typeof Peer !== "function") { errMsg = "通信の部品を読み込めませんでした（ネットを確かめて開き直してください）"; party = null; partyStore.set(null); render(); return; }
   const name = party ? party.name : myName();
-  code = code ?? String(Math.floor(Math.random() * 10));
+  code = CODE;
   peer = new Peer(PP + code);
   peer.on("open", () => {
     tries = 0; errMsg = "";
@@ -361,10 +361,9 @@ function hostParty(code, again) {
     sendMembers();
   });
   peer.on("error", e => {
-    if (e.type === "unavailable-id" && ++tries < (again ? 120 : 25)) {   // 戻ってきたとき: ゲームのページの待ち受けが残っていることがあるので長めに待つ
+    if (e.type === "unavailable-id" && ++tries < (again ? 120 : 4)) {   // 戻ってきたとき: ゲームのページの待ち受けが残っていることがあるので長めに待つ
       try { peer.destroy(); } catch (x) {}
-      if (again) setTimeout(() => hostParty(code, true), 1000);   // 戻ってきたとき: 同じ番号が空くのを待つ
-      else hostParty(null, false);                                // 新しく作るとき: ほかの番号を試す
+      setTimeout(() => hostParty(code, again), 1000);   // 同じ番号が空くのを待つ（新しく作るときは少しだけ）
       return;
     }
     if (e.type !== "unavailable-id") {   // 中継のサーバーにつながらない（network など）: 少し待って作り直す（一度つながったあとの切れ目は party-beacon.js がつなぎ直す）
@@ -372,7 +371,9 @@ function hostParty(code, again) {
       setTimeout(() => { if (party && party.role === "host") hostParty(party.code === "…" ? null : party.code, party.code !== "…"); }, 1500);
       return;
     }
-    errMsg = "空いている番号がありません。少し待ってからやり直してください"; render();
+    try { peer.destroy(); } catch (x) {} peer = null;
+    party = null; partyStore.set(null); members = [];
+    errMsg = "もうほかの人がホストになっています。「入室」を押してください"; render();
   });
   peer.on("connection", conn => {
     conn.on("data", m => {
@@ -405,7 +406,6 @@ function sendMembers() {
 function joinParty(code) {
   if (typeof Peer !== "function") { errMsg = "通信の部品を読み込めませんでした（ネットを確かめて開き直してください）"; party = null; partyStore.set(null); render(); return; }
   party = { role: "guest", code, name: party ? party.name : myName(), spec: !!(party && party.spec) }; saveParty();
-  store.set("ykg-last", code);
   status = "looking"; render();
   peer = new Peer();
   peer.on("open", connectHost);
@@ -453,9 +453,7 @@ document.getElementById("party").addEventListener("click", e => {
   }
   else if (a === "join") {
     if (!(document.getElementById("pname").value || "").trim()) { errMsg = "名前を入力してください"; render(); toast("名前を入力してください"); return; }
-    const c = (document.getElementById("pcode").value || "").replace(/\D/g, "");
-    if (c.length !== 1) { errMsg = "番号は 1けたです"; render(); return; }
-    store.set("ykg-name", myName()); errMsg = ""; joinParty(c);
+    store.set("ykg-name", myName()); errMsg = ""; joinParty(CODE);
   }
   else if (a === "rename") {
     const n = cleanName(document.getElementById("pname").value);
@@ -486,7 +484,7 @@ document.addEventListener("click", e => {
   if (party.role === "guest") { toast("ゲームはホストが選びます"); return; }
   if (party.code === "…") return;
   const game = a.getAttribute("href");
-  if (!a.dataset.party) toast("このゲームはまだパーティの自動参加に対応していません（ゲームの中で番号を入れてください）");
+  if (!a.dataset.party) toast("このゲームはまだパーティの自動参加に対応していません（ゲームの中で部屋に入ってください）");
   goingTo = game;
   for (const g of guests.values()) { try { g.conn.send({ t: "go", game }); } catch (x) {} }
   setTimeout(() => { location.replace(game + (a.dataset.party ? "?party=1" : "")); }, a.dataset.party ? 400 : 1500);
@@ -496,7 +494,7 @@ document.addEventListener("click", e => {
 addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
 if (OFFLINE()) { if (party && party.role === "host") { stats = sjson.get("ykg-stats", {}); takeResults(); } }   // つながったら読み込み直してパーティを続ける
 else if (party && party.role === "host") { stats = sjson.get("ykg-stats", {}); takeResults(); hostParty(party.code, true); }
-else if (party && party.role === "guest") joinParty(party.code);
+else if (party && party.role === "guest") joinParty(CODE);
 render();
 addEventListener("online", () => { if (!FORCE_OFF) location.reload(); });
 addEventListener("offline", render);

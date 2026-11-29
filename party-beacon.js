@@ -208,7 +208,7 @@
     let el = lobbyState.el;
     if (!el) {
       el = lobbyState.el = document.createElement("div"); el.id = "ykgLobby";
-      el.innerHTML = `<div class="yl-top"><button class="yl-back">← 一覧</button><div class="yl-title"></div><div class="yl-code">パーティ<b></b></div></div>
+      el.innerHTML = `<div class="yl-top"><button class="yl-back">← 一覧</button><div class="yl-title"></div><div class="yl-code">パーティ中</div></div>
         <div class="yl-body"><div class="yl-card"><h3>参加者</h3><div class="yl-members"></div></div>
           <div class="yl-card yl-rulescard"><h3>遊び方</h3><div class="yl-rules"></div></div>
           <div class="yl-card yl-setcard"><h3>設定</h3><div class="yl-settings"></div></div>
@@ -220,7 +220,6 @@
       document.body.appendChild(el);
     }
     el.querySelector(".yl-title").textContent = o.title || document.title.split(/[｜|]| - /)[0].trim() || document.title;
-    el.querySelector(".yl-code b").textContent = party.code;
     const mem = o.members || defaultMembers();
     el.querySelector(".yl-members").innerHTML = mem.map(m => `<span class="${m.me ? "me" : ""}">${esc(m.name)}${m.tag ? `<small>${esc(m.tag)}</small>` : ""}</span>`).join("") || `<span>${esc(party.name)}</span>`;
     el.querySelector(".yl-rulescard").style.display = o.rules ? "" : "none";

@@ -426,7 +426,7 @@
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=8"></script>
+<script src="../party-beacon.js?v=9"></script>
 <script>
 "use strict";
 // LINE の中のブラウザ（アプリ内ブラウザ）は、全画面にも横画面にもできない。LINE は URL に openExternalBrowser=1 が付いていると、
@@ -5328,7 +5328,7 @@ const teamLabel = p => p && p.tg ? `<span style="color:${TEAM_COLORS[p.tg]}">［
 function showSelect() {
   const chips = CHARS.map((c, i) => `<button class="chip" data-i="${i}"><canvas width="72" height="100"></canvas><span>${esc(c.name)}</span></button>`).join("");
   ui.innerHTML = `<div class="panel setup"><div class="cols"><div class="colL"><h1>キャラ選択</h1>
-    <p>部屋番号 <b style="color:#e5e7eb">${esc(roomCode)}</b> ／ 相手のキャラは開始まで非公開</p>
+    <p>${PARTY ? "" : "部屋番号 "}<b style="color:#e5e7eb">${PARTY ? "パーティ" : esc(roomCode)}</b> ／ 相手のキャラは開始まで非公開</p>
     <input id="pname" maxlength="8" placeholder="${esc("プレイヤー" + (myId + 1))}" value="${esc(draft.n)}">
     <div class="chips">${chips}</div></div><div class="colR">
     <div class="detail" id="detail"></div>
@@ -5410,7 +5410,7 @@ function showLobby() {
       ${n < MAX_PLAYERS ? `<button type="button" id="bAddCpu" class="sub" style="margin:4px 0">＋ CPU を入れる</button>` : ""}</div>`;
     ui.innerHTML = `<div class="panel lobby"><h1>ロビー</h1><div class="cols"><div class="colL">
       <p>部屋番号</p>
-      <div class="code">${esc(roomCode)}</div>
+      <div class="code">${PARTY ? "パーティ" : esc(roomCode)}</div>
       <p>この番号を友達に伝えるか、下の URL を送ってください</p>
       <input id="url" readonly value="${esc(shareUrl())}">
       <button id="bCopy" class="sub">URLをコピー</button></div><div class="colR">
@@ -5864,7 +5864,7 @@ function showOnlineSelect() {
       <div class="ym-seg ym-mode" data-a="mode"></div>
       <div class="ym-seg ym-rounds"><span data-a="r-">◀</span><b id="ymR"></b>本先取<span data-a="r+">▶</span></div>
       ${coarseMq.matches || landForce === "1" ? `<div class="ym-seg ym-pad" data-a="pad">ボタン配置</div>` : ""}
-      <div class="ym-seg ym-code" data-a="code">部屋<b>${esc(roomCode)}</b><small id="ymCopy">${role === "host" && !PARTY ? "タップでURLをコピー" : ""}</small></div></div>
+      <div class="ym-seg ym-code" data-a="code">${PARTY ? "" : "部屋"}<b>${PARTY ? "パーティ" : esc(roomCode)}</b><small id="ymCopy">${role === "host" && !PARTY ? "タップでURLをコピー" : ""}</small></div></div>
     <div class="ym-grid">${ymCellsHtml()}<div class="ym-cell rand" data-ch="-1"><b>?</b><span>おまかせ</span></div></div>
     <div class="ym-band" id="ymBand"></div>
     <div class="ym-panels" id="ymPanels"></div>`);
