@@ -196,7 +196,7 @@
   #app #ykgLobby .yl-status { order:1; flex:1; margin:0; text-align:left; }
   #app #ykgLobby .yl-main { padding:11px; font-size:17px; }
   #app #ykgLobby .yl-wait { padding:8px 0; font-size:14px; }
-  #app:has(#ykgLobby[style*="flex"]) #rot { z-index:2147483001; left:calc(96px + env(safe-area-inset-left)); top:1px; }   /* 向きの切り替えは ← 一覧 の右に */
+  #app:has(#ykgLobby[style*="flex"]) #rot { z-index:2147483001; left:calc(140px + env(safe-area-inset-left)); top:6px; }   /* 向きの切り替えは ← 一覧 の右に */
 
   /* ===== パーティの待ち合わせ画面 案B（2026-11-29）: 上に電光掲示板、まん中に紺のフェンス、下に赤い試合場の床、観戦席は木のベンチ ===== */
   #app #ykgLobby { background:linear-gradient(#0a0d16 0 54%, #5a1520 54% 100%); overflow:hidden; }
@@ -207,7 +207,7 @@
   #app #ykgLobby .yl-top, #app #ykgLobby .yl-body, #app #ykgLobby .yl-bottom { position:relative; z-index:1; }
   #app #ykgLobby .yl-top { height:56px; background:#05070c; border-bottom:3px solid #333a4a; }
   #app #ykgLobby:has(.vs-fmt) .yl-top { padding-right:330px; }
-  #app #ykgLobby .yl-back { background:transparent; color:#ff9a2a; border:1.5px solid #ff9a2a; border-radius:4px; margin-right:52px; }   /* 右に向きの切り替えボタンが入る */
+  #app #ykgLobby .yl-back { background:transparent; color:#ff9a2a; border:1.5px solid #ff9a2a; border-radius:4px; margin-right:62px; white-space:nowrap; }   /* 右に向きの切り替えボタンが入る */
   #app #ykgLobby .yl-title, #app #ykgLobby .yl-code { font-family:"Courier New",monospace; color:#ff9a2a; text-shadow:0 0 10px #ff7a00; font-weight:900; letter-spacing:.12em; }
   #app #ykgLobby .yl-title { font-size:22px; }
   #app #ykgLobby .yl-code b { color:#ff9a2a; font-size:26px; }
@@ -1846,7 +1846,7 @@ function slotPanel() {
   if (!slotEl) { slotEl = document.createElement("div"); slotEl.className = "vsp"; slotEl.addEventListener("click", onSlotClick); }
   const m = mePl(), host = ON.host, ph = ON.phase, all = [...ON.players.values()], byslot = s => all.find(q => q.slot === s);
   const card = slot => {
-    const q = byslot(slot), mine = m && m.slot === slot, dis = ph !== "slots" || (q && !mine) || (m && m.wantSpec);
+    const q = byslot(slot), mine = m && m.slot === slot, dis = (ph !== "slots" && ph !== "format") || (q && !mine) || (m && m.wantSpec);
     return `<button data-slot="${slot}" class="vs-card${q ? "" : " empty"}${mine ? " me" : ""}" ${dis ? "disabled" : ""}>${q ? `${avBig(q.av)}<span class="vs-nm">${esc(q.name)}</span>` : `<span class="vs-plus">＋</span><span class="vs-nm">入る</span>`}</button>`;
   };
   const side = s => `<div class="vs-side ${s ? "b" : "a"}"><div class="vs-tm">チーム${s ? "B" : "A"}</div><div class="vs-cards">${card(s * 2)}${card(s * 2 + 1)}</div></div>`;
@@ -1854,13 +1854,12 @@ function slotPanel() {
   // 観戦席: すわった人（試合の形式を選ぶ段階からは、枠に入っていない人みんな）
   const bench = all.filter(q => ph === "slots" ? (q.slot === -2 || q.wantSpec) : q.slot < 0);
   const sit = m && (m.slot === -2 || m.wantSpec);
-  const seat = ph === "slots" && m && !m.wantSpec ? `<button data-slot="-2" class="vs-seat${sit ? " on" : ""}">${sit ? "観戦席を立つ" : "観戦席にすわる"}</button>` : "";
+  const seat = m && !m.wantSpec && (ph === "slots" || (ph === "format" && m.slot >= 0)) ? `<button data-slot="-2" class="vs-seat${sit ? " on" : ""}">${sit ? "観戦席を立つ" : "観戦席にすわる"}</button>` : "";
   h += `<div class="vs-bench"><span class="vs-bl">観戦席</span>${bench.map(q => `<span class="vs-sp${q.pid === ON.pid ? " me" : ""}">${avSmall(q.av)}${esc(q.name)}</span>`).join("") || `<span class="vs-none">だれもいません</span>`}${seat}</div>`;
   const choosing = all.filter(q => q.slot === -1 && !q.wantSpec);
   if (ph === "slots") h += `<div class="slotnote">${choosing.length ? `選んでいる人: ${esc(choosing.map(q => q.name).join("・"))}　` : ""}カードを押して入る（もう一度押すと出る）</div>`;
   else {
     h += `<div class="vs-fmt"><button data-games="1" class="${ON.need === 1 ? "on" : ""}" ${host ? "" : "disabled"}>1ゲーム</button><button data-games="3" class="${ON.need === 2 ? "on" : ""}" ${host ? "" : "disabled"}>3ゲーム（2本先取）</button></div>`;
-    if (host) h += `<button class="vs-back" data-act="back">← 枠を選び直す</button>`;
   }
   slotEl.innerHTML = h; return slotEl;
 }
@@ -1871,15 +1870,17 @@ function onSlotClick(e) {
   else if (b.dataset.act === "back" && ON.host) { ON.phase = "slots"; ON.auto = false; lobbyChanged(false); }
 }
 function requestSlot(slot) {
-  const m = mePl(); if (!m || ON.phase !== "slots" || m.wantSpec) return;
+  const m = mePl(); if (!m || (ON.phase !== "slots" && ON.phase !== "format") || m.wantSpec) return;
   const target = m.slot === slot ? -1 : slot;
   if (ON.host) hostSetSlot(ON.pid, target); else if (ON.hc) sendTo(ON.hc, { t: "slot", slot: target });
 }
 function hostSetSlot(pid, slot) {
-  if (ON.phase !== "slots") return;
+  if (ON.phase !== "slots" && ON.phase !== "format") return;
   const pl = ON.players.get(pid); if (!pl || pl.wantSpec) return;
   if (slot >= 0 && [...ON.players.values()].some(q => q.slot === slot && q.pid !== pid)) return;
-  pl.slot = slot; ON.auto = false; lobbyChanged(false);
+  pl.slot = slot; ON.auto = false;
+  if (ON.phase === "format" && !lineupOk()) ON.phase = "slots";   // 片方のチームが空になったら、決定の前にもどる
+  lobbyChanged(false);
 }
 // 2 人だけのときは、ホスト A1 と相手 B1 に自動で入れる（1 対 1）。3 人以上になったら、みんなで選び直す
 function autoSeat() {
@@ -1918,6 +1919,10 @@ function partyUi(retry) {
   const o = partyLobbyOpts();
   if (ykgLobby.active) ykgLobby.update(o); else ykgLobby.open(o);
   const lb = document.getElementById("ykgLobby"); if (lb && lb.parentNode !== $("app")) $("app").appendChild(lb);   // ゲームと一緒に横に回す
+  if (lb) {   // 「← ゲーム一覧」: 確認なしで、1 回でゲーム一覧へ（2026-11-29）
+    const bk = lb.querySelector(".yl-back");
+    if (bk && !bk.dataset.pp) { bk.dataset.pp = "1"; bk.textContent = "← ゲーム一覧"; bk.onclick = () => { if (typeof window.ykgToGames === "function") window.ykgToGames(); else toGames(); }; }
+  }
   if (lb && !lb.querySelector(".pp-floor")) {   // 案B の床とフェンス（後ろに置くだけ。押せない）
     lb.insertAdjacentHTML("afterbegin", `<div class="pp-floor"></div><div class="pp-fence">${Array.from({ length: 8 }, (_, i) => `<span>${i % 2 ? "ゆび卓球" : "YUBI TAKKYU"}</span>`).join("")}</div>`);
   }
