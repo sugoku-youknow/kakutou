@@ -814,7 +814,8 @@ const DW_STICK_F = 180, DW_STICK_EVERY = 30, DW_STICK_DMG = [3, 2, 2, 2, 0], DW_
 // ガンマン（2026-11-27）: カンは飛び道具 k: 10（{ dir: 投げたときの向き, n: 撃った回数, hit: [] }）
 // 2026-11-29: 撃ったカンは 80°・速さ 6 で飛ぶ（前は 70°・速さ約 12。ユーザーの指示で 10° 上・半分に） / 投げるのは自分のすぐ前（約 30px 先に落ちる）/ 自分の通常攻撃で叩くと、前の撃ち方（横 12・上 2.5）で叩いた向きへ飛ぶ
 // 2026-11-29 第2弾: 撃ったカンの飛距離 1.5 倍（角度 80° のまま、速さ ×√1.5: 横 1.04・上 5.91 → 横 1.27・上 7.24）
-const CAN_R = 9, CAN_TOSS_VX = 1, CAN_TOSS_VY = 7, CAN_TOSS_OFF = 12, CAN_SHOT_VX = 1.27, CAN_SHOT_VY = 7.24, CAN_BAT_VX = 12, CAN_BAT_VY = 2.5, CAN_SHOTS = 5, CAN_LIFE = 360, CAN_FRAC = 0.8, CAN_HIT_V = 3;
+// 2026-11-30: 撃ったカンの角度 80° → 70°（速さ約 7.35 はそのまま: 横 2.51・上 6.91）/ 撃てる回数 5 → 8 / 最後の 1 発のあと連打しても爆発が延びない（b.arm を付け直さない）
+const CAN_R = 9, CAN_TOSS_VX = 1, CAN_TOSS_VY = 7, CAN_TOSS_OFF = 12, CAN_SHOT_VX = 2.51, CAN_SHOT_VY = 6.91, CAN_BAT_VX = 12, CAN_BAT_VY = 2.5, CAN_SHOTS = 8, CAN_LIFE = 360, CAN_FRAC = 0.8, CAN_HIT_V = 3;
 // モナドアーツ（2026-11-29）: p.mnA = 今のアーツ（0 なし / 1〜5）、p.mnT = 残りフレーム、p.mnC = 漢字ごとのクールタイム、p.mnH = 今の長押しでもう選んだ、p.mnB = 押した瞬間に押していた方向キー
 const MN_NAMES = ["翔", "疾", "盾", "斬", "撃"], MN_EN = ["JUMP", "SPEED", "SHIELD", "BUSTER", "SMASH"], MN_COLS = ["#4ade80", "#22d3ee", "#facc15", "#c084fc", "#f87171"];
 const MN_ANG = [150, 210, 330, 30, 90];   // スキルボタンの周りの位置（右が 0°、上が 90°）: 翔 左上 / 疾 左下 / 盾 右下 / 斬 右上 / 撃 上
@@ -947,7 +948,7 @@ const CHARS = [
       text: "地上で押すと、地面から小人を引き抜く（赤→黄→青→白→紫の順。連れて歩けるのは3人まで）。左右を押しながら押すと、その方向へ小人を投げる。赤・黄・青・白は当たると相手に張り付いて少しずつダメージ（赤: ダメージが大きい / 黄: 少しひるませる / 青: 速く遠くへ飛ぶ / 白: 盾に弾かれない）。紫: とても強いが遠くへ飛ばない。白以外は盾に弾かれ、どの色も盾を1段階削る。投げた小人はステージの上なら歩いて戻ってくる。崖の外へ投げると捨てられる。小人は相手の攻撃を受けるとやられる" } },
   { id: "gunman", name: "ガンマン", A: 2, D: 2, S: 3, tag: "カンを投げて、撃って飛ばし、当てて爆発させる",
     skill: { name: "カン投げ", cd: 3, cdText: "3秒（カンがなくなってから）",
-      text: "押すと自分のすぐ前にカンを放り投げる。カンがある間にもう一度押すと、銃で撃ってカンを斜め上へ飛ばす（クールタイムなし。飛ぶ向きはカンを投げたときに向いていた方）。自分の通常攻撃でカンを叩くと、叩いた向きへまっすぐ飛ぶ（撃った回数に数える）。撃って飛ばしたカンが相手に当たると爆発する。5回撃つか、投げてから6秒たっても爆発する（爆発は盾が効かない）。銃の弾は人には当たらない" } },
+      text: "押すと自分のすぐ前にカンを放り投げる。カンがある間にもう一度押すと、銃で撃ってカンを斜め上へ飛ばす（クールタイムなし。飛ぶ向きはカンを投げたときに向いていた方）。自分の通常攻撃でカンを叩くと、叩いた向きへまっすぐ飛ぶ（撃った回数に数える）。撃って飛ばしたカンが相手に当たると爆発する。8回撃つか、投げてから6秒たっても爆発する（爆発は盾が効かない）。銃の弾は人には当たらない" } },
 ];
 const chOf = p => CHARS[p.ch] || CHARS[0];
 // もとの性能（リバーシは今の形態の値。分身は分身の性能）
@@ -2966,6 +2967,7 @@ function gunmanSkill(p) {
     emit("cnt", ecx(p) + p.f * CAN_TOSS_OFF, p.y + 18, p.f);
     return true;
   }
+  if (b.arm) return false;                     // 最後の 1 発のあとは撃てない（連打で爆発までの時間が延びて、爆発しなくなっていた）
   b.n++; b.pw = b.n; b.vx = b.dir * CAN_SHOT_VX; b.vy = -CAN_SHOT_VY; b.hit = [];   // 撃つ: 投げたときの向きへ飛ばす
   p.f = Math.sign(b.x - ecx(p)) || p.f;
   emit("gsh", p.f > 0 ? p.x + pwOf(p) + 8 : p.x - 8, p.y + 28, b.x, b.y);
@@ -3010,7 +3012,7 @@ function aiMonado(c, B, main) {                // CPU: 崖の外 → 翔 / %が�
 }
 function canBat(p, x0, y0, x1, y1, dir) {     // 自分の通常攻撃がカンに当たった: 叩いた向きへ飛ばす（1 回の振りで 1 回。撃った回数にも数える）
   const b = canOf(p);
-  if (!b || p.hit.includes(b) || b.x + CAN_R < x0 || b.x - CAN_R > x1 || b.y + CAN_R < y0 || b.y - CAN_R > y1) return;
+  if (!b || b.arm || p.hit.includes(b) || b.x + CAN_R < x0 || b.x - CAN_R > x1 || b.y + CAN_R < y0 || b.y - CAN_R > y1) return;
   p.hit.push(b);
   b.n++; b.pw = b.n; b.vx = dir * CAN_BAT_VX; b.vy = -CAN_BAT_VY; b.hit = [];
   emit("k", b.x, b.y, dir, 0);
@@ -7590,7 +7592,7 @@ function drawCan(b, now) {
   cx.fillRect(-7, -9, 14, 18); cx.strokeRect(-7, -9, 14, 18);
   cx.fillStyle = "#dc2626"; cx.fillRect(-7, -4, 14, 8);
   cx.fillStyle = "#94a3b8"; cx.fillRect(-7, -10, 14, 2); cx.fillRect(-7, 8, 14, 2);
-  cx.fillStyle = "#15171c"; for (let k = 0; k < Math.min(n, CAN_SHOTS); k++) { cx.beginPath(); cx.arc(-4 + (k % 3) * 4, -6 + Math.floor(k / 3) * 9, 1.4, 0, 6.2832); cx.fill(); }   // 弾のあと
+  cx.fillStyle = "#15171c"; for (let k = 0; k < Math.min(n, CAN_SHOTS); k++) { cx.beginPath(); cx.arc(-6 + (k % 4) * 4, -4 + Math.floor(k / 4) * 8, 1.3, 0, 6.2832); cx.fill(); }   // 弾のあと
   cx.restore();
 }
 // 村人の斧（振っている間だけ。構え → 振り下ろし → 戻り）
@@ -7756,13 +7758,19 @@ function camFighters(dt) {
     cls.push({ x0: Math.min(p.x, cx0) - 18, x1: Math.max(p.x, cx0) + w + 18, y0: Math.min(p.y, cy0) - 14, y1: Math.max(p.y, cy0) + h + 4 });
     feet = Math.max(feet, p.y + h); big = Math.max(big, sz);
   }
+  for (const b of game.pj) {                         // 2026-11-30: ガンマンのカンも画面に収める（撃墜ラインの内側にある間）
+    if (b.k !== 10 || b.dead || b.y > KO_B || b.x < KO_L || b.x > KO_R) continue;
+    const r = { x0: b.x - CAN_R - 16, x1: b.x + CAN_R + 16, y0: b.y - CAN_R - 16, y1: b.y + CAN_R + 8 };
+    outer.push(r); inner.push(r); now.push(r); body.push(r); cls.push(r);
+  }
   return { outer, inner, now, body, cls, feet, big };
 }
 // 通常カメラの基本の映し方（ステージ中央を画面幅いっぱいに。高く跳んだ人がいると上端が上がる）
 function classicView() {
   const portrait = window.innerHeight > window.innerWidth;          // 縦持ち。映す範囲の上を少し詰めて、ステージを画面の上寄りにする（上の台に立つ人と名前は収まる高さ）
   let top = portrait ? PY - 320 : VIEW_TOP;
-  for (const p of game.p) if (p && p.c && p.al) top = Math.min(top, p.y - 30);    // いちばん高い人の頭（名前の分の余白つき）まで映す
+  for (const p of game.p) if (p && p.c && p.al) top = Math.min(top, p.y - 30);
+  for (const b of game.pj) if (b.k === 10 && !b.dead && b.y > KO_T) top = Math.min(top, b.y - CAN_R - 16);   // ガンマンのカン    // いちばん高い人の頭（名前の分の余白つき）まで映す
   camTop += (top - camTop) * (top < camTop ? 0.2 : 0.08);
   return { s: Math.min(cw / (VIEW_W * WIDE_SCALE), ch / (VIEW_BOTTOM - camTop)), x: CENTER_X, y: (camTop + VIEW_BOTTOM) / 2 };   // ステージは人数によらず 1.2 倍の幅なので、そのぶん広く映す
 }
