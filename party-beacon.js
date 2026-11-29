@@ -24,6 +24,34 @@
       ],
       sdpSemantics: "unified-plan",
     };
+    // ---------- 1a. 日本に近い中継（Cloudflare TURN）をためす（2026-11-29） ----------
+    // TURN_URL に turn-worker（Cloudflare Worker）の URL を入れると、そこから中継の合言葉をもらって先頭に足す。
+    // やめるときは TURN_URL を "" にする（または Worker を消す）だけ。もらえなかったときは今までの中継のまま。
+    // 合言葉は localStorage ykg-turn に、期限（until）までとっておく。?turn=0 をつけて開くと、そのタブでは使わない（?turn=1 で戻す）。
+    const TURN_URL = "";
+    (function addTurn() {
+      try { const m = /[?&]turn=([01])/.exec(location.search); if (m) sessionStorage.setItem("ykg-noturn", m[1] === "0" ? "1" : ""); } catch (e) {}
+      let off = false; try { off = sessionStorage.getItem("ykg-noturn") === "1"; } catch (e) {}
+      if (!TURN_URL || off) return;
+      const use = j => {
+        if (!j || !Array.isArray(j.iceServers) || !(j.until > Date.now())) return false;
+        const t = j.iceServers.filter(s => s && s.username);   // 中継の道だけ（STUN はもう入っている）
+        if (!t.length) return false;
+        const base = ICE.iceServers.filter(s => !s.__cf);   // STUN 2 つ → Cloudflare の中継 → PeerJS の中継（予備）の順にする
+        ICE.iceServers.splice(0, ICE.iceServers.length, ...base.slice(0, 2), ...t.map(s => Object.assign({ __cf: 1 }, s)), ...base.slice(2));
+        window.ykgTurn = "cloudflare";
+        return true;
+      };
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem("ykg-turn") || "null"); } catch (e) {}
+      const fresh = use(saved) && saved.until - Date.now() > 12 * 3600 * 1000;   // 残り 12 時間をきったら取り直す
+      if (fresh || typeof fetch !== "function") return;
+      const ac = typeof AbortController === "function" ? new AbortController() : null;
+      if (ac) setTimeout(() => ac.abort(), 4000);
+      fetch(TURN_URL, { cache: "no-store", signal: ac && ac.signal }).then(r => r.ok ? r.json() : null).then(j => {
+        if (use(j)) { try { localStorage.setItem("ykg-turn", JSON.stringify(j)); } catch (e) {} }
+      }).catch(() => {});
+    })();
     const P = Peer;
     // 合図の中継（PeerJS のサーバー）との接続だけが切れたときのエラー。相手とのつながりはそのまま生きている
     const SIGNAL = new Set(["network", "socket-error", "socket-closed", "server-error", "disconnected", "unavailable-id"]);   // unavailable-id: つなぎ直しのときに前の自分がまだ残っている
@@ -112,6 +140,52 @@
   }
   window.ykgNet = { get lost() { return lostSec; }, onChange(fn) { netFns.add(fn); return () => netFns.delete(fn); } };
 
+  // ---------- 1c. 「直接／中継」と往復時間の表示（2026-11-29 ためし） ----------
+  // 相手ごとに、直接つながっているか中継（TURN）を通っているかと、往復にかかる時間（ms）を画面の下に小さく出す。
+  // ラグの原因が「遠い中継」なのか「ホストの端末」なのかを見分けるため。やめるときは SHOW_ROUTE を false にするだけ。
+  const SHOW_ROUTE = true;
+  let routeEl = null, routeTimer = null;
+  async function routeOf(c) {
+    const pc = c.peerConnection; if (!pc || !pc.getStats) return null;
+    const st = await pc.getStats(), all = new Map();
+    st.forEach(s => all.set(s.id, s));
+    let pair = null;
+    st.forEach(s => { if (s.type === "transport" && s.selectedCandidatePairId) pair = all.get(s.selectedCandidatePairId) || pair; });
+    if (!pair) st.forEach(s => { if (s.type === "candidate-pair" && (s.selected || (s.nominated && s.state === "succeeded"))) pair = pair || s; });
+    if (!pair) return null;
+    const lc = all.get(pair.localCandidateId), rc = all.get(pair.remoteCandidateId);
+    const relay = (lc && lc.candidateType === "relay") || (rc && rc.candidateType === "relay");
+    const rtt = pair.currentRoundTripTime != null ? Math.round(pair.currentRoundTripTime * 1000) : null;
+    return { relay, rtt, host: lc && lc.candidateType === "host" && rc && rc.candidateType === "host" };
+  }
+  async function updateRoute() {
+    if (!document.body) return;
+    // ゲスト: 自分からつないだ道（相手はぜんぶホスト）だけを見る。ホスト: つながってきた道ぜんぶ。
+    // 同じ人でもゲーム用とパーティ用で別の ID の道があるので、人数は数えず「中継があるか」と「いちばん遅い往復時間」だけ出す
+    const ws = [...watched].filter(w => w.c.open), outs = ws.filter(w => w.out);
+    const guest = outs.length > 0, list = [];
+    for (const w of guest ? outs : ws) {
+      let r = null; try { r = await routeOf(w.c); } catch (e) {}
+      if (r) list.push(r);
+    }
+    if (!routeEl) {
+      routeEl = document.createElement("div"); routeEl.id = "ykgRoute";
+      routeEl.style.cssText = "position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 2px);transform:translateX(-50%);z-index:2147483599;"
+        + "background:rgba(0,0,0,.55);color:#fff;border-radius:8px;padding:1px 8px;font:600 11px/1.5 system-ui,-apple-system,sans-serif;"
+        + "pointer-events:none;white-space:nowrap;opacity:.8";
+      document.body.appendChild(routeEl);
+    }
+    if (!list.length) { routeEl.style.display = "none"; return; }
+    const relay = list.some(r => r.relay), all = list.every(r => r.relay), worst = Math.max(...list.map(r => r.rtt || 0));
+    routeEl.textContent = (guest ? (relay ? "🔁 ホストと中継" : "↔ ホストと直接") : (all ? "🔁 全員と中継" : relay ? "🔁 中継の人あり" : "↔ 全員と直接"))
+      + (worst ? " " + worst + "ms" : "");
+    routeEl.style.color = relay ? "#ffd27a" : "#9ff0b0";
+    routeEl.style.display = "block";
+  }
+  if (SHOW_ROUTE) {
+    routeTimer = setInterval(() => { if (watched.size) updateRoute(); else if (routeEl) routeEl.style.display = "none"; }, 2000);
+  }
+
   // このタブの決まった ID（つなぎ直しても同じ人だとわかるように。2 人用のゲームで、つなぎ直した人が観戦にされないように）
   try {
     let t = sessionStorage.getItem("ykg-tab");
@@ -136,16 +210,56 @@
 
   function toGuests(m) { for (const c of guestConns.keys()) { try { c.send(m); } catch (e) {} } }
   function sendBack() { toGuests({ t: "back" }); }
+  // 2026-11-29: ゲームの中から一覧へ戻れるのはホストだけ。ゲストが自分で押した戻る（ボタン・キー・Android の戻る）は止める。
+  //   ホストとつながっていないとき（ホストが見つからない・切れた）は、ゲストも戻れる（出口がなくならないように）。
+  //   ホストが戻った・2人用で入れない など、ゲームやこのファイルが自動で戻すときは今までどおり。
+  let conn = null;   // ゲスト: ホストの待ち受けへのつながり（下の 3.）
+  const guestLocked = () => !isHost && !!(conn && conn.open) && !lostSec;   // 「ホストの応答がありません」が出ているあいだも戻れる
+  netFns.add(() => applyLock());
+  const byUser = () => { const e = window.event; return !!(e && e.isTrusted && /^(click|pointer|mouse|touch|key)/.test(e.type)); };
+  let lockToast = null;
+  function showLockToast() {
+    if (!document.body) return;
+    if (!lockToast) {
+      lockToast = document.createElement("div");
+      lockToast.style.cssText = "position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:2147483601;background:rgba(20,20,28,.94);color:#fff;"
+        + "border:1px solid #f0b25a;border-radius:12px;padding:12px 18px;max-width:86vw;text-align:center;pointer-events:none;"
+        + "font:700 15px/1.5 system-ui,-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;box-shadow:0 4px 14px #0008";
+      lockToast.textContent = "ゲーム一覧へ戻れるのはホストだけです";
+      document.body.appendChild(lockToast);
+    }
+    lockToast.style.display = "block";
+    clearTimeout(lockToast._t); lockToast._t = setTimeout(() => { lockToast.style.display = "none"; }, 2000);
+  }
+  // ゲストの画面では「← 一覧」を隠す（ホストとつながっているあいだだけ）
+  function applyLock() {
+    const r = document.documentElement; if (!r) return;
+    r.classList.toggle("ykg-guest-lock", guestLocked());
+    if (!document.getElementById("ykgLockCss") && document.head) {
+      const st = document.createElement("style"); st.id = "ykgLockCss";
+      st.textContent = ".ykg-guest-lock #ykgBack,.ykg-guest-lock #ykgLobby .yl-back{display:none!important}";
+      document.head.appendChild(st);
+    }
+  }
   // ゲーム一覧へ戻る（ホストはみんなに知らせてから）
   window.ykgToGames = function () {
-    if (leaving) return; leaving = true;
+    if (leaving) return;
+    if (guestLocked() && byUser()) { showLockToast(); return; }
+    leaving = true;
     if (isHost) { sendBack(); setTimeout(() => location.replace("../"), 300); }
     else location.replace("../");
   };
   function goGame(g) { if (leaving) return; leaving = true; location.replace("../" + g + "?party=1"); }
 
   // Android の戻る: 履歴を 1 つ足しておき、戻るが押されたら一覧へ（みんなも一緒に）
-  try { history.pushState({ ykg: 1 }, ""); addEventListener("popstate", () => window.ykgToGames()); } catch (e) {}
+  // （ゲストがホストとつながっているあいだは戻らない: 履歴を足し直して、ホストだけが戻れることを知らせる）
+  try {
+    history.pushState({ ykg: 1 }, "");
+    addEventListener("popstate", () => {
+      if (guestLocked() && !leaving) { try { history.pushState({ ykg: 1 }, ""); } catch (e) {} showLockToast(); return; }
+      window.ykgToGames();
+    });
+  } catch (e) {}
   // 戻る・進むでページが凍ったまま戻ってきたら、読み込み直す（古い通信のまま動かないように）
   addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
   addEventListener("pagehide", () => { if (isHost) sendBack(); try { peer && peer.destroy(); } catch (e) {} });
@@ -303,7 +417,7 @@
   }
 
   // ---------- 3. ゲスト: ホストの待ち受けにつながっておく ----------
-  let tries = 0, conn = null;
+  let tries = 0;
   const newPeer = () => {
     try { peer && peer.destroy(); } catch (e) {}
     peer = new Peer();
@@ -318,7 +432,7 @@
       try { c.close(); } catch (e) {}
       if (++tries % 3 === 0) newPeer(); else connect();
     }, 2500);
-    c.on("open", () => { c.opened = true; tries = 0; c.send({ t: "where", name: party.name, spec: !!party.spec }); });
+    c.on("open", () => { c.opened = true; tries = 0; c.send({ t: "where", name: party.name, spec: !!party.spec }); applyLock(); });
     c.on("data", m => {
       if (!m) return;
       if (m.t === "back") window.ykgToGames();
@@ -340,7 +454,7 @@
       else if (m.t === "lobby-close") { lobbyState.remoteStarted = true; window.ykgLobby.close(); }
     });
     // つながったあとで切れた = ホストがゲームのページを離れた
-    c.on("close", () => { if (conn === c && c.opened && !leaving) window.ykgToGames(); });
+    c.on("close", () => { if (conn === c && c.opened && !leaving) window.ykgToGames(); applyLock(); });
   }
   setTimeout(newPeer, 1200);
 })();
