@@ -394,6 +394,15 @@
   .port .ym-ibody{flex-direction:column;padding:0 12px 10px}
   .port.ym-info .ym-grid{grid-template-columns:repeat(4,1fr);padding:8px 0 0}
   .port .ym-detail{width:auto;height:330px;flex:none}
+#mnRing { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 60; display: none; }
+#mnRing.on { display: block; }
+#mnRing .mk { position: absolute; transform: translate(-50%, -50%); text-align: center; color: var(--c); line-height: 1; text-shadow: 0 0 3px #000, 0 2px 0 #000, 0 0 8px #000; transition: font-size .08s; }
+#mnRing .mk b { display: block; font: 900 34px serif; }
+#mnRing .mk small { display: block; font: 800 9px sans-serif; letter-spacing: 1px; }
+#mnRing .mk i { display: block; font: 700 12px sans-serif; font-style: normal; color: #fff; }
+#mnRing .mk.sel b { font-size: 48px; }
+#mnRing .mk.now b { text-decoration: underline; }
+#mnRing .mk.cd { filter: grayscale(1); opacity: .5; }
 </style>
 </head>
 <body>
@@ -515,7 +524,7 @@ const ATK_COOLDOWN = 10;
 // たまる量 = DMG_BASE × 技の強さ × 攻撃力の倍率 × 防御力の倍率（ノーマルの通常攻撃どうしで 10%）。盾で受けた攻撃・動けなくするだけの技ではたまらない。落ちて復活すると 0 に戻る
 const DMG_BASE = 10, DMG_MAX = 999;
 const dmgMul = t => 0.8 + 1.2 * (t.dm || 0) / 100;           // 吹っ飛びの倍率（受ける前の % で決める）。2026-10-18 から 0% で 0.8 倍・50% で 1.4 倍・100% で 2 倍（それまでは 1 + %/100。低い % のときだけ少し下げた）
-function addDmg(t, v) { if (v > 0) t.dm = Math.min(DMG_MAX, (t.dm || 0) + Math.max(1, Math.round(v))); }
+function addDmg(t, v) { if (v > 0) v *= mnMul(t, "dt"); if (v > 0) t.dm = Math.min(DMG_MAX, (t.dm || 0) + Math.max(1, Math.round(v))); }
 const STUN_SPEED = 2.0;              // 吹っ飛ばされたときの硬直 = 飛ばされた横の速さ × STUN_SPEED（フレーム。スマブラと同じく、強く飛ばされるほど長い）。ノーマルの通常攻撃で 23 フレーム（約 0.38 秒）
 const INPUT_BUF = 8;                 // 先行入力: 押した瞬間を覚えておくフレーム数（硬直が解ける少し前に押しても出る）
 const JUMP_TURN = 4;                 // ジャンプした直後、空中でも向きを変えられるフレーム数（反転ジャンプ）。2026-10-18 に 8 → 4（猶予が長すぎたので半分）
@@ -785,22 +794,44 @@ const HM_SELF = 20, HM_HEAL = 8, HM_BIND = 60, HM_DMG4 = 10, HM_FRAC5 = 2, HM_SH
 const KL_MAX = 100, KL_CHG = KL_MAX / 240, KL_DRAIN = KL_MAX / 1260, KL_MV = 1.2, KL_JUMP = 1.2, KL_POW = 1.2, KL_ON_MIN = 5, KL_TOG = 15;
 const KL_SHOCK = 6, KL_SHOCK_F = 20, KL_TR_LIFE = 20, KL_TOUCH_CD = 60, KL_TOUCH_PAD = 4;   // KL_TOUCH_*: 体が触れたときの感電（同じ敵へは 1 秒に 1 回。体のふちから 4px まで）
 const KL_NK_HOP = 7, KL_BUMP = 3, KL_BUMP_UP = 3;   // KL_NK_HOP: ナルカミの反動で上へ（約 40px）/ KL_BUMP: カンムル中に当たったときの、とても小さな吹っ飛ばし（横 3・上 3）
-const KL_NK_COST = 30, KL_NK_W = 70, KL_NK_FRAC = 1.1, KL_NK_ANG = 80, KL_NK_CD = 45;
+// 2026-11-29: ナルカミのダメージ・吹っ飛ばしを半分（KL_NK_FRAC 1.1 → 0.55）
+const KL_NK_COST = 30, KL_NK_W = 70, KL_NK_FRAC = 0.55, KL_NK_ANG = 80, KL_NK_CD = 45;
 const isKillua = p => !p.isClone && chOf(p).id === "killua";
 // 村人（2026-11-27）: 苗木・大木は game.tr（{ own, x: 根もとの中心, y: 足場の面, st: 0 苗木 / 1 大木 / 2 倒れている, t: 経過, fd: 倒れる向き, ft: 倒れ始めてから }）
 const VG_SAP_LIFE = 600, VG_TREE_LIFE = 600, VG_PLANT_D = 50, VG_TREE_W = 40, VG_TREE_H = 120, VG_WATER_R = 110, VG_WATER_PUSH = 9, VG_WATER_S = 14;
+const VG_WATER_F = 60, VG_GROW_FRAC = 1, VG_GROW_ANG = 85;   // 2026-11-29: 水は 1 秒出続ける（その間、村人は動けない）/ 大木に育つ瞬間、幹に重なった相手を上へ飛ばす（盾は効かない）
 const VG_FALL_F = 22, VG_FALL_LEN = 130, VG_FALL_FRAC = 2.4, VG_FALL_ANG = 40, VG_PLANT_CD = 30, VG_WATER_CD = 90, VG_AXE_CD = 150;
 // 小人使い（2026-11-27）: 小人は game.dw（{ own, c: 色, st: 0 ついて歩く / 1 飛んでいる / 2 歩いて戻る / 3 張り付いている, x: 中心, y: 足もと, vx, vy, t, tg: 張り付いた相手 }）
 const DW_MAX = 3, DW_W = 14, DW_H = 18, DW_PLUCK = 14, DW_THROW_CD = 18, DW_WALK = 5, DW_BACK_MAX = 360;
 const DW_COLS = ["#ef4444", "#facc15", "#3b82f6", "#f8fafc", "#a855f7"], DW_NAMES = ["赤", "黄", "青", "白", "紫"];
-const DW_VX = [10, 10, 10, 10, 6], DW_VY = [5, 5, 5, 5, 4],   // 低めに投げて、同じ高さの相手の体に当たるように（赤〜白は約 250px、紫は約 135px 先に落ちる）
+const DW_VX = [10, 10, 14, 10, 6], DW_VY = [5, 5, 4, 5, 4],   // 2026-11-29: 青は速く遠くへ（約 310px。上へは低めにして、同じ高さの相手の頭を越えない）
+        // 低めに投げて、同じ高さの相手の体に当たるように（赤〜白は約 250px、紫は約 135px 先に落ちる）
       DW_FRAC = [1.5, 0.7, 1.4, 0, 1.9], DW_DMGF = [1, 1, 0.4, 0, 1];   // DW_DMGF: たまる % の倍率（青はよく飛ぶが % は少ない）
-const DW_STICK_F = 180, DW_STICK_EVERY = 30, DW_STICK_DMG = 2;   // 白: 3 秒張り付いて、0.5 秒ごとに 2%
+// 2026-11-29: 赤・黄・青・白は当たると張り付く（3 秒、0.5 秒ごとにダメージ。赤 3% / ほか 2%。黄はそのたびに少しひるませる）。紫は今までどおり強く飛ばす。
+//   盾に当たると、どの色も盾を 1 段階削る（白以外は弾かれて張り付かない）
+const DW_STICK_F = 180, DW_STICK_EVERY = 30, DW_STICK_DMG = [3, 2, 2, 2, 0], DW_STUN_Y = 8;
 // ガンマン（2026-11-27）: カンは飛び道具 k: 10（{ dir: 投げたときの向き, n: 撃った回数, hit: [] }）
-const CAN_R = 9, CAN_TOSS_VX = 2.5, CAN_TOSS_VY = 7, CAN_SHOT_VX = 12, CAN_SHOT_VY = 2.5, CAN_SHOTS = 5, CAN_LIFE = 360, CAN_FRAC = 0.8, CAN_HIT_V = 5;
+// 2026-11-29: 撃ったカンは 80°・速さ 6 で飛ぶ（前は 70°・速さ約 12。ユーザーの指示で 10° 上・半分に） / 投げるのは自分のすぐ前（約 30px 先に落ちる）/ 自分の通常攻撃で叩くと、前の撃ち方（横 12・上 2.5）で叩いた向きへ飛ぶ
+const CAN_R = 9, CAN_TOSS_VX = 1, CAN_TOSS_VY = 7, CAN_TOSS_OFF = 12, CAN_SHOT_VX = 1.04, CAN_SHOT_VY = 5.91, CAN_BAT_VX = 12, CAN_BAT_VY = 2.5, CAN_SHOTS = 5, CAN_LIFE = 360, CAN_FRAC = 0.8, CAN_HIT_V = 3;
+// モナドアーツ（2026-11-29）: p.mnA = 今のアーツ（0 なし / 1〜5）、p.mnT = 残りフレーム、p.mnC = 漢字ごとのクールタイム、p.mnH = 今の長押しでもう選んだ、p.mnB = 押した瞬間に押していた方向キー
+const MN_NAMES = ["翔", "疾", "盾", "斬", "撃"], MN_EN = ["JUMP", "SPEED", "SHIELD", "BUSTER", "SMASH"], MN_COLS = ["#4ade80", "#22d3ee", "#facc15", "#c084fc", "#f87171"];
+const MN_ANG = [150, 210, 330, 30, 90];   // スキルボタンの周りの位置（右が 0°、上が 90°）: 翔 左上 / 疾 左下 / 盾 右下 / 斬 右上 / 撃 上
+// dd 与ダメ（たまる %）/ dt 被ダメ / kt 吹っ飛び（自分が飛ばされる量）/ kd 吹っ飛ばし（相手を飛ばす力）/ jp ジャンプの高さ / run 走る / air 空中の横 / fall 落ちる速さ（ユーザーの表のとおり）
+const MN_MUL = [
+  { dd: 1, dt: 1.22, kt: 1, kd: 1, jp: 2, run: 1, air: 1.5, fall: 1.22 },
+  { dd: 0.8, dt: 1, kt: 1, kd: 1, jp: 0.77, run: 1.7, air: 1.3, fall: 1 },
+  { dd: 0.7, dt: 0.67, kt: 0.78, kd: 1, jp: 0.8, run: 0.6, air: 0.6, fall: 1 },
+  { dd: 1.4, dt: 1.13, kt: 1, kd: 0.68, jp: 1, run: 1, air: 1, fall: 1 },
+  { dd: 0.5, dt: 1, kt: 1.07, kd: 1.18, jp: 1, run: 1, air: 1, fall: 1 },
+];
+const MN_DUR = 360, MN_CD = 600;   // 6 秒 / 10 秒（使った瞬間から数える）
+const isMonado = p => !!p && !p.isClone && p.ch !== undefined && chOf(p).id === "monado";
+const mnMul = (p, k) => p && p.mnA && isMonado(p) ? MN_MUL[p.mnA - 1][k] : 1;
+const mnPick = deg => { let best = 0, bd = 999; for (let i = 0; i < 5; i++) { const g = Math.abs(((deg - MN_ANG[i]) % 360 + 540) % 360 - 180); if (g < bd) { bd = g; best = i; } } return best; };
+const mnAimBits = i => { const idx = ((Math.round(-MN_ANG[i] / (360 / AIM_N)) % AIM_N) + AIM_N) % AIM_N; return ((idx + 1) << AIM_SHIFT) | (1 << MAG_SHIFT); };   // CPU 用: その漢字の方へスライドした入力
 const CAN_BLAST = 85, CAN_KNOCK = 1.1, CAN_LIFT = 8, CAN_CD = 180;
-const klJump = p => p.kr && isKillua(p) ? KL_JUMP : 1;
-const klMv = p => p.kr && isKillua(p) ? KL_MV : 1;   // カンムル中の移動の速さ（歩き・走り・ダッシュ。2026-11-27 第3弾: スピード +2 から 1.2 倍に）
+const klJump = p => (p.kr && isKillua(p) ? KL_JUMP : 1) * mnMul(p, "jp") * mnMul(p, "fall");   // モナドアーツのジャンプの高さも、ここで掛ける（翔は落ちるのが速いぶん初速を足して、高さがちょうど 2 倍になるように）
+const klMv = p => (p.kr && isKillua(p) ? KL_MV : 1) * mnMul(p, "run");   // カンムル中の移動の速さ（歩き・走り・ダッシュ。2026-11-27 第3弾: スピード +2 から 1.2 倍に）
 const withdrawn = p => !p.isClone && (p.cw | 0) > CIG_WD;
 const cigLeft = p => Math.max(0, 1 - (p.cw | 0) / CIG_WD);   // 口のタバコの残り（1 = 火をつけたばかり、0 = 吸い切った）
 // 撃墜ライン（ワールド座標）。この外へ出ると脱落する。崖の外から戻れるキャラ（テレポーター・二段ジャンプ）のために、
@@ -853,8 +884,10 @@ const CHARS = [
     skill: { name: "盾投げ", cd: 4, text: "盾を投げる。戻ってきた盾を跳んでかわすと、また飛んでいく。5秒たつと新しい盾が出る" } },
   { id: "lancer", name: "槍兵", A: 3, D: 2, S: 2, atk: 2, tag: "長い槍で、遠くから突く",
     skill: { name: "突進突き", cd: 5, text: "構えてから前へ突進する。盾を一撃で壊す。通常攻撃は長いが出が遅い" } },
-  { id: "reversi", name: "リバーシ", A: 5, D: 1, S: 4, forms: [{ A: 5, D: 1, S: 4 }, { A: 1, D: 5, S: 2 }], tag: "攻めと守りの2つの姿を入れ替える",
-    skill: { name: "変身", cd: 3, text: "攻撃形態（5/1/4）と守り形態（1/5/2）を入れ替える" } },
+  // 2026-11-29: リバーシをリワーク → モナドアーツ（ユーザー設計。性能の倍率は MN_MUL）
+  { id: "monado", name: "モナドアーツ", A: 3, D: 2, S: 3, tag: "5つのアーツを切り替えて、その場に合った性能で戦う",
+    skill: { name: "モナドアーツ", cd: 10, cdText: "漢字ごとに10秒（使った瞬間から）",
+      text: "スキルボタンを押すと、ボタンの周りに5つの漢字が出る。その方向へスライドすると、6秒間そのアーツになる（キーボードはスキルを押したまま方向キー）。翔: ジャンプ2倍・空中で速い（受ける%1.22倍・落ちるのが速い）/ 疾: 走る1.7倍・空中1.3倍（与える%0.8倍・ジャンプ低め）/ 盾: 受ける%0.67倍・飛ばされにくい（与える%0.7倍・遅い）/ 斬: 与える%1.4倍（吹っ飛ばし0.68倍・受ける%1.13倍）/ 撃: 吹っ飛ばし1.18倍（与える%0.5倍・少し飛ばされやすい）。クールタイムは漢字ごとなので、別の漢字ならすぐ切り替えられる" } },
   { id: "spider", name: "蜘蛛", A: 2, D: 1, S: 4, tag: "糸で崖に戻り、敵を引き寄せ、空から襲う",
     skill: { name: "糸", cd: 4, cdText: "4秒 / 5秒 / 2秒（効果ごと）",
       text: "崖の外では崖へ戻り、地上では敵を引き寄せて1秒止め、空中では急降下する" } },
@@ -906,13 +939,13 @@ const CHARS = [
   // 33〜35 体目（必ず末尾に足す）。2026-11-27 ユーザー設計
   { id: "villager", name: "村人", A: 2, D: 3, S: 3, tag: "木を植えて育て、切り倒して相手を下敷きにする",
     skill: { name: "植林", cd: 0.5, cdText: "植える0.5秒 / 水やり1.5秒 / 斧2.5秒",
-      text: "1回目: 前に苗木を植える（地上だけ）。苗木があるとき: ジョウロで水をまく（前の相手を押し出す。苗木にかかると大木に育つ）。大木があるとき: 斧を振る（通常攻撃の1.5倍）。斧で大木を切ると反対側へ倒れ、下敷きになった相手に大ダメージ（盾は効かない）。苗木・大木は10秒で消える（育つと数え直し）。大木はキャラの2倍の高さで、すり抜けられず、乗ることもできる。攻撃では壊れない" } },
+      text: "1回目: 前に苗木を植える（地上だけ）。苗木があるとき: ジョウロで1秒間水をまき続ける（前の相手を押し出す。苗木にかかると大木に育ち、育った幹に重なった相手を上へ飛ばす）。大木があるとき: 斧を振る（通常攻撃の1.5倍）。斧で大木を切ると反対側へ倒れ、下敷きになった相手に大ダメージ（盾は効かない）。苗木・大木は10秒で消える（育つと数え直し）。大木はキャラの2倍の高さで、すり抜けられず、乗ることもできる。攻撃では壊れない" } },
   { id: "kobito", name: "小人使い", A: 2, D: 2, S: 3, tag: "5色の小人を引き抜いて、投げて戦う",
     skill: { name: "小人", cd: 0.3, cdText: "0.3秒",
-      text: "地上で押すと、地面から小人を引き抜く（赤→黄→青→白→紫の順。連れて歩けるのは3人まで）。左右を押しながら押すと、その方向へ小人を投げる。赤: 当たると強い / 黄: 盾に当たると盾を壊す / 青: 弱いがよく吹っ飛ばす / 白: 盾に弾かれず、相手に張り付いて少しずつダメージ / 紫: とても強いが遠くへ飛ばない（白以外は盾に弾かれる）。投げた小人はステージの上なら歩いて戻ってくる。崖の外へ投げると捨てられる。小人は相手の攻撃を受けるとやられる" } },
+      text: "地上で押すと、地面から小人を引き抜く（赤→黄→青→白→紫の順。連れて歩けるのは3人まで）。左右を押しながら押すと、その方向へ小人を投げる。赤・黄・青・白は当たると相手に張り付いて少しずつダメージ（赤: ダメージが大きい / 黄: 少しひるませる / 青: 速く遠くへ飛ぶ / 白: 盾に弾かれない）。紫: とても強いが遠くへ飛ばない。白以外は盾に弾かれ、どの色も盾を1段階削る。投げた小人はステージの上なら歩いて戻ってくる。崖の外へ投げると捨てられる。小人は相手の攻撃を受けるとやられる" } },
   { id: "gunman", name: "ガンマン", A: 2, D: 2, S: 3, tag: "カンを投げて、撃って飛ばし、当てて爆発させる",
     skill: { name: "カン投げ", cd: 3, cdText: "3秒（カンがなくなってから）",
-      text: "押すと前にカンを放り投げる。カンがある間にもう一度押すと、銃で撃ってカンを飛ばす（クールタイムなし。飛ぶ向きはカンを投げたときに向いていた方）。撃って飛ばしたカンが相手に当たると爆発する。5回撃つか、投げてから6秒たっても爆発する（爆発は盾が効かない）。銃の弾は人には当たらない" } },
+      text: "押すと自分のすぐ前にカンを放り投げる。カンがある間にもう一度押すと、銃で撃ってカンを斜め上へ飛ばす（クールタイムなし。飛ぶ向きはカンを投げたときに向いていた方）。自分の通常攻撃でカンを叩くと、叩いた向きへまっすぐ飛ぶ（撃った回数に数える）。撃って飛ばしたカンが相手に当たると爆発する。5回撃つか、投げてから6秒たっても爆発する（爆発は盾が効かない）。銃の弾は人には当たらない" } },
 ];
 const chOf = p => CHARS[p.ch] || CHARS[0];
 // もとの性能（リバーシは今の形態の値。分身は分身の性能）
@@ -1227,7 +1260,7 @@ function spawn(p, slot, n, battle) {
   p.sp = 0; p.spV = 0; p.spK = 0; p.dtD = 0; p.dtT = 0; p.pdir = 0; p.dsC = 0; p.spN = 0; p.spW = 0; p.spC = 0; p.spU = 0; p.srT = 0; p.srHit = []; p.srCar = []; p.aiStp = 0;   // スパッタリー
   p.um = 0; p.umR = 0; p.umHp = UMB_HP; p.umh = []; p.aiUm = 0;   // キャンピングシェルター
   p.kz = battle && isKillua(p) ? KL_MAX : 0; p.kr = 0; p.kt = null; p.ktc = [];   // 2026-11-28: 試合（ラウンド）の始まりは満タン。ロビーでは 0（キャラが分からないように）
-  p.dwN = 0; p.aiCan = 0;                                          // 小人使い: 次に引き抜く色 / ガンマン（CPU）                                 // キルア: カミナリ・カンムル中か・ステップで残した雷
+  p.dwN = 0; p.aiCan = 0; p.vgW = 0; p.vgWf = 0; p.mnA = 0; p.mnT = 0; p.mnC = [0, 0, 0, 0, 0]; p.mnH = 0; p.mnB = 0;                                          // 小人使い: 次に引き抜く色 / ガンマン（CPU）                                 // キルア: カミナリ・カンムル中か・ステップで残した雷
   if (battle && chOf(p).id === "giant") p.kc = GIANT_LOCK;       // 巨人は、ラウンド開始から 10 秒はスキルを使えない
   p.wpc = 0; p.spc = 0;
   p.aiT = 0; p.aiIn = 0; p.aiDrop = false; p.aiWant = 0; p.aiSideT = 0; p.aiTgt = null; p.aiCh = 0; p.aiWait = 0; p.aiGoal = null; p.aiOnce = 0; p.aiIdle = 0;   // 頭脳の記憶を消す
@@ -1362,11 +1395,6 @@ function useSkill(p) {                       // 押した瞬間に発動する�
     game.pj.push({ k: 2, x: ecx(p) + p.f * 26, y: ecy(p), vx: p.f * BOOM_V0, vy: 0, own: p.own, t: 0, ph: 0, dx: p.f, hit: [] });
   } else if (id === "lancer") {                // 突進突き: 空中・吹っ飛び中でも使える（突進が吹っ飛びの勢いに代わる）。向きは自動では変わらない
     p.a = 1; p.ak = 3; p.hit = []; p.s = 0;
-  } else if (id === "reversi") {              // 変身: 攻撃形態 ⇔ 守り形態
-    p.fm = p.fm ? 0 : 1;
-    p.kc = skCd(p);
-    emit("sk", ecx(p), ecy(p), p.ch, p.fm);
-    return true;
   } else if (id === "spider") {               // 糸: 居場所で効果が変わる（クールタイムは効果ごと。p.kc は使わない）
     return webSkill(p);
   } else if (id === "gobg") {                  // 召喚: すぐ 1 体、あとは GOB_SUMMON_EVERY ごとに 1 体ずつ（updateGoblins で呼ぶ）
@@ -2408,6 +2436,10 @@ function physics(p, inp, neutral) {
     else { const vy = (d ? 1 : 0) - (u ? 1 : 0), n = Math.hypot(dir, vy) || 1; p.tpAx = dir / n; p.tpAy = vy / n; p.tpM = 0; }
   }   // 離したフレームは、直前の向きのまま（指を離すとスライドも消えるため）
   if (tpAim) p.bu = 0;
+  const mnAim = chd.id === "monado" && !p.isClone && !neutral && !!kin && !p.mnH;   // モナドアーツ: スキルを押したまま、まだ漢字を選んでいない
+  if (!u) p.mnUp = 0;                              // キーボードで↑（ジャンプ）を押して漢字を選んだら、離すまで跳ばない
+  if (chd.id === "monado" && !p.isClone) monadoStep(p, inp, kin, dir, u, d, neutral);
+  if (mnAim) p.bu = 0;
   if (p.bk > 0) p.bk--;
   if (p.ba > 0) p.ba--;
   if (p.bu > 0) p.bu--;
@@ -2462,7 +2494,8 @@ function physics(p, inp, neutral) {
     if (p.um > 0) spm = Math.min(spm, UMB_SLOW); // 傘を開いている間も少し遅い
     if (p.bsl > 0) spm *= BREATH_SLOW;           // ヤニ猫の臭い息
     if (p.cn > 0) spm = 0;                       // カウンターの構え中は動かない
-    const sp = spm * MOVE_BASE * moveMul(S) * wm.mv * klMv(p);
+    if (mnAim) spm = 0;                          // モナドアーツ: 漢字を選んでいる間は動かない
+    const sp = spm * MOVE_BASE * moveMul(S) * wm.mv * klMv(p) * (p.ground ? 1 : mnMul(p, "air") / mnMul(p, "run"));   // 空中の横はアーツの「空中横」の倍率
     // 向きを変えられるのは地面にいるとき（ため・構え中は固定）。ジャンプした直後の JUMP_TURN フレームだけは、空中でも向きを変えられ、
     // 横の動きも地上と同じくらい素早く切り返せる（右へ走ってジャンプ＋左、が少しずれても左を向く「反転ジャンプ」）
     const turnOk = p.ground || p.jg > 0;
@@ -2483,10 +2516,10 @@ function physics(p, inp, neutral) {
       p.sp = STEP_F; p.spD = stepDir; p.f = stepDir; p.bu = 0; p.jh = 0; p.spU = u ? 1 : 0;
       if (++p.spN >= 2) { p.spC = STEP_F + STEP_CD; p.spW = 0; } else p.spW = STEP_F + STEP_CHAIN;
       emit("stp", ecx(p), p.y + phOf(p), stepDir, p.own);
-    } else if (upress && p.ground && p.cn === 0 && !lock && !p.spU && !tpAim) {
+    } else if (upress && p.ground && p.cn === 0 && !lock && !p.spU && !tpAim && !mnAim && !p.mnUp) {
       p.vy = -jumpVel(jumpHeight(S) * wm.jp * klJump(p)); p.ground = false; p.bu = 0; p.jg = JUMP_TURN; p.jh = (p.cpu || p.isClone || neutral) ? 0 : 1; p.jy0 = p.y;   // jh: 小ジャンプを見るため、押し続けているフレームを数える
       if (!p.isClone) emit("j", ecx(p), p.y + PLH);
-    } else if ((jrise || p.bu > 0) && !p.ground && !p.dj && p.cn === 0 && !lock && !tpAim) {     // 二段ジャンプ: 空中で 1 回だけ（押した瞬間に左右を押していれば、その方向を向く）。先行入力でも出る
+    } else if ((jrise || p.bu > 0) && !p.ground && !p.dj && p.cn === 0 && !lock && !tpAim && !mnAim && !p.mnUp) {     // 二段ジャンプ: 空中で 1 回だけ（押した瞬間に左右を押していれば、その方向を向く）。先行入力でも出る
       const airH = chd.id === "vamp" && !p.isClone && !neutral ? VAMP_AIR_H : jumpHeight(S) * AIR_JUMP;   // 吸血鬼の羽: スピード 6 の地上ジャンプと同じ高さ
       p.jh = 0;
       p.vy = Math.min(p.vy, -jumpVel(airH * wm.jp * klJump(p))); p.dj = 1; p.bu = 0;   // 上昇中に押しても、いまの勢いより弱くはならない
@@ -2528,9 +2561,10 @@ function physics(p, inp, neutral) {
   if (p.cd > 0) p.cd--;
   const gk = ((chd.id === "wizard" && (p.mgr || p.mc > 0 || p.bm > 0)) || (chd.id === "hadou" && p.hwr)) && !p.ground ? 0.6
     : chd.id === "vamp" && !p.isClone && !neutral && !p.ground && p.vy > 0 ? VAMP_FALL : 1;   // 吸血鬼: 落ちている間は、ゆっくり落ちる（2026-10-18）   // 魔法使い・波動士: 空中でためている（詠唱している）間は、落ちる速さが 0.6 倍
-  p.vy += 0.6 * gk;
-  if (d && !p.ground && p.s === 0) p.vy += 0.4 * gk;
-  if (p.vy > 18 * gk) p.vy = 18 * gk;
+  const gkm = gk * mnMul(p, "fall");            // モナドアーツの翔: 落ちる速さ 1.22 倍
+  p.vy += 0.6 * gkm;
+  if (d && !p.ground && p.s === 0) p.vy += 0.4 * gkm;
+  if (p.vy > 18 * gkm) p.vy = 18 * gkm;
 
   const prevBottom = p.y + phOf(p), ww = pwOf(p), hh = phOf(p);
   p.x += p.vx; p.y += p.vy;
@@ -2552,6 +2586,7 @@ function physics(p, inp, neutral) {
 // スキルボタンの処理（ふつうのときと、吹っ飛ばされている最中）。何か発動したら true（先行入力を消す）
 // 空中・吹っ飛び中は、左右を押しながら使うと、その方向を向いてから放つ（ためるスキルは、離す瞬間の向き）
 function skillInput(p, chd, kin, kpress, dir, zone) {
+  if (chd.id === "monado") return false;        // モナドアーツは monadoStep で処理する
   const sk = chd.skill;
   const aim = () => { if (dir && (!p.ground || p.s > 0)) p.f = dir; };
   if (zone) {                                    // スワッパーの ゾーンがある間、スキルボタンは入れ替えボタン
@@ -2612,8 +2647,8 @@ function knock(att, t, frac, dir, cap, dmgAmt, ang) {   // ang: 吹っ飛ばし�
   frac = Math.min(cap || 1.3, frac);
   if (att.kr && isKillua(att)) frac *= KL_POW;                   // キルアのカンムル中は、攻撃の威力（吹っ飛ばし・たまる %）が 1.2 倍
   const mul = dzMul(t);                                         // 土下座中は飛びにくい（2026-10-18 まであった「透過中の攻撃は 1.5 倍」はなくした）
-  t.vx = (dir === undefined ? att.f : dir) * KNOCK_BASE * atkMul(effA(att)) * defMul(effD(t)) * frac * mul * dmgMul(t) * windKb(t);   // windKb: 天狗の風の場
-  addDmg(t, dmgAmt !== undefined ? dmgAmt : DMG_BASE * atkMul(effA(att)) * defMul(effD(t)) * frac * mul);
+  t.vx = (dir === undefined ? att.f : dir) * KNOCK_BASE * atkMul(effA(att)) * defMul(effD(t)) * frac * mul * dmgMul(t) * windKb(t) * mnMul(att, "kd") * mnMul(t, "kt");   // windKb: 天狗の風の場 / mnMul: モナドアーツの吹っ飛ばし・吹っ飛び
+  addDmg(t, (dmgAmt !== undefined ? dmgAmt : DMG_BASE * atkMul(effA(att)) * defMul(effD(t)) * frac * mul) * mnMul(att, "dd"));   // 被ダメは addDmg で掛ける
   if (ang !== undefined) {                                       // 角度つき: 横も上も強さに比例する（硬直は今までと同じく、横の強さ × STUN_SPEED）
     const M = Math.abs(t.vx), r = ang * Math.PI / 180, sg = Math.sign(t.vx) || 1;
     t.vx = sg * M * LAUNCH_K * Math.cos(r); t.vy = -M * LAUNCH_K * Math.sin(r); t.s = Math.max(1, Math.round(M * STUN_SPEED));
@@ -2744,22 +2779,43 @@ function villagerSkill(p) {                    // 押した瞬間: 苗木がな�
     p.kc = p.km = VG_PLANT_CD; emit("vgp", x, pl.y);
     return true;
   }
-  if (t.st === 0) {                            // ジョウロ: 前に水をまく。相手は押し出され、苗木にかかると大木になる
-    const front = p.f > 0 ? p.x + pwOf(p) : p.x, x0 = Math.min(front, front + p.f * VG_WATER_R), x1 = Math.max(front, front + p.f * VG_WATER_R);
-    for (const e of ents()) {
-      if (e === p || ally(e.own, p.own) || !e.al || untouchable(e)) continue;
-      if (hbR(e) < x0 || hbL(e) > x1 || e.y + phOf(e) < p.y - 10 || e.y > p.y + phOf(p) + 10) continue;
-      grabBroken(e); releaseGrab(e); stopWeb(e);
-      e.a = 0; e.ak = 0; e.ks = 0; e.mc = 0; e.vx = p.f * VG_WATER_PUSH; e.s = Math.max(e.s, VG_WATER_S); e.hf = 6;
-      emit("vgw2", ecx(e), ecy(e), p.f);
-    }
-    if (t.x >= x0 - 12 && t.x <= x1 + 12 && Math.abs(t.y - (p.y + phOf(p))) < 70) { t.st = 1; t.t = 0; emit("vgg", t.x, t.y); }
+  if (t.st === 0) {                            // ジョウロ: 1 秒間、前に水をまき続ける（waterTick）
+    if (p.vgW > 0) return false;
+    p.vgW = VG_WATER_F; p.vgWf = p.f; p.fz = Math.max(p.fz, VG_WATER_F);   // まいている間は動けない（歩きながらだと相手を遠くまで運べてしまう）
+    const front = p.f > 0 ? p.x + pwOf(p) : p.x;
     p.kc = p.km = VG_WATER_CD; emit("vgw", front, p.y + 30, p.f);
+    waterTick(p, ents());
     return true;
   }
   p.a = 1; p.ak = AXE_AK; p.hit = [];          // 斧（当たり始めに木を切るかは resolveHits で見る）
   p.kc = p.km = VG_AXE_CD;
   return true;
+}
+// 水をまいている間（毎フレーム）: 前の相手を押し出し、苗木にかかると大木になる
+function waterTick(p, list) {
+  if (!p.al || p.s > 0) { p.vgW = 0; return; }
+  const dir = p.vgWf || p.f, front = dir > 0 ? p.x + pwOf(p) : p.x, x0 = Math.min(front, front + dir * VG_WATER_R), x1 = Math.max(front, front + dir * VG_WATER_R);
+  for (const e of list) {
+    if (e === p || ally(e.own, p.own) || !e.al || untouchable(e)) continue;
+    if (hbR(e) < x0 || hbL(e) > x1 || e.y + phOf(e) < p.y - 10 || e.y > p.y + phOf(p) + 10) continue;
+    grabBroken(e); releaseGrab(e); stopWeb(e);
+    const first = e.s < VG_WATER_S - 4;
+    e.a = 0; e.ak = 0; e.ks = 0; e.mc = 0; e.vx = dir * VG_WATER_PUSH; e.s = Math.max(e.s, VG_WATER_S); e.hf = 6;
+    if (first) emit("vgw2", ecx(e), ecy(e), dir);
+  }
+  const t = game.tr.find(q => q.own === p.own && q.st === 0);
+  if (t && t.x >= x0 - 12 && t.x <= x1 + 12 && Math.abs(t.y - (p.y + phOf(p))) < 70) { t.st = 1; t.t = 0; emit("vgg", t.x, t.y); treeGrowHit(t, list); }
+  if (--p.vgW > 0 && p.vgW % 8 === 0) emit("vgw3", front, p.y + 30, dir);
+}
+function treeGrowHit(t, list) {                // 大木に育った瞬間: 幹に重なっている相手を上へ飛ばす
+  const r = treeRect(t), att = fakeAtt(t.own);
+  for (const e of list) {
+    if (ally(e.own, t.own) || !e.al || untouchable(e)) continue;
+    if (hbR(e) < r.l || hbL(e) > r.r || e.y + phOf(e) < r.top || e.y > r.b) continue;
+    const dir = Math.sign(ecx(e) - t.x) || 1;
+    knock(att, e, VG_GROW_FRAC, dir, VG_GROW_FRAC, undefined, VG_GROW_ANG); impact("h", att, e, VG_GROW_FRAC, dir);
+  }
+  hitObjs(t.own, r.l, r.top, r.r, r.b, []);
 }
 function axeChop(p, x0, x1) {                  // 斧の当たり始め: 届く範囲に自分の大木があれば、自分と反対側へ倒す
   const t = game.tr.find(q => q.own === p.own && q.st === 1);
@@ -2770,6 +2826,7 @@ function axeChop(p, x0, x1) {                  // 斧の当たり始め: 届く�
   emit("vgc", t.x, t.y - 40, t.fd);
 }
 function updateTrees(list) {
+  for (const p of game.p) if (p && p.vgW > 0) waterTick(p, list);   // 村人: 水をまき続ける
   for (const t of game.tr.slice()) {
     const o = game.p[t.own];
     const gone = () => { const i = game.tr.indexOf(t); if (i >= 0) game.tr.splice(i, 1); };
@@ -2828,13 +2885,18 @@ const dwRect = d => ({ l: d.x - DW_W / 2, r: d.x + DW_W / 2, top: d.y - DW_H, b:
 function killDwarf(d) { const i = game.dw.indexOf(d); if (i < 0) return; game.dw.splice(i, 1); emit("dwx", d.x, d.y - DW_H / 2, d.c); }
 function dwarfHit(d, e) {                      // 飛んでいる小人が相手に当たった（色ごとの効果）。当たったら跳ね返って落ちる
   const o = game.p[d.own], dir = Math.sign(d.vx) || d.f, blocked = shieldUp(e) && e.f === -dir;
-  if (d.c === 3) {                             // 白: 盾に弾かれず、張り付く
+  const chip = () => {                         // 盾を 1 段階削る
+    e.shi = 0; e.sh -= 1 / SHIELD_HITS;
+    if (e.sh <= 0.001) { breakShield(e); impact("k", o, e, 0, dir); } else { e.bf = 10; emit("b", ecx(e) - dir * 18, ecy(e), dir, 0); }
+  };
+  if (d.c === 3) {                             // 白: 盾に弾かれず、張り付く（盾は 1 段階削る）
+    if (blocked) chip();
     d.st = 3; d.tg = e; d.t = 0; d.vx = d.vy = 0; emit("dws", ecx(e), ecy(e), 3); return;
   }
   if (e.cn > 0) { e.cn = 0; e.cnHit = true; emit("cn", ecx(e), ecy(e), -dir); killDwarf(d); return; }   // 騎士のカウンター: 小人がやられる
-  if (blocked) {
-    if (d.c === 1) { breakShield(e); impact("k", o, e, 0, dir); }      // 黄: 盾を壊す
-    else { e.bf = 10; emit("b", ecx(e) - dir * 18, ecy(e), dir, 0); }
+  if (blocked) chip();                         // 赤・黄・青・紫: 盾に弾かれる
+  else if (d.c !== 4) {                        // 赤・黄・青: 張り付く
+    d.st = 3; d.tg = e; d.t = 0; d.vx = d.vy = 0; emit("dws", ecx(e), ecy(e), d.c); return;
   } else {
     const amt = DMG_BASE * atkMul(effA(o)) * defMul(effD(e)) * DW_FRAC[d.c] * DW_DMGF[d.c];
     knock(o, e, DW_FRAC[d.c], dir, DW_FRAC[d.c], amt); impact("h", o, e, DW_FRAC[d.c], dir);
@@ -2857,7 +2919,10 @@ function updateDwarfs(list) {
       const e = d.tg;
       if (!e || !e.al || d.t > DW_STICK_F || untouchable(e)) { d.st = 2; d.t = 0; d.tg = null; d.vy = -4; d.vx = 0; continue; }
       d.x = ecx(e) - d.f * 8; d.y = e.y + 34;
-      if (d.t % DW_STICK_EVERY === 0) { addDmg(e, DW_STICK_DMG); e.hf = 6; emit("dwd", ecx(e), ecy(e)); }
+      if (d.t % DW_STICK_EVERY === 0) {
+        addDmg(e, DW_STICK_DMG[d.c]); e.hf = 6; emit("dwd", ecx(e), ecy(e), d.c);
+        if (d.c === 1 && !e.mb) { e.a = 0; e.ak = 0; e.mc = 0; e.s = Math.max(e.s, DW_STUN_Y); }   // 黄: 少しひるませる
+      }
       continue;
     }
     const pb = d.y;
@@ -2895,8 +2960,8 @@ const canOf = p => game.pj.find(b => b.k === 10 && b.own === p.own && !b.dead) |
 function gunmanSkill(p) {
   const b = canOf(p);
   if (!b) {                                    // カンを前へ放り投げる（飛ぶ向きは、このときの向きで決まる）
-    game.pj.push({ k: 10, x: ecx(p) + p.f * 26, y: p.y + 18, vx: p.f * CAN_TOSS_VX, vy: -CAN_TOSS_VY, own: p.own, t: 0, dir: p.f, n: 0, pw: 0, hit: [] });
-    emit("cnt", ecx(p) + p.f * 26, p.y + 18, p.f);
+    game.pj.push({ k: 10, x: ecx(p) + p.f * CAN_TOSS_OFF, y: p.y + 18, vx: p.f * CAN_TOSS_VX, vy: -CAN_TOSS_VY, own: p.own, t: 0, dir: p.f, n: 0, pw: 0, hit: [] });
+    emit("cnt", ecx(p) + p.f * CAN_TOSS_OFF, p.y + 18, p.f);
     return true;
   }
   b.n++; b.pw = b.n; b.vx = b.dir * CAN_SHOT_VX; b.vy = -CAN_SHOT_VY; b.hit = [];   // 撃つ: 投げたときの向きへ飛ばす
@@ -2904,6 +2969,47 @@ function gunmanSkill(p) {
   emit("gsh", p.f > 0 ? p.x + pwOf(p) + 8 : p.x - 8, p.y + 28, b.x, b.y);
   if (b.n >= CAN_SHOTS) b.arm = 1;             // 最後の 1 発: 何かに当たるか、少し飛んだら爆発
   return true;
+}
+// ---- モナドアーツ ----
+// スキルを押したまま、スライドの向き（なければ、押してから新しく押した方向キー）で漢字を選ぶ。1 回の長押しで 1 回だけ
+function monadoStep(p, inp, kin, dir, u, d, neutral) {
+  if (!p.mnC) p.mnC = [0, 0, 0, 0, 0];
+  for (let i = 0; i < 5; i++) if (p.mnC[i] > 0) p.mnC[i]--;
+  if (p.mnA && --p.mnT <= 0) { p.mnA = 0; p.mnT = 0; emit("mnx", ecx(p), ecy(p)); }
+  const keys = inp & (KEY.l | KEY.r | KEY.u | KEY.d);
+  if (neutral || !kin) { p.mnH = 0; p.mnB = -1; return; }
+  if (p.mnB < 0) p.mnB = keys;                 // 押した瞬間に押していた方向キー（走りながら押しただけでは選ばない）
+  if (p.mnH) return;
+  let deg = null;
+  const ai = (inp >> AIM_SHIFT) & 63;
+  if (ai) deg = -(ai - 1) * 360 / AIM_N;
+  else if (keys & ~p.mnB) { const vy = (u ? 1 : 0) - (d ? 1 : 0); if (dir || vy) deg = Math.atan2(vy, dir) * 180 / Math.PI; }
+  if (deg === null) return;
+  const i = mnPick(deg);
+  if (p.mnC[i] > 0) return;                    // その漢字はクールタイム中（ほかの漢字へスライドし直せる）
+  p.mnA = i + 1; p.mnT = MN_DUR; p.mnC[i] = MN_CD; p.mnH = 1; if (u) { p.mnUp = 1; p.bu = 0; }
+  emit("mna", ecx(p), ecy(p), i);
+}
+function aiMonado(c, B, main) {                // CPU: 崖の外 → 翔 / %が高くて近い → 盾 / 近い → 撃（相手の%が高い）か斬 / 遠い → 疾
+  if (!c.mnC || Math.random() > B.skill * 0.2) return -1;
+  const x = ecx(c), feet = c.y + phOf(c);
+  const off = !c.ground && (x < main.x || x > main.x + main.w || feet > main.y + 4);
+  const t = aiTarget(c, null, B, x, feet), gap = t ? Math.abs(ecx(t) - x) : 999;
+  let want = -1;
+  if (off) want = 0;
+  else if (c.dm >= 110 && gap < 200) want = 2;
+  else if (t && gap < 140) want = t.dm >= 90 ? 4 : 3;
+  else if (gap > 320) want = 1;
+  if (want < 0 || c.mnC[want] > 0 || c.mnA === want + 1) return -1;
+  return want;
+}
+function canBat(p, x0, y0, x1, y1, dir) {     // 自分の通常攻撃がカンに当たった: 叩いた向きへ飛ばす（1 回の振りで 1 回。撃った回数にも数える）
+  const b = canOf(p);
+  if (!b || p.hit.includes(b) || b.x + CAN_R < x0 || b.x - CAN_R > x1 || b.y + CAN_R < y0 || b.y - CAN_R > y1) return;
+  p.hit.push(b);
+  b.n++; b.pw = b.n; b.vx = dir * CAN_BAT_VX; b.vy = -CAN_BAT_VY; b.hit = [];
+  emit("k", b.x, b.y, dir, 0);
+  if (b.n >= CAN_SHOTS) b.arm = 1;
 }
 function canBlast(b, list) {
   b.dead = true; emit("x", b.x, b.y, CAN_BLAST);
@@ -2998,6 +3104,7 @@ function resolveHits(list) {
     }
     if (!(ak.hammer && (p.hmN | 0) <= 1)) hitObjs(p.own, hx0, hy0, hx1, hy1, p.hit);   // 手下とクロスボウにも当たる（クロスボウは 1 回の攻撃で 1 回だけ削る。ハンマーの 1 は何にも当たらない）
     cutFlowers(p.own, hx0, hy0, hx1, hy1);
+    if (!ak.hammer && chOf(p).id === "gunman") canBat(p, hx0, hy0, hx1, hy1, hf);   // ガンマン: 自分のカンだけ叩ける
   }
 }
 // おくれたんの花は、敵の通常攻撃（近接）が当たると消える（2026-10-17）。咲く前・落ちている途中の花も消える。飛び道具・爆風では消えない
@@ -3536,7 +3643,7 @@ function aiSkill(c, t, X, B) {                         // スキルを使うな�
     case "gunman": {                                                                                                    // カンを投げて、飛ぶ先に敵がいたら撃つ
       const b = canOf(c);
       if (!b) return g && face && gap < 380 ? KEY.k : 0;
-      const ahead = Math.sign(ecx(t) - b.x) === b.dir && Math.abs(ecx(t) - b.x) < 420 && Math.abs(ecy(t) - b.y) < 90;
+      const ahead = Math.sign(ecx(t) - b.x) === b.dir && Math.abs(ecx(t) - b.x) < 70 && Math.abs(ecy(t) - b.y) < 90;   // 撃ったカンはほぼ真上へ少し飛ぶだけなので、近くにいるときだけ
       return ahead || b.t > CAN_LIFE - 40 ? KEY.k : 0;
     }
     case "killua":                                                                                                      // 空中: 真下に敵がいたらナルカミ / 地上: 近づいたらカンムル、離れた・カミナリが少ないときは切る
@@ -3796,12 +3903,9 @@ function aiAlways(c, B, pls) {
   const id = chOf(c).id;
   if (B.skill <= 0 || c.kp || c.a > 0 || c.fz > 0 || c.hd > 0 || c.rw > 0) return 0;
   const main = pls.find(q => q.main);
-  if (id === "reversi" && !c.kc && main) {
-    const x = ecx(c), edge = Math.min(x - main.x, main.x + main.w - x), feet = c.y + phOf(c);
-    const def = c.s > 0 || edge < 90 || (!c.ground && feet > main.y + 4);
-    const t = !def && c.ground && edge > 120 ? aiTarget(c, null, B, x, feet) : null;
-    const atk = t && Math.abs(ecx(t) - x) < 260;
-    if (((def && !c.fm) || (atk && c.fm)) && Math.random() < B.skill) return KEY.k;
+  if (id === "monado" && main) {
+    const w = aiMonado(c, B, main);
+    if (w >= 0) return KEY.k | mnAimBits(w);
   } else if (id === "spider" && main && !c.wb && c.wk[0] === 0 && webMode(c) === 0) {
     const hx = ecx(c), hy = c.y + 20 * szOf(c), d = Math.min(Math.hypot(main.x - hx, main.y - hy), Math.hypot(main.x + main.w - hx, main.y - hy));
     if (d <= WEB_LEDGE - 4 && Math.random() < B.recover) return KEY.k;
@@ -4003,7 +4107,7 @@ function serEnt(p) {                                         // 見た目に必�
            sh: Math.round(p.sh * 100) / 100, sk: p.sbk, sg: shieldUp(p) ? 1 : 0,
            gh: p.gh, bz: p.bz, cn: p.cn, fz: p.fz, iv: p.iv, ks: p.ks, gt: p.gt, dz: p.dz, rw: p.rw, gs: grabState(p), hd: p.hd };
   if (p.tl && p.tl.length) o.rp = [r1(p.tl[0][0]), r1(p.tl[0][1])];   // 時計師だけ（戦闘中しか記録しないので、ロビーでキャラは漏れない）
-  if (p.fm) o.fm = 1;                                         // リバーシの守り形態（戦闘中しか変わらない）
+  if (p.mnA || (p.mnC && p.mnC.some(v => v > 0))) o.mn = [p.mnA, p.mnT, ...p.mnC];   // モナドアーツ: 今のアーツ・残り・漢字ごとのクールタイム
   if (p.slw > 0) o.slw = p.slw;                               // 蜘蛛の糸で引き寄せられて、糸が絡んでいる間（見た目用）
 
   if (p.wl) o.wl = [r1(p.wl[0]), r1(p.wl[1])];                // 蜘蛛の糸の先（糸を使っている間だけ）
@@ -4418,6 +4522,7 @@ function readEnt(p, n) {                                     // スナップシ�
   p.sh = n.sh === undefined ? 1 : n.sh; p.sbk = z(n.sk); p.sg = z(n.sg);
   p.gh = n.gh | 0; p.bz = n.bz | 0; p.cn = n.cn | 0; p.fz = n.fz | 0; p.iv = n.iv | 0; p.ks = n.ks | 0; p.gt = n.gt | 0; p.dz = n.dz | 0;
   p.rw = n.rw | 0; p.gs = n.gs | 0; p.hd = n.hd | 0; p.rp = n.rp || null;
+  { const mn = n.mn || []; p.mnA = mn[0] | 0; p.mnT = mn[1] | 0; p.mnC = [0, 1, 2, 3, 4].map(i => mn[i + 2] | 0); }
   p.fm = n.fm | 0; p.slw = n.slw | 0; p.wl = n.wl || null;
   p.yr = n.yr | 0; p.yrc = n.yrc | 0; p.yrvy = n.yrvy || 0;
   if (p.yr) {                                                // 幽霊: 位置は x・y とも届いた値へ寄せる（大きく離れたとき = 復活したときは、すぐ移す）
@@ -4501,6 +4606,7 @@ const down = new Set();                      // キーボードで押してい�
 let slide = null, aimBits = 0;
 const SLIDE_MIN = 18, SLIDE_FULL = 130;   // スライドとみなす長さ / これ以上動かすといちばん遠く（px）
 const myTeleporter = () => { const me = game.p[myId]; return !!me && chOf(me).id === "teleporter"; };
+const myMonado = () => isMonado(game.p[myId]);
 const touchDown = new Map();                 // 画面のボタン: 指（pointerId）ごとに、押しているボタン
 function recalcKeys() {
   let k = aimBits; for (const c of down) k |= KEY[c];
@@ -4549,7 +4655,7 @@ document.addEventListener("visibilitychange", onVisibility);
 document.querySelectorAll(".tb").forEach(el => {
   const k = el.dataset.k;
   el.addEventListener("pointerdown", e => { e.preventDefault(); if (editing) { startBtnDrag(e, k); return; } touchDown.set(e.pointerId, k);
-    if (k === "k" && myTeleporter()) { try { el.setPointerCapture(e.pointerId); } catch (er) {} slide = { id: e.pointerId, x: e.clientX, y: e.clientY }; aimBits = 0; }
+    if (k === "k" && (myTeleporter() || myMonado())) { try { el.setPointerCapture(e.pointerId); } catch (er) {} slide = { id: e.pointerId, x: e.clientX, y: e.clientY }; aimBits = 0; }
     recalcKeys(); });
   if (k === "k") el.addEventListener("pointermove", e => {
     if (!slide || e.pointerId !== slide.id) return;
@@ -4566,6 +4672,32 @@ document.querySelectorAll(".tb").forEach(el => {
     if (touchDown.get(e.pointerId) === k) { touchDown.delete(e.pointerId); recalcKeys(); }
   }));
 });
+// モナドアーツ: スキルを押している間、スキルボタンの周りに 5 つの漢字を出す（今向いている漢字は大きく、クールタイム中は灰色と残り秒）
+const mnRing = document.createElement("div"); mnRing.id = "mnRing";
+mnRing.innerHTML = MN_NAMES.map((n, i) => `<div class="mk" style="--c:${MN_COLS[i]}"><b>${n}</b><small>${MN_EN[i]}</small><i></i></div>`).join("");
+document.body.appendChild(mnRing);
+const mnMarks = [...mnRing.querySelectorAll(".mk")];
+function mnRingUpdate() {
+  const me = game.p[myId];
+  const on = !!me && me.al && isMonado(me) && !spectating && game.ph === "play" && !!(myKeys & KEY.k);
+  mnRing.classList.toggle("on", on);
+  if (!on) return;
+  const el = btnEl("k"), r = el && el.getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
+  const R = Math.max(72, r && r.width ? r.width * 1.05 : 0);
+  let cx = r && r.width ? r.left + r.width / 2 : vw - 120, cy = r && r.width ? r.top + r.height / 2 : vh - 140;
+  cx = Math.max(R + 30, Math.min(vw - R - 30, cx)); cy = Math.max(R + 30, Math.min(vh - R * 0.6 - 24, cy));   // 画面からはみ出さないよう、輪の中心を内側へ寄せる
+  const ai = (myKeys >> AIM_SHIFT) & 63;
+  let sel = -1;
+  if (ai) sel = mnPick(-(ai - 1) * 360 / AIM_N);
+  else { const dx = (myKeys & KEY.r ? 1 : 0) - (myKeys & KEY.l ? 1 : 0), dy = (myKeys & KEY.u ? 1 : 0) - (myKeys & KEY.d ? 1 : 0); if (dx || dy) sel = mnPick(Math.atan2(dy, dx) * 180 / Math.PI); }
+  mnMarks.forEach((m, i) => {
+    const a = MN_ANG[i] * Math.PI / 180, cd = me.mnC ? me.mnC[i] : 0;
+    m.style.left = (cx + Math.cos(a) * R) + "px"; m.style.top = (cy - Math.sin(a) * R) + "px";
+    m.classList.toggle("cd", cd > 0); m.classList.toggle("sel", i === sel && !(cd > 0)); m.classList.toggle("now", me.mnA === i + 1);
+    m.lastChild.textContent = cd > 0 ? Math.ceil(cd / 60) + "秒" : "";
+  });
+}
+(function mnLoop() { requestAnimationFrame(mnLoop); try { mnRingUpdate(); } catch (e) {} })();
 // 押しっぱなし対策（iPhone で、長押しの文字選択などに指の動きを取られると、ボタンに「離した」が届かないことがある）:
 // どこで指を離しても、その指のボタンを離す。画面に触れている指がなくなったら、画面のボタンはすべて離す
 ["pointerup", "pointercancel"].forEach(ev => addEventListener(ev, e => {
@@ -4999,7 +5131,16 @@ function drawAch(c, p, chd, now) {
   }
   c.restore();
 }
+function mnBlade(c, x0, y0, x1, y1, art) {      // モナドアーツの赤い大剣: 太い赤い刃、光る線（アーツの色）、根もとの輪
+  const L = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / L, uy = (y1 - y0) / L, glow = art ? MN_COLS[art - 1] : "#38bdf8";
+  const seg = (col, w, a, b) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x0 + ux * a, y0 + uy * a); c.lineTo(x0 + ux * b, y0 + uy * b); c.stroke(); };
+  c.lineCap = "round"; seg("#7f1d1d", 11, 0, L); seg("#e11d48", 7, 0, L); seg(glow, 1.8, 16, L - 4);
+  const rx = x0 + ux * 8, ry = y0 + uy * 8;
+  c.fillStyle = "#7f1d1d"; c.beginPath(); c.arc(rx, ry, 7.5, 0, 6.2832); c.fill(); c.fillStyle = "#1f2937"; c.beginPath(); c.arc(rx, ry, 4, 0, 6.2832); c.fill();
+  c.strokeStyle = glow; c.lineWidth = 1.5; c.beginPath(); c.arc(rx, ry, 5.8, 0, 6.2832); c.stroke();
+}
 function drawSword(c, p, ak, col) {
+  const mona = isMonado(p);
   const f = p.a > 0 && ak.back ? -p.f : p.f, front = f > 0 ? p.x + PLW : p.x;   // 空中後ろ攻撃は背中側へ突く
   const magic = chOf(p).id === "wizard" && !p.isClone && (p.a > 0 ? p.msA : p.msw > 0);   // 魔法使いの魔法の剣（雷）
   c.save(); c.lineCap = "round";
@@ -5009,6 +5150,7 @@ function drawSword(c, p, ak, col) {
     c.strokeStyle = "#a16207"; c.lineWidth = 5; c.beginPath(); c.moveTo(hx - 9, hy - 4); c.lineTo(hx + 9, hy - 4); c.stroke();  // 鍔
     c.strokeStyle = magic ? "#fde047" : "#cbd5e1"; c.lineWidth = 6; c.beginPath(); c.moveTo(hx, hy - 4); c.lineTo(hx, hy - 4 - SWORD_LEN); c.stroke();   // 刃
     if (magic) bolt(c, hx, hy - 4, hx, hy - 4 - SWORD_LEN);
+    if (mona) mnBlade(c, hx, hy - 4, hx, hy - 4 - SWORD_LEN, p.mnA);
     c.restore(); return;
   }
   const a = p.a, act = a >= ak.on && a <= ak.off, ext = swordTip(a, ak), sy = p.y + 30 + (ak.lowY || 0);
@@ -5018,6 +5160,7 @@ function drawSword(c, p, ak, col) {
   c.strokeStyle = "#a16207"; c.lineWidth = 5; c.beginPath(); c.moveTo(guard, sy - 9); c.lineTo(guard, sy + 9); c.stroke();   // 鍔
   c.strokeStyle = magic ? "#fde047" : act ? "#ffffff" : "#e5e7eb"; c.lineWidth = act ? 8 : 6; c.beginPath(); c.moveTo(guard, sy); c.lineTo(tip, sy); c.stroke();   // 刃
   if (magic) { bolt(c, guard, sy, tip, sy); if (act) bolt(c, guard, sy, tip + f * 10, sy); }
+  if (mona) mnBlade(c, guard, sy, tip, sy, p.mnA);
   if (a < ak.on && a > ak.on * 0.5) {                                             // 構えの後半: 刃先が光る（もうすぐ突く）
     const k = (a - ak.on * 0.5) / (ak.on * 0.5);
     c.fillStyle = "rgba(253,224,71," + (0.35 + 0.6 * k).toFixed(2) + ")"; c.beginPath(); c.arc(tip, sy, 5 + 5 * k, 0, 6.2832); c.fill();
@@ -5102,6 +5245,25 @@ const C = {
   lancer: { std: "#b07a3a", back(c) { c.fillStyle = "#c0392b"; c.beginPath(); c.moveTo(4, 0); c.quadraticCurveTo(20, -18, 36, 0); c.fill(); },
     draw(c, m, o) { body(c, m); box(c, "#c9a24a", 0, 0, 40, 14, 6); box(c, INK, 20, 8, 18, 6, 1); eyes(c, "angry", 18); mouth(c, "line", 32);
       if (!o.atk) { line(c, "#6b4a2b", 3, [[44, 56], [44, -16]]); c.fillStyle = "#d8dde6"; c.beginPath(); c.moveTo(40, -16); c.lineTo(44, -28); c.lineTo(48, -16); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke(); } } },
+  // モナドアーツ: 金髪、赤いベスト（体の色）の下に黒い長袖、赤茶の半ズボン、赤いブーツ。剣は赤い大剣（mnBlade）
+  monado: { std: "#c8323c", back(c) { },
+    draw(c, m) {
+      body(c, m);
+      box(c, "#2b2733", 14, 22, 12, 21, 2); line(c, "#d6d3e0", 1.3, [[20, 24], [20, 41]]);                               // ベストの間の黒いシャツとファスナー
+      c.fillStyle = "#e6e1ea"; [[6, 30], [6, 36], [34, 30]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 2, 0, 7); c.fill(); });   // ベストの銀の飾り
+      c.fillStyle = "#8a4a3c"; rr(c, 1, 41, 38, 12, 2); c.fill(); c.lineWidth = 1.8; c.strokeStyle = INK; c.stroke(); line(c, INK, 1.2, [[20, 44], [20, 53]]);   // 赤茶の半ズボン
+      c.fillStyle = "#cfc8d6"; c.fillRect(2, 49, 36, 2.5); line(c, "#5b6bb5", 1.4, [[5, 45], [14, 47]]);                  // すその銀のふちと模様
+      box(c, "#a8363f", 2, 53, 15, 7, 3); box(c, "#a8363f", 23, 53, 15, 7, 3); c.fillStyle = "#e6e1ea"; c.fillRect(6, 55, 4, 2); c.fillRect(27, 55, 4, 2);   // 赤いブーツ
+      box(c, "#2b2733", 29, 27, 9, 17, 3); c.fillStyle = "#f6dcc0"; c.fillRect(30, 43, 7, 4); box(c, m, 27, 22, 12, 8, 3);   // 前の腕（黒い長袖）と肩
+      box(c, "#2b2733", 13, 20, 22, 4, 2);                                                                                  // えり
+      c.fillStyle = "#f6dcc0"; rr(c, 12, 6, 26, 16, 5); c.fill(); c.lineWidth = 1.5; c.strokeStyle = INK; c.stroke();     // 顔
+      c.fillStyle = "#f3d36b"; c.beginPath();                                                                             // 金髪（横に流れる前髪）
+      [[8, 22], [4, 12], [3, 3], [9, -3], [14, -9], [22, -7], [30, -11], [36, -5], [43, 1], [40, 9], [37, 13], [34, 8], [30, 12], [27, 7], [22, 11], [19, 7], [15, 14], [12, 22]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+      c.closePath(); c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+      line(c, "#d9b24a", 1.3, [[12, 0], [18, -5]]); line(c, "#d9b24a", 1.3, [[26, -2], [32, -6]]);
+      c.fillStyle = "#3b82c4"; rr(c, 22, 13, 5, 6, 2); c.fill(); rr(c, 31, 13, 5, 6, 2); c.fill(); c.fillStyle = "#fff"; c.fillRect(23, 14, 1.6, 1.6); c.fillRect(32, 14, 1.6, 1.6);   // 青い目
+      line(c, INK, 1.4, [[28, 20], [32, 20]]);
+    } },
   reversi: { std: "#2b2b2b", back(c, m, o) { const d = !!o.fm; circ(c, d ? INK : "#fff", 20, -4, 7); c.fillStyle = d ? "#fff" : INK; c.beginPath(); c.arc(20, -4, 7, Math.PI / 2, Math.PI * 1.5); c.fill();
       if (!d) { c.fillStyle = "#dc2626"; c.beginPath(); c.moveTo(4, 2); c.lineTo(2, -10); c.lineTo(12, 2); c.fill(); c.beginPath(); c.moveTo(36, 2); c.lineTo(38, -10); c.lineTo(28, 2); c.fill(); } },
     draw(c, m, o) { const d = !!o.fm, A = d ? "#f4f4f4" : m, B = d ? m : "#f4f4f4"; body(c, A); c.save(); rr(c, 0, 0, 40, 60, 7); c.clip(); c.fillStyle = B; c.fillRect(20, 0, 20, 60); c.restore(); rr(c, 0, 0, 40, 60, 7); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke();
@@ -5217,6 +5379,11 @@ function drawChar(c, idx, x, y, f, col, flash, o) {
   CDRAW.draw(c, (CHARS[idx] || CHARS[0]).id, flash ? "#ffffff" : col, o || {});
   c.restore();
   const id = (CHARS[idx] || CHARS[0]).id;
+  if (id === "monado" && o && o.mn) {             // モナドアーツ: 今のアーツの色で光り、頭の上に漢字
+    const col = MN_COLS[o.mn - 1], t = performance.now() / 160;
+    c.save(); c.globalAlpha = 0.5 + 0.2 * Math.sin(t); c.strokeStyle = col; c.lineWidth = 3; c.strokeRect(x - 4, y - 6, PLW + 8, PLH + 10); c.restore();
+    c.font = "900 18px serif"; c.textAlign = "center"; c.lineWidth = 4; c.strokeStyle = "#111"; c.strokeText(MN_NAMES[o.mn - 1], x + 20, y - 18); c.fillStyle = col; c.fillText(MN_NAMES[o.mn - 1], x + 20, y - 18);
+  }
   if (id === "yani" && o && (o.cs | 0) >= 4) { c.fillStyle = "#fde047"; c.font = "bold 10px sans-serif"; c.textAlign = "center"; c.fillText("×" + (o.cs | 0), x + 20, y + 62); }   // タバコが 4 本以上: 数（文字は反転しない）
 }
 
@@ -6069,6 +6236,10 @@ function updateSkillUI() {
         sec = "×" + fl;
         if (me.kc > 0) { state = "cool"; ratio = Math.min(1, me.kc / (me.km || skCd(me))); } else state = "ready";
       }
+      else if (id === "monado") {                                // モナドアーツ: 今のアーツの漢字と残り秒
+        if (me.mnA) { state = "charge"; label = MN_NAMES[me.mnA - 1]; sec = String(Math.ceil(me.mnT / 60)); }
+        else { state = "ready"; label = "アーツ"; }
+      }
       else if (id === "gunman") {                                // ガンマン: カンがあれば「撃つ」（残りの弾）
         const b = game.pj.find(q => q.k === 10 && q.own === me.own);
         if (b) { state = "charge"; label = "撃つ"; sec = "×" + Math.max(0, CAN_SHOTS - Math.round(b.pw || 0)); }
@@ -6592,10 +6763,18 @@ function fxEvent(e) {
     else { Sfx.bindOff(); burst(x, y, 6, { v0: 0.5, v1: 2, l0: 8, l1: 14, s0: 2, s1: 3, g: 0.05, colors: ["#94a3b8", "#e0f2fe"] }); }
   } else if (k === "klf") {                        // キルア: カミナリが満タンになった
     Sfx.bookNew(); rings.push({ x, y, t: 0, max: 12, c: "#fde047", r0: 12, sp: 4 });
+  } else if (k === "mna") {                        // モナドアーツ: アーツを選んだ（d: 0〜4）
+    const col = MN_COLS[d | 0] || "#fff";
+    Sfx.magicCast(2); rings.push({ x, y, t: 0, max: 14, c: col, r0: 10, sp: 5 });
+    burst(x, y, 14, { v0: 1.5, v1: 5, l0: 12, l1: 22, s0: 3, s1: 5, colors: [col, "#ffffff"] });
+  } else if (k === "mnx") {                        // モナドアーツ: 時間切れ
+    burst(x, y, 6, { v0: 0.5, v1: 2, l0: 8, l1: 14, s0: 2, s1: 3, colors: ["#94a3b8", "#e5e7eb"] });
   } else if (k === "vgp") {                        // 村人: 苗木を植えた
     Sfx.pop(); burst(x, y - 4, 8, { dir: -Math.PI / 2, spread: 1.6, v0: 1, v1: 3, l0: 10, l1: 18, s0: 2, s1: 3, g: 0.12, colors: ["#7c5a3a", "#a16207", "#84cc16"] });
   } else if (k === "vgw") {                        // 村人: ジョウロで水をまいた（d: 向き）
     Sfx.web(); burst(x, y, 16, { dir: d > 0 ? -0.1 : Math.PI + 0.1, spread: 0.5, v0: 4, v1: 8, l0: 12, l1: 20, s0: 2, s1: 4, g: 0.25, colors: ["#7dd3fc", "#38bdf8", "#e0f2fe"] });
+  } else if (k === "vgw3") {                       // 村人: 水をまき続けている（音なし）
+    burst(x, y, 6, { dir: d > 0 ? -0.1 : Math.PI + 0.1, spread: 0.5, v0: 4, v1: 8, l0: 12, l1: 20, s0: 2, s1: 4, g: 0.25, colors: ["#7dd3fc", "#38bdf8", "#e0f2fe"] });
   } else if (k === "vgw2") {                       // 水で押し出された
     burst(x, y, 6, { dir: d > 0 ? 0 : Math.PI, spread: 1.2, v0: 1, v1: 3, l0: 8, l1: 14, s0: 2, s1: 3, g: 0.2, colors: ["#7dd3fc", "#e0f2fe"] });
   } else if (k === "vgg") {                        // 苗木が大木に育った
@@ -6616,8 +6795,8 @@ function fxEvent(e) {
     Sfx.pop(); burst(x, y, 10, { v0: 1, v1: 4, l0: 10, l1: 20, s0: 2, s1: 4, g: 0.1, colors: [DW_COLS[e[3] | 0] || "#fff", "#ffffff"] });
   } else if (k === "dwl") {                        // 小人を崖の外へ捨てた
     burst(x, y, 4, { v0: 0.5, v1: 2, l0: 8, l1: 14, s0: 2, s1: 3, colors: [DW_COLS[e[3] | 0] || "#fff"] });
-  } else if (k === "dws" || k === "dwd") {         // 白い小人が張り付いた・少しずつダメージ
-    burst(x, y, k === "dws" ? 8 : 4, { v0: 0.5, v1: 2, l0: 8, l1: 14, s0: 2, s1: 3, colors: ["#f8fafc", "#f9a8d4"] });
+  } else if (k === "dws" || k === "dwd") {         // 小人が張り付いた・少しずつダメージ（d: 色）
+    burst(x, y, k === "dws" ? 8 : 4, { v0: 0.5, v1: 2, l0: 8, l1: 14, s0: 2, s1: 3, colors: [DW_COLS[d | 0] || "#f8fafc", "#f9a8d4"] });
   } else if (k === "dwj") {                        // 小人が戻ってきた
     burst(x, y, 3, { v0: 0.5, v1: 1.5, l0: 6, l1: 10, s0: 2, s1: 2, g: -0.05, colors: ["#fde68a"] });
   } else if (k === "cnt") {                        // ガンマン: カンを放った
@@ -6862,7 +7041,7 @@ function drawPlayer(p, i, me, now) {
   }
   const ride = chd.id === "splat" && !clone && p.al && p.srT > 0;   // スパッタリー: 乗っているサメ（体の下）。乗っている人は少し上に描く（見た目だけ）
   if (ride) { drawShark(p, col, now); cx.save(); cx.translate(0, -16); }
-  drawChar(cx, chIdx, p.x, p.y, p.f, col, p.hf > 0 && p.hf % 4 < 2, { fm: p.fm, atk: spear, gk: p.gk, gq: p.gq, bd: p.bd, left: yaniPlay ? cigLeft(p) : undefined, wd: irr, cs: yaniPlay ? p.cs : 0 });
+  drawChar(cx, chIdx, p.x, p.y, p.f, col, p.hf > 0 && p.hf % 4 < 2, { mn: p.mnA, fm: p.fm, atk: spear, gk: p.gk, gq: p.gq, bd: p.bd, left: yaniPlay ? cigLeft(p) : undefined, wd: irr, cs: yaniPlay ? p.cs : 0 });
   if (irr) cx.restore();
   if (ride) cx.restore();
   if (flip) {                                                     // 蹴り上げる足の軌跡（宙返りの前半）
