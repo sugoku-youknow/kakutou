@@ -1777,7 +1777,7 @@ document.addEventListener("change", e => {
 });
 function setupAct(a) {
   const online = mode === "host";
-  if (a === "su-back") { if (PARTY && mode === "host" && !confirm("ゲーム一覧へ戻りますか？（みんなも一覧へ戻ります）")) return true; leave(); return true; }
+  if (a === "su-back") { leave(); return true; }   // 2026-11-29: 確認なしで1回で戻る（パーティならゲーム一覧へ）
   if (a === "su-start") { if (online) hostStart(); else startLocal(); return true; }
   if (a.startsWith("chk-")) { const k = a.slice(4); const c = { ...cfg }; if (k === "size") c.size = c.size === "big" ? "std" : "big"; else c[k] = !c[k]; cfg = cleanCfg(c); store.set("kaitaku-cfg", JSON.stringify(cfg)); if (online) hostLobby(); else renderSetup(); return true; }
   if (a.startsWith("help-")) { const k = a.slice(5); toast(`${CHK[k].lb}：${CHK[k].help}`); clearTimeout(toastT); toastT = setTimeout(() => { $("toast").style.opacity = 0; }, 4500); return true; }
