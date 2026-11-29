@@ -230,11 +230,18 @@ const guests = new Map();   // ホスト: 相手の PeerJS の ID → { conn, na
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const cleanName = v => String(v || "").trim().slice(0, 12) || "ゲスト";
 const myName = () => cleanName(document.getElementById("pname")?.value ?? store.get("ykg-name"));
-const AV_N = 15;   // avatars/a00.png ～ a18.png（ぜんぶ自分で描いたキャラ）
+// avatars/aNN.png（顔）と eNN_n/h/c/p.png（全身）。0〜14 = 自分で描いたキャラ（2026-11-30 から隠しキャラ）、
+// 15〜24 = かわいいキャラ（ふだん出ているキャラ）。番号は通信・保存に使うので変えない
+const AV_N = 25, AV_HIDDEN = 15;
+const AV_NORMAL = Array.from({ length: AV_N - AV_HIDDEN }, (_, i) => AV_HIDDEN + i);
+const AV_SECRET = Array.from({ length: AV_HIDDEN }, (_, i) => i);
+// 隠しキャラ: 「キャラをえらぶ」を 7 回続けてタップすると出る（この端末ではずっと出たまま）
+const secretOn = () => store.get("ykg-av-secret") === "1";
+let secretTaps = 0, secretT = 0;
 const clampAv = v => { v = Math.floor(+v); return v >= 0 && v < AV_N ? v : 0; };
 function myAv() {
   let v = store.get("ykg-av");
-  if (v == null || v === "") { v = String(Math.floor(Math.random() * AV_N)); store.set("ykg-av", v); }
+  if (v == null || v === "") { v = String(AV_NORMAL[Math.floor(Math.random() * AV_NORMAL.length)]); store.set("ykg-av", v); }
   return clampAv(v);
 }
 const avUrl = (i, ex) => "avatars/a" + String(clampAv(i)).padStart(2, "0") + (ex && ex !== "n" ? "_" + ex : "") + ".png";
@@ -247,7 +254,11 @@ function setAv(i) {
     if (party.role === "host") sendMembers(); else { try { hostConn?.send({ t: "av", av: i }); } catch (e) {} render(); }
   } else render();
 }
-const avPickHtml = () => `<div class="avlabel">キャラをえらぶ</div><div class="avpick">${Array.from({ length: AV_N }, (_, i) => `<button class="avb${i === myAv() ? " sel" : ""}" data-av="${i}" aria-label="キャラ${i + 1}">${avImg(i)}</button>`).join("")}</div>`;
+const avBtn = i => `<button class="avb${i === myAv() ? " sel" : ""}" data-av="${i}" aria-label="キャラ${i + 1}">${avImg(i)}</button>`;
+// 隠しキャラが出ていないときも、いま選んでいる隠しキャラだけは並べる（選びなおせなくならないように）
+const avPickHtml = () => `<div class="avlabel" data-secret>キャラをえらぶ</div><div class="avpick">${AV_NORMAL.map(avBtn).join("")}</div>`
+  + (secretOn() ? `<div class="avlabel">かくしキャラ</div><div class="avpick">${AV_SECRET.map(avBtn).join("")}</div>`
+     : AV_SECRET.includes(myAv()) ? `<div class="avpick" style="margin-top:6px">${avBtn(myAv())}</div>` : "");
 const saveParty = () => { if (party) party.av = myAv(); partyStore.set(party); };
 
 // 成績の表（勝ち数の多い順。同じなら負けの少ない順。どちらも同じなら同じ順位）
@@ -446,6 +457,11 @@ function leaveParty() {
 
 document.getElementById("party").addEventListener("click", e => {
   const avb = e.target.closest("[data-av]"); if (avb) { setAv(avb.dataset.av); return; }
+  if (e.target.closest("[data-secret]")) {
+    const now = Date.now(); secretTaps = now - secretT < 1500 ? secretTaps + 1 : 1; secretT = now;
+    if (secretTaps >= 7 && !secretOn()) { store.set("ykg-av-secret", "1"); secretTaps = 0; render(); toast("かくしキャラが出てきた！"); }
+    return;
+  }
   const a = e.target.closest("[data-p]")?.dataset.p; if (!a) return;
   if (a === "host") {
     store.set("ykg-name", myName()); errMsg = ""; tries = 0; party = null; stats = {}; sjson.set("ykg-stats", null); sjson.set("ykg-results", null);
