@@ -2448,6 +2448,8 @@ function physics(p, inp, neutral) {
   if (p.bu > 0) p.bu--;
   if (p.jg > 0) p.jg--;
   // 時計師の巻き戻し（吹っ飛ばされている最中でも使える。花で動けない間は使えない）。押している間だけ戻り、離すか記録が尽きたら終わる
+  // ガンマン（2026-11-30）: カンがあれば、いつでも撃てる（攻撃中・攻撃のあと・吹っ飛び中・構え中も。攻撃は止めない）
+  if (chd.id === "gunman" && !p.isClone && !neutral && p.bk > 0 && canOf(p) && gunmanSkill(p)) p.bk = 0;
   if (chd.id === "clock" && !p.isClone) {
     if (p.rw > 0) { if (!kin || p.tl.length < 2) endRewind(p); else { rewindStep(p); return; } }
     else if (kpress && p.kc === 0 && p.fz === 0 && p.a === 0 && useSkill(p)) { p.bk = 0; rewindStep(p); return; }
@@ -2969,7 +2971,7 @@ function gunmanSkill(p) {
   }
   if (b.arm) return false;                     // 最後の 1 発のあとは撃てない（連打で爆発までの時間が延びて、爆発しなくなっていた）
   b.n++; b.pw = b.n; b.vx = b.dir * CAN_SHOT_VX; b.vy = -CAN_SHOT_VY; b.hit = [];   // 撃つ: 投げたときの向きへ飛ばす
-  p.f = Math.sign(b.x - ecx(p)) || p.f;
+  if (p.a === 0) p.f = Math.sign(b.x - ecx(p)) || p.f;   // 攻撃中は向きを変えない（当たり判定が裏返らないように）
   emit("gsh", p.f > 0 ? p.x + pwOf(p) + 8 : p.x - 8, p.y + 28, b.x, b.y);
   if (b.n >= CAN_SHOTS) b.arm = 1;             // 最後の 1 発: 何かに当たるか、少し飛んだら爆発
   return true;
