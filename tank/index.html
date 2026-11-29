@@ -1883,6 +1883,20 @@ function resize() {
   if (PARTY && window.ykgLobby && ykgLobby.active) ykgLobby.update({});
 }
 addEventListener("resize", resize);
+// 2026-11-29: iPhone で回したとき、(1) ページが少しずれたままになり、押した場所とボタンの場所が合わなくなる
+// (2) 画面の大きさが遅れて変わる ことがあるので、少しあとにもう一度合わせ直す
+function afterTurn() {
+  try { if (!typing()) { if (scrollX || scrollY) scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } } catch (e) {}
+  if (VW !== innerWidth || VH !== innerHeight) resize();
+  const l = innerWidth > innerHeight;
+  if (l !== homeLand) { homeLand = l; if ((screen === "menu" || screen === "lobby" || (screen === "game" && overInfo)) && !layEdit) renderUI(); }
+}
+for (const ev of ["orientationchange", "resize"]) addEventListener(ev, () => { afterTurn(); setTimeout(afterTurn, 150); setTimeout(afterTurn, 600); });
+if (window.visualViewport) visualViewport.addEventListener("resize", () => setTimeout(afterTurn, 50));
+// 回したお知らせが来ない・早すぎるときのための見張り（大きさか向きがずれていたら合わせ直す）
+setInterval(() => { if (VW !== innerWidth || VH !== innerHeight || (innerWidth > innerHeight) !== homeLand) afterTurn(); }, 700);
+const typing = () => { const a = document.activeElement; return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA"); };   // 文字入力中はキーボードのためのずれを直さない
+addEventListener("scroll", () => { if ((scrollX || scrollY) && !typing()) scrollTo(0, 0); }, { passive: true });
 addEventListener("orientationchange", () => { for (const ms of [100, 400, 900]) setTimeout(resize, ms); });
 
 // ================= 入力 =================
