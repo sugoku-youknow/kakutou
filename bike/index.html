@@ -193,6 +193,14 @@
   #setcard .step button { border:2px solid var(--ink2); border-bottom-width:4px; background:#efedf7; color:var(--ink2); border-radius:12px; }
   #setcard .step b { font-family:"Dela Gothic One",sans-serif; font-size:22px; color:var(--ink2); }
   #setcard .note { color:#6a6288; padding-left:84px; }
+  /* 2 段階: s1 = ルールを決める / s2 = バイクをえらぶ */
+  #setup.s1 #bikecard { display:none; }
+  #setup.s1 #setcard { left:50%; right:auto; transform:translateX(-50%); width:min(560px, calc(100% - 40px)); bottom:104px; }
+  #setup.s2 #setcard { display:none; }
+  #setup.s2 #bikecard { width:260px; }
+  #setup .stepdots { position:absolute; left:50%; top:46px; transform:translateX(-50%); display:flex; gap:6px; }
+  #setup .stepdots i { width:34px; height:8px; border-radius:4px; background:#ffffffaa; border:2px solid var(--ink2); }
+  #setup.s1 .stepdots i:nth-child(1), #setup.s2 .stepdots i:nth-child(-n+2) { background:var(--yl); }
   #setup #goB { right:calc(14px + env(safe-area-inset-right)); bottom:16px; width:230px; height:76px; font-size:28px; transform:none; letter-spacing:0; }
   #setup #goB:active { transform:translateY(3px); }
   /* 名前とアイコン・遊び方・ポーズ・結果（ポップ） */
@@ -215,6 +223,13 @@
   #result.popr .btn { border:3px solid var(--ink2); border-radius:14px; background:linear-gradient(#ffffff,#e4e8f0); color:var(--ink2); box-shadow:0 4px 0 var(--ink2); }
   #result.popr .btn.pri { background:linear-gradient(#ff9a52,#ff5f1f); color:#fff; }
   /* 走っている間の表示もポップに */
+  #hpBox { align-self:flex-start; display:flex; align-items:center; gap:6px; background:linear-gradient(#ffffff,#e4e8f0); border:3px solid var(--ink2); box-shadow:0 4px 0 var(--ink2); border-radius:12px; padding:5px 9px; font-size:11px; font-weight:900; color:var(--ink2); }
+  #hpPips { display:flex; gap:3px; }
+  #hpPips i { width:13px; height:15px; border-radius:4px; border:2px solid var(--ink2); background:#e3dff0; }
+  #hpPips i.on { background:linear-gradient(#7ee08f,#36b25a); } #hpPips i.half { background:linear-gradient(90deg,#ffc93a 50%,#e3dff0 50%); }
+  #hpPips.low i.on { background:linear-gradient(#ff8a7a,#e8423b); }
+  #hpBox.hit { animation:hpShake .35s; }
+  @keyframes hpShake { 0%,100% { transform:none; } 25% { transform:translateX(-4px); } 75% { transform:translateX(4px); } }
   #hud #pauseB, #hud .clock { background:linear-gradient(#ffffff,#e4e8f0); border:3px solid var(--ink2); box-shadow:0 4px 0 var(--ink2); color:var(--ink2); }
   #hud #pauseB svg rect { fill:var(--ink2); }
   #hud .clock .s { color:#6a6288; }
@@ -226,16 +241,18 @@
   #hud .act.on { filter:brightness(1.15); }
   #hud #stk { border:4px solid #ffffffcc; background:#2a214033; } #hud #knob { background:#fff; border:3px solid var(--ink2); }
   /* 丸いメーター（目盛り・白い弧・赤いゾーン・まん中の数字） */
-  #meter { position:absolute; left:50%; bottom:0; transform:translateX(-50%); width:150px; height:116px; pointer-events:none; }
+  #meter { display:none !important; position:absolute; left:50%; bottom:0; transform:translateX(-50%); width:150px; height:116px; pointer-events:none; }
   /* ボタンの位置は JS が決める（ボタン配置で変えられる） */
-  #boostB, #jumpB { right:auto !important; bottom:auto !important; transform:translate(-50%,-50%); }
-  #boostB:active, #jumpB:active { transform:translate(-50%,-50%); }
-  #hud.lay .tl, #hud.lay #mini, #hud.lay #board, #hud.lay #feed, #hud.lay #msg, #hud.lay #meter { display:none; }
+  #hud #driftB { background:linear-gradient(#b28cff,#7d55e8); }
+  #boostB, #jumpB, #driftB { right:auto !important; bottom:auto !important; transform:translate(-50%,-50%); }
+  #boostB:active, #jumpB:active, #driftB:active { transform:translate(-50%,-50%); }
+  #hud.lay #hpBox, #hud.lay .tl, #hud.lay #mini, #hud.lay #board, #hud.lay #feed, #hud.lay #msg, #hud.lay #meter { display:none; }
   #hud.lay .act, #hud.lay #stk { pointer-events:auto; outline:3px dashed #fff; outline-offset:6px; cursor:grab; }
   #hud.lay .act.sel, #hud.lay #stk.sel { outline-color:var(--yl); }
   #hud.lay #stk { opacity:1 !important; } #hud.lay #knob { opacity:1 !important; }
   #layBar { position:absolute; left:50%; top:10px; transform:translateX(-50%); display:flex; gap:8px; align-items:center; background:#fff; border:3px solid var(--ink2); border-radius:18px; padding:6px 10px; box-shadow:0 4px 0 var(--ink2); z-index:6; font-family:"M PLUS Rounded 1c",sans-serif; color:var(--ink2); font-weight:900; font-size:13px; white-space:nowrap; }
   #layBar button { border:2px solid var(--ink2); border-bottom-width:4px; border-radius:12px; background:#efedf7; font-weight:900; padding:5px 10px; color:var(--ink2); font-family:inherit; }
+  #layBar input[type=range] { width:150px; accent-color:var(--pk); touch-action:none; }
   #layBar button.pri { background:linear-gradient(#ff9a52,#ff5f1f); color:#fff; }
   #home:not([hidden]) ~ #rot, #setup:not([hidden]) ~ #rot { bottom:auto; top:12px; right:auto; left:calc(170px + env(safe-area-inset-left)); width:40px; height:40px; background:linear-gradient(#ffffff,#e4e8f0); border:3px solid var(--ink2); box-shadow:0 4px 0 var(--ink2); }
   #home:not([hidden]) ~ #rot svg path, #home:not([hidden]) ~ #rot svg rect, #setup:not([hidden]) ~ #rot svg path, #setup:not([hidden]) ~ #rot svg rect { stroke:var(--ink2); }
@@ -250,6 +267,7 @@
     <div class="tl">
       <button id="pauseB" aria-label="ポーズ" data-nosfx><svg width="16" height="18" viewBox="0 0 16 18"><rect x="1" y="1" width="5" height="16" rx="1" fill="#fff"/><rect x="10" y="1" width="5" height="16" rx="1" fill="#fff"/></svg></button>
       <div class="clock"><div class="t" id="clockT">2:00</div><div class="s" id="clockS">KO 0</div></div>
+      <div id="hpBox"><span>耐久</span><div id="hpPips"></div></div>
     </div>
     <canvas id="mini"></canvas>
     <div id="board"></div>
@@ -260,6 +278,9 @@
     <button class="act" id="jumpB" aria-label="ジャンプ" data-nosfx>
       <svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="5"/><circle id="jumpR" cx="50" cy="50" r="46" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="289 289" stroke-linecap="round"/></svg>
       <svg class="ic" viewBox="0 0 40 40" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 31 Q20 2 35 31"/><path d="M28 27 L35 31 L37 23"/><path d="M14 35 H26" stroke-width="2.6" opacity=".7"/></svg>
+    </button>
+    <button class="act" id="driftB" aria-label="ドリフト" data-nosfx>
+      <svg class="ic" viewBox="0 0 40 40" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 30 Q10 12 30 10"/><path d="M24 6 L30 10 L25 16"/><path d="M6 36 h6 M14 36 h4" stroke-width="2.6" opacity=".75"/></svg>
     </button>
     <button class="act" id="boostB" aria-label="ブースト" data-nosfx>
       <svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="5"/><circle id="boostR" cx="50" cy="50" r="46" fill="none" stroke="#ff5a1f" stroke-width="5" stroke-dasharray="289 289" stroke-linecap="round"/></svg>
@@ -281,7 +302,8 @@
 
   <div id="setup" class="scr pop" hidden>
     <button class="gl sm" id="setBack">‹ もどる</button>
-    <div class="ttl2">CPU戦の設定</div>
+    <div class="ttl2" id="setTtl">ルールを決める</div>
+    <div class="stepdots"><i></i><i></i></div>
     <button class="gl sm icon" id="sndB" aria-label="音" data-nosfx></button>
     <div class="card2" id="bikecard">
       <div class="bk-top"><button class="arw" id="bkPrev">‹</button><b id="bkName"></b><button class="arw" id="bkNext">›</button></div>
@@ -289,7 +311,7 @@
       <p id="bkDesc"></p>
     </div>
     <div class="card2" id="setcard"><div id="opts"></div></div>
-    <button class="gl big" id="goB"><span><small>START</small>スタート</span></button>
+    <button class="gl big" id="goB"><span id="goT"><small>NEXT</small>つぎへ</span></button>
   </div>
 
   <div id="prof" class="modal popm" hidden><div class="card">
@@ -299,7 +321,7 @@
     <div class="btns"><button class="btn pri" id="profOk">決定</button></div>
   </div></div>
 
-  <div id="layBar" hidden>ボタンを動かしてね <button id="laySm">小さく</button><button id="layBig">大きく</button><button id="layReset">もとにもどす</button><button class="pri" id="layDone">完了</button></div>
+  <div id="layBar" hidden><span id="layName">ブースト</span> 大きさ <input type="range" id="laySize" min="60" max="160" step="1" value="100"><button id="layReset">もとにもどす</button><button class="pri" id="layDone">完了</button></div>
 
   <div id="rules" class="modal popm" hidden><div class="card">
     <h3>あそびかた</h3>
@@ -312,7 +334,8 @@
       <li>敵の前に回りこんで、自分の軌跡に当てさせよう。バイクどうしはぶつかっても跳ね返るだけ。</li>
       <li><b>タイムバトル</b>: やられても復活。時間内にいちばん多く倒した人の勝ち（軌跡は少しずつ消える）。</li>
       <li><b>サバイバル</b>: 最後まで残った人がラウンド勝利。軌跡はラウンド中消えない。「エリア縮小」ありだと、だんだん外側の赤い壁の外にいるとアウトになる。</li>
-      <li>パソコン: ←→ / A D でハンドル、Shift / ↑ でブースト、スペースでジャンプ、Esc でポーズ。</li>
+      <li><b>ドリフト</b>: 押しながら曲がると、小さく鋭く曲がれる（少し遅くなる）。長く曲がってから離すと少し加速。</li>
+      <li>パソコン: ←→ / A D でハンドル、Shift / ↑ でブースト、Z / ↓ でドリフト、スペースでジャンプ、Esc でポーズ。</li>
     </ul>
     <div class="btns"><button class="btn pri" id="rulesOk">とじる</button></div>
   </div></div>
@@ -592,7 +615,7 @@ function newTrail() { return { x: new Float32Array(MAXP), z: new Float32Array(MA
 function newBike(i, human, name, color, lv, model = i % 10) {
   return { i, human, name, color: MODELS[model].trail, lv, model, x: 0, z: 0, y: 0, gy: 0, h: 0, spd: 0, vy: 0, steer: 0, boost: 1, boosting: false, jumpCd: 0,
     alive: true, deadT: 0, inv: 0, stuckT: 0, side: 0, kills: 0, deaths: 0, wins: 0, outT: 0, killer: -1, deathX: 0, deathZ: 0,
-    k: statsOf(model), ox: 0, oz: 0, oy: 0, oh: 0, inp: { steer: 0, boost: false, jumpT: 0 }, ai: { tt: Math.random() * 0.2, wantH: 0, boostT: 0, tgt: -1 }, tr: newTrail() };
+    k: statsOf(model), ox: 0, oz: 0, oy: 0, oh: 0, inp: { steer: 0, boost: false, jumpT: 0, drift: false }, drift: 0, driftT: 0, hp: 0, ai: { tt: Math.random() * 0.2, wantH: 0, boostT: 0, tgt: -1 }, tr: newTrail() };
 }
 const ev = e => G.ev.push(e);
 function resetTrail(b) { const T = b.tr; T.tail = T.n + 1; T.dead = false; T.gen++; }
@@ -639,10 +662,11 @@ function trailHit(b) {
   const x0 = tCell(Math.min(ax, bx) - 0.5), x1 = tCell(Math.max(ax, bx) + 0.5), z0 = tCell(Math.min(az, bz) - 0.5), z1 = tCell(Math.max(az, bz) + 0.5);
   for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) {
     for (const code of tGrid[gx * TGN + gz]) {
-      const o = code % 8; if (o === b.i) continue;
+      const o = code % 8;
       const ob = G.bikes[o]; if (!ob) continue;
       const T = ob.tr, a = (code - o) / 8;
       if (T.dead || a < T.tail || a + 1 > T.n) continue;
+      if (o === b.i && a > T.n - 4) continue;   // 自分の煙: 出たばかりの所（バイクのすぐうしろ）だけは当たらない
       const s0 = a % MAXP, s1 = (a + 1) % MAXP;
       if (test(T.x[s0], T.z[s0], T.x[s1], T.z[s1], T.y[s0], T.y[s1])) return ob;
     }
@@ -664,9 +688,13 @@ function moveBike(b, dt) {
   else { b.boosting = false; b.boost = Math.min(1, b.boost + K.breg * dt); }
   const air = b.y > b.gy + 0.2;
   // カーブ中は遅くなる（ハンドリングがいいほど落ちにくい）
-  const target = (b.boosting ? K.bspd : K.spd) * (air ? 1 : 1 - Math.abs(b.steer) * K.curve);
+  // ドリフト: 押している間はよく曲がる（少し遅くなる）。長く曲がってから離すと少し加速
+  const drifting = inp.drift && !air && b.spd > 8;
+  if (drifting && Math.abs(b.steer) > 0.35) b.driftT += dt; else if (!inp.drift) { if (b.driftT > 0.7) { b.spd += 3 + Math.min(3, b.driftT * 1.5); ev({ t: "miniboost", b: b.i }); } b.driftT = 0; }
+  b.drift += ((drifting ? 1 : 0) - b.drift) * Math.min(1, dt * 8);
+  const target = (b.boosting ? K.bspd : K.spd) * (air ? 1 : 1 - Math.abs(b.steer) * K.curve * (1 - 0.6 * b.drift)) * (1 - 0.1 * b.drift);
   if (b.spd < target) b.spd = Math.min(target, b.spd + (b.boosting ? K.acc * 2 : K.acc) * dt); else b.spd = Math.max(target, b.spd - 12 * dt);
-  b.h = wrapA(b.h - b.steer * K.turn * (air ? 0.55 : 1) * (b.boosting ? 0.82 : 1) * dt);
+  b.h = wrapA(b.h - b.steer * K.turn * (air ? 0.55 : 1) * (b.boosting ? 0.82 : 1) * (1 + 0.75 * b.drift) * dt);
   b.x += Math.sin(b.h) * b.spd * dt; b.z += Math.cos(b.h) * b.spd * dt;
   if (inp.jumpT > 0) {
     inp.jumpT -= dt;
@@ -682,13 +710,14 @@ function moveBike(b, dt) {
     if (d > lim) {   // 丸いクッションの外壁: 中へ押し返し、壁ぞいにすべる
       const nx = -b.x / d, nz = -b.z / d; b.x += nx * (d - lim); b.z += nz * (d - lim);
       const fx = Math.sin(b.h), fz = Math.cos(b.h), fn = fx * nx + fz * nz;
-      if (fn < 0) { let tx = fx - nx * fn, tz = fz - nz * fn; const tl = Math.hypot(tx, tz); if (tl < 0.12) { tx = nz; tz = -nx; } else { tx /= tl; tz /= tl; } b.h = Math.atan2(tx, tz); b.spd *= 1 - (0.5 * fn * fn + 0.03) * b.k.dur; ev({ t: -fn > 0.3 ? "wall" : "scrape", b: b.i, x: b.x - nx * BIKE_R, z: b.z - nz * BIKE_R, y: b.y + 0.5, s: -fn }); }
+      if (fn < 0) { let tx = fx - nx * fn, tz = fz - nz * fn; const tl = Math.hypot(tx, tz); if (tl < 0.12) { tx = nz; tz = -nx; } else { tx /= tl; tz /= tl; } b.h = Math.atan2(tx, tz); b.spd *= 1 - (0.5 * fn * fn + 0.03) * b.k.dur; ev({ t: -fn > 0.3 ? "wall" : "scrape", b: b.i, x: b.x - nx * BIKE_R, z: b.z - nz * BIKE_R, y: b.y + 0.5, s: -fn }); if (-fn > 0.3) wallDamage(b, -fn); }
     }
     if (b.y <= b.gy + 0.02 && b.vy <= 0) for (const q of PADS) if (Math.hypot(b.x - q.x, b.z - q.z) < q.r) { b.vy = 12.5; ev({ t: "jump", b: b.i, pad: 1 }); break; }   // ポヨンと跳ねるジャンプ台
   }
   // 角などにはまって進めないときは向きを変える
   if (b.spd < 4) { b.stuckT += dt; if (b.stuckT > 0.45) { b.stuckT = 0; b.side = -(b.side || 1); b.h = wrapA(b.h + Math.PI * (0.6 + Math.random() * 0.4) * b.side); b.ai.wantH = b.h; } } else b.stuckT = 0;
   b.inv = Math.max(0, b.inv - dt);
+  b.hpT = (b.hpT || 0) + dt; if (b.hpT > 5 && b.hp < b.k.hpMax) { b.hp = Math.min(b.k.hpMax, b.hp + dt * 0.25); }
 }
 let sStamp = 1, sSeen = new Uint32Array(1);
 function collideStatic(b) {
@@ -720,6 +749,7 @@ function collideStatic(b) {
       const hit = -fn;
       b.spd *= 1 - (0.6 * hit * hit + (c.r && c.r < 1 ? 0.02 : 0.04)) * b.k.dur;
       ev({ t: hit > 0.3 ? "wall" : "scrape", b: b.i, x: b.x - nx * BIKE_R, z: b.z - nz * BIKE_R, y: b.y + 0.5, s: hit });
+      if (hit > 0.3) wallDamage(b, hit);
     }
   }
 }
@@ -738,8 +768,16 @@ function bikeBumps() {
     ev({ t: "bump", a: A.i, b: B.i, x: (A.x + B.x) / 2, z: (A.z + B.z) / 2 });
   }
 }
+// 壁などに強く当たると耐久が減る（0 でアウト）。しばらく当たらなければ少しずつもどる
+function wallDamage(b, hit) {
+  if (!b.alive || b.inv > 0 || G.phase === "rend" || G.phase === "attract" && false) return;
+  if (G.t - (b.lastHitT || -9) < 0.35) return;   // 同じ壁に続けて当たった分は 1 回
+  b.lastHitT = G.t; b.hp -= hit > 0.7 ? 1.5 : 1; b.hpT = 0;
+  ev({ t: "dmg", b: b.i });
+  if (b.hp <= 0) killBike(b, null, "crash");
+}
 function killBike(b, killer, why) {
-  b.alive = false; b.deaths++; b.deadT = RESPAWN; b.killer = killer ? killer.i : -1; b.deathX = b.x; b.deathZ = b.z;
+  b.alive = false; b.deaths++; b.deadT = RESPAWN; b.why = why; b.killer = killer ? killer.i : -1; b.deathX = b.x; b.deathZ = b.z;
   b.boosting = false; b.tr.dead = true; b.tr.deadT = G.t;
   if (killer && killer !== b) killer.kills++;
   ev({ t: "kill", v: b.i, k: killer ? killer.i : -1, why, x: b.x, y: b.y, z: b.z, h: b.h, spd: b.spd });
@@ -773,7 +811,7 @@ function pickSpawn(self) {
 }
 function placeBike(b, p) {
   b.x = b.ox = p.x; b.z = b.oz = p.z; b.h = b.oh = p.h; b.y = b.oy = b.gy = groundY(p.x, p.z);
-  b.vy = 0; b.steer = 0; b.alive = true; b.boost = 1; b.boosting = false; b.jumpCd = 0; b.outT = 0;
+  b.vy = 0; b.steer = 0; b.alive = true; b.boost = 1; b.boosting = false; b.jumpCd = 0; b.outT = 0; b.hp = b.k.hpMax; b.hpT = 0; b.drift = 0; b.driftT = 0;
   b.inp.steer = 0; b.inp.boost = false; b.inp.jumpT = 0; b.ai.wantH = p.h; b.ai.boostT = 0;
   resetTrail(b);
 }
@@ -831,8 +869,9 @@ function rayTrails(b, ox, oz, dx, dz, L) {
     for (const [qx, qz] of [[px, pz], [px + TC * 0.5, pz], [px - TC * 0.5, pz], [px, pz + TC * 0.5], [px, pz - TC * 0.5]]) {
       const cell = tCell(qx) * TGN + tCell(qz); if (cell === lastCell) continue; lastCell = cell;
       for (const code of tGrid[cell]) {
-        const o = code % 8; if (o === b.i) continue; const ob = G.bikes[o]; if (!ob) continue;
+        const o = code % 8; const ob = G.bikes[o]; if (!ob) continue;
         const T = ob.tr, a = (code - o) / 8; if (T.dead || a < T.tail || a + 1 > T.n) continue;
+        if (o === b.i && a > T.n - 4) continue;
         const s0 = a % MAXP, s1 = (a + 1) % MAXP;
         const u = segX(T.x[s0], T.z[s0], T.x[s1], T.z[s1], ox, oz, ex, ez);
         if (u >= 0 && u * L < best) best = u * L;
@@ -888,7 +927,7 @@ function aiUpdate(b, dt) {
   const A = b.ai, lv = LVS[b.lv];
   A.tt -= dt;
   if (A.tt <= 0) { A.tt = lv.think * (0.8 + Math.random() * 0.4); aiThink(b, lv); }
-  b.inp.steer = clamp(-wrapA(A.wantH - b.h) * 2.4, -1, 1);
+  const dh = wrapA(A.wantH - b.h); b.inp.steer = clamp(-dh * 2.4, -1, 1); b.inp.drift = Math.abs(dh) > 0.85 && b.lv > 0;
   if (A.boostT > 0) { A.boostT -= dt; b.inp.boost = A.boostT > 0 && b.boost > 0.02; } else b.inp.boost = false;
 }
 
@@ -907,7 +946,7 @@ function simStep() {
   bikeBumps();
   for (const b of G.bikes) if (b.alive) emitTrail(b);
   if (G.phase !== "rend") {
-    for (const b of G.bikes) if (b.alive && b.inv <= 0) { const k = trailHit(b); if (k) killBike(b, k, "trail"); }
+    for (const b of G.bikes) if (b.alive && b.inv <= 0) { const k = trailHit(b); if (k) killBike(b, k === b ? null : k, k === b ? "self" : "trail"); }
     // エリア縮小（サバイバル）
     if (G.zoneOn) {
       G.zoneR = G.t < 25 ? HALF * 1.5 : lerp(HALF * 1.5, 24, clamp((G.t - 25) / 70, 0, 1));
@@ -1679,7 +1718,7 @@ const STAT_NAMES = ["加速", "最高速", "ハンドリング", "耐久度", "�
 function statsOf(m) {
   const [acc, top, hand, dur, jump, bst] = (MODELS[m] || MODELS[1]).st;
   const spd = 21 + top * 1.5;
-  return { spd, acc: 8 + acc * 3, turn: 1.75 + hand * 0.13, curve: 0.27 - hand * 0.03, dur: 1.25 - dur * 0.1, mass: 0.7 + dur * 0.15,
+  return { hpMax: 2 + dur, spd, acc: 8 + acc * 3, turn: 1.75 + hand * 0.13, curve: 0.27 - hand * 0.03, dur: 1.25 - dur * 0.1, mass: 0.7 + dur * 0.15,
     jv: 9 + jump * 0.75, jcd: 4.1 - jump * 0.25, bspd: spd * 1.32 + bst * 1.0, buse: 0.52 - bst * 0.04, breg: 0.1 + bst * 0.02 };
 }
 let bikeMat = null, jellyMat = null;
@@ -2097,7 +2136,7 @@ function resize() {
   updRotBtn();
   if (typeof applyLayout === "function" && window.__bikeLayReady) applyLayout();
 }
-function updRotBtn() { $("rot").hidden = !(rotOn || (canLock && coarse)) || ($("home").hidden && $("pause").hidden && $("setup").hidden); }
+function updRotBtn() { $("rot").hidden = !(rotOn || (canLock && coarse)) || $("home").hidden; }   // 画面の向きはメニューでだけ変える
 let lastSW = innerWidth, lastSH = innerHeight;
 const typing = () => { const a = document.activeElement; return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA"); };
 function afterTurn() {
@@ -2113,13 +2152,13 @@ setInterval(afterTurn, 700);
 // ======================================================================
 const IN = { steer: 0, boost: false, jumpT: 0, stickId: null, ox: 0, oy: 0, sx: 0, kb: 0, keys: new Set(), boostId: null };
 let STICK_R = 56;
-const LAY_DEF = () => ({ boost: { x: 1 - 70 / W, y: 1 - 68 / H, s: 1 }, jump: { x: 1 - 172 / W, y: 1 - 86 / H, s: 1 }, stick: { x: 0.17, y: 0.72, s: 1 } });
+const LAY_DEF = () => ({ boost: { x: 1 - 70 / 844, y: 1 - 68 / 390, s: 1 }, jump: { x: 1 - 172 / 844, y: 1 - 86 / 390, s: 1 }, drift: { x: 1 - 80 / 844, y: 1 - 182 / 390, s: 1 }, stick: { x: 0.17, y: 0.72, s: 1 } });   // 横 844×390 の画面を基準にした位置（割合）
 let LAY = null;
-function loadLayout() { try { LAY = JSON.parse(store.get("bike-layout") || "null"); } catch (e) { LAY = null; } if (!LAY || !LAY.boost || !LAY.jump || !LAY.stick) LAY = LAY_DEF(); }
+function loadLayout() { try { LAY = JSON.parse(store.get("bike-layout") || "null"); } catch (e) { LAY = null; } if (!LAY || !LAY.boost || !LAY.jump || !LAY.stick) LAY = LAY_DEF(); if (!LAY.drift) LAY.drift = LAY_DEF().drift; }
 function applyLayout() {
   if (!LAY) loadLayout();
   const put = (el, L, size) => { el.style.left = L.x * W + "px"; el.style.top = L.y * H + "px"; el.style.width = el.style.height = size * L.s + "px"; };
-  put(bB, LAY.boost, 88); put(jB, LAY.jump, 72);
+  put(bB, LAY.boost, 88); put(jB, LAY.jump, 72); put(dB, LAY.drift, 66);
   STICK_R = 56 * LAY.stick.s; $("stk").style.width = $("stk").style.height = STICK_R * 2 + "px"; $("stk").style.margin = -STICK_R + "px 0 0 " + -STICK_R + "px";
 }
 let layOn = false, laySel = "boost", layFromPause = false, layDrag = null;
@@ -2134,13 +2173,14 @@ function closeLayout(save) {
   layOn = false; $("hud").classList.remove("lay"); $("layBar").hidden = true; applyLayout();
   if (layFromPause) $("pause").hidden = false; else { $("hud").hidden = true; $("home").hidden = false; }
 }
-function selLay(k) { laySel = k; bB.classList.toggle("sel", k === "boost"); jB.classList.toggle("sel", k === "jump"); $("stk").classList.toggle("sel", k === "stick"); }
+const LAY_NAMES = { boost: "ブースト", jump: "ジャンプ", drift: "ドリフト", stick: "スティック" };
+function selLay(k) { laySel = k; bB.classList.toggle("sel", k === "boost"); jB.classList.toggle("sel", k === "jump"); dB.classList.toggle("sel", k === "drift"); $("stk").classList.toggle("sel", k === "stick"); $("layName").textContent = LAY_NAMES[k]; $("laySize").value = Math.round(LAY[k].s * 100); }
 function updButtonsIdle() { const st = $("stk"), kn = $("knob"); st.style.left = kn.style.left = LAY.stick.x * W + "px"; st.style.top = kn.style.top = LAY.stick.y * H + "px"; }
 $("hud").addEventListener("pointerdown", e => {
   if (!layOn) return;
-  const t = e.target.closest("#boostB,#jumpB,#stk"); if (!t) return;
+  const t = e.target.closest("#boostB,#jumpB,#driftB,#stk"); if (!t) return;
   e.preventDefault(); e.stopPropagation();
-  const k = t.id === "boostB" ? "boost" : t.id === "jumpB" ? "jump" : "stick"; selLay(k);
+  const k = t.id === "boostB" ? "boost" : t.id === "jumpB" ? "jump" : t.id === "driftB" ? "drift" : "stick"; selLay(k);
   const p = toLocal(e); layDrag = { id: e.pointerId, k, dx: LAY[k].x * W - p.x, dy: LAY[k].y * H - p.y };
 }, true);
 addEventListener("pointermove", e => {
@@ -2150,12 +2190,11 @@ addEventListener("pointermove", e => {
   applyLayout(); updButtonsIdle();
 });
 addEventListener("pointerup", e => { if (layDrag && e.pointerId === layDrag.id) layDrag = null; });
-$("laySm").addEventListener("click", () => { LAY[laySel].s = clamp(LAY[laySel].s - 0.1, 0.6, 1.6); applyLayout(); updButtonsIdle(); });
-$("layBig").addEventListener("click", () => { LAY[laySel].s = clamp(LAY[laySel].s + 0.1, 0.6, 1.6); applyLayout(); updButtonsIdle(); });
-$("layReset").addEventListener("click", () => { LAY = LAY_DEF(); applyLayout(); updButtonsIdle(); });
+$("laySize").addEventListener("input", e => { LAY[laySel].s = clamp(+e.target.value / 100, 0.6, 1.6); applyLayout(); updButtonsIdle(); });
+$("layReset").addEventListener("click", () => { LAY = LAY_DEF(); applyLayout(); updButtonsIdle(); selLay(laySel); });
 $("layDone").addEventListener("click", () => closeLayout(true));
 window.__bikeLayReady = true;
-function stickEnd() { IN.stickId = null; IN.sx = 0; IN.boostId = null; IN.boost = false; $("boostB").classList.remove("on"); }
+function stickEnd() { IN.stickId = null; IN.sx = 0; IN.boostId = null; IN.boost = false; IN.driftId = null; IN.drift = false; $("boostB").classList.remove("on"); $("driftB").classList.remove("on"); }
 $("touch").addEventListener("pointerdown", e => {
   initAudio();
   if (!G.human || $("hud").hidden || layOn) return;
@@ -2170,7 +2209,9 @@ $("touch").addEventListener("pointermove", e => {
   IN.sx = dx / STICK_R;
 });
 for (const t of ["pointerup", "pointercancel"]) $("touch").addEventListener(t, e => { if (e.pointerId === IN.stickId) { IN.stickId = null; IN.sx = 0; } });
-const bB = $("boostB"), jB = $("jumpB");
+const bB = $("boostB"), jB = $("jumpB"), dB = $("driftB");
+dB.addEventListener("pointerdown", e => { if (layOn) return; e.preventDefault(); initAudio(); IN.driftId = e.pointerId; IN.drift = true; dB.classList.add("on"); try { dB.setPointerCapture(e.pointerId); } catch (er) {} });
+for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) dB.addEventListener(t, e => { if (e.pointerId === IN.driftId) { IN.driftId = null; IN.drift = false; dB.classList.remove("on"); } });
 bB.addEventListener("pointerdown", e => { if (layOn) return; e.preventDefault(); initAudio(); IN.boostId = e.pointerId; IN.boost = true; bB.classList.add("on"); try { bB.setPointerCapture(e.pointerId); } catch (er) {} });
 for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) bB.addEventListener(t, e => { if (e.pointerId === IN.boostId) { IN.boostId = null; IN.boost = false; bB.classList.remove("on"); } });
 jB.addEventListener("pointerdown", e => { if (layOn) return; e.preventDefault(); initAudio(); IN.jumpT = 0.18; });
@@ -2192,6 +2233,7 @@ function readInput(dt) {
   const h = G.human; if (!h) return;
   h.inp.steer = clamp(st, -1, 1);
   h.inp.boost = IN.boost || K.has("ShiftLeft") || K.has("ShiftRight") || K.has("ArrowUp") || K.has("KeyW");
+  h.inp.drift = IN.drift || K.has("KeyZ") || K.has("KeyX") || K.has("ArrowDown") || K.has("KeyS");
   if (IN.jumpT > 0) { h.inp.jumpT = IN.jumpT; IN.jumpT = 0; }
 }
 
@@ -2323,9 +2365,17 @@ function goHome() {
   setTod(cfg.tod); startAttract(); renderOpts(); renderProf(); updGq(); updRotBtn();
 }
 // 「あそぶ」→ CPU 戦の設定（まん中で、えらんだバイクがくるくる回って見える）
-function openSetup() {
-  $("home").hidden = true; $("setup").hidden = false;
-  renderOpts(); renderBike(); showGarage(); updRotBtn();
+function openSetup() {   // あそぶ → ① ルールを決める
+  $("home").hidden = true; $("setup").hidden = false; setStep(1);
+  renderOpts(); updRotBtn();
+}
+let setupStep = 1;
+function setStep(n) {
+  setupStep = n; const el = $("setup"); el.classList.toggle("s1", n === 1); el.classList.toggle("s2", n === 2);
+  $("setTtl").textContent = n === 1 ? "ルールを決める" : "バイクをえらぶ";
+  $("goT").innerHTML = n === 1 ? "<small>NEXT</small>つぎへ" : "<small>START</small>スタート";
+  if (n === 2) { renderBike(); showGarage(); }   // ② バイクをえらぶ（まん中でくるくる回る）
+  else if (G.phase === "garage") { startAttract(); }
 }
 function showGarage() {
   setArenaSize(cfg.cpu + 1);
@@ -2342,7 +2392,7 @@ function renderBike() {
   $("bkDesc").textContent = M.d;
 }
 $("playB").addEventListener("click", () => { initAudio(); openSetup(); });
-$("setBack").addEventListener("click", goHome);
+$("setBack").addEventListener("click", () => { if (setupStep === 2) setStep(1); else goHome(); });
 $("bkPrev").addEventListener("click", () => { cfg.bike = (cfg.bike + 9) % 10; saveCfg(); renderBike(); showGarage(); });
 $("bkNext").addEventListener("click", () => { cfg.bike = (cfg.bike + 1) % 10; saveCfg(); renderBike(); showGarage(); });
 function updGq() { $("gqT").textContent = cfg.gq ? "高画質" : "軽量"; }
@@ -2374,7 +2424,7 @@ $("retryB").addEventListener("click", () => { paused = false; startMatch(); });
 $("quitB").addEventListener("click", goHome);
 $("resMenu").addEventListener("click", goHome);
 $("resAgain").addEventListener("click", startMatch);
-$("goB").addEventListener("click", () => { initAudio(); startMatch(); });
+$("goB").addEventListener("click", () => { initAudio(); if (setupStep === 1) setStep(2); else startMatch(); });
 $("pLayB").addEventListener("click", () => openLayout(true));
 $("layB").addEventListener("click", () => openLayout(false));
 $("helpB").addEventListener("click", () => { $("rules").hidden = false; });
@@ -2414,7 +2464,6 @@ $("opts").addEventListener("click", e => {
   else cfg[k] = k === "rule" ? b.dataset.v : +b.dataset.v;
   saveCfg(); renderOpts();
   if (k === "tod") setTod(cfg.tod);
-  if (k === "cpu" && !$("setup").hidden) showGarage();
   if (k === "gq") { useFx = !!cfg.gq; maxDpr = Math.min(devicePixelRatio || 1, cfg.gq ? 2 : coarse ? 1.5 : 1.75); renderer.setPixelRatio(maxDpr); resize(); }
 });
 
@@ -2435,15 +2484,19 @@ function handleEvents() {
       if (dist < 90) { noiseHit(0.9, 0.7 * (1 - dist / 90), "lowpass", 2200, 90); thump(120, 35, 0.6, 0.6 * (1 - dist / 90)); }
       camState.shake = Math.max(camState.shake, dist < 30 ? 0.5 * (1 - dist / 30) : 0);
       if (G.attract) continue;
-      feed(e.why === "zone" ? `${nameTag(v)} <span style="font-family:Oswald;letter-spacing:.1em">OUT OF ZONE</span>` : `${k ? nameTag(k) : "?"} ▸ ${nameTag(v)}`);
+      const tagW = w => `${nameTag(v)} <span style="font-family:Oswald;letter-spacing:.1em">${w}</span>`;
+      feed(e.why === "zone" ? tagW("OUT OF ZONE") : e.why === "crash" ? tagW("CRASHED") : e.why === "self" ? tagW("SELF-WRECK") : `${k ? nameTag(k) : "?"} ▸ ${nameTag(v)}`);
       if (me && k === me && v !== me) { showMsg(`<div class="mid pop"><u style="background:${v.color}"></u>ELIMINATED</div><div class="sub">${esc(v.name)}</div>`, 1.6); if (Sfx) Sfx.coin(); }
       if (me && v === me) { camState.shake = 0.8; if (Sfx) Sfx.damage(); }
+      if (G.rule === "time" || true) {}
     } else if (e.t === "jump") { if (me && e.b === me.i) noiseHit(0.25, 0.25, "bandpass", 500, 2400); }
     else if (e.t === "land") { const b = G.bikes[e.b]; for (let k = 0; k < 3; k++) spawnPart(TX.smoke, 0x8a8a88, false, b.x, b.y + 0.3, b.z, (Math.random() - 0.5) * 3, 0.8, (Math.random() - 0.5) * 3, 0.7, 0.8, 2.2, 0, 0.5); if (me && e.b === me.i) thump(90, 50, 0.15, 0.3); }
     else if (e.t === "wall" || e.t === "scrape") {
       for (let k = 0; k < (e.t === "wall" ? 7 : 2); k++) spawnPart(TX.glow, 0xffc46a, true, e.x, e.y, e.z, (Math.random() - 0.5) * 8, Math.random() * 5, (Math.random() - 0.5) * 8, 0.3 + Math.random() * 0.2, 0.25, 0.05, 20);
       if (me && e.b === me.i) { if (e.t === "wall") { noiseHit(0.2, 0.4, "bandpass", 1800, 600); camState.shake = Math.max(camState.shake, 0.25 * e.s); } else if (Math.random() < 0.3) noiseHit(0.08, 0.12, "highpass", 3000, 5000); }
-    } else if (e.t === "bump") { if (me && (e.a === me.i || e.b === me.i)) { thump(160, 70, 0.15, 0.4); camState.shake = Math.max(camState.shake, 0.2); } }
+    } else if (e.t === "dmg") { if (me && e.b === me.i) { camState.shake = Math.max(camState.shake, 0.45); if (Sfx) Sfx.hit(); hpFlash = 0.4; } }
+    else if (e.t === "miniboost") { const b = G.bikes[e.b]; for (let k = 0; k < 5; k++) spawnPart(TX.glow, 0x9fd8ff, true, b.x, b.y + 0.4, b.z, (Math.random() - 0.5) * 4, Math.random() * 2, (Math.random() - 0.5) * 4, 0.35, 0.8, 0.2, 0, 1); }
+    else if (e.t === "bump") { if (me && (e.a === me.i || e.b === me.i)) { thump(160, 70, 0.15, 0.4); camState.shake = Math.max(camState.shake, 0.2); } }
     else if (e.t === "go") { if (!G.attract) { showMsg(`<div class="big pop">GO</div>`, 0.8); if (Sfx) Sfx.go(); } }
     else if (e.t === "roundEnd") {
       const w = e.w >= 0 ? G.bikes[e.w] : null;
@@ -2581,7 +2634,8 @@ function syncBike(b, dt, alpha) {
   V.lean.visible = show;
   const air = b.y > b.gy + 0.2;
   const leanT = clamp(b.steer * Math.min(1, b.spd / SPD), -1, 1) * (air ? 0.25 : 0.5);
-  V.lv += (leanT - V.lv) * Math.min(1, dt * 9); V.lean.rotation.z = V.lv;
+  V.lv += (leanT - V.lv) * Math.min(1, dt * 9); V.lean.rotation.z = V.lv; V.lean.rotation.y = b.steer * 0.42 * b.drift;
+  if (b.drift > 0.5 && Math.random() < 0.6) spawnPart(TX.puff, 0xffffff, false, x - Math.sin(h) * 0.8, y + 0.2, z - Math.cos(h) * 0.8, (Math.random() - 0.5) * 2, 0.6, (Math.random() - 0.5) * 2, 0.4, 0.4, 1.1, -0.5, 1);
   V.pitch.rotation.x = -clamp(b.vy * 0.03, -0.22, 0.3);
   V.spin += b.spd * dt / 0.34; V.wf.rotation.x = V.spin; V.wr.rotation.x = V.spin;
   V.flame.visible = b.boosting; if (b.boosting) { const s = 0.8 + Math.random() * 0.5; V.flame.scale.set(1.6, 1.6 * s, 1.6); }
@@ -2629,7 +2683,7 @@ function render(dt, alpha) {
   draw();
   drawFx(dt);
   uiT -= dt; if (!$("hud").hidden && uiT <= 0) { uiT = 0.1; updHud(); }
-  if (!$("hud").hidden && G.human) updMeter(G.human);
+  if (!$("hud").hidden && G.human) updHp(G.human, dt);
   if (!$("hud").hidden) { drawMini(G.human && G.human.alive ? G.human : (G.spect != null ? G.bikes[G.spect] : G.human)); updButtons(); }
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) $("msg").innerHTML = ""; }
   updEngine(G.human, !paused && !$("hud").hidden && (G.phase === "play" || G.phase === "count" || G.phase === "rend"));
@@ -2666,7 +2720,7 @@ function updHud() {
   // カウントダウン・やられたとき
   if (G.phase === "count") { const n = 3 - Math.floor(G.phaseT); if (n !== lastCount && n >= 1) { lastCount = n; showMsg(`<div class="big pop">${n}</div>`, 0.9); if (Sfx) Sfx.count(n); } }
   if (G.phase === "play" && !me.alive) {
-    if (G.rule === "time") showMsg(`<div class="mid bad">WRECKED</div><div class="sub">${me.killer >= 0 ? "BY " + esc(G.bikes[me.killer].name) + "　·　" : ""}RESPAWN IN ${Math.max(1, Math.ceil(me.deadT))}</div>`, 0.2);
+    if (G.rule === "time") showMsg(`<div class="mid bad">${me.why === "crash" ? "CRASHED" : "WRECKED"}</div><div class="sub">${me.killer >= 0 ? "BY " + esc(G.bikes[me.killer].name) + "　·　" : me.why === "self" ? "OWN SMOKE　·　" : ""}RESPAWN IN ${Math.max(1, Math.ceil(me.deadT))}</div>`, 0.2);
     else showMsg(`<div class="mid bad">KNOCKED OUT</div><div class="sub">${G.spect != null ? "SPECTATING " + esc(G.bikes[G.spect].name) : ""}</div>`, 0.2);
   }
   if (G.phase === "play" && me.alive && me.outT > 0) showMsg(`<div class="mid warn">OUT OF ZONE</div><div class="sub">GET BACK IN ${(3 - me.outT).toFixed(1)}s</div>`, 0.2);
@@ -2691,6 +2745,15 @@ function updMeter(me) {
   $("mArc").setAttribute("stroke-dasharray", `${clamp(v / METER_MAX * 100, 0, 100).toFixed(1)} 100`);
   $("mArc").setAttribute("stroke", me && me.boosting ? "#ffd23a" : "#fff");
   $("mNum").textContent = Math.round(v);
+}
+let hpFlash = 0, hpKey = "";
+function updHp(me, dt) {
+  const mx = me.k.hpMax, v = me.alive ? Math.max(0, me.hp) : 0, key = mx + ":" + Math.round(v * 2);
+  if (key !== hpKey) {
+    hpKey = key; let h = ""; for (let i = 0; i < mx; i++) h += `<i class="${v >= i + 1 ? "on" : v > i ? "half" : ""}"></i>`;
+    $("hpPips").innerHTML = h; $("hpPips").classList.toggle("low", v <= 1.01);
+  }
+  if (hpFlash > 0) { hpFlash -= dt; $("hpBox").classList.add("hit"); } else $("hpBox").classList.remove("hit");
 }
 function updButtons() {
   const me = G.human; if (!me) return;
