@@ -405,15 +405,15 @@
   <div id="rules" class="modal popm" hidden><div class="card">
     <h3>あそびかた</h3>
     <ul>
-      <li>バイクはいつも前に走ります。<b>左半分</b>をさわって左右にずらすとハンドル（スティック）。曲がっている間と、高いところからの着地は少し遅くなる。</li>
+      <li>バイクはいつも前に走ります。<b>左半分</b>をさわって左右にずらすとハンドル（スティック）。ふつうのハンドルは<b>大きくゆったり</b>曲がる。ジャンプの着地でハンドルを切ると、少しすべってから曲がる。</li>
       <li><b>敵のバイクから出る煙</b>に当たるとアウト。自分の煙と置物は大丈夫（ぶつかると減速）。白いジャンプ台に乗るとポヨンと跳ねる。</li>
-      <li>バイクは 10 種類。加速・最高速・ハンドリング・耐久度（ぶつかったときに減速しにくい・押し負けない）・ジャンプ力・ブーストがちがう。</li>
+      <li>バイクは 10 種類。加速・最高速・<b>グリップ</b>（すべりにくさ。スピードが出ていても横に流れにくい）・耐久度（ぶつかったときに減速しにくい・押し負けない）・ジャンプ力・ブーストがちがう。</li>
       <li><b>ブースト</b>（右下）: 押している間スピードアップ。ゲージは時間でたまる。</li>
       <li><b>ジャンプ</b>: 軌跡を飛び越えられる。使ったあと少し待つ。</li>
       <li>敵の前に回りこんで、自分の軌跡に当てさせよう。バイクどうしはぶつかっても跳ね返るだけ。</li>
       <li><b>タイムバトル</b>: やられても復活。時間内にいちばん多く倒した人の勝ち（軌跡は少しずつ消える）。</li>
       <li><b>サバイバル</b>: 最後まで残った人がラウンド勝利。軌跡はラウンド中消えない。「エリア縮小」ありだと、だんだん外側の赤い壁の外にいるとアウトになる。</li>
-      <li><b>ドリフト</b>: 押しながら曲がると、小さく鋭く曲がれる（少し遅くなる）。長く曲がってから離すと少し加速。</li>
+      <li><b>ドリフト</b>: ハンドルを切りながら押すと、車体を横に向けてすべりながら<b>小さく</b>曲がれる。ドリフト中は火花の色でターボがたまる（青 → オレンジ → むらさきの3段階）。離すとたまった分だけ<b>ターボ</b>。曲がる内側にハンドルを入れているとたまりやすい。</li>
       <li>パソコン: ←→ / A D でハンドル、Shift / ↑ でブースト、Z / ↓ でドリフト、スペースでジャンプ、Esc でポーズ。</li>
     </ul>
     <div class="btns"><button class="btn pri" id="rulesOk">とじる</button></div>
@@ -506,7 +506,7 @@ try { const n = (store.get("ykg-name") || "").trim(); if (n) myName = n.slice(0,
 // ======================================================================
 const DT = 1 / 60;
 const SPD = 24, BOOST_SPD = 36;          // m/s（約 86 km/h・130 km/h）
-const TURN = 2.15;                        // スティックをいっぱいに倒したときの曲がる速さ（rad/s）
+const TURN = 1.25;                        // スティックをいっぱいに倒したときの曲がる速さ（rad/s）。2026-12-04 全バイク共通・ゆったりに（小回りはドリフト）
 const GRAV = 24, JUMP_V = 10.5, JUMP_CD = 3.2;   // ジャンプ: 最高 約 2.3 m・約 0.9 秒
 const BOOST_USE = 0.42, BOOST_REGEN = 0.15;      // ゲージ（1 = 満タン）の減り・たまり（/秒）
 const TRAIL_H = 1.0, TRAIL_STEP = 1.2;   // 軌跡の壁の高さ・点の間隔（m）
@@ -616,7 +616,7 @@ function genCity() {
   for (const bk of blocks) if (bk.plaza && !bk.center) { const cx = (bk.x0 + bk.x1) / 2, cz = (bk.z0 + bk.z1) / 2; for (const h of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) spawnPts.push({ x: cx, z: cz, h }); }
 }
 // ===== アトラクション会場（?map=arena）: ビルの代わりに、丸い置物（柱・アーチ・ドーム・クッション壁・ジャンプ台・キャンディの木） =====
-const props = [], PADS = [], ARENA_FX = { fan: null, ferris: [], spin: [], belts: null, lights: null, water: null };
+const props = [], PADS = [], ARENA_FX = { fan: null, ferris: [], spin: [], belts: null, lights: null, water: null, dio: [] };
 // ===== ステージ（2026-12-04）: 7 つ。色・空・置物・しかけがちがう =====
 const STAGES = [
   { n: "遊具の会場", s: "遊具", pal: null },
@@ -628,6 +628,7 @@ const STAGES = [
   { n: "アイスリンク", s: "アイス", pal: { b: [0x9fe0ff, 0xffffff, 0x5a8ad0, 0xff8fc6, 0x7fe3c8, 0xc9e8ff], road: "#e6f6ff", plaza: "#cdeeff", walk: "#ffffff", top: 0x6cc4ff, hor: 0xeefaff, fog: 0xeefaff, cLit: 0xffffff, cDark: 0xd6e6f2, sea: 0xf4fbff } },
 ];
 STAGES[0].pal = Object.assign({ sea: 0xf6f0ff }, POPS.P1); STAGES[2].pal = Object.assign({ sea: 0xeaf6ff }, POPS.P2);
+const dioR = () => Math.round((10 + 3 * AR / 125) * 2) / 2;   // まん中の巨大ジオラマの当たり判定の半径 (m)。2026-12-04
 let curStage = 0, builtStage = -1;
 const BELTS = [], WATERS = [], ICES = [], RAMPS = [], LIGHTS = [];
 const inBelt = (x, z) => BELTS.find(q => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
@@ -636,9 +637,9 @@ const inIce = (x, z) => ICES.some(q => ((x - q.x) / q.rx) ** 2 + ((z - q.z) / q.
 function genArena(stage = curStage) {
   colliders.length = 0; props.length = 0; PADS.length = 0; spawnPts.length = 0;
   BELTS.length = 0; WATERS.length = 0; ICES.length = 0; RAMPS.length = 0; LIGHTS.length = 0;
-  const R = mulberry(777 + AR + stage * 101), S = AR / 125, nS = S * S;
+  const R = mulberry(777 + AR + stage * 101), S = AR / 125, nS = S * S, DR = dioR();
   const blocked = (x, z, r) => BELTS.some(q => x > q.x0 - r - 3 && x < q.x1 + r + 3 && z > q.z0 - r - 3 && z < q.z1 + r + 3) || WATERS.some(q => Math.hypot(x - q.x, z - q.z) < q.r + r + 2) || ICES.some(q => ((x - q.x) / (q.rx + r + 3)) ** 2 + ((z - q.z) / (q.rz + r + 3)) ** 2 < 1) || RAMPS.some(q => Math.hypot(x - q.x, z - q.z) < r + 9);
-  const ok = (x, z, r, minD = 22) => { const d = Math.hypot(x, z); if (d > AR - r - 10 || d < r + minD) return false; for (const q of props) if (Math.hypot(q.x - x, q.z - z) < q.r + r + 10) return false; for (const q of PADS) if (Math.hypot(q.x - x, q.z - z) < q.r + r + 8) return false; return !blocked(x, z, r); };
+  const ok = (x, z, r, minD = 22) => { const d = Math.hypot(x, z); if (d > AR - r - 10 || d < r + Math.max(minD, DR + 8)) return false; for (const q of props) if (Math.hypot(q.x - x, q.z - z) < q.r + r + 10) return false; for (const q of PADS) if (Math.hypot(q.x - x, q.z - z) < q.r + r + 8) return false; return !blocked(x, z, r); };
   const place = (d0, d1, r, fn, minD) => { for (let k = 0; k < 80; k++) { const a = R() * Math.PI * 2, d = d0 + R() * (d1 - d0), x = Math.cos(a) * d, z = Math.sin(a) * d; if (ok(x, z, r, minD)) { fn(x, z, a); return; } } };
   const N = k => Math.max(1, Math.round(k * nS));
   if (stage === 0) {   // 遊具の会場（今まで）
@@ -651,9 +652,8 @@ function genArena(stage = curStage) {
     for (let i = 0; i < N(5); i++) place(55 * S, 105 * S, 8.5, (x, z) => props.push({ t: "wall", x, z, r: 8.5, rot: R() < 0.5 ? 0 : Math.PI / 2, c: i }));
     for (let i = 0; i < N(7); i++) place(30 * S, 110 * S, 4, (x, z) => PADS.push({ x, z, r: 3.6, c: i }));
     for (let i = 0; i < N(16); i++) place(22 * S, 116 * S, 2, (x, z) => props.push({ t: "candy", x, z, r: 1.8, h: 4.5 + R() * 3, c: i }));
-    props.push({ t: "tower", x: 0, z: 0, r: 4.2, h: 22, c: 0 });
   } else if (stage === 1) {   // キャンディ工場: ベルトコンベア（向きは交互）
-    const zs = AR > 110 ? [-0.5, 0, 0.5] : [-0.32, 0.32];
+    const zs = AR > 110 ? [-0.52, -0.22, 0.22, 0.52] : [-0.32, 0.32];   // まん中はジオラマなのでよける
     zs.forEach((f, i) => { const z = f * AR, L = Math.sqrt(AR * AR - z * z) * 0.72; BELTS.push({ x0: -L, x1: L, z0: z - 4.5, z1: z + 4.5, dx: i % 2 ? -1 : 1, dz: 0 }); });
     for (let i = 0; i < N(4); i++) place(30 * S, 105 * S, 6, (x, z) => props.push({ t: "machine", x, z, r: 6, c: i }), 12);
     for (let i = 0; i < N(10); i++) place(18 * S, 112 * S, 2.4, (x, z) => props.push({ t: "lolly", x, z, r: 2.4, h: 5 + R() * 3, c: i }), 10);
@@ -664,7 +664,7 @@ function genArena(stage = curStage) {
     const step = 25;
     for (let gx = -6; gx <= 6; gx++) for (let gz = -6; gz <= 6; gz++) {
       const cx = gx * step + (R() - 0.5) * 4, cz = gz * step + (R() - 0.5) * 4, d = Math.hypot(cx, cz);
-      if (d < 16 || d > AR - 18 || R() < 0.22) continue;
+      if (d < DR + 12 || d > AR - 18 || R() < 0.22) continue;
       const w = 8 + R() * 7, dd = 8 + R() * 7;
       props.push({ t: "block", x: cx, z: cz, w, d: dd, r: Math.max(w, dd) / 2, h: 5 + R() * 14, c: (gx * 7 + gz * 3 + 20) % 6 });
     }
@@ -683,7 +683,7 @@ function genArena(stage = curStage) {
     for (let i = 0; i < N(5); i++) place(30 * S, 110 * S, 5, (x, z) => props.push({ t: "tent", x, z, r: 5, c: i }), 12);
     for (let i = 0; i < N(12); i++) place(18 * S, 115 * S, 1, (x, z) => props.push({ t: "lamp", x, z, r: 0.6, c: i }), 10);
     for (let i = 0; i < N(3); i++) place(15 * S, 105 * S, 4, (x, z) => PADS.push({ x, z, r: 3.6, c: i }), 10);
-    for (let r = 14; r < AR - 8; r += 13) { const n = Math.round(r * Math.PI * 2 / 7); for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; LIGHTS.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, ring: Math.round(r / 13), k }); } }
+    for (let r = DR + 4; r < AR - 8; r += 13) { const n = Math.round(r * Math.PI * 2 / 7); for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; LIGHTS.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, ring: Math.round(r / 13), k }); } }
   } else if (stage === 5) {   // ジャンプパーク: ジャンプ台・ポヨン
     for (let i = 0; i < N(11); i++) place(14 * S, 108 * S, 6, (x, z) => RAMPS.push({ x, z, rot: Math.floor(R() * 8) * Math.PI / 4, w: 7, l: 8, c: i }), 8);
     for (let i = 0; i < N(10); i++) place(14 * S, 112 * S, 4, (x, z) => PADS.push({ x, z, r: 3.6, c: i }), 8);
@@ -709,6 +709,7 @@ function genArena(stage = curStage) {
     else if (q.t === "arch") { const dx = Math.cos(q.rot), dz = Math.sin(q.rot); for (const sg of [-1, 1]) colliders.push({ x: q.x + dx * 7 * sg, z: q.z + dz * 7 * sg, r: 1.8, h: 9 }); }
     else if (q.t === "wall") { const L = 8.2, Wd = 1.4; colliders.push(q.rot === 0 ? { x0: q.x - L, x1: q.x + L, z0: q.z - Wd, z1: q.z + Wd, h: 2.6 } : { x0: q.x - Wd, x1: q.x + Wd, z0: q.z - L, z1: q.z + L, h: 2.6 }); }
   }
+  colliders.push({ x: 0, z: 0, r: DR, h: 60 });   // まん中の巨大ジオラマ（高いので飛びこえられない）
   for (let k = 0; spawnPts.length < 60 && k < 3000; k++) {
     const a = R() * Math.PI * 2, d = 18 + R() * (AR - 32), x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (colliders.some(c => c.r ? Math.hypot(c.x - x, c.z - z) < c.r + 7 : x > c.x0 - 7 && x < c.x1 + 7 && z > c.z0 - 7 && z < c.z1 + 7)) continue;
@@ -767,7 +768,7 @@ function newTrail() { return { x: new Float32Array(MAXP), z: new Float32Array(MA
 function newBike(i, human, name, color, lv, model = i % 10) {
   return { i, human, name, color: MODELS[model].trail, lv, model, av: -1, x: 0, z: 0, y: 0, gy: 0, h: 0, spd: 0, vy: 0, steer: 0, boost: 1, boosting: false, jumpCd: 0,
     alive: true, deadT: 0, inv: 0, stuckT: 0, side: 0, kills: 0, deaths: 0, wins: 0, outT: 0, killer: -1, deathX: 0, deathZ: 0,
-    k: statsOf(model), ox: 0, oz: 0, oy: 0, oh: 0, inp: { steer: 0, boost: false, jumpT: 0, drift: false }, drift: 0, driftT: 0, hp: 0, ai: { tt: Math.random() * 0.2, wantH: 0, boostT: 0, tgt: -1 }, tr: newTrail() };
+    k: statsOf(model), ox: 0, oz: 0, oy: 0, oh: 0, inp: { steer: 0, boost: false, jumpT: 0, drift: false }, drift: 0, hp: 0, ai: { tt: Math.random() * 0.2, wantH: 0, boostT: 0, tgt: -1 }, tr: newTrail() };
 }
 const ev = e => G.ev.push(e);
 function resetTrail(b) { const T = b.tr; T.tail = T.n + 1; T.dead = false; T.gen++; }
@@ -831,26 +832,60 @@ function trailHit(b) {
   return null;
 }
 
+// 2026-12-04 ハンドリングは全バイク共通で、大きくゆったり回る。小さく回りたいときはドリフト。
+// b.fh = 車体の向き（ハンドルで回る）、b.h = 進む向き。進む向きは車体の向きに「グリップ」の強さで追いつく（追いつけない分がすべり）
+const CURVE = 0.12, LAND_SLIP = 0.42, DRIFT_LV = [0.65, 1.4, 2.3], TURBO_T = [0, 0.65, 1.1, 1.6];
 function moveBike(b, dt) {
   if (!b.alive) return;
   const inp = b.inp;
-  b.steer += clamp(inp.steer - b.steer, -dt * 7, dt * 7);
+  b.steer += clamp(inp.steer - b.steer, -dt * 6, dt * 6);
   const K = b.k;
   if (inp.boost && b.boost > 0.01) { b.boosting = true; b.boost = Math.max(0, b.boost - K.buse * dt); }
   else { b.boosting = false; b.boost = Math.min(1, b.boost + K.breg * dt); }
   const air = b.y > b.gy + 0.2;
-  // カーブ中は遅くなる（ハンドリングがいいほど落ちにくい）
-  // ドリフト: 押している間はよく曲がる（少し遅くなる）。長く曲がってから離すと少し加速
-  const drifting = inp.drift && !air && b.spd > 8;
-  if (drifting && Math.abs(b.steer) > 0.35) b.driftT += dt; else if (!inp.drift) { if (b.driftT > 0.7) { b.spd += 3 + Math.min(3, b.driftT * 1.5); ev({ t: "miniboost", b: b.i }); } b.driftT = 0; }
-  b.drift += ((drifting ? 1 : 0) - b.drift) * Math.min(1, dt * 8);
-  const target = (b.boosting ? K.bspd : K.spd) * (air ? 1 : 1 - Math.abs(b.steer) * K.curve * (1 - 0.6 * b.drift)) * (1 - 0.1 * b.drift) * (b.wet ? 0.68 : 1);   // 水の中は遅い
-  if (b.spd < target) b.spd = Math.min(target, b.spd + (b.boosting ? K.acc * 2 : K.acc) * dt); else b.spd = Math.max(target, b.spd - 12 * dt);
-  b.h = wrapA(b.h - b.steer * K.turn * (air ? 0.55 : 1) * (b.boosting ? 0.82 : 1) * (1 + 0.75 * b.drift) * dt);
-  // 氷の上では進む向きが遅れてついてくる（すべる）。ほかの床ではハンドルの向きにそのまま進む
-  if (ARENA && !air && ICES.length && inIce(b.x, b.z)) b.mh = wrapA((b.mh ?? b.h) + wrapA(b.h - (b.mh ?? b.h)) * Math.min(1, dt * 1.5)); else if (!air) b.mh = b.h;
-  const mh = b.mh ?? b.h;
-  b.x += Math.sin(mh) * b.spd * dt; b.z += Math.cos(mh) * b.spd * dt;
+  if (b.fh == null) b.fh = b.h;
+  // ドリフト（カート風）: ボタンを押したままハンドルを切ると、その向きにドリフト。切り足すと小さく、もどすと大きく回る。
+  // ドリフト中はターボがたまる（青 → オレンジ → むらさき）。ボタンをはなすと、たまった段階のぶんだけ加速
+  const D = b.dr || (b.dr = { dir: 0, ch: 0, lv: 0 });
+  if (!D.dir) { if (inp.drift && !air && b.spd > 10 && Math.abs(inp.steer) > 0.3) { D.dir = Math.sign(inp.steer); D.ch = 0; D.lv = 0; ev({ t: "drift", b: b.i }); } }
+  else if (!inp.drift || b.spd < 7) {
+    if (D.lv > 0) { b.turbo = TURBO_T[D.lv]; b.turboLv = D.lv; ev({ t: "miniboost", b: b.i, lv: D.lv }); }
+    D.dir = 0; D.ch = 0; D.lv = 0;
+  } else if (!air) {
+    const lv0 = D.lv; D.ch += dt * (0.7 + 0.6 * Math.max(0, b.steer * D.dir));
+    D.lv = D.ch > DRIFT_LV[2] ? 3 : D.ch > DRIFT_LV[1] ? 2 : D.ch > DRIFT_LV[0] ? 1 : 0;
+    if (D.lv > lv0) ev({ t: "dlv", b: b.i, lv: D.lv });
+  }
+  b.drift += ((D.dir ? 1 : 0) - b.drift) * Math.min(1, dt * 8);
+  // 車体を回す（空中でも少し回せるが、進む向きは地面につくまで変わらない）
+  let w = D.dir ? D.dir * (2.35 + 0.95 * b.steer * D.dir) : b.steer * TURN * (b.boosting ? 0.85 : 1);
+  if (air) w *= 0.4;
+  b.fh = wrapA(b.fh - w * dt);
+  // 進む向きが車体の向きに追いつく。着地の直後・氷の上はすべる。壁に当たった直後は車体が壁ぞいに向き直る
+  b.slipT = Math.max(0, (b.slipT || 0) - dt);
+  const ice = ARENA && ICES.length > 0 && !air && inIce(b.x, b.z);
+  let err = wrapA(b.fh - b.h);
+  if (b.wallT > 0) { b.wallT -= dt; b.fh = wrapA(b.fh - err * Math.min(1, dt * 11)); }
+  else {
+    let lat = 20 + K.grip * 6.5, rate = 6 + K.grip * 1.8;   // 横にふんばれる強さ (m/s²) と、追いつく速さ
+    if (air) { lat = 7; rate = 1.6; }   // 空中: 進む向きはほんの少しだけ変えられる
+    else if (D.dir) { lat = 95; rate = 14; }
+    if (b.slipT > 0) { const k = 0.3 + 0.7 * (1 - b.slipT / LAND_SLIP) ** 2; lat *= k; rate *= k; }
+    if (ice) { lat *= 0.35; rate *= 0.3; }
+    const wMax = lat / Math.max(b.spd, 3);
+    b.h = wrapA(b.h + clamp(err * rate, -wMax, wMax) * dt);
+    err = wrapA(b.fh - b.h);
+    if (!D.dir && !air && Math.abs(b.steer) < 0.15 && !ice) b.fh = wrapA(b.fh - err * Math.min(1, dt * 3));   // ハンドルをもどすと車体はまっすぐにもどる
+  }
+  err = wrapA(b.fh - b.h);
+  const lim = D.dir ? 0.9 : 1.2; if (Math.abs(err) > lim) { b.fh = wrapA(b.h + Math.sign(err) * lim); err = Math.sign(err) * lim; }
+  // 速さ: カーブ・横すべり・水で遅くなる。ターボ中は速い
+  const slipLoss = air ? 0 : clamp(Math.abs(err) - (D.dir ? 0.35 : 0.12), 0, 0.8) * 0.55;
+  let target = (b.boosting ? K.bspd : K.spd) * (air ? 1 : 1 - Math.abs(b.steer) * CURVE * (1 - b.drift)) * (1 - 0.06 * b.drift) * (1 - slipLoss) * (b.wet ? 0.68 : 1);
+  if (b.turbo > 0) { b.turbo -= dt; target = Math.max(target, K.spd * (1.2 + 0.07 * (b.turboLv || 1))); }
+  if (b.spd < target) b.spd = Math.min(target, b.spd + (b.boosting || b.turbo > 0 ? K.acc * 2.2 : K.acc) * dt); else b.spd = Math.max(target, b.spd - 12 * dt);
+  b.x += Math.sin(b.h) * b.spd * dt; b.z += Math.cos(b.h) * b.spd * dt;
+  if (b.kx || b.kz) { b.x += b.kx * dt; b.z += b.kz * dt; const kd = Math.exp(-dt * 7); b.kx *= kd; b.kz *= kd; if (Math.abs(b.kx) + Math.abs(b.kz) < 0.05) b.kx = b.kz = 0; }   // 壁からのはね返り
   if (ARENA && !air) {
     const bl = BELTS.length && inBelt(b.x, b.z); if (bl) { b.x += bl.dx * 7.5 * dt; b.z += bl.dz * 7.5 * dt; }   // ベルトコンベアに流される
     b.wet = WATERS.length > 0 && inWater(b.x, b.z);
@@ -866,19 +901,18 @@ function moveBike(b, dt) {
   b.jumpCd = Math.max(0, b.jumpCd - dt);
   b.vy -= GRAV * dt; b.y += b.vy * dt;
   const gy = groundY(b.x, b.z); b.gy = gy;
-  if (b.y <= gy) { if (b.vy < -7) { b.spd *= 1 - clamp((-b.vy - 6) * 0.035, 0, 0.3) * K.dur; ev({ t: "land", b: b.i }); } b.y = gy; b.vy = 0; }   // 着地で減速
+  if (b.y <= gy) { if (b.vy < -2.5) { b.slipT = LAND_SLIP * clamp(-b.vy / 9, 0.45, 1); b.spd *= 1 - 0.18 * Math.min(1, Math.abs(wrapA(b.fh - b.h))); } if (b.vy < -7) { b.spd *= 1 - clamp((-b.vy - 6) * 0.035, 0, 0.3) * K.dur; ev({ t: "land", b: b.i }); } b.y = gy; b.vy = 0; }   // 着地で減速
   collideStatic(b);
   if (ARENA) {
     const d = Math.hypot(b.x, b.z), lim = AR - 1.7 - BIKE_R;
     if (d > lim) {   // 丸いクッションの外壁: 中へ押し返し、壁ぞいにすべる
       const nx = -b.x / d, nz = -b.z / d; b.x += nx * (d - lim); b.z += nz * (d - lim);
-      const fx = Math.sin(b.h), fz = Math.cos(b.h), fn = fx * nx + fz * nz;
-      if (fn < 0) { let tx = fx - nx * fn, tz = fz - nz * fn; const tl = Math.hypot(tx, tz); if (tl < 0.12) { tx = nz; tz = -nx; } else { tx /= tl; tz /= tl; } b.h = Math.atan2(tx, tz); b.spd *= 1 - (0.5 * fn * fn + 0.03) * b.k.dur; ev({ t: -fn > 0.3 ? "wall" : "scrape", b: b.i, x: b.x - nx * BIKE_R, z: b.z - nz * BIKE_R, y: b.y + 0.5, s: -fn }); if (-fn > 0.3) wallDamage(b, -fn); }
+      wallResponse(b, nx, nz, b.x - nx * BIKE_R, b.z - nz * BIKE_R);
     }
     if (b.y <= b.gy + 0.02 && b.vy <= 0) for (const q of PADS) if (Math.hypot(b.x - q.x, b.z - q.z) < q.r) { b.vy = 12.5; ev({ t: "jump", b: b.i, pad: 1 }); break; }   // ポヨンと跳ねるジャンプ台
   }
   // 角などにはまって進めないときは向きを変える
-  if (b.spd < 4) { b.stuckT += dt; if (b.stuckT > 0.45) { b.stuckT = 0; b.side = -(b.side || 1); b.h = wrapA(b.h + Math.PI * (0.6 + Math.random() * 0.4) * b.side); b.ai.wantH = b.h; } } else b.stuckT = 0;
+  if (b.spd < 4 && !(b.local || b === G.human)) { b.stuckT += dt; if (b.stuckT > 0.45) { b.stuckT = 0; b.side = -(b.side || 1); b.h = b.fh = wrapA(b.h + Math.PI * (0.6 + Math.random() * 0.4) * b.side); b.ai.wantH = b.h; } } else b.stuckT = 0;
   b.inv = Math.max(0, b.inv - dt);
   b.hpT = (b.hpT || 0) + dt; if (b.hpT > 5 && b.hp < b.k.hpMax) { b.hp = Math.min(b.k.hpMax, b.hp + dt * 0.25); }
 }
@@ -904,17 +938,25 @@ function collideStatic(b) {
       }
     }
     b.x += nx * pen; b.z += nz * pen;
-    const fx = Math.sin(b.h), fz = Math.cos(b.h), fn = fx * nx + fz * nz;
-    if (fn < 0) {   // 壁にむかって走っていた → 壁ぞいにすべる
-      let tx = fx - nx * fn, tz = fz - nz * fn; const tl = Math.hypot(tx, tz);
-      if (tl < 0.12) { const s = Math.abs(b.steer) > 0.1 ? -Math.sign(b.steer) : (b.side || (b.side = Math.random() < 0.5 ? 1 : -1)); tx = nz * s; tz = -nx * s; } else { tx /= tl; tz /= tl; }
-      b.h = Math.atan2(tx, tz);
-      const hit = -fn;
-      b.spd *= 1 - (0.6 * hit * hit + (c.r && c.r < 1 ? 0.02 : 0.04)) * b.k.dur;
-      ev({ t: hit > 0.3 ? "wall" : "scrape", b: b.i, x: b.x - nx * BIKE_R, z: b.z - nz * BIKE_R, y: b.y + 0.5, s: hit });
-      if (hit > 0.3) wallDamage(b, hit);
-    }
+    wallResponse(b, nx, nz, b.x - nx * BIKE_R, b.z - nz * BIKE_R, c.r && c.r < 1);
   }
+}
+// 壁に当たったとき: 壁に向かっていた分の速さは消えて少しはね返り、壁ぞいの分だけ残る。進む向きは壁ぞいになり、車体は少しずつそちらへ向き直る。
+// 真正面からはハンドルを切っている側（なければ前に選んだ側）へ流す。ダメージは壁に向かう速さで決まる（ゆっくり当てても減らない）
+function wallResponse(b, nx, nz, ex, ez, thin) {
+  const fx = Math.sin(b.h), fz = Math.cos(b.h), fn = fx * nx + fz * nz;
+  if (fn >= 0) return;
+  const hit = -fn, impact = hit * b.spd;
+  let tx = fx - nx * fn, tz = fz - nz * fn; const tl = Math.hypot(tx, tz);
+  if (tl < 0.25) { const sd = Math.abs(b.steer) > 0.1 ? -Math.sign(b.steer) : (b.side || (b.side = Math.random() < 0.5 ? 1 : -1)); tx = nz * sd; tz = -nx * sd; }
+  else { tx /= tl; tz /= tl; }
+  const keep = Math.max(tl, tl < 0.25 ? 0.22 : 0) * (1 - (thin ? 0.1 : 0.28) * hit);   // 壁ぞいに残る速さの割合
+  b.spd *= 1 - clamp((1 - keep) * b.k.dur, 0, 1);
+  b.h = Math.atan2(tx, tz);
+  if (impact > 2.5) { b.wallT = 0.12 + 0.18 * hit; const bo = impact * (0.22 + 0.12 * hit); b.kx = (b.kx || 0) + nx * bo; b.kz = (b.kz || 0) + nz * bo; }
+  if (b.dr && b.dr.dir && impact > 6) { b.dr.ch = 0; b.dr.lv = 0; }   // ドリフトのためは消える
+  ev({ t: impact > 7 ? "wall" : "scrape", b: b.i, x: ex, z: ez, y: b.y + 0.5, s: clamp(impact / 20, 0, 1) });
+  if (impact > 8) wallDamage(b, impact);
 }
 function bikeBumps() {
   const L = G.bikes;
@@ -935,7 +977,7 @@ function bikeBumps() {
 function wallDamage(b, hit) {
   if (!b.alive || b.inv > 0 || G.phase === "rend" || G.phase === "attract" && false) return;
   if (G.t - (b.lastHitT || -9) < 0.35) return;   // 同じ壁に続けて当たった分は 1 回
-  b.lastHitT = G.t; b.hp -= hit > 0.7 ? 1.5 : 1; b.hpT = 0;
+  b.lastHitT = G.t; b.hp -= hit > 17 ? 1.5 : 1; b.hpT = 0;   // hit = 壁に向かう速さ (m/s)
   ev({ t: "dmg", b: b.i });
   if (b.hp <= 0) killBike(b, null, "crash");
 }
@@ -974,7 +1016,7 @@ function pickSpawn(self) {
 }
 function placeBike(b, p) {
   b.x = b.ox = p.x; b.z = b.oz = p.z; b.h = b.oh = p.h; b.y = b.oy = b.gy = groundY(p.x, p.z);
-  b.mh = p.h; b.vy = 0; b.steer = 0; b.alive = true; b.boost = 1; b.boosting = false; b.jumpCd = 0; b.outT = 0; b.hp = b.k.hpMax; b.hpT = 0; b.drift = 0; b.driftT = 0;
+  b.fh = p.h; b.dr = { dir: 0, ch: 0, lv: 0 }; b.turbo = 0; b.slipT = 0; b.wallT = 0; b.kx = b.kz = 0; b.vy = 0; b.steer = 0; b.alive = true; b.boost = 1; b.boosting = false; b.jumpCd = 0; b.outT = 0; b.hp = b.k.hpMax; b.hpT = 0; b.drift = 0;
   b.inp.steer = 0; b.inp.boost = false; b.inp.jumpT = 0; b.ai.wantH = p.h; b.ai.boostT = 0;
   resetTrail(b);
 }
@@ -1050,7 +1092,7 @@ function rayTrails(b, ox, oz, dx, dz, L) {
   return best;
 }
 function aiThink(b, lv) {
-  const A = b.ai, L = lv.look * Math.max(0.8, b.spd / SPD);
+  const A = b.ai, L = lv.look * 1.2 * Math.max(0.8, b.spd / SPD);   // 2026-12-04 曲がるのがゆっくりになったぶん遠くまで見る
   let tgt = null, td = 1e9;
   for (const o of G.bikes) if (o !== b && o.alive) { const d = Math.hypot(o.x - b.x, o.z - b.z); if (d < td) { td = d; tgt = o; } }
   let aimA = null, aimW = 0;
@@ -1063,7 +1105,15 @@ function aiThink(b, lv) {
   let best = 0, bs = -1e9, bestFree = 0, straightFree = L;
   for (const a of REL) {
     const ang = b.h + a, dx = Math.sin(ang), dz = Math.cos(ang);
-    let free = Math.min(rayTrails(b, b.x, b.z, dx, dz, L), rayStatic(b.x, b.z, dx, dz, L, b.y) * 1.15);
+    let free;
+    if (a === 0) free = Math.min(rayTrails(b, b.x, b.z, dx, dz, L), rayStatic(b.x, b.z, dx, dz, L, b.y) * 1.15);
+    else {   // 2026-12-04 曲がるのはゆっくりなので、実際に通れる弧（大きく向きを変えるときはドリフトの小さな弧）の先から調べる
+      const R = Math.abs(a) > 0.65 && b.lv > 0 ? 9 : Math.max(6, b.spd / TURN), sg = Math.sign(a);
+      const ex = b.x + R * sg * (Math.cos(b.h) - Math.cos(ang)), ez = b.z + R * sg * (Math.sin(ang) - Math.sin(b.h));
+      const cx = ex - b.x, cz = ez - b.z, c = Math.hypot(cx, cz) || 1e-6, arc = R * Math.abs(a), rest = Math.max(4, L - arc);
+      const cf = Math.min(rayTrails(b, b.x, b.z, cx / c, cz / c, c), rayStatic(b.x, b.z, cx / c, cz / c, c, b.y));
+      free = cf < c - 0.01 ? cf / c * arc : arc + Math.min(rayTrails(b, ex, ez, dx, dz, rest), rayStatic(ex, ez, dx, dz, rest, b.y) * 1.15);
+    }
     for (const o of G.bikes) if (o !== b && o.alive) {   // ほかのバイクのすぐ前は通らない
       const fx = o.x + Math.sin(o.h) * 4 - b.x, fz = o.z + Math.cos(o.h) * 4 - b.z, t = fx * dx + fz * dz;
       if (t > 0 && t < free && Math.abs(fx * dz - fz * dx) < 2.5) free = t;
@@ -1090,7 +1140,11 @@ function aiUpdate(b, dt) {
   const A = b.ai, lv = LVS[b.lv];
   A.tt -= dt;
   if (A.tt <= 0) { A.tt = lv.think * (0.8 + Math.random() * 0.4); aiThink(b, lv); }
-  const dh = wrapA(A.wantH - b.h); b.inp.steer = clamp(-dh * 2.4, -1, 1); b.inp.drift = Math.abs(dh) > 0.85 && b.lv > 0;
+  const dh = wrapA(A.wantH - b.h), D = b.dr;
+  // ハンドルは車体の向き (fh) を目標に合わせる。進む向き (h) はあとから追いつく
+  b.inp.steer = D && D.dir ? clamp(-dh * 2.4, -1, 1) : clamp(-wrapA(A.wantH - (b.fh ?? b.h)) * 2.8, -1, 1);
+  // ドリフト: 大きく向きを変えたいときに始めて、向きがそろったらはなす（ためたターボももらえる）
+  if (b.lv > 0 && D) b.inp.drift = D.dir ? Math.abs(dh) > 0.18 && Math.sign(-dh) === D.dir : Math.abs(dh) > 0.5 && b.spd > 11;
   if (A.boostT > 0) { A.boostT -= dt; b.inp.boost = A.boostT > 0 && b.boost > 0.02; } else b.inp.boost = false;
 }
 
@@ -1112,7 +1166,8 @@ function simStep() {
     for (const b of G.bikes) if (b.alive && b.inv <= 0) { const k = trailHit(b); if (k) killBike(b, k === b ? null : k, k === b ? "self" : "trail"); }
     // エリア縮小（サバイバル）
     if (G.zoneOn) {
-      G.zoneR = G.t < 25 ? HALF * 1.5 : lerp(HALF * 1.5, 24, clamp((G.t - 25) / 70, 0, 1));
+      // 2026-12-04 まん中に巨大ジオラマがあるので、いちばん小さくてもジオラマのまわりをふつうのハンドルで回れる広さ（ジオラマ + 20 m）までしか縮めない
+      G.zoneR = G.t < 25 ? HALF * 1.5 : lerp(HALF * 1.5, ARENA ? dioR() + 20 : 24, clamp((G.t - 25) / 70, 0, 1));
       for (const b of G.bikes) if (b.alive) {
         if (Math.hypot(b.x, b.z) > G.zoneR) { b.outT += dt; if (b.outT > 3) killBike(b, null, "zone"); } else b.outT = 0;
       }
@@ -1419,33 +1474,391 @@ function buildArena() {
   const scene_ = scene; { const scene = arenaGroup; buildArenaInto(scene); }
   void scene_;
 }
+// ======================================================================
+//  ステージの特色（2026-12-04）: まん中の巨大ジオラマ・床の模様・外壁・まわりの景色
+//  形は mulberry だけで決める（オンラインのゲストも同じ会場を作るため）。動くものは見た目だけ
+// ======================================================================
+const _dq = new THREE.Quaternion(), _dy = new THREE.Vector3(0, 1, 0), _dv = new THREE.Vector3();
+function rodGeo(a, b, r, seg = 8) {   // a から b への細い棒
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), g = new THREE.CylinderGeometry(r, r, Math.max(0.01, A.distanceTo(B)), seg, 1);
+  g.applyQuaternion(_dq.setFromUnitVectors(_dy, _dv.copy(B).sub(A).normalize())); g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); return g;
+}
+function starGeo(s, d) {   // 厚みのある星
+  const sh = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? s * 0.45 : s; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  sh.closePath(); return new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2);
+}
+// 部品を足す道具（色は部品の中の座標でぬってから、回して動かす）
+function decoKit(list) {
+  const PI = Math.PI;
+  const add = (g, c, x = 0, y = 0, z = 0, ry = 0) => { const p = paint(g, pc(c)); if (ry) p.rotateY(ry); p.translate(x, y, z); list.push(p); return p; };
+  return {
+    add,
+    rod: (a, b, r, c, seg = 8) => list.push(paint(rodGeo(a, b, r, seg), pc(c))),
+    lathe: (pts, seg = 48) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg),
+    flatRing: (R0, t, seg = 64, rs = 8) => new THREE.TorusGeometry(R0, t, rs, seg).rotateX(PI / 2),
+    around: (n, a, b, off = 0) => (col, x, y, z) => col.setHex(Math.floor((Math.atan2(z, x) + PI) / (2 * PI) * n + off) % 2 ? a : b),
+    bands: (h, a, b, y0 = 0) => (col, x, y) => col.setHex(Math.floor((y - y0) / h + 1000) % 2 ? a : b),
+    face: a => PI / 2 - a,   // +z を向いた板を、角度 a の外向きにする回転
+    flag: (x, y, z, h, c, ry = 0) => { list.push(paint(rodGeo([x, y, z], [x, y + h, z], 0.09, 6), pc(0xffffff))); const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(1.9, -0.55); s.lineTo(0, -1.1); s.closePath(); add(new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: false }), c, x + 0.05, y + h, z, ry); },
+  };
+}
+// ---------- まん中の巨大ジオラマ ----------
+function buildDiorama(scene, glow) {
+  const D = dioR(), st = curStage, PI = Math.PI, fx = ARENA_FX.dio, L = [], K = decoKit(L), { add, rod, lathe, flatRing, around, bands, face, flag } = K;
+  const addG = (g, c, x = 0, y = 0, z = 0, ry = 0) => { const p = paint(g, pc(c)); if (ry) p.rotateY(ry); p.translate(x, y, z); glow.push(p); };
+  if (st === 0) {   // 遊具の会場: 大きな遊具の塔（らせんのすべり台・2 段のデッキ・ジャングルジム・ブランコ・てっぺんに風車）
+    add(new THREE.CylinderGeometry(D, D + 0.4, 0.7, 72), 0xffe08a, 0, 0.35, 0);
+    add(flatRing(D, 0.42, 120), 0xffffff, 0, 0.72, 0);
+    const th = 17, b0 = 0.7, rt = y => 3.4 - 0.4 * y / th;
+    add(new THREE.CylinderGeometry(3.0, 3.4, th, 40, 12), bands(th / 6, 0xffffff, 0xff5fa2, -th / 2), 0, b0 + th / 2, 0);
+    for (let k = 0; k < 6; k++) for (const hy of [3.6, 9.0, 14.6]) {   // 丸窓
+      const a = k / 6 * 2 * PI + hy * 0.3, r = rt(hy) + 0.04, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      add(new THREE.CircleGeometry(0.62, 18), 0x3a2f6b, x, b0 + hy, z, face(a)); add(new THREE.TorusGeometry(0.66, 0.12, 6, 18), 0xffffff, x, b0 + hy, z, face(a));
+    }
+    for (const [dy, col] of [[6, 0x37cfe0], [12, 0xffd23a]]) {   // デッキ（手すりつき）と支柱
+      add(new THREE.CylinderGeometry(5.4, 5.4, 0.5, 48), col, 0, b0 + dy, 0);
+      add(flatRing(5.25, 0.1, 64), 0xffffff, 0, b0 + dy + 1.25, 0);
+      for (let k = 0; k < 16; k++) { const a = k / 16 * 2 * PI, x = Math.cos(a) * 5.25, z = Math.sin(a) * 5.25; rod([x, b0 + dy, z], [x, b0 + dy + 1.25, z], 0.07, 0xffffff, 6); }
+      for (let k = 0; k < 4; k++) { const a = k / 4 * 2 * PI + PI / 4 + dy * 0.05, x = Math.cos(a) * 4.9, z = Math.sin(a) * 4.9; rod([x, b0, z], [x, b0 + dy, z], 0.22, col, 10); }
+    }
+    const ry0 = b0 + th;   // 三角の屋根と旗
+    add(new THREE.ConeGeometry(4.8, 6.2, 32, 1), around(16, 0xff4f6b, 0xffffff), 0, ry0 + 3.1, 0);
+    add(new THREE.SphereGeometry(0.8, 16, 12), 0xffd23a, 0, ry0 + 6.4, 0);
+    // らせんのすべり台（2 段目のデッキから下まで 1.7 周）
+    const sp = []; for (let i = 0; i <= 64; i++) { const t = i / 64, a = t * 3.4 * PI + 0.4, y = b0 + 12.4 - t * 11.0; sp.push(new THREE.Vector3(Math.cos(a) * 7.4, y, Math.sin(a) * 7.4)); }
+    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sp), 150, 0.95, 12), (col, x, y) => col.setHex(Math.floor(y / 1.4) % 2 ? 0xffd23a : 0xff8a3d));
+    rod([Math.cos(0.4) * 5.0, b0 + 12.4, Math.sin(0.4) * 5.0], [Math.cos(0.4) * 7.2, b0 + 12.4, Math.sin(0.4) * 7.2], 0.7, 0xffd23a, 12);
+    for (let k = 0; k < 6; k++) { const t = 0.12 + k * 0.15, a = t * 3.4 * PI + 0.4, x = Math.cos(a) * 7.4, z = Math.sin(a) * 7.4; rod([x, b0, z], [x, b0 + 12.4 - t * 11.0 - 0.8, z], 0.14, 0xffffff, 6); }
+    { const a = 4.8, x = Math.cos(a) * 7.6, z = Math.sin(a) * 7.6; add(new THREE.CylinderGeometry(1.6, 1.8, 0.35, 24), 0x37cfe0, x, b0 + 0.18, z); }
+    // ジャングルジム（半分の球の形に棒を組む）
+    { const ico = new THREE.IcosahedronGeometry(3.0, 1), p = ico.attributes.position, seen = new Set(), cx = Math.cos(1.2) * 8, cz = Math.sin(1.2) * 8, cols = [0xff4f6b, 0x37cfe0, 0xffd23a, 0x9a6bff];
+      const key = v => v.map(n => n.toFixed(2)).join(",");
+      for (let i = 0; i < p.count; i += 3) for (let e = 0; e < 3; e++) {
+        const j = i + (e + 1) % 3, A = [p.getX(i + e), p.getY(i + e), p.getZ(i + e)], B = [p.getX(j), p.getY(j), p.getZ(j)];
+        if (A[1] < -0.05 || B[1] < -0.05) continue;
+        const k1 = key(A), k2 = key(B), k = k1 < k2 ? k1 + "|" + k2 : k2 + "|" + k1; if (seen.has(k)) continue; seen.add(k);
+        rod([cx + A[0], b0 + A[1], cz + A[2]], [cx + B[0], b0 + B[1], cz + B[2]], 0.12, cols[seen.size % 4], 6);
+      }
+      ico.dispose(); }
+    // ブランコ
+    { const a = 5.55, cx = Math.cos(a) * 8.4, cz = Math.sin(a) * 8.4, tx = -Math.sin(a), tz = Math.cos(a), nx = Math.cos(a), nz = Math.sin(a), Hs = 5.2;
+      const P = (u, y, v) => [cx + tx * u + nx * v, b0 + y, cz + tz * u + nz * v];
+      for (const u of [-3, 3]) { rod(P(u, 0, -1.5), P(u, Hs, 0), 0.16, 0x37cfe0); rod(P(u, 0, 1.5), P(u, Hs, 0), 0.16, 0x37cfe0); }
+      rod(P(-3.3, Hs, 0), P(3.3, Hs, 0), 0.2, 0xff5fa2, 10);
+      for (const u of [-1.4, 1.4]) { rod(P(u - 0.5, Hs, 0), P(u - 0.5, 1.4, 0), 0.04, 0x55606a, 5); rod(P(u + 0.5, Hs, 0), P(u + 0.5, 1.4, 0), 0.04, 0x55606a, 5); const q = P(u, 1.35, 0); add(new THREE.BoxGeometry(1.3, 0.16, 0.6), 0xffd23a, q[0], q[1], q[2], -PI / 2 - a); }
+    }
+    // てっぺんの風車（回る）
+    { const fan = new THREE.Group(), fp = [];
+      for (let i = 0; i < 4; i++) { const g = new THREE.SphereGeometry(1, 20, 12); g.scale(0.9, 3.0, 0.3); g.translate(0, 2.9, 0); g.rotateZ(i * PI / 2); fp.push(paint(g, pc([0xff4f6b, 0x37cfe0, 0xffd23a, 0x9a6bff][i]))); }
+      fp.push(paint(new THREE.SphereGeometry(0.7, 16, 12), pc(0xffffff)));
+      const fm = new THREE.Mesh(mergeColored(fp), popMaterial()); fm.castShadow = true; fan.add(fm);
+      fan.position.set(0, ry0 + 8.6, 1.0); scene.add(fan); ARENA_FX.fan = fan;
+      rod([0, ry0 + 6.4, 0], [0, ry0 + 8.6, 0.9], 0.15, 0xffffff); }
+  } else if (st === 1) {   // キャンディ工場: 3 段の巨大ケーキ（クリームのたれ・いちご・ろうそく・ぐるぐるキャンディ）
+    add(new THREE.CylinderGeometry(D, D, 0.5, 72), 0xffffff, 0, 0.25, 0);   // お皿とふちのレース
+    for (let k = 0; k < 56; k++) { const a = k / 56 * 2 * PI; add(new THREE.SphereGeometry(0.55, 10, 6), 0xffffff, Math.cos(a) * (D - 0.15), 0.4, Math.sin(a) * (D - 0.15)); }
+    const tiers = [[D - 1.3, 7, 0xd9894e, 0xffffff], [D - 4.3, 6, 0xff9cc6, 0xffe3ef], [D - 7.1, 5, 0xfff0d6, 0xff7fb4]];   // 半径・高さ・スポンジ・クリーム
+    let y = 0.5;
+    tiers.forEach(([r, h, sp, cr], ti) => {
+      add(new THREE.CylinderGeometry(r, r, h, 64), (col, x, yy) => col.setHex(Math.abs(yy) < 0.35 ? cr : sp), 0, y + h / 2, 0);   // スポンジ（まん中にクリームの層）
+      add(new THREE.CylinderGeometry(r + 0.22, r + 0.22, 0.8, 64), cr, 0, y + h - 0.25, 0);   // 上のクリーム
+      const n = Math.round(r * 2.4);
+      for (let k = 0; k < n; k++) { const a = k / n * 2 * PI + ti, Ld = 0.7 + ((k * 7) % 5) / 5 * 1.8, x = Math.cos(a) * (r + 0.18), z = Math.sin(a) * (r + 0.18);   // たれたクリーム
+        add(new THREE.CylinderGeometry(0.34, 0.34, Ld, 8), cr, x, y + h - 0.5 - Ld / 2, z); add(new THREE.SphereGeometry(0.34, 8, 6), cr, x, y + h - 0.5 - Ld, z); }
+      const m = Math.round(r * 1.4);
+      for (let k = 0; k < m; k++) { const a = (k + 0.5) / m * 2 * PI, x = Math.cos(a) * (r - 0.65), z = Math.sin(a) * (r - 0.65);   // しぼったクリームといちご
+        add(new THREE.ConeGeometry(0.55, 1.1, 10), cr, x, y + h + 0.6, z); add(new THREE.SphereGeometry(0.55, 10, 6).scale(1, 0.7, 1), cr, x, y + h + 0.2, z);
+        if (ti < 2 && k % 2) { const a2 = a + PI / m, x2 = Math.cos(a2) * (r - 0.9), z2 = Math.sin(a2) * (r - 0.9); add(new THREE.SphereGeometry(1, 12, 10).scale(0.62, 0.78, 0.62), 0xe8203a, x2, y + h + 0.55, z2); add(new THREE.ConeGeometry(0.42, 0.3, 6), 0x5aa84a, x2, y + h + 1.35, z2); } }
+      y += h;
+    });
+    const top = y, rT = tiers[2][0];
+    for (let k = 0; k < 5; k++) { const a = k / 5 * 2 * PI + 0.3, x = Math.cos(a) * (rT - 2.0), z = Math.sin(a) * (rT - 2.0);   // ろうそく（ねじりのしま）と火
+      add(new THREE.CylinderGeometry(0.35, 0.35, 3.6, 12, 8), (col, xx, yy, zz) => col.setHex(Math.floor(yy * 1.6 + Math.atan2(zz, xx) / PI + 100) % 2 ? 0xffffff : [0x5fb8ff, 0xff4f6b, 0x7fe3c8, 0xffd23a, 0x9a6bff][k]), x, top + 1.8, z);
+      rod([x, top + 3.6, z], [x, top + 3.95, z], 0.04, 0x333333, 4);
+      addG(new THREE.SphereGeometry(1, 12, 10).scale(0.34, 0.62, 0.34), 0xffb347, x, top + 4.45, z); }
+    add(new THREE.SphereGeometry(1.5, 24, 16), 0xe8203a, 0, top + 1.45, 0);   // てっぺんのさくらんぼ
+    L.push(paint(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, top + 2.8, 0), new THREE.Vector3(0.3, top + 4.6, 0), new THREE.Vector3(1.4, top + 5.3, 0.3)), 12, 0.12, 6), pc(0x5a8a2a)));
+    for (let k = 0; k < 3; k++) {   // ぐるぐるキャンディ
+      const a = k / 3 * 2 * PI + 1, r = tiers[1][0] - 1.4, x = Math.cos(a) * r, z = Math.sin(a) * r, yb = 0.5 + tiers[0][1] + tiers[1][1];
+      const tip = [x + Math.cos(a) * 1.6, yb + 7, z + Math.sin(a) * 1.6]; rod([x, yb, z], tip, 0.16, 0xffffff);
+      add(new THREE.CylinderGeometry(2.2, 2.2, 0.5, 40).rotateX(PI / 2), (col, xx, yy) => col.setHex(Math.floor((Math.atan2(yy, xx) + Math.hypot(xx, yy) * 1.7) / (PI / 3) + 100) % 2 ? 0xffffff : [0xff4f6b, 0x37cfe0, 0x9a6bff][k]), tip[0], tip[1] + 2.1, tip[2], face(a));
+    }
+  } else if (st === 2) {   // トイタウン: おもちゃの線路をぐるっと走る汽車・緑の山とトンネル・積み木の時計塔
+    add(new THREE.CylinderGeometry(D, D + 0.3, 0.8, 72), 0xe0a86a, 0, 0.4, 0);   // 木の台
+    add(flatRing(D - 0.05, 0.2, 120), 0xc98a4e, 0, 0.8, 0);
+    const Rt = D - 1.7, ty = 0.8;
+    for (const dr of [-0.55, 0.55]) add(flatRing(Rt + dr, 0.12, 160, 6), 0x8f97a6, 0, ty + 0.3, 0);
+    const ns = Math.round(2 * PI * Rt / 1.1);
+    for (let k = 0; k < ns; k++) { const a = k / ns * 2 * PI; add(new THREE.BoxGeometry(1.9, 0.16, 0.5), 0x9a5e3c, Math.cos(a) * Rt, ty + 0.1, Math.sin(a) * Rt, -a); }
+    const Rh = D - 3.3, Hh = 9.5, hp = [];   // 緑の山
+    for (let i = 0; i <= 14; i++) { const t = i / 14; hp.push([i === 14 ? 0 : Rh * Math.cos(t * PI / 2) ** 0.7, ty + Hh * Math.sin(t * PI / 2) ** 1.3]); }
+    add(lathe(hp, 56), (col, x, y, z) => col.setHex(y < ty + 0.7 ? 0x9a6b3c : Math.sin(x * 0.55) + Math.cos(z * 0.5 + y * 0.3) > 1.1 ? 0x5aa84a : 0x76c45a));
+    const hy = r => { const t = Math.acos(Math.min(1, (r / Rh) ** (1 / 0.7))) / (PI / 2); return ty + Hh * Math.sin(t * PI / 2) ** 1.3; };
+    for (let k = 0; k < 7; k++) { const a = k / 7 * 2 * PI + 0.9, r = Rh * 0.62, x = Math.cos(a) * r, z = Math.sin(a) * r, y = hy(r) - 0.3;   // おもちゃの木
+      add(new THREE.CylinderGeometry(0.22, 0.26, 1.2, 8), 0x9a5e3c, x, y + 0.6, z); add(new THREE.SphereGeometry(1.0, 14, 10), [0x5ac85a, 0x9ad94a, 0x37b07a][k % 3], x, y + 1.8, z); }
+    for (let k = 0; k < 5; k++) { const a = k / 5 * 2 * PI + 0.2, r = Rh * 0.86, x = Math.cos(a) * r, z = Math.sin(a) * r, y = hy(r) - 0.4;   // 小さな家
+      add(new THREE.BoxGeometry(1.7, 1.5, 1.7), [0xfff0d6, 0x9fe0ff, 0xffd6ea][k % 3], x, y + 0.75, z, -a); add(new THREE.ConeGeometry(1.45, 1.2, 4).rotateY(PI / 4), [0xff4f6b, 0x37a0ff, 0xff8a3d][k % 3], x, y + 2.1, z, -a); }
+    // トンネル（線路にかぶさる山のトンネル）
+    { const a0 = 0.5, arc = 0.5; add(new THREE.TorusGeometry(Rt, 2.1, 12, 24, arc).rotateX(PI / 2), (col, x, y) => col.setHex(y > 1.2 ? 0x76c45a : 0x9a6b3c), 0, ty, 0, -a0);
+      for (const a of [a0, a0 + arc]) add(new THREE.TorusGeometry(2.15, 0.32, 8, 22, PI), 0xb9bec8, Math.cos(a) * Rt, ty, Math.sin(a) * Rt, -a); }
+    // 積み木の時計塔（山の上）
+    const cols = [0xff4f6b, 0xffd23a, 0x37a0ff, 0x5ac85a]; let by = ty + Hh - 0.3, s3 = 3.4;
+    for (let k = 0; k < 4; k++) { s3 = 3.4 - k * 0.15; add(new THREE.BoxGeometry(s3, s3, s3), cols[k], 0, by + s3 / 2, 0); by += s3; }
+    const cy = by - s3 / 2;
+    for (let k = 0; k < 4; k++) { const ry = k * PI / 2, dx = Math.sin(ry), dz = Math.cos(ry), o = s3 / 2 + 0.03;
+      add(new THREE.CircleGeometry(1.2, 28), 0xffffff, dx * o, cy, dz * o, ry); add(new THREE.TorusGeometry(1.22, 0.12, 6, 28), 0x2b2833, dx * o, cy, dz * o, ry);
+      add(new THREE.BoxGeometry(0.16, 0.75, 0.06).translate(0, 0.37, 0.05).rotateZ(-0.9), 0x2b2833, dx * o, cy, dz * o, ry); add(new THREE.BoxGeometry(0.12, 1.0, 0.06).translate(0, 0.5, 0.07).rotateZ(0.5), 0x2b2833, dx * o, cy, dz * o, ry); }
+    add(new THREE.ConeGeometry(2.9, 3.4, 4).rotateY(PI / 4), 0xff4f6b, 0, by + 1.7, 0);
+    flag(0, by + 3.3, 0, 2.2, 0xffd23a);
+    // 汽車（線路の上をぐるぐる回る。見た目だけ）
+    { const tr = new THREE.Group(), TL = [], cc = [0x37a0ff, 0xffd23a, 0x5ac85a];
+      const car = (a, parts) => { for (const p of parts) { p.rotateY(PI - a); p.translate(Math.cos(a) * Rt, ty + 0.4, Math.sin(a) * Rt); TL.push(p); } };
+      const P = (g, c) => paint(g, pc(c));
+      car(0, [P(new THREE.CylinderGeometry(0.75, 0.75, 2.6, 18).rotateX(PI / 2).translate(0, 1.15, 0.5), 0xff4f6b), P(new THREE.BoxGeometry(1.7, 1.9, 1.4).translate(0, 1.35, -1.3), 0xff4f6b),
+        P(new THREE.BoxGeometry(1.9, 0.2, 1.7).translate(0, 2.4, -1.3), 0x2b2833), P(new THREE.CylinderGeometry(0.3, 0.22, 1.0, 12).translate(0, 2.2, 1.3), 0x2b2833),
+        P(new THREE.BoxGeometry(1.8, 0.35, 3.8).translate(0, 0.35, -0.1), 0x2b2833), P(new THREE.SphereGeometry(0.26, 10, 8).translate(0, 1.15, 1.85), 0xfff3b0),
+        ...[-1.3, 0, 1.2].flatMap(zz => [-1, 1].map(s => P(new THREE.CylinderGeometry(0.42, 0.42, 0.2, 14).rotateZ(PI / 2).translate(s * 0.9, 0.42, zz), 0xffd23a)))]);
+      for (let k = 1; k <= 3; k++) car(k * 3.7 / Rt, [P(new THREE.BoxGeometry(1.8, 0.35, 3.0).translate(0, 0.35, 0), 0x2b2833), P(new THREE.BoxGeometry(1.7, 1.1, 2.8).translate(0, 1.05, 0), cc[k - 1]),
+        P(new THREE.BoxGeometry(0.9, 0.9, 0.9).translate(-0.35, 2.05, -0.6), cc[k % 3]), P(new THREE.BoxGeometry(0.9, 0.9, 0.9).translate(0.3, 2.05, 0.6), 0xff8a3d),
+        ...[-0.9, 0.9].flatMap(zz => [-1, 1].map(s => P(new THREE.CylinderGeometry(0.4, 0.4, 0.2, 14).rotateZ(PI / 2).translate(s * 0.9, 0.4, zz), 0xffffff)))]);
+      const tm = new THREE.Mesh(mergeColored(TL), popMaterial()); tm.castShadow = true; tr.add(tm); scene.add(tr);
+      fx.push(dt => { tr.rotation.y += dt * 0.32; }); }
+  } else if (st === 3) {   // ソーダビーチ: 砂のお城と、ソーダのびんの灯台
+    add(lathe([[D + 0.3, 0], [D - 0.4, 1.0], [D - 0.9, 1.05], [D - 2.0, 1.05], [D - 2.3, 1.5], [0, 1.5]], 72), 0xf0d595);
+    add(new THREE.RingGeometry(D - 2.0, D - 0.9, 72).rotateX(-PI / 2), 0x4fc8ff, 0, 1.22, 0);   // お堀の水
+    const by = 1.5, KW = 9.5, KH = 7.5, h2 = KW / 2 - 0.4;
+    add(new THREE.BoxGeometry(KW, KH, KW), bands(1.25, 0xf3d9a0, 0xe6c58a, -KH / 2), 0, by + KH / 2, 0);
+    const crenel = (x0, z0, x1, z1) => { const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.6); for (let k = 0; k <= n; k++) { const t = k / n; add(new THREE.BoxGeometry(0.9, 0.9, 0.9), 0xf3d9a0, lerp(x0, x1, t), by + KH + 0.45, lerp(z0, z1, t)); } };
+    crenel(-h2, -h2, h2, -h2); crenel(-h2, h2, h2, h2); crenel(-h2, -h2, -h2, h2); crenel(h2, -h2, h2, h2);
+    const gate = new THREE.Shape(); gate.moveTo(-1.3, 0); gate.lineTo(-1.3, 2.4); gate.absarc(0, 2.4, 1.3, PI, 0, true); gate.lineTo(1.3, 0); gate.closePath();
+    for (let k = 0; k < 4; k++) { const ry = k * PI / 2; add(new THREE.ExtrudeGeometry(gate, { depth: 0.1, bevelEnabled: false }), 0x8a5a2c, Math.sin(ry) * (KW / 2 + 0.02), by, Math.cos(ry) * (KW / 2 + 0.02), ry); }
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz], i) => { const x = sx * KW / 2, z = sz * KW / 2, Ht = 11;   // 四すみのバケツ形の塔
+      add(new THREE.CylinderGeometry(2.0, 2.5, Ht, 28, 8), bands(1.375, 0xf3d9a0, 0xe6c58a, -Ht / 2), x, by + Ht / 2, z);
+      for (let k = 0; k < 8; k++) { const a = k / 8 * 2 * PI; add(new THREE.BoxGeometry(0.7, 0.8, 0.7), 0xf3d9a0, x + Math.cos(a) * 1.75, by + Ht + 0.4, z + Math.sin(a) * 1.75); }
+      flag(x, by + Ht, z, 2.6, [0xff7f6b, 0x7cc8ff, 0xffe46b, 0xc49bff][i], PI / 4 * sx); });
+    for (let k = 0; k < 4; k++) { const a = k * PI / 2 + PI / 4 + PI / 4, r = KW / 2 + 1.6;   // ヒトデ
+      add(starGeo(0.8, 0.25).rotateX(-PI / 2), [0xff7f6b, 0xffb347][k % 2], Math.cos(a) * r, by + 0.1, Math.sin(a) * r, a); }
+    // ソーダのびんの灯台（赤白のラベル・赤いふた・てっぺんの光が回る）
+    const yb = by + KH, bp = [[0, 0], [2.4, 0], [2.65, 0.4], [2.65, 6.2], [2.5, 7.2], [1.5, 9.2], [1.05, 10.4], [1.05, 12.2], [1.25, 12.35], [1.25, 13.1], [0, 13.1]];
+    add(lathe(bp, 40), (col, x, y) => col.setHex(y > 12.2 ? 0xff4f6b : y > 1.4 && y < 5.8 ? (Math.floor(y / 1.1) % 2 ? 0xffffff : 0xff4f6b) : 0x5fe3c0), 0, yb, 0);
+    for (let k = 0; k < 9; k++) { const a = k * 2.4, r = 1.3 + (k % 3) * 0.5; add(new THREE.SphereGeometry(0.22 + (k % 3) * 0.1, 10, 8), 0xffffff, Math.cos(a) * r, yb + 13.6 + k * 0.45, Math.sin(a) * r); }   // シュワシュワの泡
+    addG(new THREE.CylinderGeometry(0.85, 0.85, 1.2, 16), 0xfff3b0, 0, yb + 13.7, 0);
+    add(new THREE.SphereGeometry(1.05, 16, 10, 0, 2 * PI, 0, PI / 2), 0xff4f6b, 0, yb + 14.3, 0);
+    { const bm = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); mat.toneMapped = false;
+      for (const s of [-1, 1]) bm.add(new THREE.Mesh(new THREE.ConeGeometry(3.5, 30, 20, 1, true).translate(0, -15, 0).rotateZ(s * PI / 2), mat));
+      bm.position.set(0, yb + 13.7, 0); scene.add(bm); fx.push(dt => { bm.rotation.y += dt * 0.8; }); }
+  } else if (st === 4) {   // 夜のカーニバル: サーカスの大テント（電球のひも・星・サーチライト）
+    const RW = D - 0.6, WH = 6, PK = 21;
+    add(new THREE.CylinderGeometry(RW, RW, WH, 64, 1), around(32, 0xe8344e, 0xfff3e0), 0, WH / 2, 0);
+    const rp = []; for (let i = 0; i <= 16; i++) { const t = i / 16; rp.push([(RW + 0.7) * (1 - t) + 0.25 * t, WH + (PK - WH) * t ** 1.7]); }
+    add(lathe(rp, 64), around(16, 0xe8344e, 0xffd23a));
+    const nv = 36; for (let k = 0; k < nv; k++) { const a = (k + 0.5) / nv * 2 * PI; add(new THREE.CircleGeometry(RW * PI / nv * 1.05, 12, PI, PI), k % 2 ? 0xffd23a : 0xe8344e, Math.cos(a) * (RW + 0.74), WH + 0.02, Math.sin(a) * (RW + 0.74), face(a)); }
+    { const z = RW + 0.04; add(new THREE.PlaneGeometry(4.2, 4.6), 0x1a1236, 0, 2.3, z); for (const s of [-1, 1]) add(new THREE.PlaneGeometry(1.3, 4.6), 0xff4f6b, s * 1.5, 2.3, z + 0.03); add(new THREE.BoxGeometry(6, 1.3, 0.4), 0xffd23a, 0, 5.2, z + 0.25);
+      for (const s of [-2.2, 0, 2.2]) addG(starGeo(0.45, 0.15), 0xffffff, s, 5.2, z + 0.5); }
+    rod([0, PK - 0.5, 0], [0, PK + 4, 0], 0.18, 0xffffff); flag(0, PK + 2.4, 0, 1.6, 0xffd23a);
+    addG(starGeo(1.1, 0.35), 0xfff27a, 0, PK + 4.9, 0);
+    const BC = [0xfff27a, 0xff8ad0, 0x7ff3ff, 0xffb347];   // 電球
+    for (let k = 0; k < 16; k++) { const a = k / 16 * 2 * PI + PI / 16; for (let i = 1; i < 16; i++) { const [r, y] = rp[i]; addG(new THREE.SphereGeometry(0.2, 6, 4), BC[(i + k) % 4], Math.cos(a) * (r + 0.3), y + 0.25, Math.sin(a) * (r + 0.3)); } }
+    for (let k = 0; k < 72; k++) { const a = k / 72 * 2 * PI; addG(new THREE.SphereGeometry(0.22, 6, 4), BC[k % 4], Math.cos(a) * (RW + 0.85), WH + 0.25, Math.sin(a) * (RW + 0.85)); }
+    { const mat = new THREE.MeshBasicMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); mat.toneMapped = false;   // サーチライト
+      const beams = [];
+      for (const a of [0.3, 0.3 + PI]) { const g = new THREE.Group(), tilt = new THREE.Group(); tilt.rotation.x = 0.42; tilt.add(new THREE.Mesh(new THREE.ConeGeometry(5, 70, 20, 1, true).translate(0, -35, 0).rotateX(PI), mat)); g.add(tilt);
+        g.position.set(Math.cos(a) * (D - 1.4), 1.1, Math.sin(a) * (D - 1.4)); scene.add(g); beams.push(g);
+        add(new THREE.CylinderGeometry(0.9, 1.1, 1.2, 16), 0x55606a, g.position.x, 0.6, g.position.z); addG(new THREE.CircleGeometry(0.75, 16).rotateX(-PI / 2), 0xe8f6ff, g.position.x, 1.22, g.position.z); }
+      fx.push((dt, t) => { beams.forEach((g, i) => { g.rotation.y = t * 0.55 + i * PI; }); }); }
+  } else if (st === 5) {   // ジャンプパーク: 足場の上からの大きなスロープ・大きなループ・キッカー
+    add(new THREE.CylinderGeometry(D, D + 0.3, 0.6, 72), 0xb9bec8, 0, 0.3, 0);
+    add(flatRing(D, 0.3, 120), 0xff7a2e, 0, 0.6, 0);
+    const b0 = 0.6;
+    { const RL = 8.6, s = new THREE.Shape(); s.absarc(0, 0, RL, 0, 2 * PI, false); const h = new THREE.Path(); h.absarc(0, 0, RL - 0.8, 0, 2 * PI, true); s.holes.push(h);   // ループ
+      add(new THREE.ExtrudeGeometry(s, { depth: 5.2, bevelEnabled: false, curveSegments: 48 }).translate(0, 0, -2.6), (col, x, y, z) => col.setHex(Math.abs(z) > 2.3 ? 0xff7a2e : Math.floor((Math.atan2(y, x) + PI) / (2 * PI) * 24) % 2 ? 0xffffff : 0x37cfe0), 1.6, b0 + RL, 0, PI / 2);
+      for (const sz of [-1, 1]) for (const sx of [-1, 1]) rod([1.6 + sx * 3.2, b0, sz * 10.2], [1.6 + sx * 1.6, b0 + RL, sz * (RL + 0.05)], 0.24, 0x55606a, 8); }
+    { const s = new THREE.Shape(); s.moveTo(-8.0, 21); s.quadraticCurveTo(-7.2, 1.0, -1.4, 0); s.lineTo(-8.0, 0); s.closePath();   // 大きなスロープ
+      add(new THREE.ExtrudeGeometry(s, { depth: 5, bevelEnabled: false, curveSegments: 24 }).translate(0, 0, -2.5), (col, x, y, z) => col.setHex(Math.abs(z) < 2.49 ? (Math.floor((x + y) / 1.6 + 100) % 2 ? 0xff7a2e : 0xffffff) : (Math.floor(x * 1.2 + 100) % 3 === 0 || Math.floor(y * 1.2) % 3 === 0 ? 0x8a919e : 0xc9cdd6)), 0, b0, 0); }
+    { const x0 = -10.6, x1 = -8.0, zz = 2.4, H = 21;   // 足場の塔
+      for (const x of [x0, x1]) for (const z of [-zz, zz]) rod([x, b0, z], [x, b0 + H, z], 0.16, 0xffd23a, 8);
+      for (let y = 4; y < H; y += 4) { rod([x0, b0 + y, -zz], [x0, b0 + y, zz], 0.1, 0xffd23a, 6); rod([x0, b0 + y, -zz], [x1, b0 + y, -zz], 0.1, 0xffd23a, 6); rod([x0, b0 + y, zz], [x1, b0 + y, zz], 0.1, 0xffd23a, 6); rod([x0, b0 + y - 4, -zz], [x0, b0 + y, zz], 0.08, 0xffd23a, 6); }
+      add(new THREE.BoxGeometry(x1 - x0 + 0.6, 0.4, 2 * zz + 0.6), 0x55606a, (x0 + x1) / 2, b0 + H + 0.2, 0);
+      for (const z of [-zz, zz]) rod([x0, b0 + H + 1.2, z], [x1, b0 + H + 1.2, z], 0.08, 0xffffff, 6);
+      flag(x0, b0 + H + 0.4, -zz, 3.2, 0x37cfe0); flag(x0, b0 + H + 0.4, zz, 3.2, 0xff5fa2); }
+    { const s = new THREE.Shape(); s.moveTo(5.2, 0); s.quadraticCurveTo(8.0, 0.3, 9.2, 3.0); s.lineTo(9.2, 0); s.closePath();   // キッカー
+      add(new THREE.ExtrudeGeometry(s, { depth: 4, bevelEnabled: false, curveSegments: 12 }).translate(0, 0, -2), (col, x, y, z) => col.setHex(Math.abs(z) < 1.99 ? (Math.floor(x * 1.3) % 2 ? 0xffd23a : 0x2b2833) : 0x9aa1ad), 0, b0, 0); }
+  } else {   // アイスリンク: 巨大なスノードーム（中に雪の村。雪がふっている）
+    add(lathe([[D, 0], [D, 0.7], [D - 0.5, 1.1], [D - 1.0, 1.2], [D - 1.3, 3.1], [D - 0.9, 3.5], [D - 1.0, 3.9], [D - 2.4, 4.3], [0, 4.3]], 72), (col, x, y) => col.setHex((y > 0.6 && y < 1.15) || (y > 3.05 && y < 3.95) ? 0xffcf4a : 0x8a5232));
+    const top = 4.3, Rg = D - 2.6, yc = top + Rg * 0.55, gy = top + 1.05;
+    add(lathe([[Rg * 0.86, top], [Rg * 0.7, top + 0.7], [Rg * 0.4, top + 1.15], [0, top + 1.3]], 48), 0xffffff);
+    const tree = (x, z, s) => { add(new THREE.CylinderGeometry(0.25 * s, 0.3 * s, 1.2 * s, 8), 0x8a5232, x, gy + 0.6 * s, z);
+      for (let k = 0; k < 3; k++) { add(new THREE.ConeGeometry((1.6 - k * 0.4) * s, 1.8 * s, 12), 0x2f8a5a, x, gy + (1.6 + k * 1.1) * s, z); add(new THREE.ConeGeometry((0.85 - k * 0.2) * s, 0.7 * s, 12), 0xffffff, x, gy + (2.25 + k * 1.1) * s, z); } };
+    tree(0, -1.0, 2.1); addG(starGeo(0.6, 0.2), 0xfff27a, 0, gy + 5.1 * 2.1, -1.0);
+    tree(-4.6, -2.2, 1.0); tree(4.4, -3.0, 1.1); tree(-2.6, 4.6, 0.85); tree(5.2, 1.6, 0.8);
+    add(new THREE.BoxGeometry(3.0, 2.2, 2.6), 0x9a5e3c, 3.2, gy + 1.1, 3.0, -0.5); add(new THREE.CylinderGeometry(1.95, 1.95, 3.2, 3).rotateX(-PI / 2).rotateY(PI / 2).scale(1, 0.7, 1), 0xffffff, 3.2, gy + 2.85, 3.0, -0.5);   // 小屋
+    addG(new THREE.PlaneGeometry(0.8, 0.7), 0xffd27a, 3.2 + Math.sin(-0.5) * 1.32, gy + 1.2, 3.0 + Math.cos(-0.5) * 1.32, -0.5);
+    for (const [r, y] of [[0.75, 0.7], [0.55, 1.85], [0.4, 2.7]]) add(new THREE.SphereGeometry(r, 14, 10), 0xffffff, -3.6, gy + y, 2.4);   // 雪だるま
+    add(new THREE.ConeGeometry(0.1, 0.45, 6).rotateX(PI / 2), 0xff8a3d, -3.6, gy + 2.7, 2.85);
+    add(new THREE.CylinderGeometry(1.5, 1.5, 0.08, 28), 0xa8e4ff, -0.8, gy + 0.2, 3.6);
+    const gm = new THREE.MeshStandardMaterial({ color: 0xeaf8ff, transparent: true, roughness: 0.06, metalness: 0.1, depthWrite: false });   // ガラス: ふちほど白く、こく見える
+    gm.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <dithering_fragment>", "float rimG = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.0);\n gl_FragColor.rgb += rimG * 0.55;\n gl_FragColor.a = 0.08 + rimG * 0.6;\n#include <dithering_fragment>"); };
+    const gl = new THREE.Mesh(new THREE.SphereGeometry(Rg, 56, 36, 0, 2 * PI, 0, Math.acos(-0.55)), gm);
+    gl.position.y = yc; gl.renderOrder = 2; scene.add(gl);
+    add(flatRing(Rg * 0.835 + 0.1, 0.3, 72), 0xffcf4a, 0, top + 0.05, 0);
+    { const n = 420, pos = new Float32Array(n * 3), Rr = mulberry(77), lim = y => Math.sqrt(Math.max(0, Rg * Rg - (y - yc) ** 2)) * 0.9;   // 中でふる雪
+      for (let i = 0; i < n; i++) { const y = gy + 0.3 + Rr() * (yc + Rg * 0.85 - gy), r = Math.sqrt(Rr()) * lim(y), a = Rr() * 2 * PI; pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = y; pos[i * 3 + 2] = Math.sin(a) * r; }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.42, map: TX.glow, transparent: true, depthWrite: false })); scene.add(pts);
+      fx.push((dt, t) => { const p = g.attributes.position.array, yTop = yc + Rg * 0.8;
+        for (let i = 0; i < n; i++) { let y = p[i * 3 + 1] - dt * (0.7 + (i % 5) * 0.12); p[i * 3] += Math.sin(t * 0.8 + i) * dt * 0.25;
+          if (y < gy + 0.3) { y = yTop; const r = Math.hypot(p[i * 3], p[i * 3 + 2]), m = lim(y); if (r > m) { p[i * 3] *= m / r; p[i * 3 + 2] *= m / r; } }
+          p[i * 3 + 1] = y; }
+        g.attributes.position.needsUpdate = true; }); }
+  }
+  if (L.length) { const m = new THREE.Mesh(mergeColored(L), popMaterial({ side: THREE.DoubleSide })); m.castShadow = true; m.receiveShadow = true; scene.add(m); }
+}
+// ---------- 床の模様（くり返しの絵。床の色の輪とかけ合わせる） ----------
+function floorStyle(st) {
+  const big = st === 2 || st === 5 || st === 6, S2 = big ? 512 : 256, c = mkC(S2, S2), x = c.getContext("2d"), R = mulberry(9 + st);
+  let uv = 5, off = 0, rings = null;
+  if (st === 1) {   // 板チョコ（へこんだ四角に光と影）
+    uv = 4; rings = [[0, 18, "#7a4a2c"], [18, 54, "#8a5232"], [54, 64, "#ff9cc6"], [64, AR - 22, "#8a5232"], [AR - 22, AR - 12, "#fff0d6"], [AR - 12, AR + 2, "#8a5232"]];
+    x.fillStyle = "#cfc2bc"; x.fillRect(0, 0, 256, 256);
+    for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const X = i * 128 + 6, Y = j * 128 + 6, w = 116, b = 14;
+      x.fillStyle = "#f6f1ee"; x.fillRect(X, Y, w, w);
+      x.fillStyle = "#ffffff"; x.beginPath(); x.moveTo(X, Y); x.lineTo(X + w, Y); x.lineTo(X + w - b, Y + b); x.lineTo(X + b, Y + b); x.lineTo(X + b, Y + w - b); x.lineTo(X, Y + w); x.fill();
+      x.fillStyle = "#d9ccc6"; x.beginPath(); x.moveTo(X + w, Y + w); x.lineTo(X, Y + w); x.lineTo(X + b, Y + w - b); x.lineTo(X + w - b, Y + w - b); x.lineTo(X + w - b, Y + b); x.lineTo(X + w, Y); x.fill(); }
+  } else if (st === 2) {   // 道路の絵のプレイマット（25 m ごとに交差点。積み木の家は緑の四角の上）
+    uv = 25; off = 12.5; rings = [[0, AR - 12, "#ffffff"], [AR - 12, AR + 2, "#f2ede2"]];
+    const rw = Math.round(512 * 4 / 25), cw = 8;
+    x.fillStyle = "#7cc46a"; x.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 160; i++) { x.fillStyle = R() < 0.5 ? "rgba(255,255,255,.12)" : "rgba(40,110,40,.12)"; x.beginPath(); x.arc(rw + R() * (512 - 2 * rw), rw + R() * (512 - 2 * rw), 4 + R() * 10, 0, 7); x.fill(); }
+    for (let i = 0; i < 26; i++) { x.fillStyle = ["#ffffff", "#ffd23a", "#ff8ad0"][i % 3]; x.beginPath(); x.arc(rw + 20 + R() * (512 - 2 * rw - 40), rw + 20 + R() * (512 - 2 * rw - 40), 3, 0, 7); x.fill(); }
+    x.fillStyle = "#6b7280"; x.fillRect(0, 0, 512, rw); x.fillRect(0, 512 - rw, 512, rw); x.fillRect(0, 0, rw, 512); x.fillRect(512 - rw, 0, rw, 512);
+    x.fillStyle = "#e8e2d4"; x.fillRect(rw, rw, 512 - 2 * rw, cw); x.fillRect(rw, 512 - rw - cw, 512 - 2 * rw, cw); x.fillRect(rw, rw, cw, 512 - 2 * rw); x.fillRect(512 - rw - cw, rw, cw, 512 - 2 * rw);
+    x.fillStyle = "#ffffff";
+    for (let p = rw + 44; p < 512 - rw - 40; p += 44) { x.fillRect(p, 0, 24, 3); x.fillRect(p, 509, 24, 3); x.fillRect(0, p, 3, 24); x.fillRect(509, p, 3, 24); }
+    for (let q = 4; q < rw; q += 16) for (const p of [rw + 6, 512 - rw - 34]) { x.fillRect(p, q, 28, 9); x.fillRect(p, 512 - q - 9, 28, 9); x.fillRect(q, p, 9, 28); x.fillRect(512 - q - 9, p, 9, 28); }
+  } else if (st === 3) {   // 砂（つぶつぶと、風のもよう）
+    uv = 7; rings = [[0, AR - 15, "#f6e3b4"], [AR - 15, AR - 7, "#e8cd95"], [AR - 7, AR + 2, "#f4f9fb"]];
+    x.fillStyle = "#ffffff"; x.fillRect(0, 0, 256, 256);
+    x.strokeStyle = "rgba(170,130,70,.16)"; x.lineWidth = 3;
+    for (let k = 0; k < 6; k++) { const y0 = k * 43 + 10; x.beginPath(); for (let px = 0; px <= 256; px += 8) { const y = y0 + Math.sin(px / 256 * Math.PI * 4 + k) * 6; px ? x.lineTo(px, y) : x.moveTo(px, y); } x.stroke(); }
+    for (let i = 0; i < 900; i++) { x.fillStyle = R() < 0.6 ? "rgba(150,110,60,.22)" : "rgba(255,255,255,.7)"; x.fillRect(R() * 256, R() * 256, 2, 2); }
+  } else if (st === 4) {   // 市松もよう
+    uv = 6; rings = [[0, 54, "#4a3a8a"], [54, 64, "#7a2f7a"], [64, AR + 2, "#4a3a8a"]];
+    x.fillStyle = "#ffffff"; x.fillRect(0, 0, 256, 256); x.fillStyle = "#8a80b8"; x.fillRect(0, 0, 128, 128); x.fillRect(128, 128, 128, 128);
+    x.strokeStyle = "rgba(255,255,255,.35)"; x.lineWidth = 3; x.strokeRect(0, 0, 256, 256);
+  } else if (st === 5) {   // コンクリート（目地・ひび・タイヤのあと）
+    uv = 10; rings = [[0, 54, "#c9cdd6"], [54, 64, "#ffb37a"], [64, AR + 2, "#c9cdd6"]];
+    x.fillStyle = "#f4f4f4"; x.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 2500; i++) { x.fillStyle = R() < 0.5 ? "rgba(0,0,0,.06)" : "rgba(255,255,255,.5)"; x.fillRect(R() * 512, R() * 512, 2, 2); }
+    x.fillStyle = "rgba(60,60,70,.45)"; x.fillRect(0, 0, 512, 4); x.fillRect(0, 0, 4, 512); x.fillRect(0, 254, 512, 3); x.fillRect(254, 0, 3, 512);
+    x.strokeStyle = "rgba(60,60,70,.35)"; x.lineWidth = 2;
+    for (let k = 0; k < 3; k++) { let px = R() * 512, py = R() * 512; x.beginPath(); x.moveTo(px, py); for (let s = 0; s < 6; s++) { px += (R() - 0.5) * 60; py += (R() - 0.5) * 60; x.lineTo(px, py); } x.stroke(); }
+    x.strokeStyle = "rgba(30,30,35,.13)"; x.lineWidth = 7;
+    for (let k = 0; k < 3; k++) { x.beginPath(); x.arc(R() * 512, R() * 512, 80 + R() * 140, R() * 6, R() * 6 + 1.6); x.stroke(); }
+  } else if (st === 6) {   // 氷（スケートのあと・光るすじ）
+    uv = 14; rings = [[0, AR - 10, "#e3f4ff"], [AR - 10, AR + 2, "#ffffff"]];
+    x.fillStyle = "#ffffff"; x.fillRect(0, 0, 512, 512);
+    x.strokeStyle = "rgba(120,170,210,.35)"; x.lineWidth = 2;
+    for (let k = 0; k < 26; k++) { x.beginPath(); x.arc(R() * 512, R() * 512, 60 + R() * 260, R() * 6, R() * 6 + 0.5 + R() * 1.2); x.stroke(); }
+    x.strokeStyle = "rgba(255,255,255,.9)"; x.lineWidth = 3;
+    for (let k = 0; k < 10; k++) { const px = R() * 512, py = R() * 512; x.beginPath(); x.moveTo(px, py); x.lineTo(px + 30 + R() * 40, py - 8 - R() * 20); x.stroke(); }
+  } else {   // 遊具の会場: ぷっくりしたマット（白地に、ふちが少し暗い）
+    const gr = x.createRadialGradient(128, 128, 30, 128, 128, 180);
+    gr.addColorStop(0, "#ffffff"); gr.addColorStop(1, "#d9d9e6"); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+    x.strokeStyle = "rgba(60,50,110,.28)"; x.lineWidth = 5; x.strokeRect(0, 0, 256, 256);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso;
+  return { t, uv, off, rings };
+}
+// ---------- 外壁（ステージ 0 はクッション。ほかはステージごとの形）。内側のふちは AR - 1.7 くらいにそろえる ----------
+function buildEdge(scene, glow, C) {
+  const st = curStage, PI = Math.PI, L = [], K = decoKit(L), { add, rod, lathe, flatRing, around } = K, n16 = 16;
+  const addG = (g, c, x = 0, y = 0, z = 0) => { glow.push(paint(g, pc(c)).translate(x, y, z)); };
+  const posts = (r, fn) => { for (let i = 0; i < n16; i++) { const a = i / n16 * 2 * PI; fn(Math.cos(a) * r, Math.sin(a) * r, a, i); } };
+  if (st === 1) {   // キャンディケーン（らせんのしま）＋ガムドロップ＋大きなぺろぺろキャンディ
+    add(new THREE.TorusGeometry(AR, 1.6, 18, 360), (col, x, y, z) => { const u = Math.atan2(y, x), v = Math.atan2(z, Math.hypot(x, y) - AR); col.setHex(Math.floor((u * AR / 2.4 + v) / (PI / 2) + 1e4) % 2 ? 0xffffff : 0xe8203a); }).rotateX(PI / 2).translate(0, 1.6, 0);
+    const nd = Math.round(2 * PI * AR / 7); for (let i = 0; i < nd; i++) { const a = (i + 0.5) / nd * 2 * PI; add(new THREE.SphereGeometry(0.85, 14, 8, 0, 2 * PI, 0, PI / 2).scale(1, 1.2, 1), C(i), Math.cos(a) * AR, 2.9, Math.sin(a) * AR); }
+    posts(AR + 2.6, (x, z, a, i) => { rod([x, 0, z], [x, 8, z], 0.28, 0xffffff, 10); add(new THREE.CylinderGeometry(2.4, 2.4, 0.6, 36).rotateX(PI / 2), (col, xx, yy) => col.setHex(Math.floor((Math.atan2(yy, xx) + Math.hypot(xx, yy) * 1.8) / (PI / 3) + 100) % 2 ? 0xffffff : C(i + 1).getHex()), x, 10.2, z, PI / 2 - a); });
+  } else if (st === 2) {   // 積み木の壁（2 段・色がかわりばんこ）＋ところどころ三角屋根の塔
+    for (let row = 0; row < 2; row++) { const s = 2.0, n = Math.round(2 * PI * AR / (s + 0.08)); for (let i = 0; i < n; i++) { const a = (i + row * 0.5) / n * 2 * PI; add(new THREE.BoxGeometry(s, s, s), C(i * 3 + row), Math.cos(a) * (AR + 0.3), s / 2 + row * s, Math.sin(a) * (AR + 0.3), -a); } }
+    posts(AR + 0.3, (x, z, a, i) => { add(new THREE.CylinderGeometry(1.5, 1.5, 6.5, 20), C(i + 2), x, 3.25, z); add(new THREE.ConeGeometry(1.9, 2.6, 4).rotateY(PI / 4), C(i + 4), x, 7.8, z, -a); });
+  } else if (st === 3) {   // 木のくいとロープ（ところどころ浮き輪）
+    const np = Math.round(2 * PI * AR / 5); for (let i = 0; i < np; i++) { const a = i / np * 2 * PI, x = Math.cos(a) * (AR + 0.2), z = Math.sin(a) * (AR + 0.2); add(new THREE.CylinderGeometry(0.3, 0.36, 2.8, 8), 0xb07a46, x, 1.4, z);
+      if (i % 9 === 0) add(new THREE.TorusGeometry(0.62, 0.2, 8, 20), (col, xx, yy) => col.setHex(Math.floor((Math.atan2(yy, xx) + PI) / (PI / 2)) % 2 ? 0xffffff : 0xff4f4f), x - Math.cos(a) * 0.45, 1.5, z - Math.sin(a) * 0.45, PI / 2 - a); }
+    for (const y of [1.15, 2.25]) add(flatRing(AR + 0.2, 0.09, 360, 5), 0xe8d3a8, 0, y, 0);
+    add(flatRing(AR - 0.6, 1.2, 360, 10), 0xf6e3b4, 0, 0.0, 0);   // くいの足もとの砂の山（ぶつかる場所の目印）
+  } else if (st === 4) {   // しまの柵と電球（夜に光る）
+    add(new THREE.TorusGeometry(AR, 1.3, 16, 360), (col, x, y) => col.setHex(Math.floor((Math.atan2(y, x) + PI) / (2 * PI) * 64) % 2 ? 0xffd23a : 0x7a2fd0)).rotateX(PI / 2).translate(0, 1.3, 0);
+    const nb = Math.round(2 * PI * AR / 2.4), BC = [0xfff27a, 0xff8ad0, 0x7ff3ff, 0xffb347]; for (let i = 0; i < nb; i++) { const a = i / nb * 2 * PI; addG(new THREE.SphereGeometry(0.26, 6, 4), BC[i % 4], Math.cos(a) * AR, 2.75, Math.sin(a) * AR); }
+    posts(AR + 1, (x, z, a, i) => { add(new THREE.CylinderGeometry(0.6, 0.8, 7, 14), (col, px, py) => col.setHex(Math.floor(py + 100) % 2 ? 0xffd23a : 0x7a2fd0), x, 3.5, z); glow.push(paint(starGeo(1.1, 0.3), pc(BC[i % 4])).rotateY(PI / 2 - a).translate(x, 8.2, z)); });
+  } else if (st === 5) {   // コンクリートのバリア（オレンジのしま）と照明の塔
+    add(lathe([[AR - 0.6, 2.8], [AR - 0.7, 1.4], [AR - 1.6, 0.4], [AR - 1.6, 0]], 360), around(72, 0xff7a2e, 0xf2f2f2));
+    add(lathe([[AR + 1.6, 0], [AR + 1.6, 0.4], [AR + 0.7, 1.4], [AR + 0.6, 2.8]], 360), 0xc9cdd6);
+    add(new THREE.RingGeometry(AR - 0.6, AR + 0.6, 360, 1).rotateX(-PI / 2), 0x6b7280, 0, 2.8, 0);
+    posts(AR + 3, (x, z, a, i) => { if (i % 2) return; rod([x, 0, z], [x, 15, z], 0.3, 0x8f97a6, 10); add(new THREE.BoxGeometry(3.4, 1.6, 0.6), 0x55606a, x, 15.6, z, PI / 2 - a + PI); glow.push(paint(new THREE.PlaneGeometry(3.0, 1.2), pc(0xfff8e0)).rotateY(-PI / 2 - a).translate(x - Math.cos(a) * 0.32, 15.6, z - Math.sin(a) * 0.32)); });
+  } else if (st === 6) {   // 雪の土手（もこもこ）と氷のブロック
+    add(lathe([[AR - 1.9, 0], [AR - 1.5, 1.0], [AR - 0.6, 1.9], [AR + 0.6, 2.1], [AR + 1.8, 1.3], [AR + 2.5, 0]], 360), 0xffffff);
+    const ni = Math.round(2 * PI * AR / 9); for (let i = 0; i < ni; i++) { const a = (i + 0.3) / ni * 2 * PI; add(new THREE.BoxGeometry(1.6, 1.4, 1.4), 0xbfe6ff, Math.cos(a) * (AR + 0.4), 2.3, Math.sin(a) * (AR + 0.4), -a + (i % 3) * 0.3); }
+    const nm = Math.round(2 * PI * AR / 4.5); for (let i = 0; i < nm; i++) { const a = i / nm * 2 * PI, r = AR + (i % 2) * 0.8; add(new THREE.SphereGeometry(1.1 + (i % 3) * 0.3, 10, 7).scale(1, 0.55, 1), 0xffffff, Math.cos(a) * r, 1.6, Math.sin(a) * r); }
+  } else {   // 遊具の会場: 丸いクッション（色がかわりばんこ）＋柱
+    add(new THREE.TorusGeometry(AR, 1.7, 24, 360), (col, x, y) => col.set(Math.floor((Math.atan2(y, x) + PI) / (PI * 2) * 48) % 2 ? 0xffffff : C(0).getHex())).rotateX(PI / 2).translate(0, 1.7, 0);
+    posts(AR + 1, (x, z, a, i) => { add(new THREE.CylinderGeometry(1.1, 1.3, 7, 20), (col, px, py) => col.setHex(py > 2.2 ? C(i + 1).getHex() : 0xffffff), x, 3.5, z); add(new THREE.SphereGeometry(1.6, 20, 14), C(i + 1), x, 7.4, z); });
+  }
+  if (L.length) { const m = new THREE.Mesh(mergeColored(L), popMaterial({ side: THREE.DoubleSide })); m.castShadow = true; m.receiveShadow = true; scene.add(m); }
+}
+// ---------- まわりの景色（海・夜の街と月・雪山） ----------
+function buildStageBg(scene, glow) {
+  const st = curStage, PI = Math.PI, L = [], K = decoKit(L), { add } = K, R = mulberry(500 + st);
+  if (st === 3) {   // 島の砂浜（会場のまわり）と、遠くの島
+    add(new THREE.CylinderGeometry(AR + 3, AR + 26, 3.2, 120, 1, true), 0xf0d595, 0, -1.6, 0);
+    add(new THREE.TorusGeometry(AR + 24, 0.8, 6, 160).rotateX(PI / 2), 0xffffff, 0, -2.9, 0);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * 2 * PI + 0.7, d = AR + 220 + R() * 160, s = 30 + R() * 40, x = Math.cos(a) * d, z = Math.sin(a) * d;
+      add(new THREE.SphereGeometry(1, 20, 10, 0, 2 * PI, 0, PI / 2).scale(s, s * 0.35, s * 0.8), 0x5ac85a, x, -3, z); add(new THREE.CylinderGeometry(s * 1.05, s * 1.15, 1.2, 24).scale(1, 1, 0.82), 0xf0d595, x, -3.2, z);
+      for (let k = 0; k < 3; k++) { const px = x + (k - 1) * s * 0.35, pz = z, py = -3 + s * 0.3; L.push(paint(rodGeo([px, py, pz], [px + 1.5, py + 14, pz], 0.7, 6), pc(0x9a6b3c))); add(new THREE.SphereGeometry(1, 10, 6).scale(6, 1.6, 6), 0x37b07a, px + 1.5, py + 14, pz); } }
+  } else if (st === 4) {   // 夜の街（窓が光る）と大きな月
+    for (let i = 0; i < 30; i++) { const a = i / 30 * 2 * PI + R() * 0.1, d = AR + 110 + R() * 70, w = 14 + R() * 18, h = 25 + R() * 60, x = Math.cos(a) * d, z = Math.sin(a) * d;
+      add(new THREE.BoxGeometry(w, h, w * 0.8), 0x241a4a, x, h / 2 - 10, z, -a);
+      const fx = -Math.cos(a), fz = -Math.sin(a), o = w * 0.5 + 0.1, WC = [0xffe08a, 0xff9ad6, 0x8ff0ff];
+      for (let r = 0; r < Math.floor(h / 7); r++) if (R() < 0.75) glow.push(paint(new THREE.PlaneGeometry(w * 0.7, 1.4), pc(WC[(i + r) % 3])).rotateY(PI / 2 - a + PI).translate(x + fx * o, -10 + 5 + r * 7, z + fz * o)); }
+    const moon = new THREE.Mesh(new THREE.CircleGeometry(26, 40), new THREE.MeshBasicMaterial({ color: 0xfff3c8, fog: false })); moon.material.toneMapped = false;
+    moon.position.set(-260, 150, -300); moon.lookAt(0, 0, 0); scene.add(moon);
+  } else if (st === 6) {   // 雲の上につき出た雪山
+    for (let i = 0; i < 18; i++) { const a = i / 18 * 2 * PI + R() * 0.2, d = AR + 140 + R() * 200, r = 40 + R() * 50, h = 70 + R() * 90;
+      add(new THREE.ConeGeometry(r, h, 7, 4), (col, x, y) => col.setHex(y > h * 0.05 ? 0xffffff : y > -h * 0.12 ? 0xd6e6f2 : 0x8aa6c8), Math.cos(a) * d, h / 2 - 20, Math.sin(a) * d, R() * PI); }
+    // 会場のまわりにふる雪（カメラについてくる）
+    const n = 700, pos = new Float32Array(n * 3), Rr = mulberry(91); for (let i = 0; i < n; i++) { pos[i * 3] = (Rr() - 0.5) * 70; pos[i * 3 + 1] = Rr() * 30; pos[i * 3 + 2] = (Rr() - 0.5) * 70; }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.35, map: TX.glow, transparent: true, depthWrite: false })); pts.frustumCulled = false; scene.add(pts);
+    ARENA_FX.dio.push(dt => { const p = g.attributes.position.array, cx = camera.position.x, cz = camera.position.z;
+      for (let i = 0; i < n; i++) { let y = p[i * 3 + 1] - dt * (1.6 + (i % 4) * 0.3); if (y < 0) y += 30; p[i * 3 + 1] = y;
+        let x = p[i * 3] - cx, z = p[i * 3 + 2] - cz; if (x > 35) p[i * 3] -= 70; else if (x < -35) p[i * 3] += 70; if (z > 35) p[i * 3 + 2] -= 70; else if (z < -35) p[i * 3 + 2] += 70; }
+      g.attributes.position.needsUpdate = true; });
+  }
+  if (L.length) { const m = new THREE.Mesh(mergeColored(L), popMaterial({ side: THREE.DoubleSide })); scene.add(m); }
+}
 function buildArenaInto(scene) {
   const P = STAGES[curStage].pal, C = i => new THREE.Color(P.b[((i % P.b.length) + P.b.length) % P.b.length]), WHITE = new THREE.Color(0xffffff);
   const parts = [], glow = [];
   const put = (geo, x, y, z, ry = 0) => { geo.rotateY(ry); geo.translate(x, y, z); parts.push(geo); };
-  ARENA_FX.fan = null; ARENA_FX.ferris = []; ARENA_FX.spin = []; ARENA_FX.belts = null; ARENA_FX.lights = null; ARENA_FX.water = null;
+  ARENA_FX.fan = null; ARENA_FX.ferris = []; ARENA_FX.spin = []; ARENA_FX.belts = null; ARENA_FX.lights = null; ARENA_FX.water = null; ARENA_FX.dio = [];
   // ---- 床: 色の輪（くっきりした形）＋ぷっくりしたマットの継ぎ目の絵＋白い矢印
   {
-    const rings = [[0, 8, P.road], [8, 11, "#ffffff"], [11, 18, P.plaza], [18, 54, P.road], [54, 64, P.walk], [64, AR - 22, P.road], [AR - 22, AR - 12, P.plaza], [AR - 12, AR + 2, P.road]];
+    const FS = floorStyle(curStage);   // 2026-12-04 床の模様と色の輪はステージごと
+    const rings = FS.rings || [[0, 8, P.road], [8, 11, "#ffffff"], [11, 18, P.plaza], [18, 54, P.road], [54, 64, P.walk], [64, AR - 22, P.road], [AR - 22, AR - 12, P.plaza], [AR - 12, AR + 2, P.road]];
     const fl = [], col = new THREE.Color();
     for (const [r0, r1, hex] of rings) {
       const g = r0 === 0 ? new THREE.CircleGeometry(r1, 64) : new THREE.RingGeometry(r0, r1, 180, 1);
       g.rotateX(-Math.PI / 2);
       const n = g.toNonIndexed(); g.dispose(); col.set(hex);
       const pa = n.attributes.position, uv = new Float32Array(pa.count * 2), cc = new Float32Array(pa.count * 3);
-      for (let i = 0; i < pa.count; i++) { uv[i * 2] = pa.getX(i) / 5; uv[i * 2 + 1] = pa.getZ(i) / 5; cc[i * 3] = col.r; cc[i * 3 + 1] = col.g; cc[i * 3 + 2] = col.b; }
+      for (let i = 0; i < pa.count; i++) { uv[i * 2] = (pa.getX(i) + FS.off) / FS.uv; uv[i * 2 + 1] = (pa.getZ(i) + FS.off) / FS.uv; cc[i * 3] = col.r; cc[i * 3 + 1] = col.g; cc[i * 3 + 2] = col.b; }
       n.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); n.setAttribute("color", new THREE.BufferAttribute(cc, 3)); fl.push(n);
     }
     let cnt = 0; for (const g of fl) cnt += g.attributes.position.count;
     const pos = new Float32Array(cnt * 3), nor = new Float32Array(cnt * 3), uvs = new Float32Array(cnt * 2), cols = new Float32Array(cnt * 3); let o = 0;
     for (const g of fl) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); uvs.set(g.attributes.uv.array, o * 2); cols.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; g.dispose(); }
     const fg = new THREE.BufferGeometry(); fg.setAttribute("position", new THREE.BufferAttribute(pos, 3)); fg.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); fg.setAttribute("uv", new THREE.BufferAttribute(uvs, 2)); fg.setAttribute("color", new THREE.BufferAttribute(cols, 3));
-    // マットの絵: 白地に、ふちが少し暗い（ふくらんで見える）
-    const c = mkC(256, 256), x = c.getContext("2d"), gr = x.createRadialGradient(128, 128, 30, 128, 128, 180);
-    gr.addColorStop(0, "#ffffff"); gr.addColorStop(1, "#d9d9e6"); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
-    x.strokeStyle = "rgba(60,50,110,.28)"; x.lineWidth = 5; x.strokeRect(0, 0, 256, 256);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso;
-    const floor = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 0.32 }));
+    const t = FS.t, floor = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: [0.32, 0.4, 0.6, 0.9, 0.3, 0.8, 0.1][curStage] }));
     floor.receiveShadow = true; scene.add(floor);
     // 白い矢印（くっきり）
     const chev = [], sh = new THREE.Shape(); sh.moveTo(-1.6, -1.4); sh.lineTo(0, 0); sh.lineTo(-1.6, 1.4); sh.lineTo(-0.7, 1.4); sh.lineTo(0.9, 0); sh.lineTo(-0.7, -1.4); sh.closePath();
@@ -1453,15 +1866,11 @@ function buildArenaInto(scene) {
     if (curStage === 0 || curStage === 5) { add3(AR - 17, 30, 1.6); add3(59, 20, 1.3); add3(36, 14, 1.8); } else add3(AR - 17, 24, 1.4);
     const cm = new THREE.Mesh(mergeColored(chev), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     cm.receiveShadow = true; scene.add(cm);
-    const under = new THREE.Mesh(new THREE.CylinderGeometry(AR + 3, AR - 6, 7, 120, 1, true), popMaterial({ vertexColors: false, color: P.b[2] }));
+    const under = new THREE.Mesh(new THREE.CylinderGeometry(AR + 3, AR - 6, 7, 120, 1, true), popMaterial({ vertexColors: false, color: [P.b[2], 0x6b3a20, 0xd9a066, 0xf0d595, 0x2a1f55, 0x9aa1ad, 0xeaf6ff][curStage] }));
     under.position.y = -3.5; scene.add(under);
   }
-  // ---- 丸いクッションの外壁（色がかわりばんこ）
-  {
-    const tube = paint(new THREE.TorusGeometry(AR, 1.7, 24, 360), (col, x, y) => { const a = Math.atan2(y, x); col.set(Math.floor((a + Math.PI) / (Math.PI * 2) * 48) % 2 ? WHITE : C(0)); });
-    tube.rotateX(Math.PI / 2); tube.translate(0, 1.7, 0); parts.push(tube);
-    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, x = Math.cos(a) * (AR + 1), z = Math.sin(a) * (AR + 1); put(paint(new THREE.CylinderGeometry(1.1, 1.3, 7, 20), (col, px, py) => col.set(py > 2.2 ? C(i + 1) : WHITE)), x, 3.5, z); put(paint(new THREE.SphereGeometry(1.6, 20, 14), col => col.set(C(i + 1))), x, 7.4, z); }
-  }
+  // ---- 外壁（2026-12-04 ステージごとの形）・まん中の巨大ジオラマ・まわりの景色
+  buildEdge(scene, glow, C); buildDiorama(scene, glow); buildStageBg(scene, glow);
   // ---- 置物
   for (const q of props) {
     if (q.t === "pillar") {   // しまの入った丸い柱（上は丸い）
@@ -1565,8 +1974,8 @@ function buildArenaInto(scene) {
     put(paint(new THREE.SphereGeometry(3.2, 40, 28), col => col.set(C(2))), q.x, q.h + 1.6, q.z);
     put(paint(new THREE.CylinderGeometry(q.r + 1.6, q.r + 2.2, 1.2, 64), col => col.set(C(1))), q.x, 0.6, q.z);
   }
-  // 外壁の上の三角の旗（柱から柱へ）
-  {
+  // 外壁の上の三角の旗（柱から柱へ）。遊具の会場と夜のカーニバルだけ
+  if (curStage === 0 || curStage === 4) {
     const fl = [], N = 16;
     for (let i = 0; i < N; i++) {
       const a0 = i / N * Math.PI * 2, a1 = (i + 1) / N * Math.PI * 2, r = AR + 1;
@@ -1670,11 +2079,11 @@ function buildArenaInto(scene) {
     ao.renderOrder = 1; scene.add(ao);
   }
   // ---- 外: 雲の海と、遠くに浮かぶ風船
-  const night = !!STAGES[curStage].night, cg = new THREE.IcosahedronGeometry(1, 3), cm = new THREE.MeshStandardMaterial({ color: night ? 0x3a3266 : 0xffffff, roughness: 1, emissive: night ? 0x000000 : 0xf4ecff, emissiveIntensity: 0.25 });
+  const night = !!STAGES[curStage].night, beach = curStage === 3, cg = new THREE.IcosahedronGeometry(1, 3), cm = new THREE.MeshStandardMaterial({ color: night ? 0x3a3266 : curStage === 1 ? 0xffd9ec : 0xffffff, roughness: 1, emissive: night ? 0x000000 : curStage === 1 ? 0xffc2e0 : 0xf4ecff, emissiveIntensity: 0.25 });
   const N = 150, clouds = new THREE.InstancedMesh(cg, cm, N), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), R = mulberry(31);
-  for (let i = 0; i < N; i += 3) { const a = R() * Math.PI * 2, d = AR + 18 + R() * 260, s = 8 + R() * 18; for (let k = 0; k < 3 && i + k < N; k++) { const ox = (k - 1) * s * 0.9, oy = k === 1 ? s * 0.25 : 0; m4.compose(new THREE.Vector3(Math.cos(a) * d - Math.sin(a) * ox, -8 + R() * 5 + oy, Math.sin(a) * d + Math.cos(a) * ox), q4, new THREE.Vector3(s * (k === 1 ? 1.2 : 0.85), s * 0.6, s * (k === 1 ? 1.1 : 0.85))); clouds.setMatrixAt(i + k, m4); } }
+  for (let i = 0; i < N; i += 3) { const a = R() * Math.PI * 2, d = AR + 18 + R() * 260, s = 8 + R() * 18; for (let k = 0; k < 3 && i + k < N; k++) { const ox = (k - 1) * s * 0.9, oy = k === 1 ? s * 0.25 : 0; m4.compose(new THREE.Vector3(Math.cos(a) * (d + (beach ? 140 : 0)) - Math.sin(a) * ox, (beach ? 50 + R() * 40 : -8 + R() * 5) + oy, Math.sin(a) * (d + (beach ? 140 : 0)) + Math.cos(a) * ox), q4, new THREE.Vector3(s * (k === 1 ? 1.2 : 0.85), s * 0.6, s * (k === 1 ? 1.1 : 0.85))); clouds.setMatrixAt(i + k, m4); } }
   scene.add(clouds);
-  const sea = new THREE.Mesh(new THREE.CircleGeometry(1400, 64), new THREE.MeshBasicMaterial({ color: P.sea || 0xf6f0ff })); sea.rotation.x = -Math.PI / 2; sea.position.y = -11; scene.add(sea);
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(1400, 64), new THREE.MeshBasicMaterial({ color: P.sea || 0xf6f0ff })); sea.rotation.x = -Math.PI / 2; sea.position.y = beach ? -3.2 : -11; if (beach) sea.material.color.setHex(0x29b6e6); scene.add(sea);
   const bal = [];
   for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + 0.4, d = AR + 60 + R() * 90, y = 26 + R() * 30; put(paint(new THREE.SphereGeometry(6, 28, 20), (col, x, yy) => col.set(Math.floor((Math.atan2(x, yy) + Math.PI) / (Math.PI * 2) * 10) % 2 ? WHITE : C(i))), Math.cos(a) * d, y, Math.sin(a) * d); bal.push(parts.pop()); put(paint(new THREE.CylinderGeometry(1.2, 0.9, 1.6, 12), col => col.setHex(0xb07a4a)), Math.cos(a) * d, y - 8, Math.sin(a) * d); bal.push(parts.pop()); }
   const bm = new THREE.Mesh(mergeColored(bal), popMaterial()); scene.add(bm);
@@ -2004,19 +2413,19 @@ const MODELS = [
   { n: "キャンディレーサー", trail: "#ff4f6b", style: 2, helm: 0xff4f6b, st: [3, 4, 4, 3, 3, 3], d: "どれも平均以上の王道タイプ。はじめての人におすすめ。" },
   { n: "ゼリーバイク", trail: "#8ef04f", style: 3, helm: 0x5fd05f, st: [3, 3, 3, 5, 4, 2], d: "ぷるぷるボディでぶつかっても減速しにくい。ブーストは控えめ。" },
   { n: "ドーナツホイール", trail: "#ffa04a", style: 4, helm: 0xc9864f, st: [4, 3, 3, 3, 3, 4], d: "加速とブーストがよく、扱いやすいバランス型。" },
-  { n: "ロケットボード", trail: "#37cfe0", style: 5, helm: 0x37cfe0, st: [2, 5, 2, 2, 4, 5], d: "最高速とブーストはいちばん。曲がるのは苦手。" },
+  { n: "ロケットボード", trail: "#37cfe0", style: 5, helm: 0x37cfe0, st: [2, 5, 2, 2, 4, 5], d: "最高速とブーストはいちばん。速いままカーブに入るとすべりやすい。" },
   { n: "アヒルクルーザー", trail: "#ffd23a", style: 6, helm: 0xffc93a, st: [3, 3, 2, 5, 2, 5], d: "重くてどっしり。押し合いに強く、ブーストも長持ち。" },
-  { n: "バルーンチョッパー", trail: "#8a63ff", style: 7, helm: 0x8a63ff, st: [3, 3, 2, 2, 5, 5], d: "ふわっと高く跳べて、ブーストも強い。小回りはきかない。" },
+  { n: "バルーンチョッパー", trail: "#8a63ff", style: 7, helm: 0x8a63ff, st: [3, 3, 2, 2, 5, 5], d: "ふわっと高く跳べて、ブーストも強い。タイヤはすべりやすい。" },
   { n: "ブロックモト", trail: "#2f7df5", style: 8, helm: 0xffc93a, st: [4, 2, 3, 5, 3, 3], d: "がっしり頑丈。スピードは控えめだが加速がいい。" },
-  { n: "マシュマロファット", trail: "#ffd6ec", style: 9, helm: 0xffffff, st: [3, 2, 4, 4, 4, 3], d: "やわらかくて丈夫。よく曲がり、よく跳ねる。" },
-  { n: "ソーダスプリンター", trail: "#5fe3c0", style: 10, helm: 0x5fe3c0, st: [4, 4, 5, 1, 2, 4], d: "キレのあるハンドリングで速い。そのかわりとても打たれ弱い。" },
+  { n: "マシュマロファット", trail: "#ffd6ec", style: 9, helm: 0xffffff, st: [3, 2, 4, 4, 4, 3], d: "やわらかくて丈夫。タイヤが地面をよくつかみ、よく跳ねる。" },
+  { n: "ソーダスプリンター", trail: "#5fe3c0", style: 10, helm: 0x5fe3c0, st: [4, 4, 5, 1, 2, 4], d: "グリップがいちばんで、すべらずに速く走れる。そのかわりとても打たれ弱い。" },
 ];
-const STAT_NAMES = ["加速", "最高速", "ハンドリング", "耐久度", "ジャンプ力", "ブースト"];
+const STAT_NAMES = ["加速", "最高速", "グリップ", "耐久度", "ジャンプ力", "ブースト"];
 // 1〜5 の数字 → 走りの数字
 function statsOf(m) {
   const [acc, top, hand, dur, jump, bst] = (MODELS[m] || MODELS[1]).st;
   const spd = 21 + top * 1.5;
-  return { hpMax: 2 + dur, spd, acc: 8 + acc * 3, turn: 1.75 + hand * 0.13, curve: 0.27 - hand * 0.03, dur: 1.25 - dur * 0.1, mass: 0.7 + dur * 0.15,
+  return { hpMax: 2 + dur, spd, acc: 8 + acc * 3, grip: hand, dur: 1.25 - dur * 0.1, mass: 0.7 + dur * 0.15,   // 3 番目の数字は 2026-12-04 から「グリップ」（すべりにくさ）
     jv: 9 + jump * 0.75, jcd: 4.1 - jump * 0.25, bspd: spd * 1.32 + bst * 1.0, buse: 0.52 - bst * 0.04, breg: 0.1 + bst * 0.02 };
 }
 // 2026-12-04 素材の質感: 塗装はつやつや（クリアコート）、メッキはまわりが映るぴかぴか、ゴムはつやなし。部品の色で自動で分ける
@@ -2476,25 +2885,69 @@ function bikeDecals(lean, id, num, D) {
   geo.computeBoundingSphere(); lean.add(new THREE.Mesh(geo, decalMat(id, num)));
 }
 // 2026-12-04: 自分のキャラ（ゲーム一覧でえらんだ ykg-av の全身の絵 ../avatars/eNN_n.png）をバイクに乗せる。
-// ゆび卓球と同じく、いつもカメラを向く板（うしろから見ても顔が見える）。大きさはこれまでのライダーくらい
-const AV_BODY = 0.8, AV_PAD = 44, avTexC = new Map();
+// ゆび卓球と同じく、いつもカメラを向く板（うしろから見ても顔が見える）。
+// 2026-12-04 大きさを 2.2 倍に。かくしキャラ（全身の絵 e00–e14）は足のつけねで切って、体はシートにすわらせ、足は左右に分けてバイクの両側にたらす
+const AV_BODY = 1.75, AV_PAD = 44, avTexC = new Map();
+// 絵ごとの [足のつけねの高さ, 足の左はし, 2 本の足のあいだ, 足の右はし, 足先] (px・絵の左上から)。絵を見て決めた
+const AV_LEG = [[350, 95, 150, 205, 402], [280, 220, 270, 322, 316], [350, 121, 162, 203, 403], [300, 128, 214, 299, 402], [372, 118, 170, 222, 403],
+  [345, 151, 190, 230, 388], [360, 164, 202, 241, 403], [350, 92, 133, 175, 403], [365, 115, 155, 196, 403], [350, 92, 132, 173, 403],
+  [340, 202, 244, 286, 402], [355, 98, 139, 180, 403], [345, 88, 128, 169, 402], [380, 102, 133, 165, 403], [345, 96, 134, 172, 402]];
+const AV_FACE = [1, -1, 1, -1, 1, -1, 1, 1, 1, 1, 1, 1, 1, 1, 0];   // 絵のキャラの向き: 1 右・-1 左・0 正面（まるいキャラ e15– は正面）
 function avTex(av) {
   const nn = String(av).padStart(2, "0");
   if (!avTexC.has(nn)) {
-    const t = new THREE.TextureLoader().load("../avatars/e" + nn + "_n.png", () => { for (const sp of t.userData.wait) avFit(sp, t); t.userData.wait.length = 0; });
+    const t = new THREE.TextureLoader().load("../avatars/e" + nn + "_n.png", () => { for (const g of t.userData.wait.splice(0)) avFit(g, t); });   // 先に空にする（clone が userData を JSON でコピーするため）
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; t.userData.keep = true; t.userData.wait = []; avTexC.set(nn, t);
   }
   return avTexC.get(nn);
 }
-function avFit(sp, t) {   // 絵の上下の余白（44px）をのぞいた体の高さを AV_BODY m に。足もと（下の余白の上）を座る位置に
-  const im = t.image, k = AV_BODY / (im.height - 2 * AV_PAD);
-  sp.scale.set(im.width * k, im.height * k, 1); sp.center.set(0.5, AV_PAD / im.height);
+const AV_BLOB = 1.3;   // まるいキャラ（e15–）の高さ (m)。横にも大きいので少しひかえめ
+function avBounds(t) {   // 絵の中で色のある範囲（0–1、左上から）。読みこんだあと一度だけ調べる
+  if (t.userData.bb) return t.userData.bb;
+  const im = t.image, c = mkC(64, Math.max(8, Math.round(64 * im.height / im.width))), x = c.getContext("2d"); x.drawImage(im, 0, 0, c.width, c.height);
+  const d = x.getImageData(0, 0, c.width, c.height).data; let t0 = c.height, b0 = 0, l0 = c.width, r0 = 0;
+  for (let y = 0; y < c.height; y++) for (let xx = 0; xx < c.width; xx++) if (d[(y * c.width + xx) * 4 + 3] > 100) { if (y < t0) t0 = y; if (y > b0) b0 = y; if (xx < l0) l0 = xx; if (xx > r0) r0 = xx; }
+  if (b0 < t0) { t0 = 0; b0 = c.height - 1; l0 = 0; r0 = c.width - 1; }
+  return (t.userData.bb = { t: t0 / c.height, b: (b0 + 1) / c.height, l: l0 / c.width, r: (r0 + 1) / c.width });
+}
+function avFit(g, t) {   // 絵の上下の余白（44px）をのぞいた体の高さを AV_BODY m に
+  const im = t.image, W = im.width, H = im.height, k = AV_BODY / (H - 2 * AV_PAD), L = AV_LEG[g.userData.av], [sy, sz] = g.userData.seat;
+  for (const sp of g.userData.parts) { g.remove(sp); sp.material.dispose(); if (sp.material.map !== t) sp.material.map.dispose(); }
+  g.userData.parts.length = 0;
+  const part = (x0, y0, x1, y1, cx, cy, px, py, pz, rot0, kk = k) => {   // 絵の (x0,y0)-(x1,y1) だけを切り出した板。(cx,cy) が (px,py,pz) にくる
+    const m = t.clone();   // 切り出し・左右反転用の texture（絵の本体は共有）。バイクを片づけるとき一緒に捨てる
+    m.repeat.set((x1 - x0) / W, (y1 - y0) / H); m.offset.set(x0 / W, 1 - y1 / H); m.userData = {}; m.needsUpdate = true;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: m, transparent: true, alphaTest: 0.3 }));
+    sp.scale.set((x1 - x0) * kk, (y1 - y0) * kk, 1); sp.center.set(cx, cy); sp.position.set(px, py, pz);
+    sp.userData.keep = true; sp.userData.rot0 = rot0; sp.userData.crop = [x0 / W, x1 / W, cx]; g.add(sp); g.userData.parts.push(sp); return sp;
+  };
+  if (!L) {   // まるいキャラ: 色のある部分の下はしを少しシートにしずめて、すわっているように
+    const bb = avBounds(t), hc = (bb.b - bb.t) * H;
+    part(0, 0, W, H, (bb.l + bb.r) / 2, 1 - bb.b + (bb.b - bb.t) * 0.1, 0, sy - 0.02, sz + 0.08, 0, AV_BLOB / hc); return;
+  }
+  const [hip, lx0, gx, lx1, foot] = L, mid = (lx0 + lx1) / 2, ov = 8;   // ov: 足を少しだけ体に重ねて、すきまが見えないように
+  part(0, 0, W, hip + 2, mid / W, 2 / (hip + 2), 0, sy - 0.03, sz + 0.06, 0);   // 体（足のつけねから上）: おしりをシートに
+  const legY = sy - 0.03 + ov * k, spread = Math.max(0.3, (lx1 - lx0) * k * 0.4);   // バイクの胴より外に
+  part(lx0, hip - ov, gx, Math.min(H, foot + 3), 0.5, 1, -spread, legY, sz + 0.2, 0.16);   // 足（左右に分けて、バイクの両側へ少し開く）
+  part(gx, hip - ov, lx1, Math.min(H, foot + 3), 0.5, 1, spread, legY, sz + 0.2, -0.16);
+  g.userData.fl = false;
+}
+// 横向きの絵のキャラは、バイクが画面の左右どちらへ進んでいるかに合わせて左右反転して、前を向かせる
+function avFlip(g, fl) {
+  if (g.userData.fl === fl) return; g.userData.fl = fl;
+  for (const sp of g.userData.parts) { const c = sp.userData.crop, m = sp.material.map; if (!c) continue;
+    m.repeat.x = (c[1] - c[0]) * (fl ? -1 : 1); m.offset.x = fl ? c[1] : c[0]; sp.center.x = fl ? 1 - c[2] : c[2]; }
 }
 function makeAvRider(av, seat) {
-  const t = avTex(av), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, alphaTest: 0.3 }));
-  if (t.image && t.image.width) avFit(sp, t); else { sp.scale.set(AV_BODY * 1.2, AV_BODY * 1.2, 1); sp.center.set(0.5, 0.1); t.userData.wait.push(sp); }
-  sp.position.set(0, seat[0] - 0.04, seat[1] + 0.1); sp.userData.keep = true;
-  return sp;
+  const t = avTex(av), g = new THREE.Group();
+  g.userData = { keep: true, av, seat, parts: [], face: AV_FACE[av] || 0 };
+  if (t.image && t.image.width) avFit(g, t);
+  else {   // 絵がまだ読みこめていないあいだは仮の板
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, alphaTest: 0.3 }));
+    sp.scale.set(AV_BODY * 1.2, AV_BODY * 1.2, 1); sp.center.set(0.5, 0.1); sp.position.set(0, seat[0] - 0.04, seat[1] + 0.1); sp.userData.keep = true; sp.userData.rot0 = 0;
+    g.add(sp); g.userData.parts.push(sp); t.userData.wait.push(g);
+  }
+  return g;
 }
 const validAv = v => v != null && v !== "" && +v >= 0 && +v < 25 ? Math.floor(+v) : -1;
 function makeBikeVis(b) {
@@ -3373,7 +3826,12 @@ function handleEvents() {
       for (let k = 0; k < (e.t === "wall" ? 7 : 2); k++) spawnPart(TX.glow, 0xffc46a, true, e.x, e.y, e.z, (Math.random() - 0.5) * 8, Math.random() * 5, (Math.random() - 0.5) * 8, 0.3 + Math.random() * 0.2, 0.25, 0.05, 20);
       if (me && e.b === me.i) { if (e.t === "wall") { noiseHit(0.2, 0.4, "bandpass", 1800, 600); camState.shake = Math.max(camState.shake, 0.25 * e.s); } else if (Math.random() < 0.3) noiseHit(0.08, 0.12, "highpass", 3000, 5000); }
     } else if (e.t === "dmg") { if (me && e.b === me.i) { camState.shake = Math.max(camState.shake, 0.45); if (Sfx) Sfx.hit(); hpFlash = 0.4; } }
-    else if (e.t === "miniboost") { const b = G.bikes[e.b]; for (let k = 0; k < 5; k++) spawnPart(TX.glow, 0x9fd8ff, true, b.x, b.y + 0.4, b.z, (Math.random() - 0.5) * 4, Math.random() * 2, (Math.random() - 0.5) * 4, 0.35, 0.8, 0.2, 0, 1); }
+    else if (e.t === "miniboost") { const b = G.bikes[e.b], lv = e.lv || 1, col = DRIFT_COL[lv];
+      for (let k = 0; k < 4 + lv * 3; k++) spawnPart(TX.glow, col, true, b.x, b.y + 0.4, b.z, (Math.random() - 0.5) * 5, Math.random() * 2.5, (Math.random() - 0.5) * 5, 0.35, 0.6 + lv * 0.2, 0.2, 0, 1);
+      if (me && e.b === me.i) { noiseHit(0.25 + lv * 0.1, 0.22 + lv * 0.06, "bandpass", 500, 2600 + lv * 600); thump(200, 520 + lv * 120, 0.2, 0.25); camState.shake = Math.max(camState.shake, 0.08 * lv); } }
+    else if (e.t === "drift") { const b = G.bikes[e.b]; if (b && b.vis) b.vis.hopV = 3.2; if (me && e.b === me.i) noiseHit(0.16, 0.16, "bandpass", 2400, 1600); }
+    else if (e.t === "dlv") { const b = G.bikes[e.b]; if (b) for (let k = 0; k < 6; k++) spawnPart(TX.glow, DRIFT_COL[e.lv], true, b.x - Math.sin(b.h) * 0.8, b.y + 0.3, b.z - Math.cos(b.h) * 0.8, (Math.random() - 0.5) * 6, 1 + Math.random() * 3, (Math.random() - 0.5) * 6, 0.3, 0.7, 0.1, 8, 1);
+      if (me && e.b === me.i) thump(520 + e.lv * 260, 820 + e.lv * 380, 0.11, 0.16); }
     else if (e.t === "bump") { for (const i of [e.a, e.b]) { const bb = G.bikes[i]; if (bb && bb.vis && bb.vis.sus) bb.vis.sus.v += 3; }
       if (me && (e.a === me.i || e.b === me.i)) { thump(160, 70, 0.15, 0.4); camState.shake = Math.max(camState.shake, 0.2); } }
     else if (e.t === "round") { if (NET.role === "guest") guestRound(e.r); }
@@ -3495,8 +3953,8 @@ function updCamera(dt, alpha) {
   const attract = G.attract;
   camState.yaw += wrapA(h + (attract ? Math.sin(G.camT * 0.3) * 0.8 : 0) - camState.yaw) * (1 - Math.exp(-dt * (attract ? 2.5 : 5.5)));
   camState.ly += (y - camState.ly) * (1 - Math.exp(-dt * 6));
-  const boostF = f.boosting ? 1 : 0;
-  const dist = (attract ? 8.5 : 6.0) + boostF * 0.9, hgt = attract ? 3.4 : 3.0;
+  const boostF = f.boosting || f.turbo > 0 ? 1 : 0;
+  const dist = (attract ? 8.5 : 6.0) + boostF * 0.9, hgt = attract ? 3.4 : 3.35;   // 2026-12-04 ライダーが大きくなったぶん少し高く
   let tx = x - Math.sin(camState.yaw) * dist, tz = z - Math.cos(camState.yaw) * dist, ty = camState.ly + hgt;
   const k = camClip(x, y + 1.5, z, tx, ty, tz);
   if (k < 1) { tx = x + (tx - x) * k; tz = z + (tz - z) * k; ty = lerp(y + 1.5, ty, k) + (1 - k) * 0.8; }
@@ -3513,18 +3971,30 @@ function updCamera(dt, alpha) {
 // ======================================================================
 //  毎フレーム
 // ======================================================================
+const DRIFT_COL = [0xfff3c8, 0x3fa8ff, 0xff8a1f, 0xd05bff];
 function syncBike(b, dt, alpha) {
   const V = b.vis, show = b.alive && !(b.inv > 0 && Math.floor(b.inv * 10) % 2 === 1);
   V.root.visible = b.alive;
   if (!b.alive) { b.tv && syncTrail(b, 0, 0, 0); return; }
   const x = lerp(b.ox, b.x, alpha), y = lerp(b.oy, b.y, alpha), z = lerp(b.oz, b.z, alpha), h = b.oh + wrapA(b.h - b.oh) * alpha;
-  V.root.position.set(x, y, z); V.root.rotation.y = h;
+  // 車体の向き = 進む向き + すべっている角度（ドリフト中は内側へもう少し向ける）
+  const D = b.dr, sv = wrapA((b.fh ?? b.h) - b.h) - (D && D.dir ? D.dir * 0.28 : 0) * b.drift;
+  V.slip = (V.slip || 0) + (sv - (V.slip || 0)) * Math.min(1, dt * 14);
+  const hb = h + V.slip;
+  V.root.position.set(x, y, z); V.root.rotation.y = hb;
+  V.hopV = (V.hopV || 0) - 26 * dt; V.hopY = Math.max(0, (V.hopY || 0) + V.hopV * dt); if (V.hopY <= 0) V.hopV = Math.max(0, V.hopV); V.pitch.position.y = V.hopY;   // ドリフトを始めたときの小さなジャンプ（見た目だけ）
   V.lean.visible = show;
   const air = b.y > b.gy + 0.2;
-  const leanT = clamp(b.steer * Math.min(1, b.spd / SPD), -1, 1) * (air ? 0.25 : 0.5);
-  V.lv += (leanT - V.lv) * Math.min(1, dt * 9); V.lean.rotation.z = V.lv; V.lean.rotation.y = b.steer * 0.42 * b.drift;
-  if (V.avSp) V.avSp.material.rotation = -V.lv * Math.cos(h - camState.yaw);
-  if (b.drift > 0.5 && Math.random() < 0.6) spawnPart(TX.puff, 0xffffff, false, x - Math.sin(h) * 0.8, y + 0.2, z - Math.cos(h) * 0.8, (Math.random() - 0.5) * 2, 0.6, (Math.random() - 0.5) * 2, 0.4, 0.4, 1.1, -0.5, 1);
+  const leanT = D && D.dir && !air ? (D.dir * 0.85 + b.steer * 0.2) * 0.55 : clamp(b.steer * Math.min(1, b.spd / SPD), -1, 1) * (air ? 0.25 : 0.5);
+  V.lv += (leanT - V.lv) * Math.min(1, dt * 9); V.lean.rotation.z = V.lv; V.lean.rotation.y = 0;
+  if (V.avSp) { const c = Math.cos(hb - camState.yaw); for (const sp of V.avSp.userData.parts) sp.material.rotation = ((sp.userData.rot0 || 0) - V.lv) * c;
+    const e = camera.matrixWorld.elements, d = Math.sin(hb) * e[0] + Math.cos(hb) * e[2];   // 進む向きとカメラの右向きの内積（ほぼ正面・真うしろのときは変えない）
+    const fc = V.avSp.userData.face; if (fc && Math.abs(d) > 0.3) avFlip(V.avSp, Math.sign(d) !== fc); }
+  if (D && D.dir && !air && b.spd > 4) {   // ドリフトの火花: 白 → 青 → オレンジ → むらさき
+    const rx = x - Math.sin(hb) * 0.78, rz = z - Math.cos(hb) * 0.78, col = DRIFT_COL[D.lv] || DRIFT_COL[0];
+    for (let k = 0; k < (D.lv >= 2 ? 2 : 1); k++) { const sd = (Math.random() < 0.5 ? -1 : 1) * 0.2; spawnPart(TX.glow, col, true, rx + Math.cos(hb) * sd, y + 0.1, rz - Math.sin(hb) * sd, (Math.random() - 0.5) * 3 - Math.sin(hb) * 4, 1 + Math.random() * 2.5, (Math.random() - 0.5) * 3 - Math.cos(hb) * 4, 0.2 + Math.random() * 0.14, D.lv ? 0.42 + D.lv * 0.14 : 0.24, 0.05, 14); }
+  }
+  if (b.drift > 0.5 && Math.random() < 0.6) spawnPart(TX.puff, 0xffffff, false, x - Math.sin(hb) * 0.8, y + 0.2, z - Math.cos(hb) * 0.8, (Math.random() - 0.5) * 2, 0.6, (Math.random() - 0.5) * 2, 0.4, 0.4, 1.1, -0.5, 1);
   V.pitch.rotation.x = -clamp(b.vy * 0.03, -0.22, 0.3);
   const S = V.sus;   // サスペンション: 着地・段差でぐっと縮んで、ばねでもどる（跳んだ瞬間は少しのびる）
   if (air !== S.air) { S.v += air ? -2.6 : clamp(-S.vy * 1.0, 2, 13); S.air = air; }
@@ -3534,12 +4004,12 @@ function syncBike(b, dt, alpha) {
   if (bs !== V.blinkOn) { V.blinkOn = bs; setBlink(V.blink, bs); }
   V.front.position.set(0, S.fy + S.fd[0] * trv, S.fz + S.fd[1] * trv); V.arm.rotation.x = trv / 0.62; V.shock.scale.y = 1 - S.c * 0.16; V.lean.position.y = -S.c * 0.09;
   V.spin += b.spd * dt / 0.34; V.wf.rotation.x = V.spin; V.wr.rotation.x = V.spin;
-  V.flame.visible = b.boosting; if (b.boosting) { const s = 0.8 + Math.random() * 0.5; V.flame.scale.set(1.6, 1.6 * s, 1.6); }
+  const tb = b.turbo > 0 && !b.boosting; V.flame.visible = b.boosting || tb; if (V.flame.visible) { const s = 0.8 + Math.random() * 0.5; V.flame.scale.set(1.6, 1.6 * s * (tb ? 1.25 : 1), 1.6); V.flame.material.color.setHex(tb ? DRIFT_COL[b.turboLv || 1] : 0xffa040); }
   V.blob.material.opacity = 0.6 * clamp(1 - (b.y - b.gy) / 3, 0.15, 1); V.blob.position.y = b.gy - y + 0.02;
   V.pool.position.y = b.gy - y + 0.06;
   if (V.label) V.label.visible = !G.attract;
-  syncTrail(b, x - Math.sin(h) * 0.75, z - Math.cos(h) * 0.75, y);
-  if (!SHOW) exhaust(b, x, y, z, h, dt);
+  syncTrail(b, x - Math.sin(hb) * 0.75, z - Math.cos(hb) * 0.75, y);
+  if (!SHOW) exhaust(b, x, y, z, hb, dt);
   if (b.wet && b.spd > 5 && Math.random() < 0.5) spawnPart(TX.puff, 0xbfefff, false, x + (Math.random() - 0.5), y + 0.2, z + (Math.random() - 0.5), (Math.random() - 0.5) * 4, 2 + Math.random() * 2, (Math.random() - 0.5) * 4, 0.45, 0.5, 1.1, 10, 1);   // 水しぶき
 }
 let acc = 0, lastT = performance.now(), frames = 0, slowT = 0, fpsT = 0, uiT = 0;
@@ -3590,6 +4060,7 @@ function render(dt, alpha) {
   sun.target.position.set(Math.round(fxp), 0, Math.round(fzp)); sun.position.set(sun.target.position.x + sd.x * 200, sd.y * 200, sun.target.position.z + sd.z * 200);
   updParts(vdt); updDebris(vdt); updShock(vdt); updBoom(vdt);
   if (ARENA_FX.fan) ARENA_FX.fan.rotation.z += dt * 0.9;
+  for (const f of ARENA_FX.dio) f(dt, skyUni.uTime.value);   // ジオラマの動くもの（汽車・光・雪など）
   for (const f of ARENA_FX.ferris) { f.wheel.rotation.z += dt * 0.25; for (const g of f.gond) g.rotation.z = -f.wheel.rotation.z; }
   for (const t of ARENA_FX.spin) t.rotation.y += dt * 0.7;
   if (ARENA_FX.belts) for (const t of ARENA_FX.belts) t.offset.x -= dt * 7.5 / 6;
@@ -3862,7 +4333,8 @@ function netTick(dt) {
 const r2 = (v, k) => Math.round(v * k);
 function sendSnap() {
   const B = G.bikes.map(b => [b.alive ? 1 : 0, r2(b.x, 100), r2(b.z, 100), r2(b.y, 100), r2(b.h, 1000), r2(b.spd, 10), r2(b.steer, 100),
-    (b.boosting ? 1 : 0) | (b.drift > 0.5 ? 2 : 0) | (b.inv > 0 ? 4 : 0), r2(b.boost, 100), r2(b.hp, 10), b.kills, b.deaths, b.wins, r2(b.jumpCd, 10), r2(b.outT, 10), b.killer, r2(b.deadT, 10)]);
+    (b.boosting ? 1 : 0) | (b.drift > 0.5 ? 2 : 0) | (b.inv > 0 ? 4 : 0), r2(b.boost, 100), r2(b.hp, 10), b.kills, b.deaths, b.wins, r2(b.jumpCd, 10), r2(b.outT, 10), b.killer, r2(b.deadT, 10),
+    r2(wrapA((b.fh ?? b.h) - b.h), 100), b.dr ? b.dr.dir : 0, b.dr ? b.dr.lv : 0, r2(Math.max(0, b.turbo || 0), 10)]);   // 後ろに足した: 車体の向きのずれ・ドリフトの向き・ためた段階・ターボ
   const m = JSON.stringify({ t: "s", T: +G.t.toFixed(3), P: Math.max(0, PH.indexOf(G.phase)), PT: +G.phaseT.toFixed(2), L: +G.left.toFixed(1), R: G.round, Z: Math.round(G.zoneR), B });
   for (const c of NET.conns.values()) {
     if (uchOpen(c.uch)) { if (c.uch.bufferedAmount < 8192) c.uch.send(m); }   // つまっていたら今回は送らない（古い状態がたまらないように）
@@ -3870,7 +4342,7 @@ function sendSnap() {
   }
 }
 // ホストで起きたこと（爆発・ジャンプなど）をゲストへ
-const FWD = new Set(["kill", "jump", "land", "wall", "dmg", "bump", "spawn", "roundEnd", "go", "miniboost", "round"]);
+const FWD = new Set(["kill", "jump", "land", "wall", "dmg", "bump", "spawn", "roundEnd", "go", "miniboost", "round", "drift", "dlv"]);
 function forwardEvents() {
   if (NET.role !== "host" || !NET.inMatch || !G.ev.length) return;
   const e = G.ev.filter(x => FWD.has(x.t)); if (!e.length) return;
@@ -3950,6 +4422,7 @@ function applySnap(m) {
     b.ox = b.x; b.oz = b.z; b.oy = b.y; b.oh = b.h;
     b.x = a[1] / 100; b.z = a[2] / 100; b.y = a[3] / 100; b.h = a[4] / 1000; b.spd = a[5] / 10; b.steer = a[6] / 100;
     b.boosting = !!(a[7] & 1); b.drift = a[7] & 2 ? 1 : 0; b.inv = a[7] & 4 ? 0.5 : 0; b.boost = a[8] / 100; b.hp = a[9] / 10;
+    if (a.length > 20) { b.fh = wrapA(b.h + a[17] / 100); b.dr = { dir: a[18], ch: 0, lv: a[19] }; b.turbo = a[20] / 10; } else b.fh = b.h;
     b.kills = a[10]; b.deaths = a[11]; b.wins = a[12]; b.jumpCd = a[13] / 10; b.outT = a[14] / 10; b.killer = a[15]; b.deadT = a[16] / 10;
     b.gy = groundY(b.x, b.z);
     if (alive && !was) { resetTrail(b); b.ox = b.x; b.oz = b.z; b.oy = b.y; b.oh = b.h; }
@@ -3963,7 +4436,25 @@ const guestAlpha = () => clamp((performance.now() - NET.snapT) / 1000 / NET.snap
 function guestRound(r) { for (const b of G.bikes) { resetTrail(b); b.ox = b.x; b.oz = b.z; } G.round = r; camState.init = false; lastCount = -1; if (G.rule === "surv") showMsg(`<div class="mid pop">ROUND ${r}</div>`, 1.4); }
 
 // ---------- ロビー（回転台ショールーム） ----------
-let lobbyGroup = null, lobbyRow = [];
+let lobbyGroup = null, lobbyRow = [], lobbyCam = null;
+// 回転台の列を置く場所。2026-12-04 まん中に巨大ジオラマができたので、ジオラマの外で、
+// 回転台にもカメラの視線にも遊具などがかからない向きをさがす（-z 向きから順に左右へ）。カメラはジオラマのそばから外向きに見る
+function lobbySpot(n) {
+  const far = Math.max(8.5, n * 1.75), gap = 3.6, half = (n - 1) / 2 * gap + 2, DR = dioR();
+  const hit = (x, z, r) => colliders.some(c => c.x0 !== undefined ? Math.hypot(x - clamp(x, c.x0, c.x1), z - clamp(z, c.z0, c.z1)) < r : Math.hypot(x - c.x, z - c.z) < r + c.r);
+  for (let k = 0; k < 4; k++) for (let j = 0; j < 48; j++) {
+    const a = -Math.PI / 2 + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * Math.PI / 24, d = DR + 3 + far + k * 6;
+    if (Math.hypot(d, half) > AR - 10) continue;
+    const ux = Math.cos(a), uz = Math.sin(a);
+    let ok = true;
+    for (let i = 0; i < n && ok; i++) { const o = (i - (n - 1) / 2) * gap; if (hit(ux * d - uz * o, uz * d + ux * o, 2)) ok = false; }
+    const cx = ux * (d - far), cz = uz * (d - far);   // カメラの位置。画面に入る扇形（左右 40°・列の 3 m 先まで）に物がないこと
+    for (let th = -0.7; th <= 0.71 && ok; th += 0.0875) { const ca = a + th, L = (far + 3) / Math.cos(th);
+      for (let t = 1; t <= L; t += 0.75) if (hit(cx + Math.cos(ca) * t, cz + Math.sin(ca) * t, 0.8)) { ok = false; break; } }
+    if (ok) return { a, d, far };
+  }
+  return { a: -Math.PI / 2, d: DR + 3 + far, far };
+}
 function enterLobby() {
   for (const k of ["home", "setup", "hud", "result", "pause", "rules"]) $(k).hidden = true;
   $("olobby").hidden = false; paused = false; stickEnd();
@@ -3981,11 +4472,12 @@ function buildLobby3D() {
   const L = R.map((p, i) => { const b = newBike(i, true, p.name, "", 1, p.bike); b.pid = p.pid; b.local = p.pid === NET.myPid; b.av = p.cpu ? -1 : validAv(p.pid === NET.myPid && p.av == null ? myAv() : p.av); return b; });
   makeBikes(L); G.human = null;
   removeLobby3D(); lobbyGroup = new THREE.Group(); scene.add(lobbyGroup);
-  const gap = 3.6, z = -15, n = L.length;
+  const gap = 3.6, n = L.length, LS = lobbySpot(n), ux = Math.cos(LS.a), uz = Math.sin(LS.a);   // u: ジオラマから外への向き
+  lobbyCam = { x: ux * (LS.d - LS.far), z: uz * (LS.d - LS.far), tx: ux * LS.d, tz: uz * LS.d, ux, uz };
   L.forEach((b, i) => {
-    const x = (i - (n - 1) / 2) * gap;
+    const o = (i - (n - 1) / 2) * gap, x = ux * LS.d - uz * o, z = uz * LS.d + ux * o;
     placeBike(b, { x, z, h: Math.PI / 2 + i * 0.7 }); b.spd = 0;
-    const tt = new THREE.Group(); tt.position.set(x, 0, z);
+    const tt = new THREE.Group(); tt.position.set(x, 0, z); tt.rotation.y = Math.atan2(-ux, -uz);   // ランプをカメラの方へ
     const col = new THREE.Color(b.color);
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.6, 0.26, 40), popMaterial({ vertexColors: false, color: col })); disc.position.y = 0.13; disc.receiveShadow = true;
     const rim = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.07, 10, 48), popMaterial({ vertexColors: false, color: 0xffffff })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.27;
@@ -3999,13 +4491,14 @@ function buildLobby3D() {
 const _pv = new THREE.Vector3();
 function lobbyFrame(dt) {
   const n = G.bikes.length, far = Math.max(8.5, n * 1.75);
-  camera.position.set(0, 2.7 + n * 0.12, -15 + far); camera.lookAt(0, 0.9, -15);
+  const LC = lobbyCam || { x: 0, z: -15 + far, tx: 0, tz: -15, ux: 0, uz: -1 };
+  camera.position.set(LC.x, 2.7 + n * 0.12, LC.z); camera.lookAt(LC.tx, 0.9, LC.tz);
   if (Math.abs(camera.fov - 50) > 0.01) { camera.fov = 50; camera.updateProjectionMatrix(); } camState.fov = 50;
   G.bikes.forEach((b, i) => { b.h += dt * 0.55; b.oh = b.h; b.y = b.oy = 0.26; b.vis.wf.rotation.x += dt * 2; b.vis.wr.rotation.x += dt * 2; });
   const plates = $("olPlates").children;
   NET.roster.forEach((p, i) => {
     const row = lobbyRow[i], el = plates[i]; if (!row || !el) return;
-    _pv.set(row.x, 0, row.z - 1.7).project(camera);
+    _pv.set(row.x + LC.ux * 1.7, 0, row.z + LC.uz * 1.7).project(camera);
     el.style.left = (_pv.x * 0.5 + 0.5) * W + "px"; el.style.top = (-_pv.y * 0.5 + 0.5) * H + "px";
     row.lamp.material.color.setHex(p.cpu ? 0x8a63ff : p.ready ? 0x47ff8e : 0xff5a4a);
   });
@@ -4125,11 +4618,15 @@ boot();
 
 // テスト用（?debug=1）: 画面が隠れていて rAF が止まっていても進められる
 if (DEBUG) window.__bike = {
+  get AR() { return AR; }, colliders, props, STAGES, moveBike,
   G, cfg, step(sec, fast) { const n = Math.round(sec * 60); for (let i = 0; i < n; i++) { readInput(DT); simStep(); if (!fast && i % 4 === 0) handleEvents(); } render(1 / 60, 0); return this.state(); },
   state() { return { phase: G.phase, t: +G.t.toFixed(2), left: +G.left.toFixed(1), round: G.round, bikes: G.bikes.map(b => ({ n: b.name, alive: b.alive, x: +b.x.toFixed(1), z: +b.z.toFixed(1), y: +b.y.toFixed(2), spd: +b.spd.toFixed(1), k: b.kills, d: b.deaths, w: b.wins, pts: b.tr.n - b.tr.tail + 1 })) }; },
   start(o) { Object.assign(cfg, o || {}); startMatch(); return this.state(); },
   home: goHome, setTod, TX, IN, camState, slow, kill: (i = 0, k = 1) => killBike(G.bikes[i], G.bikes[k] || null, "trail"), camera, renderer, scene, NET, netHost: c => startHost(c), netJoin: c => joinRoom(c), netStart: () => hostStartMatch(), netTick, tick(n, ms = 1000 / 60) { for (let i = 0; i < n; i++) frame(lastT + ms); },
   show(row = 5, gap = 3.2) { makeBikes([...Array(10)].map((_, i) => newBike(i, true, MODELS[i].n, "", 1, i))); G.human = null; G.attract = false; G.bikes.forEach((b, i) => placeBike(b, { x: (i % row - (row - 1) / 2) * gap, z: -60 - Math.floor(i / row) * 5, h: -Math.PI / 2 })); G.phase = "count"; G.phaseT = -999; render(1 / 60, 1); },
+  lobbySpot, lobbyCam: () => lobbyCam, lobbyRefresh: () => { NET.lobbySig = ""; broadcastLobby(); },
+  syncAll() { camera.updateMatrixWorld(); for (const b of G.bikes) syncBike(b, 0, 1); },
+  showAv(ids, row = 5, gap = 3.2, h = -Math.PI / 2) { makeBikes(ids.map((a, i) => { const b = newBike(i, true, "", "", 1, i % 10); b.av = a; return b; })); G.human = null; G.attract = false; G.bikes.forEach((b, i) => placeBike(b, { x: (i % row - (row - 1) / 2) * gap, z: -60 - Math.floor(i / row) * 5, h })); G.phase = "count"; G.phaseT = -999; render(1 / 60, 1); },
   shot(px, py, pz, tx, ty, tz) { camera.position.set(px, py, pz); camera.lookAt(tx, ty, tz); renderer.render(scene, camera); },
 };
 </script>
