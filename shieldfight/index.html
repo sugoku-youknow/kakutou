@@ -19,12 +19,16 @@
   html,body{margin:0;height:100%;background:#1c2636;color:#e5e7eb;font-family:system-ui,"Yu Gothic",sans-serif;overflow:hidden}
   /* iPhone の Safari は user-scalable=no を無視するので、ボタンやその間をすばやく 2 回たたくと拡大されてしまう。manipulation で、どこでもダブルタップの拡大をしない（スクロールはできる） */
   html,body{touch-action:manipulation}
+  /* 2026-12-04: 縦画面のまま横画面を映す（ゆび卓球と同じ方式）。JS が html に rot90 を付け、body を 90° 回して横長に置く。
+     vw・vh や (orientation) のメディアクエリは本当の画面（縦）を見てしまうので、JS が --vw/--vh/--dvh と html の vport/vland などの印を、映している画面（横）に合わせて付ける */
+  :root{--vw:1vw;--vh:1vh;--dvh:1dvh}
+  html.rot90 body{position:fixed;left:0;top:0;transform-origin:0 0;overflow:hidden}
   #cv{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
   /* 戦闘中は、どこを長押ししても文字の選択（青い選択とコピーのメニュー）を出さない。出ると指の動きが選択に取られ、ボタンを離したことが届かず押しっぱなしになるため */
   body.battle, body.battle *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-  :root{--b:min(21vw,92px);--g:8px;--sh:124px}   /* 操作ボタンの大きさ / ボタン同士のすき間 / 下のプレイヤー情報の高さ（縦持ちで固定） */
+  :root{--b:min(calc(var(--vw)*21),92px);--g:8px;--sh:124px}   /* 操作ボタンの大きさ / ボタン同士のすき間 / 下のプレイヤー情報の高さ（縦持ちで固定） */
   /* 画面構成: 上=戦闘画面 / 中=操作ボタン（スマホのみ）/ 下=プレイヤー情報 */
-  #wrap{position:relative;display:flex;flex-direction:column;width:100%;height:100vh;height:100dvh}
+  #wrap{position:relative;display:flex;flex-direction:column;width:100%;height:100vh;height:calc(var(--dvh)*100)}
   #stats{display:none;flex:none;align-items:center;box-sizing:border-box;width:min(100%,620px);min-height:var(--sh);margin:0 auto;padding:4px 3px calc(6px + env(safe-area-inset-bottom))}
   /* 戦闘中のプレイヤー情報: 1 人ぶんのカードを横に並べ、カードの中は縦に（名前 / キャラ / 攻撃 / 防御 / スピード）。
      文字と棒の大きさはカードの幅に合わせて変わる（cqw）。人数が少ないほど大きく、4 人でも読める大きさにする */
@@ -156,43 +160,41 @@
   .tb.skill[data-state="charge"]{background:rgba(250,204,21,.6)}
   @media (pointer:coarse){body.battle #touch{display:flex}}
   /* スマホ縦持ち: ボタンを画面の下端から持ち上げる（親指が届きやすいように）。ぶんだけ戦闘画面は縦に縮む */
-  @media (pointer:coarse) and (orientation:portrait){
+  @media (pointer:coarse){
     /* 操作ボタンの下端を、画面の下から「プレイヤー情報の高さ + 持ち上げ分」の位置に置く。持ち上げ分は画面の高さに比例（840px の画面で約 109px） */
-    #touch{padding-bottom:calc(20px + clamp(0px, 25dvh - var(--sh) + 23px, 130px))}
+    html.vport #touch{padding-bottom:calc(20px + clamp(0px, var(--dvh)*25 - var(--sh) + 23px, 130px))}
   }
   /* スマホ横持ち: 画面の下端に重ねる */
-  @media (pointer:coarse) and (orientation:landscape){
-    :root{--b:min(12vw,64px)}
-    #touch{position:absolute;left:0;right:0;bottom:6px;padding:0 16px}
-    #dpad{gap:8px}
+  @media (pointer:coarse){
+    html.vland{--b:min(calc(var(--vw)*12),64px)}
+    html.vland #touch{position:absolute;left:0;right:0;bottom:6px;padding:0 16px}
+    html.vland #dpad{gap:8px}
   }
   /* 4 人戦をスマホの縦持ち（高さに余裕のある画面）で遊ぶときは、カードを 2×2 に並べて大きくする（操作ボタンの下の余白を使う） */
-  @media (pointer:coarse) and (orientation:portrait) and (min-height:700px){
-    body.q4{--sh:218px}
-    body.q4 .pcs{display:grid;grid-template-columns:1fr 1fr;gap:4px;align-content:center}
-    body.q4 .pc{max-width:none;padding:4px 8px 5px}
-    body.q4 .pc b{font-size:15px}
-    body.q4 .pc .sub{font-size:12px}
-    body.q4 .pc .pr{height:18px}
-    body.q4 .pc .lb{font-size:11.5px}
-    body.q4 .pc .g i{height:11px}
+  @media (pointer:coarse){
+    html.vtall body.q4{--sh:218px}
+    html.vtall body.q4 .pcs{display:grid;grid-template-columns:1fr 1fr;gap:4px;align-content:center}
+    html.vtall body.q4 .pc{max-width:none;padding:4px 8px 5px}
+    html.vtall body.q4 .pc b{font-size:15px}
+    html.vtall body.q4 .pc .sub{font-size:12px}
+    html.vtall body.q4 .pc .pr{height:18px}
+    html.vtall body.q4 .pc .lb{font-size:11.5px}
+    html.vtall body.q4 .pc .g i{height:11px}
   }
   /* 高さが足りない横長画面: プレイヤー情報は画面の下の中央に小さく重ねる（スマホなら左右の操作ボタンのあいだ） */
-  @media (orientation:landscape) and (max-height:520px){
-    #stats{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:min(70%,520px);min-height:0;z-index:3;padding:2px 3px;background:rgba(17,24,39,.6);border-radius:8px;pointer-events:none}
-    .pc{padding:2px 3px}
-    .pc b{font-size:10px}
-    .pc .sub{font-size:9px;margin-bottom:1px}
-    .pc .pr{height:11px}
-    .pc .lb{font-size:8.5px}
-    .pc .g i{height:6px}
-  }
-  @media (pointer:coarse) and (orientation:landscape) and (max-height:520px){
-    #stats{width:calc(100% - 340px);max-width:520px}
+  html.vshort #stats{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:min(70%,520px);min-height:0;z-index:3;padding:2px 3px;background:rgba(17,24,39,.6);border-radius:8px;pointer-events:none}
+  html.vshort .pc{padding:2px 3px}
+  html.vshort .pc b{font-size:10px}
+  html.vshort .pc .sub{font-size:9px;margin-bottom:1px}
+  html.vshort .pc .pr{height:11px}
+  html.vshort .pc .lb{font-size:8.5px}
+  html.vshort .pc .g i{height:6px}
+  @media (pointer:coarse){
+    html.vshort #stats{width:calc(100% - 340px);max-width:520px}
   }
   /* 横画面モード（スマホの横持ち。JS が body.land を付ける）: 戦闘画面を画面いっぱいに使い、操作ボタンとプレイヤー情報は半透明で上に重ねる。
      ボタンは大きく（画面の高さに比例）、左下に ◀ ▶、右下に ジャンプ・攻撃・スキル（正三角形）。プレイヤー情報は上部に小さく、名前・キャラ名・勝ち数だけ */
-  body.land{--b:clamp(62px,27vh,116px);--g:10px;--bin:7vw}         /* --bin: 左右の端から、中央へ寄せるぶん */
+  body.land{--b:clamp(62px,calc(var(--vh)*27),116px);--g:10px;--bin:calc(var(--vw)*7)}         /* --bin: 左右の端から、中央へ寄せるぶん */
   body.land.battle #touch{display:flex}
   body.land #touch{position:absolute;left:0;right:0;bottom:0;padding:0 calc(max(20px,env(safe-area-inset-right)) + var(--bin)) calc(12px + env(safe-area-inset-bottom)) calc(max(20px,env(safe-area-inset-left)) + var(--bin))}
   body.land #dpad{gap:calc(var(--g)*1.2)}
@@ -226,8 +228,8 @@
   .hg{display:flex;gap:5px;min-width:0}
   .hc{display:flex;align-items:center;gap:6px;box-sizing:border-box;padding:3px 8px 4px;border-radius:8px;background:rgba(15,23,42,.55);border:1px solid rgba(255,255,255,.08);line-height:1.2;min-width:0}
   .hc.me{border-color:rgba(255,255,255,.4)}
-  .hc b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:6.6em;font-size:13px;font-size:clamp(11px,3.3vh,14px);color:var(--c)}
-  .hc .sub{display:flex;align-items:center;gap:6px;color:#cbd5e1;white-space:nowrap;font-size:11px;font-size:clamp(10px,2.7vh,12px)}
+  .hc b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:6.6em;font-size:13px;font-size:clamp(11px,calc(var(--vh)*3.3),14px);color:var(--c)}
+  .hc .sub{display:flex;align-items:center;gap:6px;color:#cbd5e1;white-space:nowrap;font-size:11px;font-size:clamp(10px,calc(var(--vh)*2.7),12px)}
   .hc .wn{display:flex;align-items:center;color:var(--c)}
   .hc .wn i{display:block;width:.7em;height:.7em;margin-left:.25em;box-sizing:border-box;border:1px solid currentColor;border-radius:50%}
   .hc .wn i.on{background:currentColor}
@@ -237,7 +239,7 @@
   .hs .g i.on{background:var(--c)}
   .hs .g i.up{background:#fff;box-shadow:0 0 4px var(--c)}
   .hs .g i.dn{background:#450a0a;box-shadow:inset 0 0 0 1px #ef4444}
-  @media (max-width:700px){body.land .hc{padding:2px 5px 3px;gap:4px}body.land .hc b{max-width:4.6em}body.land .hs .g{width:26px}}
+  html.vw700 body.land .hc{padding:2px 5px 3px;gap:4px} html.vw700 body.land .hc b{max-width:4.6em} html.vw700 body.land .hs .g{width:26px}
   /* 横画面のメニュー: 縦に長いパネルを 2 列に組んで、スクロールしなくても決定まで届くようにする（左: 名前とキャラ一覧 / 右: 詳細と決定） */
   .cols{display:block}
   body.land .panel{padding:10px 18px}
@@ -248,7 +250,7 @@
   body.land .panel.lobby{width:min(96%,700px)}
   body.land .panel.setup input{padding:6px 8px}
   /* キャラ一覧は 6 列（22 体で 4 段）。ブラウザのアドレスバーで高さが 280px ほどしかなくても収まるよう小さくし、それでも足りなければ左の列だけスクロールする */
-  body.land .panel.setup .colL{max-height:calc(100dvh - 40px);overflow:auto}
+  body.land .panel.setup .colL{max-height:calc(var(--dvh)*100 - 40px);overflow:auto}
   body.land .panel.setup .colL > p{display:none}
   body.land .panel.setup .chips{grid-template-columns:repeat(6,1fr);margin:5px 0 0;gap:3px}
   body.land .panel.setup .chip canvas{width:24px;height:34px}
@@ -258,7 +260,7 @@
   /* 「決定」「戦闘開始」は、右の列をスクロールしなくても見えるよう、列の下端に貼り付ける */
   body.land .panel.setup .colR > #bOk, body.land .panel.setup .btns{position:sticky;bottom:0;z-index:1;background:rgba(17,24,39,.97);box-shadow:0 -6px 8px rgba(17,24,39,.9)}
   body.land .panel.setup .colR > #bOk{margin:4px 0 0}
-  body.land .panel.setup .colR{display:flex;flex-direction:column;align-items:stretch;max-height:calc(100dvh - 44px);overflow:auto}
+  body.land .panel.setup .colR{display:flex;flex-direction:column;align-items:stretch;max-height:calc(var(--dvh)*100 - 44px);overflow:auto}
   body.land .panel.setup .detail{margin:0 0 4px;padding:8px 10px}
   body.land .panel.setup .detail .skl{font-size:11px;line-height:1.45;margin-top:5px}
   body.land .panel.setup .colR button{margin:3px 4px;padding:8px 16px}
@@ -280,11 +282,9 @@
   .ioshint{margin-top:10px;font-size:11px;color:#9ca3af}
   .linehint{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:rgba(250,204,21,.12);border:1px solid rgba(250,204,21,.4);font-size:12px;color:#fde68a;text-align:left}
   .linehint a{color:#facc15}
-  @media (max-width:480px){
-    .panel{padding:14px 16px}
-    .panel h1{font-size:22px}
-    .code{font-size:40px}
-  }
+  html.vw480 .panel{padding:14px 16px}
+  html.vw480 .panel h1{font-size:22px}
+  html.vw480 .code{font-size:40px}
   /* ===== 新しいメニュー（2026-11-27）: ホーム・キャラ選択・ステージ選択・キャラ説明 ===== */
   body.ym #home, body.ym #quit, body.ym #rot{display:none}
   #rot, #mute{display:none !important}   /* 右上の縦横・音のボタンは出さない（ホームの「画面の向き」「音声」タイルで切り替える。2026-11-28） */
@@ -443,6 +443,47 @@
 const isLineApp = /\bLine\//i.test(navigator.userAgent);
 const extUrl = () => { const u = new URL(location.href); u.searchParams.set("openExternalBrowser", "1"); return u.toString(); };
 if (isLineApp && !new URLSearchParams(location.search).has("openExternalBrowser")) location.replace(extUrl());
+// ---------- 縦画面のまま横画面を映す（2026-12-04、ゆび卓球と同じ方式）----------
+// ホームの「横画面にする」で rotPref をオンにすると、スマホが縦のまま（自動回転オフ・iPhone でも）body を 90° 回して横長に映す。
+// rotDir: 1 = 時計回り（スマホの上を左に倒して持つ）、-1 = 反時計回り（上を右に倒す）。どちらも localStorage に覚える。
+// 本当に横画面（自動回転オン）のときは回さない。回している間、画面の座標・大きさは vpW/vpH/toLocal/localRect で「映している横長の画面」に直して使う
+const rotStore = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+let rotPref = rotStore.get("shieldfight-rot") === "1", rotDir = rotStore.get("shieldfight-rotdir") === "-1" ? -1 : 1, rotOn = false;
+const vpW = () => rotOn ? innerHeight : innerWidth, vpH = () => rotOn ? innerWidth : innerHeight;
+function toLocal(x, y) {                       // 本当の画面の座標（clientX/Y）→ 映している画面の座標
+  if (!rotOn) return { x, y };
+  return rotDir === 1 ? { x: y, y: innerWidth - x } : { x: innerHeight - y, y: x };
+}
+function localRect(el) {                       // getBoundingClientRect を、映している画面の座標にしたもの
+  const r = el.getBoundingClientRect();
+  if (!rotOn) return r;
+  const a = toLocal(r.left, r.top), b = toLocal(r.right, r.bottom);
+  const left = Math.min(a.x, b.x), top = Math.min(a.y, b.y), right = Math.max(a.x, b.x), bottom = Math.max(a.y, b.y);
+  return { left, top, right, bottom, width: right - left, height: bottom - top, x: left, y: top };
+}
+let rotKey = "";
+function applyRot() {
+  const sw = innerWidth, sh = innerHeight, de = document.documentElement, b = document.body;
+  const key = sw + "x" + sh + "|" + rotPref + "|" + rotDir;
+  if (key === rotKey) return;
+  rotKey = key;
+  rotOn = rotPref && sh > sw;
+  de.classList.toggle("rot90", rotOn);
+  if (rotOn) {
+    b.style.width = sh + "px"; b.style.height = sw + "px";
+    b.style.transform = rotDir === 1 ? "rotate(90deg) translateY(-100%)" : "rotate(-90deg) translateX(-100%)";
+    de.style.setProperty("--vw", sh / 100 + "px"); de.style.setProperty("--vh", sw / 100 + "px"); de.style.setProperty("--dvh", sw / 100 + "px");
+  } else {
+    b.style.width = ""; b.style.height = ""; b.style.transform = "";
+    for (const k of ["--vw", "--vh", "--dvh"]) de.style.removeProperty(k);
+  }
+  const w = vpW(), h = vpH(), port = h > w;
+  de.classList.toggle("vport", port); de.classList.toggle("vland", !port);
+  de.classList.toggle("vtall", port && h >= 700); de.classList.toggle("vshort", !port && h <= 520);
+  de.classList.toggle("vw700", w <= 700); de.classList.toggle("vw480", w <= 480);
+}
+applyRot();
+addEventListener("resize", applyRot);
 // ---------- 定数 ----------
 const W = 960, H = 540;                       // 場外判定に使うワールド基準サイズ
 const PX = 190, PW = 580, PY = 400;           // メインステージ（上面の高さが PY）
@@ -4670,11 +4711,11 @@ document.querySelectorAll(".tb").forEach(el => {
   const k = el.dataset.k;
   el.addEventListener("pointerdown", e => { e.preventDefault(); if (editing) { startBtnDrag(e, k); return; } touchDown.set(e.pointerId, k);
     if (k === "k" && slideRel >= 0) { if (touchDown.get(slideRel) === "k") touchDown.delete(slideRel); slideRel = -1; aimBits = 0; }   // 前のスライドの離しを待っている間にまた押した
-    if (k === "k" && (myTeleporter() || myMonado())) { try { el.setPointerCapture(e.pointerId); } catch (er) {} slide = { id: e.pointerId, x: e.clientX, y: e.clientY }; aimBits = 0; }
+    if (k === "k" && (myTeleporter() || myMonado())) { try { el.setPointerCapture(e.pointerId); } catch (er) {} const q = toLocal(e.clientX, e.clientY); slide = { id: e.pointerId, x: q.x, y: q.y }; aimBits = 0; }
     recalcKeys(); });
   if (k === "k") el.addEventListener("pointermove", e => {
     if (!slide || e.pointerId !== slide.id) return;
-    const dx = e.clientX - slide.x, dy = e.clientY - slide.y, m = Math.hypot(dx, dy);
+    const q = toLocal(e.clientX, e.clientY), dx = q.x - slide.x, dy = q.y - slide.y, m = Math.hypot(dx, dy);
     if (m < SLIDE_MIN) aimBits = 0;
     else { const idx = ((Math.round(Math.atan2(dy, dx) / (2 * Math.PI / AIM_N)) % AIM_N) + AIM_N) % AIM_N, mag = Math.max(1, Math.min(MAG_N, Math.ceil((m - SLIDE_MIN) / (SLIDE_FULL - SLIDE_MIN) * MAG_N)));
       aimBits = ((idx + 1) << AIM_SHIFT) | (mag << MAG_SHIFT); }   // 2026-11-22 から 32 方向・15 段階
@@ -4698,7 +4739,7 @@ function mnRingUpdate() {
   const on = !!me && me.al && isMonado(me) && !spectating && game.ph === "play" && !!(myKeys & KEY.k);
   mnRing.classList.toggle("on", on);
   if (!on) return;
-  const el = btnEl("k"), r = el && el.getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
+  const el = btnEl("k"), r = el && localRect(el), vw = vpW(), vh = vpH();
   const R = Math.max(72, r && r.width ? r.width * 1.05 : 0);
   let cx = r && r.width ? r.left + r.width / 2 : vw - 120, cy = r && r.width ? r.top + r.height / 2 : vh - 140;
   cx = Math.max(R + 30, Math.min(vw - R - 30, cx)); cy = Math.max(R + 30, Math.min(vh - R * 0.6 - 24, cy));   // 画面からはみ出さないよう、輪の中心を内側へ寄せる
@@ -4770,7 +4811,7 @@ function applyLayout() {
   document.body.classList.toggle("customlayout", !!L);
   BTN_KEYS.forEach(k => btnEl(k).classList.toggle("sel", editing && k === editSel));
   if (!L) return;
-  const W = window.innerWidth, H = window.innerHeight, b = baseBtnPx();
+  const W = vpW(), H = vpH(), b = baseBtnPx();
   for (const k of BTN_KEYS) {
     const e = L[k], el = btnEl(k), sz = Math.round(b * e.s);
     const x = Math.max(sz / 2, Math.min(W - sz / 2, e.x * W)), y = Math.max(sz / 2, Math.min(H - sz / 2, e.y * H));   // 画面からはみ出さない
@@ -4781,8 +4822,8 @@ function applyLayout() {
   }
 }
 function captureLayout() {                   // いま画面に出ているボタンの位置と大きさを、配置のデータにする
-  const W = window.innerWidth, H = window.innerHeight, b = baseBtnPx(), L = {};
-  for (const k of BTN_KEYS) { const r = btnEl(k).getBoundingClientRect(); L[k] = { x: clamp01((r.left + r.width / 2) / W), y: clamp01((r.top + r.height / 2) / H), s: Math.max(SIZE_MIN, Math.min(SIZE_MAX, r.width / b)) }; }
+  const W = vpW(), H = vpH(), b = baseBtnPx(), L = {};
+  for (const k of BTN_KEYS) { const r = localRect(btnEl(k)); L[k] = { x: clamp01((r.left + r.width / 2) / W), y: clamp01((r.top + r.height / 2) / H), s: Math.max(SIZE_MIN, Math.min(SIZE_MAX, r.width / b)) }; }
   return L;
 }
 function openLayoutEditor() {
@@ -4809,12 +4850,12 @@ function startBtnDrag(e, k) {
   editSel = k; editDefault = false; applyLayout(); paintLayoutBar();
   const el = btnEl(k);
   try { el.setPointerCapture(e.pointerId); } catch (er) {}
-  const r = el.getBoundingClientRect(), ox = e.clientX - (r.left + r.width / 2), oy = e.clientY - (r.top + r.height / 2);
-  const move = ev => { editLayout[k].x = clamp01((ev.clientX - ox) / window.innerWidth); editLayout[k].y = clamp01((ev.clientY - oy) / window.innerHeight); applyLayout(); };
+  const r = localRect(el), q0 = toLocal(e.clientX, e.clientY), ox = q0.x - (r.left + r.width / 2), oy = q0.y - (r.top + r.height / 2);
+  const move = ev => { const q = toLocal(ev.clientX, ev.clientY); editLayout[k].x = clamp01((q.x - ox) / vpW()); editLayout[k].y = clamp01((q.y - oy) / vpH()); applyLayout(); };
   const up = () => {
     el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up);
-    const rr = el.getBoundingClientRect();     // 画面の端で止まった位置を、そのまま覚える
-    editLayout[k].x = clamp01((rr.left + rr.width / 2) / window.innerWidth); editLayout[k].y = clamp01((rr.top + rr.height / 2) / window.innerHeight);
+    const rr = localRect(el);     // 画面の端で止まった位置を、そのまま覚える
+    editLayout[k].x = clamp01((rr.left + rr.width / 2) / vpW()); editLayout[k].y = clamp01((rr.top + rr.height / 2) / vpH());
   };
   el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
 }
@@ -5454,7 +5495,7 @@ let landForce = new URLSearchParams(location.search).get("land");
 const coarseMq = window.matchMedia("(pointer:coarse)");
 let land = false;
 function updateLand() {
-  const v = landForce === "1" || (landForce !== "0" && coarseMq.matches && window.innerWidth > window.innerHeight);
+  const v = landForce === "1" || (landForce !== "0" && (rotOn || (coarseMq.matches && vpW() > vpH())));
   if (v === land) return;
   land = v; cam.init = false; lastHud = "";
   document.body.classList.toggle("land", land);
@@ -5633,12 +5674,12 @@ function showLobby() {
 let ymCharInfo = false, ymCharSel = 0;            // キャラ説明を開いているか / そこで選んでいるキャラ
 let soloStage = false;                            // CPU 戦: キャラ選択のあと、ステージ選択にいる
 let ymJoin = false;                               // ホーム: 「部屋に入る」の番号入力を開いている
-const ymPort = () => window.innerHeight > window.innerWidth * 1.1;
+const ymPort = () => vpH() > vpW() * 1.1;
 const YM = { ink: "#15171c", red: "#e8463c", red2: "#c9372e", orange: "#ff8f1f", green: "#8fd630", blue: "#2fa6f5", violet: "#b45cf0", teal: "#22c7b8", yellow: "#ffcc2e" };
 // 設計の大きさの画面を、いまの画面いっぱいに合わせる
 function ymFit() {
   const st = document.getElementById("ymSt"); if (!st) return;
-  const w = +st.dataset.w, h = +st.dataset.h, r = ui.getBoundingClientRect();
+  const w = +st.dataset.w, h = +st.dataset.h, r = { width: ui.clientWidth, height: ui.clientHeight };
   st.style.transform = `scale(${Math.min(r.width / w, r.height / h)})`;
 }
 addEventListener("resize", () => {
@@ -5672,7 +5713,8 @@ const YM_DESC = {
   host: "部屋を作って、友だちを待つ（最大 4 人）",
   join: "友だちの部屋に、1 けたの番号で入る",
   pad: "スマホの操作ボタンの位置と大きさを変える",
-  rot: "画面を横向き・縦向きに切り替える",
+  rot: "画面を横向き・縦向きに切り替える（スマホは縦のまま、横に倒して遊べる）",
+  flip: "横画面の上下を反対にする（スマホを反対側に倒して持つとき）",
   mute: "効果音のオン・オフを切り替える",
   chars: "キャラごとの技とスキルを見る",
   back: "ミニゲーム集（you know games）の一覧へ戻る",
@@ -5717,7 +5759,9 @@ function ymHomeSvg() {
       + ymTile("train", `<circle cx="800" cy="138" r="104" fill="${YM.ink}"/><circle class="ym-face" cx="800" cy="138" r="94" fill="${YM.orange}"/><path d="M708.6 160 A94 94 0 0 0 891.4 160Z" fill="#ffd2a3"/>` + YMI.target(800, 112, 1.05) + ymTxt(800, 190, 21, "トレーニング"))
       + (touch ? ymTile("pad", ymShape("M622 262 H962 Q992 262 984 290 L974 320 Q966 344 936 344 H562 Z", YM.violet, 16) + `<path d="M622 262 H962 Q992 262 984 290 L980 302 H600Z" fill="#dcb5f7"/>` + YMI.pad(662, 303, 1) + ymTxt(830, 322, 48, "ボタン配置")) : "")
       + ymTile("chars", ymShape("M592 362 H962 Q992 362 984 390 L974 420 Q966 444 936 444 H532 Z", YM.teal, 16) + `<path d="M592 362 H962 Q992 362 984 390 L980 402 H570Z" fill="#a8efe8"/>` + YMI.book(630, 403, 0.8) + ymTxt(800, 422, 48, "キャラ説明"))
-      + (touch ? ymTile("rot", ymShape("M556 462 H730 Q746 462 746 478 V520 Q746 536 730 536 H556 Q540 536 540 520 V478 Q540 462 556 462Z", YM.orange, 12) + ymTxt(643, 509, 24, ymPort() ? "横画面にする" : "縦画面にする")) : "")
+      + (touch && rotOn ? ymTile("rot", ymShape("M556 462 H644 Q660 462 660 478 V520 Q660 536 644 536 H556 Q540 536 540 520 V478 Q540 462 556 462Z", YM.orange, 12) + ymTxt(600, 508, 22, "縦画面へ"))
+          + ymTile("flip", ymShape("M686 462 H730 Q746 462 746 478 V520 Q746 536 730 536 H686 Q670 536 670 520 V478 Q670 462 686 462Z", YM.orange, 12) + ymTxt(708, 508, 22, "上下"))
+        : touch ? ymTile("rot", ymShape("M556 462 H730 Q746 462 746 478 V520 Q746 536 730 536 H556 Q540 536 540 520 V478 Q540 462 556 462Z", YM.orange, 12) + ymTxt(643, 509, 24, ymPort() ? "横画面にする" : "縦画面にする")) : "")
       + ymTile("mute", ymShape("M780 462 H954 Q970 462 970 478 V520 Q970 536 954 536 H780 Q764 536 764 520 V478 Q764 462 780 462Z", YM.blue, 12) + ymTxt(867, 509, 26, Sfx.muted ? "音声：オフ" : "音声：オン"))
       ;
   } else {
@@ -5767,7 +5811,8 @@ function showHome() {
   const act = k => {
     if (k === "brawl") { autoFs(); startSolo(); }
     else if (k === "train") { autoFs(); startTraining(); }
-    else if (k === "rot") { const b = document.getElementById("rot"); if (b) b.click(); setTimeout(() => { uiKey = ""; renderUI(); }, 120); }   // 右上の縦横ボタンと同じ
+    else if (k === "rot") { const b = document.getElementById("rot"); if (b) b.click(); setTimeout(() => { uiKey = ""; renderUI(); }, 120); }
+    else if (k === "flip") { flipRotDir(); uiKey = ""; renderUI(); }   // 右上の縦横ボタンと同じ
     else if (k === "mute") { const b = document.getElementById("mute"); if (b) b.click(); setTimeout(() => { uiKey = ""; renderUI(); }, 60); }   // 右上の音ボタンと同じ
     else if (k === "joinx") { ymJoin = false; uiKey = ""; renderUI(); }
     else if (/^d\d$/.test(k)) { ymJoin = false; autoFs(); startClient(k.slice(1)); }
@@ -5920,10 +5965,10 @@ ui.addEventListener("pointerdown", e => {
   const coin = e.target.closest(".ym-coin"); if (!coin || (uiKey !== "solo" && uiKey !== "online") || coin.classList.contains("ro")) return;
   e.preventDefault();
   const slot = +coin.dataset.slot, fly = coin.cloneNode(true);
-  const sc = document.getElementById("ymSt").getBoundingClientRect().width / +document.getElementById("ymSt").dataset.w;
-  fly.className += " fly"; fly.style.left = e.clientX + "px"; fly.style.top = e.clientY + "px"; fly.style.transform = `translate(-50%,-50%) scale(${sc * 1.15})`;
+  const sc = localRect(document.getElementById("ymSt")).width / +document.getElementById("ymSt").dataset.w;
+  const q0 = toLocal(e.clientX, e.clientY); fly.className += " fly"; fly.style.left = q0.x + "px"; fly.style.top = q0.y + "px"; fly.style.transform = `translate(-50%,-50%) scale(${sc * 1.15})`;
   document.body.appendChild(fly); coin.style.visibility = "hidden";
-  const move = ev => { fly.style.left = ev.clientX + "px"; fly.style.top = ev.clientY + "px"; };
+  const move = ev => { const q = toLocal(ev.clientX, ev.clientY); fly.style.left = q.x + "px"; fly.style.top = q.y + "px"; };
   const up = ev => {
     removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
     fly.remove();
@@ -6498,9 +6543,25 @@ rotBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-wi
 function lockOrientation(land) {
   try { const r = screen.orientation.lock(land ? "landscape" : "portrait"); if (r && r.catch) r.catch(() => {}); } catch (e) {}
 }
+// 2026-12-04: 縦画面のまま横画面を映す方式（ゆび卓球と同じ）。スマホが縦のときは、向きの固定を使わずに画面を 90° 回す（iPhone でもできる）。
+// 回しているときに押すと、縦画面へ戻す。本当に横画面（自動回転オン）のときは、今までどおり縦に固定する（できる端末だけ）
+function setRotPref(on) {
+  rotPref = on; rotStore.set("shieldfight-rot", on ? "1" : "0");
+  touchDown.clear(); slide = null; recalcKeys();
+  applyRot(); cam.init = false; updateLand(); applyLayout();
+}
+function flipRotDir() {
+  rotDir = -rotDir; rotStore.set("shieldfight-rotdir", String(rotDir));
+  touchDown.clear(); slide = null; recalcKeys();
+  applyRot();
+}
 rotBtn.onclick = () => {
   rotBtn.blur(); fsAutoDone = true; landAutoDone = true;
-  const toLand = window.innerHeight > window.innerWidth;     // いまが縦なら横へ、横なら縦へ
+  if (rotOn) { setRotPref(false); return; }                  // 回している → 縦画面へ
+  if (window.innerHeight > window.innerWidth) { setRotPref(true); return; }   // 縦 → 回して横画面に
+  setRotPref(false);                                         // 本当に横画面 → 縦へ（固定できる端末だけ）
+  if (!canLock) return;
+  const toLand = false;
   if (fsNow() || standalone) { lockOrientation(toLand); return; }
   try {
     const r = docEl.requestFullscreen ? docEl.requestFullscreen({ navigationUI: "hide" }) : docEl.webkitRequestFullscreen();
@@ -6544,7 +6605,7 @@ function showUpnote() {
   bg.style.cssText = "position:fixed;inset:0;z-index:2147483300;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:12px;box-sizing:border-box";
   const box = document.createElement("div");
   box.className = "panel";
-  box.style.cssText = "text-align:left;max-width:520px;width:100%;max-height:88vh;padding:16px 18px";
+  box.style.cssText = "text-align:left;max-width:520px;width:100%;max-height:calc(var(--vh)*88);padding:16px 18px";
   box.innerHTML = `<h1 style="font-size:20px;text-align:center">アップデートのお知らせ</h1>` +
     UPNOTE.map(([h, items]) => `<p style="color:#e5e7eb;font-weight:bold;margin-top:12px">${esc(h)}</p><ul style="margin:4px 0 0;padding-left:18px;color:#cbd5e1;font-size:13px;line-height:1.6">${items.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`).join("") +
     `<div style="text-align:center;margin-top:14px"><button type="button" id="upnoteOk">OK</button></div>`;
@@ -6968,8 +7029,8 @@ function fxPhase(dt) {
 const cv = document.getElementById("cv"), cx = cv.getContext("2d");
 let cw = 960, ch = 540;
 function fitCanvas() {
-  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-  cw = Math.max(1, r.width); ch = Math.max(1, r.height);
+  const dpr = window.devicePixelRatio || 1;
+  cw = Math.max(1, cv.clientWidth); ch = Math.max(1, cv.clientHeight);
   const bw = Math.round(cw * dpr), bh = Math.round(ch * dpr);
   if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
   cx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -7769,7 +7830,7 @@ function camFighters(dt) {
 }
 // 通常カメラの基本の映し方（ステージ中央を画面幅いっぱいに。高く跳んだ人がいると上端が上がる）
 function classicView() {
-  const portrait = window.innerHeight > window.innerWidth;          // 縦持ち。映す範囲の上を少し詰めて、ステージを画面の上寄りにする（上の台に立つ人と名前は収まる高さ）
+  const portrait = vpH() > vpW();          // 縦持ち。映す範囲の上を少し詰めて、ステージを画面の上寄りにする（上の台に立つ人と名前は収まる高さ）
   let top = portrait ? PY - 320 : VIEW_TOP;
   for (const p of game.p) if (p && p.c && p.al) top = Math.min(top, p.y - 30);
   for (const b of game.pj) if (b.k === 10 && !b.dead && b.y > KO_T) top = Math.min(top, b.y - CAN_R - 16);   // ガンマンのカン    // いちばん高い人の頭（名前の分の余白つき）まで映す
@@ -7842,12 +7903,12 @@ function solveLandCam(outer, inner, scr, hint) {
 }
 const touchEls = Array.from(document.querySelectorAll("#touch .tb, #mute, #fs, #rot, #home, #quit"));    // キャラを重ねたくないもの: 操作ボタン・音・全画面・「やめる」
 function landCamTarget(fs) {                         // 画面の実際のボタンの位置と、上部のカードの高さから、横画面のカメラの狙いを決める
-  const r = cv.getBoundingClientRect(), forb = [];
+  const r = localRect(cv), forb = [];
   for (const el of touchEls) {
-    const b = el.getBoundingClientRect();
+    const b = localRect(el);
     if (b.width > 0) forb.push({ x0: b.left - r.left - 6, y0: b.top - r.top - 6, x1: b.right - r.left + 6, y1: b.bottom - r.top + 6 });
   }
-  const hb = stats.getBoundingClientRect(), top = Math.max(46, hb.height > 0 ? hb.bottom - r.top : 0) + 6;
+  const hb = localRect(stats), top = Math.max(46, hb.height > 0 ? hb.bottom - r.top : 0) + 6;
   const scr = { cw, ch, safe: { x0: 10, y0: top, x1: cw - 10, y1: ch - 8 }, forb, sMin: Math.min(cw / 1700, ch / 800), sMax: ch * Math.min(LAND_CHAR_MAX, LAND_BIG_MAX / fs.big) / PLH };
   return solveLandCam(fs.outer, fs.inner, scr, { feet: fs.feet, prev: cam });
 }
@@ -8120,6 +8181,7 @@ function drawStageBack(now) {
   }
 }
 function render() {
+  applyRot();
   updateLand();
   fitCanvas();
   const now = performance.now(), dt = Math.min(3, Math.max(0.2, (now - lastT) / 16.667));   // dt: 60fps を 1 としたときの経過フレーム数
