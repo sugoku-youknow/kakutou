@@ -472,13 +472,13 @@ function mulberry(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0
 const Sfx = window.YkgSfx || null;
 
 // 設定（ホームで変える。localStorage bike-cfg）
-const DEF = { rule: "time", cpu: 3, lv: 1, tod: 0, mins: 2, trail: 1, first: 3, zone: 1, gq: 1, bike: 1 };
+const DEF = { rule: "time", cpu: 3, lv: 1, tod: 0, mins: 2, trail: 1, first: 3, zone: 1, gq: 1, bike: 1, stage: 0 };
 let cfg = Object.assign({}, DEF);
 try { Object.assign(cfg, JSON.parse(store.get("bike-cfg") || "{}")); } catch (e) {}
 function sanitizeCfg() {
   if (cfg.rule !== "time" && cfg.rule !== "surv") cfg.rule = "time";
   cfg.cpu = clamp(Math.round(+cfg.cpu || 3), 1, 7);
-  for (const [k, list] of [["lv", [0, 1, 2]], ["tod", [0, 1, 2]], ["mins", [1, 2, 3]], ["trail", [0, 1, 2]], ["first", [1, 2, 3, 5]], ["zone", [0, 1]], ["gq", [0, 1]], ["bike", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]]])
+  for (const [k, list] of [["lv", [0, 1, 2]], ["tod", [0, 1, 2]], ["mins", [1, 2, 3]], ["trail", [0, 1, 2]], ["first", [1, 2, 3, 5]], ["zone", [0, 1]], ["gq", [0, 1]], ["bike", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]], ["stage", [0, 1, 2, 3, 4, 5, 6]]])
     if (!list.includes(+cfg[k])) cfg[k] = DEF[k]; else cfg[k] = +cfg[k];
 }
 if (QS.has("tod")) cfg.tod = +QS.get("tod");
@@ -602,36 +602,105 @@ function genCity() {
   for (const bk of blocks) if (bk.plaza && !bk.center) { const cx = (bk.x0 + bk.x1) / 2, cz = (bk.z0 + bk.z1) / 2; for (const h of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) spawnPts.push({ x: cx, z: cz, h }); }
 }
 // ===== アトラクション会場（?map=arena）: ビルの代わりに、丸い置物（柱・アーチ・ドーム・クッション壁・ジャンプ台・キャンディの木） =====
-const props = [], PADS = [], ARENA_FX = { fan: null };
-function genArena() {
+const props = [], PADS = [], ARENA_FX = { fan: null, ferris: [], spin: [], belts: null, lights: null, water: null };
+// ===== ステージ（2026-12-04）: 7 つ。色・空・置物・しかけがちがう =====
+const STAGES = [
+  { n: "遊具の会場", s: "遊具", pal: null },
+  { n: "キャンディ工場", s: "お菓子工場", pal: { b: [0xff7fb4, 0x8a5232, 0xfff0d6, 0x7fe3c8, 0xff4f6b, 0xe8a040], road: "#f9cfe2", plaza: "#9a5e3c", walk: "#fff0d6", top: 0x6fb4ff, hor: 0xffe3ef, fog: 0xffe3ef, cLit: 0xffffff, cDark: 0xf0d0e0, sea: 0xfff0f6 } },
+  { n: "トイタウン", s: "トイタウン", pal: null },
+  { n: "ソーダビーチ", s: "ビーチ", pal: { b: [0x5fe3c0, 0xff7f6b, 0x7cc8ff, 0xffe46b, 0xc49bff, 0xffffff], road: "#f6e3b4", plaza: "#ffe9b8", walk: "#ffd9a0", top: 0x2fa8ff, hor: 0xfff0e2, fog: 0xfff0e2, cLit: 0xffffff, cDark: 0xf0d6e6, sea: 0x7fd6ff } },
+  { n: "夜のカーニバル", s: "カーニバル", night: 1, pal: { b: [0xff4fa8, 0xffd23a, 0x3fe0ff, 0x9a6bff, 0xff8a3d, 0xffffff], road: "#3b2b6e", plaza: "#5a3a8e", walk: "#2a1f55", top: 0x05060f, hor: 0x2a1f55, fog: 0x1a1236, cLit: 0x3c4862, cDark: 0x0e121c, sea: 0x1a1236 } },
+  { n: "ジャンプパーク", s: "ジャンプ", pal: { b: [0xff7a2e, 0x37cfe0, 0xffd23a, 0xffffff, 0x9aa1ad, 0xff5fa2], road: "#c9cdd6", plaza: "#aeb3bd", walk: "#e4e7ec", top: 0x2a8ff0, hor: 0xdff0ff, fog: 0xdff0ff, cLit: 0xffffff, cDark: 0xc8d6ea, sea: 0xeef4ff } },
+  { n: "アイスリンク", s: "アイス", pal: { b: [0x9fe0ff, 0xffffff, 0x5a8ad0, 0xff8fc6, 0x7fe3c8, 0xc9e8ff], road: "#e6f6ff", plaza: "#cdeeff", walk: "#ffffff", top: 0x6cc4ff, hor: 0xeefaff, fog: 0xeefaff, cLit: 0xffffff, cDark: 0xd6e6f2, sea: 0xf4fbff } },
+];
+STAGES[0].pal = Object.assign({ sea: 0xf6f0ff }, POPS.P1); STAGES[2].pal = Object.assign({ sea: 0xeaf6ff }, POPS.P2);
+let curStage = 0, builtStage = -1;
+const BELTS = [], WATERS = [], ICES = [], RAMPS = [], LIGHTS = [];
+const inBelt = (x, z) => BELTS.find(q => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
+const inWater = (x, z) => WATERS.some(q => Math.hypot(x - q.x, z - q.z) < q.r);
+const inIce = (x, z) => ICES.some(q => ((x - q.x) / q.rx) ** 2 + ((z - q.z) / q.rz) ** 2 < 1);
+function genArena(stage = curStage) {
   colliders.length = 0; props.length = 0; PADS.length = 0; spawnPts.length = 0;
-  const R = mulberry(777 + AR), S = AR / 125;
-  const ok = (x, z, r) => { const d = Math.hypot(x, z); if (d > AR - r - 10 || d < r + 22) return false; for (const q of props) if (Math.hypot(q.x - x, q.z - z) < q.r + r + 10) return false; for (const q of PADS) if (Math.hypot(q.x - x, q.z - z) < q.r + r + 8) return false; return true; };
-  const place = (d0, d1, r, fn) => { for (let k = 0; k < 80; k++) { const a = R() * Math.PI * 2, d = d0 + R() * (d1 - d0), x = Math.cos(a) * d, z = Math.sin(a) * d; if (ok(x, z, r)) { fn(x, z, a); return; } } };
-  for (let i = 0; i < 6; i++) {
-    const a = i / 6 * Math.PI * 2 + 0.3, x = Math.cos(a) * 42 * S, z = Math.sin(a) * 42 * S;
-    if (i % 2 === 0) props.push({ t: "pillar", x, z, r: 3.8, h: 15 + R() * 6, c: i });
-    else props.push({ t: "arch", x, z, r: 8.6, rot: a + Math.PI / 2, c: i });
+  BELTS.length = 0; WATERS.length = 0; ICES.length = 0; RAMPS.length = 0; LIGHTS.length = 0;
+  const R = mulberry(777 + AR + stage * 101), S = AR / 125, nS = S * S;
+  const blocked = (x, z, r) => BELTS.some(q => x > q.x0 - r - 3 && x < q.x1 + r + 3 && z > q.z0 - r - 3 && z < q.z1 + r + 3) || WATERS.some(q => Math.hypot(x - q.x, z - q.z) < q.r + r + 2) || ICES.some(q => ((x - q.x) / (q.rx + r + 3)) ** 2 + ((z - q.z) / (q.rz + r + 3)) ** 2 < 1) || RAMPS.some(q => Math.hypot(x - q.x, z - q.z) < r + 9);
+  const ok = (x, z, r, minD = 22) => { const d = Math.hypot(x, z); if (d > AR - r - 10 || d < r + minD) return false; for (const q of props) if (Math.hypot(q.x - x, q.z - z) < q.r + r + 10) return false; for (const q of PADS) if (Math.hypot(q.x - x, q.z - z) < q.r + r + 8) return false; return !blocked(x, z, r); };
+  const place = (d0, d1, r, fn, minD) => { for (let k = 0; k < 80; k++) { const a = R() * Math.PI * 2, d = d0 + R() * (d1 - d0), x = Math.cos(a) * d, z = Math.sin(a) * d; if (ok(x, z, r, minD)) { fn(x, z, a); return; } } };
+  const N = k => Math.max(1, Math.round(k * nS));
+  if (stage === 0) {   // 遊具の会場（今まで）
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2 + 0.3, x = Math.cos(a) * 42 * S, z = Math.sin(a) * 42 * S;
+      if (i % 2 === 0) props.push({ t: "pillar", x, z, r: 3.8, h: 15 + R() * 6, c: i }); else props.push({ t: "arch", x, z, r: 8.6, rot: a + Math.PI / 2, c: i });
+    }
+    for (let i = 0; i < N(5); i++) place(62 * S, 100 * S, 6.5, (x, z) => props.push({ t: "dome", x, z, r: 6.5, c: i }));
+    for (let i = 0; i < N(5); i++) place(62 * S, 108 * S, 3.4, (x, z) => props.push({ t: "pillar", x, z, r: 3.2, h: 9 + R() * 8, c: i + 2 }));
+    for (let i = 0; i < N(5); i++) place(55 * S, 105 * S, 8.5, (x, z) => props.push({ t: "wall", x, z, r: 8.5, rot: R() < 0.5 ? 0 : Math.PI / 2, c: i }));
+    for (let i = 0; i < N(7); i++) place(30 * S, 110 * S, 4, (x, z) => PADS.push({ x, z, r: 3.6, c: i }));
+    for (let i = 0; i < N(16); i++) place(22 * S, 116 * S, 2, (x, z) => props.push({ t: "candy", x, z, r: 1.8, h: 4.5 + R() * 3, c: i }));
+    props.push({ t: "tower", x: 0, z: 0, r: 4.2, h: 22, c: 0 });
+  } else if (stage === 1) {   // キャンディ工場: ベルトコンベア（向きは交互）
+    const zs = AR > 110 ? [-0.5, 0, 0.5] : [-0.32, 0.32];
+    zs.forEach((f, i) => { const z = f * AR, L = Math.sqrt(AR * AR - z * z) * 0.72; BELTS.push({ x0: -L, x1: L, z0: z - 4.5, z1: z + 4.5, dx: i % 2 ? -1 : 1, dz: 0 }); });
+    for (let i = 0; i < N(4); i++) place(30 * S, 105 * S, 6, (x, z) => props.push({ t: "machine", x, z, r: 6, c: i }), 12);
+    for (let i = 0; i < N(10); i++) place(18 * S, 112 * S, 2.4, (x, z) => props.push({ t: "lolly", x, z, r: 2.4, h: 5 + R() * 3, c: i }), 10);
+    for (let i = 0; i < N(5); i++) place(25 * S, 108 * S, 2.2, (x, z) => props.push({ t: "cane", x, z, r: 1.6, h: 9 + R() * 5, c: i }), 10);
+    for (let i = 0; i < N(4); i++) place(30 * S, 108 * S, 6, (x, z) => props.push({ t: "dome", x, z, r: 6, c: 2 }), 12);
+    for (let i = 0; i < N(4); i++) place(20 * S, 110 * S, 4, (x, z) => PADS.push({ x, z, r: 3.6, c: i }), 10);
+  } else if (stage === 2) {   // トイタウン: 積み木の建物の間に路地
+    const step = 25;
+    for (let gx = -6; gx <= 6; gx++) for (let gz = -6; gz <= 6; gz++) {
+      const cx = gx * step + (R() - 0.5) * 4, cz = gz * step + (R() - 0.5) * 4, d = Math.hypot(cx, cz);
+      if (d < 16 || d > AR - 18 || R() < 0.22) continue;
+      const w = 8 + R() * 7, dd = 8 + R() * 7;
+      props.push({ t: "block", x: cx, z: cz, w, d: dd, r: Math.max(w, dd) / 2, h: 5 + R() * 14, c: (gx * 7 + gz * 3 + 20) % 6 });
+    }
+    for (let i = 0; i < N(6); i++) place(12 * S, 110 * S, 4, (x, z) => PADS.push({ x, z, r: 3.4, c: i }), 8);
+  } else if (stage === 3) {   // ソーダビーチ: 水たまり（入ると遅くなる）
+    const n = AR > 110 ? 4 : 3;
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + 0.6, d = AR * 0.56; WATERS.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, r: (13 + R() * 6) * S + 4 }); }
+    for (const w of WATERS) for (let k = 0; k < 2; k++) { const a = R() * 6.28, d = w.r * 0.5 * R(); props.push({ t: "ring", x: w.x + Math.cos(a) * d, z: w.z + Math.sin(a) * d, r: 0, c: k + 1, deco: 1 }); }
+    for (let i = 0; i < N(14); i++) place(18 * S, 114 * S, 1.6, (x, z) => props.push({ t: "palm", x, z, r: 1.6, h: 7 + R() * 3, c: i }), 10);
+    for (let i = 0; i < N(8); i++) place(18 * S, 112 * S, 2.2, (x, z) => props.push({ t: "umbrella", x, z, r: 2.2, c: i }), 10);
+    for (let i = 0; i < N(3); i++) place(30 * S, 100 * S, 5, (x, z) => props.push({ t: "dome", x, z, r: 5, c: i }), 12);
+    for (let i = 0; i < N(4); i++) place(15 * S, 105 * S, 4, (x, z) => PADS.push({ x, z, r: 3.6, c: i }), 10);
+  } else if (stage === 4) {   // 夜のカーニバル: 観覧車・メリーゴーラウンド・光る床
+    { const a = 0.9, d = AR * 0.62; props.push({ t: "ferris", x: Math.cos(a) * d, z: Math.sin(a) * d, r: 4, rot: a + Math.PI / 2, c: 0 }); }
+    for (let i = 0; i < (AR > 110 ? 2 : 1); i++) place(30 * S, 100 * S, 7, (x, z) => props.push({ t: "carousel", x, z, r: 7, c: i }), 12);
+    for (let i = 0; i < N(5); i++) place(30 * S, 110 * S, 5, (x, z) => props.push({ t: "tent", x, z, r: 5, c: i }), 12);
+    for (let i = 0; i < N(12); i++) place(18 * S, 115 * S, 1, (x, z) => props.push({ t: "lamp", x, z, r: 0.6, c: i }), 10);
+    for (let i = 0; i < N(3); i++) place(15 * S, 105 * S, 4, (x, z) => PADS.push({ x, z, r: 3.6, c: i }), 10);
+    for (let r = 14; r < AR - 8; r += 13) { const n = Math.round(r * Math.PI * 2 / 7); for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; LIGHTS.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, ring: Math.round(r / 13), k }); } }
+  } else if (stage === 5) {   // ジャンプパーク: ジャンプ台・ポヨン
+    for (let i = 0; i < N(11); i++) place(14 * S, 108 * S, 6, (x, z) => RAMPS.push({ x, z, rot: Math.floor(R() * 8) * Math.PI / 4, w: 7, l: 8, c: i }), 8);
+    for (let i = 0; i < N(10); i++) place(14 * S, 112 * S, 4, (x, z) => PADS.push({ x, z, r: 3.6, c: i }), 8);
+    for (let i = 0; i < N(4); i++) place(30 * S, 105 * S, 6, (x, z) => props.push({ t: "block", x, z, w: 10, d: 10, r: 5, h: 2.4, c: 4 }), 12);
+  } else {   // アイスリンク: すべる氷
+    ICES.push({ x: 0, z: 0, rx: AR * 0.5, rz: AR * 0.34 });
+    if (AR > 100) { ICES.push({ x: AR * 0.55, z: AR * 0.5, rx: 14, rz: 10 }, { x: -AR * 0.55, z: -AR * 0.48, rx: 14, rz: 10 }); }
+    for (let i = 0; i < N(9); i++) place(20 * S, 114 * S, 1.8, (x, z) => props.push({ t: "snowman", x, z, r: 1.8, c: i }), 8);
+    for (let i = 0; i < N(3); i++) place(30 * S, 108 * S, 5.5, (x, z) => props.push({ t: "igloo", x, z, r: 5.5, c: i }), 10);
+    for (let i = 0; i < N(5); i++) place(30 * S, 110 * S, 2.6, (x, z) => props.push({ t: "pillar", x, z, r: 2.6, h: 8 + R() * 6, c: i }), 10);
+    for (let i = 0; i < N(3); i++) place(30 * S, 110 * S, 4, (x, z) => PADS.push({ x, z, r: 3.6, c: i }), 8);
   }
-  const nS = S * S;   // 広さに合わせて置物の数も変える
-  for (let i = 0; i < Math.round(5 * nS); i++) place(62 * S, 100 * S, 6.5, (x, z) => props.push({ t: "dome", x, z, r: 6.5, c: i }));
-  for (let i = 0; i < Math.round(5 * nS); i++) place(62 * S, 108 * S, 3.4, (x, z) => props.push({ t: "pillar", x, z, r: 3.2, h: 9 + R() * 8, c: i + 2 }));
-  for (let i = 0; i < Math.round(5 * nS); i++) place(55 * S, 105 * S, 8.5, (x, z) => props.push({ t: "wall", x, z, r: 8.5, rot: R() < 0.5 ? 0 : Math.PI / 2, c: i }));
-  for (let i = 0; i < Math.round(7 * nS); i++) place(30 * S, 110 * S, 4, (x, z) => PADS.push({ x, z, r: 3.6, c: i }));
-  for (let i = 0; i < Math.round(16 * nS); i++) place(22 * S, 116 * S, 2, (x, z) => props.push({ t: "candy", x, z, r: 1.8, h: 4.5 + R() * 3, c: i }));
-  props.push({ t: "tower", x: 0, z: 0, r: 4.2, h: 22, c: 0 });   // まん中の風車の塔
   for (const q of props) {
-    if (q.t === "pillar" || q.t === "tower") colliders.push({ x: q.x, z: q.z, r: q.r, h: q.h });
-    else if (q.t === "dome") colliders.push({ x: q.x, z: q.z, r: q.r * 0.92, h: q.r });
-    else if (q.t === "candy") colliders.push({ x: q.x, z: q.z, r: 0.35, h: q.h });
+    if (q.deco) continue;
+    if (q.t === "pillar" || q.t === "tower" || q.t === "cane") colliders.push({ x: q.x, z: q.z, r: q.r, h: q.h });
+    else if (q.t === "dome" || q.t === "igloo") colliders.push({ x: q.x, z: q.z, r: q.r * 0.92, h: q.r });
+    else if (q.t === "candy" || q.t === "lolly" || q.t === "palm" || q.t === "umbrella" || q.t === "lamp") colliders.push({ x: q.x, z: q.z, r: q.t === "palm" ? 0.55 : 0.35, h: 6 });
+    else if (q.t === "snowman") colliders.push({ x: q.x, z: q.z, r: 1.5, h: 4 });
+    else if (q.t === "tent" || q.t === "carousel") colliders.push({ x: q.x, z: q.z, r: q.r, h: 6 });
+    else if (q.t === "ferris") { const dx = Math.cos(q.rot), dz = Math.sin(q.rot); for (const sg of [-1, 1]) colliders.push({ x: q.x + dx * 5 * sg, z: q.z + dz * 5 * sg, r: 1.6, h: 20 }); }
+    else if (q.t === "machine") colliders.push({ x0: q.x - 5, x1: q.x + 5, z0: q.z - 4, z1: q.z + 4, h: 6 });
+    else if (q.t === "block") colliders.push({ x0: q.x - q.w / 2, x1: q.x + q.w / 2, z0: q.z - q.d / 2, z1: q.z + q.d / 2, h: q.h });
     else if (q.t === "arch") { const dx = Math.cos(q.rot), dz = Math.sin(q.rot); for (const sg of [-1, 1]) colliders.push({ x: q.x + dx * 7 * sg, z: q.z + dz * 7 * sg, r: 1.8, h: 9 }); }
     else if (q.t === "wall") { const L = 8.2, Wd = 1.4; colliders.push(q.rot === 0 ? { x0: q.x - L, x1: q.x + L, z0: q.z - Wd, z1: q.z + Wd, h: 2.6 } : { x0: q.x - Wd, x1: q.x + Wd, z0: q.z - L, z1: q.z + L, h: 2.6 }); }
   }
-  for (let k = 0; spawnPts.length < 60 && k < 2000; k++) {
-    const a = R() * Math.PI * 2, d = 24 + R() * (AR - 38), x = Math.cos(a) * d, z = Math.sin(a) * d;
+  for (let k = 0; spawnPts.length < 60 && k < 3000; k++) {
+    const a = R() * Math.PI * 2, d = 18 + R() * (AR - 32), x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (colliders.some(c => c.r ? Math.hypot(c.x - x, c.z - z) < c.r + 7 : x > c.x0 - 7 && x < c.x1 + 7 && z > c.z0 - 7 && z < c.z1 + 7)) continue;
+    if (inWater(x, z) || RAMPS.some(q => Math.hypot(q.x - x, q.z - z) < 8)) continue;
     const tang = Math.atan2(-Math.sin(a), Math.cos(a)) + (R() < 0.5 ? 0 : Math.PI);
-    spawnPts.push({ x, z, h: wrapA(Math.atan2(-z, -x) * 0 + tang) });
+    spawnPts.push({ x, z, h: wrapA(tang) });
   }
 }
 if (ARENA) genArena(); else genCity();
@@ -761,10 +830,21 @@ function moveBike(b, dt) {
   const drifting = inp.drift && !air && b.spd > 8;
   if (drifting && Math.abs(b.steer) > 0.35) b.driftT += dt; else if (!inp.drift) { if (b.driftT > 0.7) { b.spd += 3 + Math.min(3, b.driftT * 1.5); ev({ t: "miniboost", b: b.i }); } b.driftT = 0; }
   b.drift += ((drifting ? 1 : 0) - b.drift) * Math.min(1, dt * 8);
-  const target = (b.boosting ? K.bspd : K.spd) * (air ? 1 : 1 - Math.abs(b.steer) * K.curve * (1 - 0.6 * b.drift)) * (1 - 0.1 * b.drift);
+  const target = (b.boosting ? K.bspd : K.spd) * (air ? 1 : 1 - Math.abs(b.steer) * K.curve * (1 - 0.6 * b.drift)) * (1 - 0.1 * b.drift) * (b.wet ? 0.68 : 1);   // 水の中は遅い
   if (b.spd < target) b.spd = Math.min(target, b.spd + (b.boosting ? K.acc * 2 : K.acc) * dt); else b.spd = Math.max(target, b.spd - 12 * dt);
   b.h = wrapA(b.h - b.steer * K.turn * (air ? 0.55 : 1) * (b.boosting ? 0.82 : 1) * (1 + 0.75 * b.drift) * dt);
-  b.x += Math.sin(b.h) * b.spd * dt; b.z += Math.cos(b.h) * b.spd * dt;
+  // 氷の上では進む向きが遅れてついてくる（すべる）。ほかの床ではハンドルの向きにそのまま進む
+  if (ARENA && !air && ICES.length && inIce(b.x, b.z)) b.mh = wrapA((b.mh ?? b.h) + wrapA(b.h - (b.mh ?? b.h)) * Math.min(1, dt * 1.5)); else if (!air) b.mh = b.h;
+  const mh = b.mh ?? b.h;
+  b.x += Math.sin(mh) * b.spd * dt; b.z += Math.cos(mh) * b.spd * dt;
+  if (ARENA && !air) {
+    const bl = BELTS.length && inBelt(b.x, b.z); if (bl) { b.x += bl.dx * 7.5 * dt; b.z += bl.dz * 7.5 * dt; }   // ベルトコンベアに流される
+    b.wet = WATERS.length > 0 && inWater(b.x, b.z);
+    if (RAMPS.length && b.vy <= 0 && G.t - (b.rampT || -9) > 0.6) for (const q of RAMPS) {   // 坂のジャンプ台: 上り坂の向きに走っていると飛ぶ
+      const dx = b.x - q.x, dz = b.z - q.z, lx = dx * Math.cos(q.rot) - dz * Math.sin(q.rot), lz = dx * Math.sin(q.rot) + dz * Math.cos(q.rot);
+      if (Math.abs(lx) < q.w / 2 && lz > q.l * 0.1 && lz < q.l / 2 + 0.5 && Math.cos(wrapA(b.h - q.rot)) > 0.35) { b.vy = 8.5 + b.spd * 0.16; b.rampT = G.t; ev({ t: "jump", b: b.i, pad: 1 }); break; }
+    }
+  } else b.wet = false;
   if (inp.jumpT > 0) {
     inp.jumpT -= dt;
     if (!air && b.jumpCd <= 0) { inp.jumpT = 0; b.vy = K.jv; b.jumpCd = K.jcd; ev({ t: "jump", b: b.i }); }
@@ -880,7 +960,7 @@ function pickSpawn(self) {
 }
 function placeBike(b, p) {
   b.x = b.ox = p.x; b.z = b.oz = p.z; b.h = b.oh = p.h; b.y = b.oy = b.gy = groundY(p.x, p.z);
-  b.vy = 0; b.steer = 0; b.alive = true; b.boost = 1; b.boosting = false; b.jumpCd = 0; b.outT = 0; b.hp = b.k.hpMax; b.hpT = 0; b.drift = 0; b.driftT = 0;
+  b.mh = p.h; b.vy = 0; b.steer = 0; b.alive = true; b.boost = 1; b.boosting = false; b.jumpCd = 0; b.outT = 0; b.hp = b.k.hpMax; b.hpT = 0; b.drift = 0; b.driftT = 0;
   b.inp.steer = 0; b.inp.boost = false; b.inp.jumpT = 0; b.ai.wantH = p.h; b.ai.boostT = 0;
   resetTrail(b);
 }
@@ -1301,10 +1381,21 @@ function mergeColored(list) {
   geo.computeBoundingSphere(); return geo;
 }
 let arenaGroup = null, arenaBuiltR = 0;
-function setArenaSize(n) {   // 人数に合わせて会場を作り直す
+function setArenaSize(n, stage = cfg.stage || 0, tod = cfg.tod) {   // 人数とステージに合わせて会場を作り直す
   if (!ARENA) return;
-  const r = arenaRadius(n); if (r === arenaBuiltR) return;
-  AR = r; genArena(); fillStaticGrid(); drawMapStatic();
+  stage = clamp(stage | 0, 0, STAGES.length - 1);
+  const r = arenaRadius(n);
+  if (r !== arenaBuiltR || stage !== builtStage) {
+    AR = r; curStage = builtStage = stage; genArena(stage); fillStaticGrid(); drawMapStatic();
+    if (arenaGroup) { scene.remove(arenaGroup); arenaGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); }
+    buildArena();
+  }
+  // 空の色もステージに合わせる（夜のカーニバルはいつも夜）
+  const P = STAGES[stage].pal; Object.assign(TODS[0], { top: P.top, hor: P.hor, fog: P.fog, cLit: P.cLit, cDark: P.cDark });
+  curTod = -1; setTod(STAGES[stage].night ? 2 : tod);
+}
+function _unusedOldResize() {
+  if (true) return;
   if (arenaGroup) { scene.remove(arenaGroup); arenaGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); }
   buildArena();
 }
@@ -1314,9 +1405,10 @@ function buildArena() {
   void scene_;
 }
 function buildArenaInto(scene) {
-  const P = LOOK.pop, C = i => new THREE.Color(P.b[((i % P.b.length) + P.b.length) % P.b.length]), WHITE = new THREE.Color(0xffffff);
-  const parts = [];
+  const P = STAGES[curStage].pal, C = i => new THREE.Color(P.b[((i % P.b.length) + P.b.length) % P.b.length]), WHITE = new THREE.Color(0xffffff);
+  const parts = [], glow = [];
   const put = (geo, x, y, z, ry = 0) => { geo.rotateY(ry); geo.translate(x, y, z); parts.push(geo); };
+  ARENA_FX.fan = null; ARENA_FX.ferris = []; ARENA_FX.spin = []; ARENA_FX.belts = null; ARENA_FX.lights = null; ARENA_FX.water = null;
   // ---- 床: 色の輪（くっきりした形）＋ぷっくりしたマットの継ぎ目の絵＋白い矢印
   {
     const rings = [[0, 8, P.road], [8, 11, "#ffffff"], [11, 18, P.plaza], [18, 54, P.road], [54, 64, P.walk], [64, AR - 22, P.road], [AR - 22, AR - 12, P.plaza], [AR - 12, AR + 2, P.road]];
@@ -1343,7 +1435,7 @@ function buildArenaInto(scene) {
     // 白い矢印（くっきり）
     const chev = [], sh = new THREE.Shape(); sh.moveTo(-1.6, -1.4); sh.lineTo(0, 0); sh.lineTo(-1.6, 1.4); sh.lineTo(-0.7, 1.4); sh.lineTo(0.9, 0); sh.lineTo(-0.7, -1.4); sh.closePath();
     const add3 = (r, n, sc) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, g = new THREE.ShapeGeometry(sh); g.scale(sc, sc, 1); g.rotateZ(Math.PI / 2); g.rotateX(-Math.PI / 2); g.rotateY(-a); g.translate(Math.cos(a) * r, 0.03, Math.sin(a) * r); chev.push(paint(g, cc2 => cc2.setHex(0xffffff))); } };
-    add3(AR - 17, 30, 1.6); add3(59, 20, 1.3); add3(36, 14, 1.8);
+    if (curStage === 0 || curStage === 5) { add3(AR - 17, 30, 1.6); add3(59, 20, 1.3); add3(36, 14, 1.8); } else add3(AR - 17, 24, 1.4);
     const cm = new THREE.Mesh(mergeColored(chev), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     cm.receiveShadow = true; scene.add(cm);
     const under = new THREE.Mesh(new THREE.CylinderGeometry(AR + 3, AR - 6, 7, 120, 1, true), popMaterial({ vertexColors: false, color: P.b[2] }));
@@ -1351,9 +1443,9 @@ function buildArenaInto(scene) {
   }
   // ---- 丸いクッションの外壁（色がかわりばんこ）
   {
-    const tube = paint(new THREE.TorusGeometry(AR, 1.7, 24, 360), (col, x, y) => { const a = Math.atan2(y, x); col.copy(Math.floor((a + Math.PI) / (Math.PI * 2) * 48) % 2 ? WHITE : C(0)); });
+    const tube = paint(new THREE.TorusGeometry(AR, 1.7, 24, 360), (col, x, y) => { const a = Math.atan2(y, x); col.set(Math.floor((a + Math.PI) / (Math.PI * 2) * 48) % 2 ? WHITE : C(0)); });
     tube.rotateX(Math.PI / 2); tube.translate(0, 1.7, 0); parts.push(tube);
-    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, x = Math.cos(a) * (AR + 1), z = Math.sin(a) * (AR + 1); put(paint(new THREE.CylinderGeometry(1.1, 1.3, 7, 20), (col, px, py) => col.copy(py > 2.2 ? C(i + 1) : WHITE)), x, 3.5, z); put(paint(new THREE.SphereGeometry(1.6, 20, 14), col => col.copy(C(i + 1))), x, 7.4, z); }
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, x = Math.cos(a) * (AR + 1), z = Math.sin(a) * (AR + 1); put(paint(new THREE.CylinderGeometry(1.1, 1.3, 7, 20), (col, px, py) => col.set(py > 2.2 ? C(i + 1) : WHITE)), x, 3.5, z); put(paint(new THREE.SphereGeometry(1.6, 20, 14), col => col.set(C(i + 1))), x, 7.4, z); }
   }
   // ---- 置物
   for (const q of props) {
@@ -1362,38 +1454,101 @@ function buildArenaInto(scene) {
       for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; pts.push(new THREE.Vector2(r - 0.6 + Math.sin(a) * 0.6, 0.6 - Math.cos(a) * 0.6)); }
       for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * r, h - r * 0.6 + Math.sin(a) * r * 0.6)); }
       const band = h / 3;
-      put(paint(new THREE.LatheGeometry(pts, 64), (col, x, y) => col.copy(y > h - r * 0.6 ? C(q.c + 2) : C(q.c + Math.floor(y / band)))), q.x, 0, q.z);
-      const ring = paint(new THREE.TorusGeometry(r + 0.15, 0.45, 12, 40), col => col.copy(WHITE)); ring.rotateX(Math.PI / 2);
+      put(paint(new THREE.LatheGeometry(pts, 64), (col, x, y) => col.set(y > h - r * 0.6 ? C(q.c + 2) : C(q.c + Math.floor(y / band)))), q.x, 0, q.z);
+      const ring = paint(new THREE.TorusGeometry(r + 0.15, 0.45, 12, 40), col => col.set(WHITE)); ring.rotateX(Math.PI / 2);
       for (let k = 1; k < 3; k++) { const rg = ring.clone(); rg.translate(q.x, band * k, q.z); parts.push(rg); }
       ring.dispose();
     } else if (q.t === "dome") {   // ビーチボールのようなドーム
-      put(paint(new THREE.SphereGeometry(q.r, 64, 28, 0, Math.PI * 2, 0, Math.PI / 2), (col, x, y, z) => col.copy(Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI * 2) * 8) % 2 ? WHITE : C(q.c))), q.x, 0, q.z);
-      put(paint(new THREE.SphereGeometry(q.r * 0.18, 16, 10), col => col.copy(C(q.c + 1))), q.x, q.r * 0.98, q.z);
+      put(paint(new THREE.SphereGeometry(q.r, 64, 28, 0, Math.PI * 2, 0, Math.PI / 2), (col, x, y, z) => col.set(Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI * 2) * 8) % 2 ? WHITE : C(q.c))), q.x, 0, q.z);
+      put(paint(new THREE.SphereGeometry(q.r * 0.18, 16, 10), col => col.set(C(q.c + 1))), q.x, q.r * 0.98, q.z);
     } else if (q.t === "arch") {   // くぐれるドーナツのアーチ
-      const ar = paint(new THREE.TorusGeometry(7, 1.8, 28, 90, Math.PI), (col, x, y) => col.copy(Math.floor((Math.atan2(y, x)) / Math.PI * 9) % 2 ? WHITE : C(q.c)));
+      const ar = paint(new THREE.TorusGeometry(7, 1.8, 28, 90, Math.PI), (col, x, y) => col.set(Math.floor((Math.atan2(y, x)) / Math.PI * 9) % 2 ? WHITE : C(q.c)));
       ar.translate(0, 1.5, 0); put(ar, q.x, 0, q.z, -q.rot);
-      for (const sg of [-1, 1]) put(paint(new THREE.CylinderGeometry(2.1, 2.3, 1.6, 24), col => col.copy(C(q.c + 1))), q.x + Math.cos(q.rot) * 7 * sg, 0.8, q.z + Math.sin(q.rot) * 7 * sg);
+      for (const sg of [-1, 1]) put(paint(new THREE.CylinderGeometry(2.1, 2.3, 1.6, 24), col => col.set(C(q.c + 1))), q.x + Math.cos(q.rot) * 7 * sg, 0.8, q.z + Math.sin(q.rot) * 7 * sg);
     } else if (q.t === "wall") {   // ぷっくりしたクッション壁
       const g = new THREE.ExtrudeGeometry(rrShape(15.2, 1.6, 0.8), { depth: 1.6, bevelEnabled: true, bevelThickness: 0.5, bevelSize: 0.5, bevelSegments: 3, curveSegments: 6 });
       g.rotateX(-Math.PI / 2); g.translate(0, 0.5, 0);
-      put(paint(g, (col, x, y) => col.copy(y > 1.7 ? WHITE : C(q.c + 3))), q.x, 0, q.z, q.rot === 0 ? 0 : Math.PI / 2);
+      put(paint(g, (col, x, y) => col.set(y > 1.7 ? WHITE : C(q.c + 3))), q.x, 0, q.z, q.rot === 0 ? 0 : Math.PI / 2);
     } else if (q.t === "candy") {   // キャンディの木
-      put(paint(new THREE.CylinderGeometry(0.22, 0.26, q.h, 10), col => col.copy(WHITE)), q.x, q.h / 2, q.z);
-      put(paint(new THREE.SphereGeometry(1.7, 32, 22), (col, x, y, z) => col.copy(Math.floor((Math.atan2(z, x) + y * 1.2 + Math.PI) / (Math.PI * 2) * 6) % 2 ? WHITE : C(q.c))), q.x, q.h + 1.2, q.z);
+      put(paint(new THREE.CylinderGeometry(0.22, 0.26, q.h, 10), col => col.set(WHITE)), q.x, q.h / 2, q.z);
+      put(paint(new THREE.SphereGeometry(1.7, 32, 22), (col, x, y, z) => col.set(Math.floor((Math.atan2(z, x) + y * 1.2 + Math.PI) / (Math.PI * 2) * 6) % 2 ? WHITE : C(q.c))), q.x, q.h + 1.2, q.z);
+    } else if (q.t === "lolly") {   // 大きなぐるぐるキャンディ
+      put(paint(new THREE.CylinderGeometry(0.22, 0.26, q.h, 10), col => col.set(WHITE)), q.x, q.h / 2, q.z);
+      const g = new THREE.SphereGeometry(2.3, 36, 24); g.scale(1, 1, 0.38);
+      put(paint(g, (col, x, y) => col.set(Math.floor((Math.atan2(y, x) * 2 + Math.hypot(x, y) * 2.4) / Math.PI) % 2 ? WHITE : C(q.c))), q.x, q.h + 1.8, q.z, q.c * 0.9);
+    } else if (q.t === "cane") {   // キャンディケーン
+      put(paint(new THREE.CylinderGeometry(q.r * 0.55, q.r * 0.55, q.h, 20, 16), (col, x, y, z) => col.set(Math.floor((y * 1.4 + Math.atan2(z, x) * 0.6) + 50) % 2 ? WHITE : 0xff4f6b)), q.x, q.h / 2, q.z);
+      const hk = paint(new THREE.TorusGeometry(1.6, q.r * 0.55, 14, 30, Math.PI), (col, x, y) => col.set(Math.floor(Math.atan2(y, x) * 3) % 2 ? WHITE : 0xff4f6b));
+      hk.translate(1.6, q.h, 0); put(hk, q.x, 0, q.z, q.c);
+    } else if (q.t === "machine") {   // お菓子の機械（丸い箱・メーター・えんとつ・クリーム）
+      const g = new THREE.ExtrudeGeometry(rrShape(9.2, 7.2, 1.6), { depth: 4.6, bevelEnabled: true, bevelThickness: 0.5, bevelSize: 0.5, bevelSegments: 3, curveSegments: 6 });
+      g.rotateX(-Math.PI / 2); g.translate(0, 0.5, 0);
+      put(paint(g, (col, x, y) => col.set(y > 4.4 ? 0xfff0d6 : C(q.c))), q.x, 0, q.z);
+      for (const s of [-1, 1]) { put(paint(new THREE.CylinderGeometry(1.1, 1.1, 0.3, 24).rotateX(Math.PI / 2), col => col.set(WHITE)), q.x + s * 2.2, 3.2, q.z + 4.2); put(paint(new THREE.BoxGeometry(0.15, 0.9, 0.1), col => col.setHex(0x2a2140)), q.x + s * 2.2, 3.4, q.z + 4.4); }
+      put(paint(new THREE.CylinderGeometry(0.8, 1.0, 3.5, 20), col => col.set(C(q.c + 1))), q.x + 3, 6.6, q.z - 1.5);
+      put(paint(new THREE.SphereGeometry(1.4, 20, 14), col => col.set(WHITE)), q.x + 3, 8.6, q.z - 1.5);
+    } else if (q.t === "block") {   // 積み木の建物（窓つき）
+      const g = new THREE.ExtrudeGeometry(rrShape(q.w - 1, q.d - 1, 1.2), { depth: Math.max(0.5, q.h - 1), bevelEnabled: true, bevelThickness: 0.5, bevelSize: 0.5, bevelSegments: 3, curveSegments: 5 });
+      g.rotateX(-Math.PI / 2); g.translate(0, 0.5, 0);
+      put(paint(g, (col, x, y) => col.set(y > q.h - 0.2 ? WHITE : C(q.c))), q.x, 0, q.z);
+      if (q.h > 4) for (let y = 2.5; y < q.h - 1.5; y += 3.2) for (const [fx, fz, ax] of [[0, 1, 0], [0, -1, 0], [1, 0, 1], [-1, 0, 1]]) {
+        const n = Math.max(1, Math.floor((ax ? q.d : q.w) / 4));
+        for (let k = 0; k < n; k++) { const t = (k + 0.5) / n - 0.5; const wx = ax ? fx * (q.w / 2 + 0.02) : t * q.w, wz = ax ? t * q.d : fz * (q.d / 2 + 0.02); put(paint(new THREE.BoxGeometry(ax ? 0.1 : 1.6, 1.8, ax ? 1.6 : 0.1), col => col.setHex(0xcfefff)), q.x + wx, y, q.z + wz); }
+      }
+    } else if (q.t === "palm") {   // ヤシの木
+      let px = 0, py = 0; const lean = (q.c % 3 - 1) * 0.08;
+      for (let k = 0; k < 6; k++) { put(paint(new THREE.SphereGeometry(0.5 - k * 0.03, 14, 10).scale(1, 1.4, 1), col => col.setHex(k % 2 ? 0xb07a4a : 0x8a5a32)), q.x + px, py + 0.6, q.z); py += q.h / 6; px += lean * k; }
+      for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2, g = new THREE.SphereGeometry(1, 16, 10).scale(0.5, 0.18, 2.6); g.rotateX(0.5); g.translate(0, 0, 2.2); g.rotateY(a); put(paint(g, col => col.setHex(k % 2 ? 0x36b25a : 0x4fd06a)), q.x + px, py + 0.4, q.z); }
+      for (let k = 0; k < 3; k++) put(paint(new THREE.SphereGeometry(0.35, 12, 10), col => col.setHex(0x8a5a32)), q.x + px + Math.cos(k * 2.1) * 0.5, py, q.z + Math.sin(k * 2.1) * 0.5);
+    } else if (q.t === "umbrella") {   // ビーチパラソル
+      put(paint(new THREE.CylinderGeometry(0.1, 0.1, 4, 8), col => col.set(WHITE)), q.x, 2, q.z);
+      put(paint(new THREE.ConeGeometry(2.6, 1.1, 24, 1, true), (col, x, y, z) => col.set(Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI * 2) * 8) % 2 ? WHITE : C(q.c))), q.x, 4.2, q.z);
+      put(paint(new THREE.SphereGeometry(0.22, 10, 8), col => col.set(C(q.c + 1))), q.x, 4.8, q.z);
+    } else if (q.t === "ring") {   // 水にうかぶ浮き輪
+      const g = new THREE.TorusGeometry(1.3, 0.45, 14, 28); g.rotateX(Math.PI / 2);
+      put(paint(g, (col, x, y, z) => col.set(Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI * 2) * 6) % 2 ? WHITE : C(q.c))), q.x, 0.3, q.z);
+    } else if (q.t === "carousel") {   // メリーゴーラウンドの台（回る屋根は別に作る）
+      put(paint(new THREE.CylinderGeometry(q.r, q.r + 0.5, 0.8, 40), col => col.set(C(q.c + 2))), q.x, 0.4, q.z);
+      put(paint(new THREE.CylinderGeometry(0.5, 0.5, 6, 16), col => col.setHex(0xffd23a)), q.x, 3.5, q.z);
+    } else if (q.t === "tent") {   // しまのテント
+      put(paint(new THREE.CylinderGeometry(q.r, q.r, 2.4, 32, 1, true), (col, x, y, z) => col.set(Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI * 2) * 12) % 2 ? WHITE : C(q.c))), q.x, 1.2, q.z);
+      put(paint(new THREE.ConeGeometry(q.r + 0.4, 4, 32), (col, x, y, z) => col.set(Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI * 2) * 12) % 2 ? WHITE : C(q.c))), q.x, 4.4, q.z);
+      put(paint(new THREE.SphereGeometry(0.4, 12, 10), col => col.setHex(0xffd23a)), q.x, 6.5, q.z);
+    } else if (q.t === "lamp") {   // 電球のポール（電球は光る材質で別に）
+      put(paint(new THREE.CylinderGeometry(0.12, 0.16, 5, 10), col => col.setHex(0x2a2140)), q.x, 2.5, q.z);
+      glow.push(paint(new THREE.SphereGeometry(0.55, 16, 12).translate(q.x, 5.3, q.z), col => col.set(C(q.c))));
+    } else if (q.t === "snowman") {   // 雪だるま
+      put(paint(new THREE.SphereGeometry(1.5, 24, 18), col => col.set(WHITE)), q.x, 1.4, q.z);
+      put(paint(new THREE.SphereGeometry(1.05, 22, 16), col => col.set(WHITE)), q.x, 3.3, q.z);
+      put(paint(new THREE.CylinderGeometry(0.7, 0.75, 0.9, 18), col => col.setHex(0x2a2140)), q.x, 4.6, q.z);
+      put(paint(new THREE.ConeGeometry(0.16, 0.8, 10).rotateX(Math.PI / 2), col => col.setHex(0xff8a3d)), q.x, 3.3, q.z + 1.3);
+      for (const s of [-1, 1]) put(paint(new THREE.SphereGeometry(0.12, 8, 6), col => col.setHex(0x2a2140)), q.x + s * 0.35, 3.55, q.z + 0.92);
+      put(paint(new THREE.TorusGeometry(0.85, 0.2, 10, 24).rotateX(Math.PI / 2), col => col.set(C(q.c + 3))), q.x, 2.55, q.z);
+    } else if (q.t === "igloo") {   // かまくら
+      put(paint(new THREE.SphereGeometry(q.r, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), (col, x, y, z) => col.setHex(Math.abs(Math.sin(y * 2.2)) < 0.12 || Math.abs(Math.sin(Math.atan2(z, x) * 8 + Math.floor(y * 0.7) * 0.6)) < 0.08 ? 0xc9e8ff : 0xffffff)), q.x, 0, q.z);
+      const tn = new THREE.CylinderGeometry(1.6, 1.6, 2.6, 20, 1, false, 0, Math.PI); tn.rotateZ(Math.PI / 2); tn.rotateY(Math.PI / 2);
+      put(paint(tn, col => col.setHex(0xffffff)), q.x, 0, q.z + q.r - 0.3);
     }
+  }
+  // ジャンプ台（坂）: 走って乗ると飛び上がる。上り坂に白い矢印
+  for (const q of RAMPS) {
+    const sh = new THREE.Shape(); sh.moveTo(-q.l / 2, 0); sh.lineTo(q.l / 2, 0); sh.lineTo(q.l / 2, 1.7); sh.quadraticCurveTo(0, 0.6, -q.l / 2, 0);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: q.w, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.2, bevelSegments: 2, curveSegments: 10 });
+    g.translate(0, 0, -q.w / 2); g.rotateY(-Math.PI / 2);
+    put(paint(g, (col, x, y, z) => col.set(y > 0.25 && Math.abs(x) < q.w / 2 - 0.4 && Math.floor((z + 20) * 0.9) % 2 ? WHITE : C(q.c))), q.x, 0, q.z, q.rot);
   }
   // ジャンプ台（ポヨン）: 平たい台＋白い輪＋まん中のふくらみ
   for (const q of PADS) {
-    put(paint(new THREE.CylinderGeometry(q.r, q.r + 0.4, 0.35, 36), col => col.copy(C(q.c + 4))), q.x, 0.17, q.z);
-    const t = paint(new THREE.TorusGeometry(q.r - 0.4, 0.22, 10, 36), col => col.copy(WHITE)); t.rotateX(Math.PI / 2); put(t, q.x, 0.38, q.z);
-    put(paint(new THREE.SphereGeometry(q.r * 0.55, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), col => col.copy(WHITE)), q.x, 0.3, q.z);
+    put(paint(new THREE.CylinderGeometry(q.r, q.r + 0.4, 0.35, 36), col => col.set(C(q.c + 4))), q.x, 0.17, q.z);
+    const t = paint(new THREE.TorusGeometry(q.r - 0.4, 0.22, 10, 36), col => col.set(WHITE)); t.rotateX(Math.PI / 2); put(t, q.x, 0.38, q.z);
+    put(paint(new THREE.SphereGeometry(q.r * 0.55, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), col => col.set(WHITE)), q.x, 0.3, q.z);
   }
   // まん中の塔（しまの柱＋上で回る風車）
   for (const q of props) if (q.t === "tower") {
     const pts = []; for (let i = 0; i <= 24; i++) { const y = i / 24 * q.h; pts.push(new THREE.Vector2(q.r * (1 - 0.35 * y / q.h) + (i === 0 ? 0.8 : 0), y)); }
-    put(paint(new THREE.LatheGeometry(pts, 64), (col, x, y) => col.copy(Math.floor(y / 2.2) % 2 ? WHITE : C(0))), q.x, 0, q.z);
-    put(paint(new THREE.SphereGeometry(3.2, 40, 28), col => col.copy(C(2))), q.x, q.h + 1.6, q.z);
-    put(paint(new THREE.CylinderGeometry(q.r + 1.6, q.r + 2.2, 1.2, 64), col => col.copy(C(1))), q.x, 0.6, q.z);
+    put(paint(new THREE.LatheGeometry(pts, 64), (col, x, y) => col.set(Math.floor(y / 2.2) % 2 ? WHITE : C(0))), q.x, 0, q.z);
+    put(paint(new THREE.SphereGeometry(3.2, 40, 28), col => col.set(C(2))), q.x, q.h + 1.6, q.z);
+    put(paint(new THREE.CylinderGeometry(q.r + 1.6, q.r + 2.2, 1.2, 64), col => col.set(C(1))), q.x, 0.6, q.z);
   }
   // 外壁の上の三角の旗（柱から柱へ）
   {
@@ -1405,34 +1560,93 @@ function buildArenaInto(scene) {
         const pt = t => { const a = lerp(a0, a1, t); return [Math.cos(a) * r, 7 - Math.sin(t * Math.PI) * 2.2, Math.sin(a) * r]; };
         const A = pt(t0), B = pt(t1), M2 = pt(tm);
         const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([...A, ...B, M2[0], M2[1] - 1.5, M2[2], ...B, ...A, M2[0], M2[1] - 1.5, M2[2]], 3)); g.computeVertexNormals();
-        fl.push(paint(g, col => col.copy(C(i + k))));
+        fl.push(paint(g, col => col.set(C(i + k))));
       }
     }
     parts.push(...fl);
   }
   // 床のスプリンクル（小さな色つぶ）
-  {
+  if (curStage <= 1) {
     const sp = [], R2 = mulberry(55);
     for (let i = 0; i < 1400; i++) {
       const a = R2() * Math.PI * 2, d = Math.sqrt(R2()) * (AR - 4), x = Math.cos(a) * d, z = Math.sin(a) * d;
       const g = new THREE.PlaneGeometry(0.9, 0.28); g.rotateX(-Math.PI / 2); g.rotateY(R2() * Math.PI); g.translate(x, 0.035, z);
-      sp.push(paint(g, col => col.copy(C(Math.floor(R2() * 6)))));
+      sp.push(paint(g, col => col.set(C(Math.floor(R2() * 6)))));
     }
     const sm = new THREE.Mesh(mergeColored(sp), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
     sm.receiveShadow = true; scene.add(sm);
   }
   const mesh = new THREE.Mesh(mergeColored(parts), popMaterial()); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
+  if (glow.length) { const gm = new THREE.MeshBasicMaterial({ vertexColors: true }); gm.toneMapped = false; scene.add(new THREE.Mesh(mergeColored(glow), gm)); }
+  // ---- しかけの床
+  if (BELTS.length) {   // ベルトコンベア（矢印が流れる）
+    const c = mkC(128, 64), x = c.getContext("2d"); x.fillStyle = "#6b4a3a"; x.fillRect(0, 0, 128, 64); x.fillStyle = "#5a3c2e"; for (let i = 0; i < 128; i += 16) x.fillRect(i, 0, 3, 64);
+    x.strokeStyle = "#ffc93a"; x.lineWidth = 9; x.lineCap = "round"; x.lineJoin = "round"; x.beginPath(); x.moveTo(44, 14); x.lineTo(76, 32); x.lineTo(44, 50); x.stroke();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso;
+    const mats = [];
+    for (const q of BELTS) {
+      const L = q.x1 - q.x0, Wd = q.z1 - q.z0, tt = t.clone(); tt.needsUpdate = true; tt.repeat.set(L / 6 * q.dx, 1);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(L, Wd).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tt, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+      m.position.set((q.x0 + q.x1) / 2, 0.05, (q.z0 + q.z1) / 2); m.receiveShadow = true; scene.add(m); mats.push(tt);
+      const rl = []; for (const zz of [q.z0, q.z1]) rl.push(paint(new THREE.CapsuleGeometry(0.35, L, 6, 12).rotateZ(Math.PI / 2).translate((q.x0 + q.x1) / 2, 0.35, zz), col => col.setHex(0xe8a040)));
+      scene.add(new THREE.Mesh(mergeColored(rl), popMaterial()));
+    }
+    ARENA_FX.belts = mats;
+  }
+  if (WATERS.length) {   // 水たまり（すきとおった水＋白い波のふち）
+    const wm = new THREE.MeshStandardMaterial({ color: 0x4fc8ff, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.8 });
+    const foam = [];
+    for (const q of WATERS) { const m = new THREE.Mesh(new THREE.CircleGeometry(q.r, 64).rotateX(-Math.PI / 2), wm); m.position.set(q.x, 0.06, q.z); scene.add(m); foam.push(paint(new THREE.TorusGeometry(q.r, 0.35, 8, 72).rotateX(Math.PI / 2).translate(q.x, 0.1, q.z), col => col.setHex(0xffffff))); }
+    scene.add(new THREE.Mesh(mergeColored(foam), popMaterial())); ARENA_FX.water = wm;
+  }
+  if (ICES.length) {   // 氷（つるつる）＋まわりの雪
+    const im = new THREE.MeshStandardMaterial({ color: 0xbfeaff, roughness: 0.04, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    const bank = [];
+    for (const q of ICES) {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(1, 72).rotateX(-Math.PI / 2), im); m.scale.set(q.rx, 1, q.rz); m.position.set(q.x, 0.04, q.z); m.receiveShadow = true; scene.add(m);
+      for (let k = 0; k < 40; k++) { const a = k / 40 * Math.PI * 2; bank.push(paint(new THREE.SphereGeometry(0.9 + (k % 3) * 0.25, 12, 8).scale(1, 0.5, 1).translate(q.x + Math.cos(a) * (q.rx + 0.6), 0.1, q.z + Math.sin(a) * (q.rz + 0.6)), col => col.setHex(0xffffff))); }
+    }
+    scene.add(new THREE.Mesh(mergeColored(bank), popMaterial()));
+  }
+  if (LIGHTS.length) {   // 光る床（リズムで光る）
+    const lm = new THREE.MeshBasicMaterial({ color: 0xffffff }); lm.toneMapped = false;
+    const im2 = new THREE.InstancedMesh(new THREE.CircleGeometry(1.1, 20).rotateX(-Math.PI / 2), lm, LIGHTS.length), m4 = new THREE.Matrix4(), cc = new THREE.Color();
+    LIGHTS.forEach((l, i) => { m4.makeTranslation(l.x, 0.05, l.z); im2.setMatrixAt(i, m4); im2.setColorAt(i, cc.copy(C(l.k + l.ring))); });
+    scene.add(im2); ARENA_FX.lights = { mesh: im2, base: LIGHTS.map((l, i) => C(l.k + l.ring).clone()) };
+  }
+  // ---- 回るもの: 観覧車・メリーゴーラウンドの屋根
+  for (const q of props) {
+    if (q.t === "ferris") {
+      const base = []; const dx = Math.cos(q.rot), dz = Math.sin(q.rot);
+      for (const sg of [-1, 1]) for (const f of [-1, 1]) base.push(g3.cap([q.x + dx * 5 * sg + (-dz) * 2 * f, 0, q.z + dz * 5 * sg + dx * 2 * f], [q.x, 11, q.z], 0.35, 0xffffff));
+      const bm = new THREE.Mesh(mergeColored(base), popMaterial()); bm.castShadow = true; scene.add(bm);
+      const wheel = new THREE.Group(), wp = [];
+      wp.push(paint(new THREE.TorusGeometry(9, 0.35, 10, 72), col => col.set(C(1))), paint(new THREE.TorusGeometry(6, 0.2, 8, 60), col => col.set(C(0))));
+      for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; wp.push(paint(new THREE.CylinderGeometry(0.1, 0.1, 9, 6).rotateZ(Math.PI / 2 - a).translate(Math.cos(a) * 4.5, Math.sin(a) * 4.5, 0), col => col.setHex(0xffffff))); }
+      wheel.add(new THREE.Mesh(mergeColored(wp), popMaterial()));
+      const gond = [];
+      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, gg = new THREE.Group(); gg.position.set(Math.cos(a) * 9, Math.sin(a) * 9, 0); const cab = new THREE.Mesh(mergeColored([paint(new THREE.CylinderGeometry(1, 1.1, 1.4, 16).translate(0, -1.2, 0), col => col.set(C(k + 2))), paint(new THREE.SphereGeometry(1.05, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, -0.5, 0), col => col.set(WHITE))]), popMaterial()); gg.add(cab); wheel.add(gg); gond.push(gg); }
+      wheel.position.set(q.x, 11, q.z); wheel.rotation.y = -q.rot; scene.add(wheel);
+      ARENA_FX.ferris.push({ wheel, gond });
+    } else if (q.t === "carousel") {
+      const top = new THREE.Group(), tp = [];
+      tp.push(paint(new THREE.ConeGeometry(q.r + 0.6, 2.6, 32), (col, x, y, z) => col.set(Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI * 2) * 12) % 2 ? WHITE : C(q.c))).translate(0, 7.3, 0));
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, x = Math.cos(a) * (q.r - 1.6), z = Math.sin(a) * (q.r - 1.6); tp.push(paint(new THREE.CylinderGeometry(0.1, 0.1, 5.2, 6).translate(x, 3.6, z), col => col.setHex(0xffd23a))); tp.push(paint(new THREE.SphereGeometry(0.9, 16, 12).scale(0.6, 0.7, 1.3).translate(x, 2.2 + (k % 2) * 0.6, z), col => col.set(C(k + 1)))); }
+      const tm = new THREE.Mesh(mergeColored(tp), popMaterial()); tm.castShadow = true; top.add(tm); top.position.set(q.x, 0, q.z); scene.add(top);
+      ARENA_FX.spin.push(top);
+    }
+  }
   // 回る風車（塔の上）
-  {
+  if (props.some(q => q.t === "tower")) {
     const fan = new THREE.Group(), fp = [];
-    for (let i = 0; i < 4; i++) { const g = new THREE.SphereGeometry(1, 24, 16); g.scale(1.2, 5.5, 0.5); g.translate(0, 5.6, 0); g.rotateZ(i * Math.PI / 2); fp.push(paint(g, (col, x, y) => col.copy(C(i + 1)))); }
-    const hub = paint(new THREE.SphereGeometry(1.3, 24, 16), col => col.copy(WHITE)); fp.push(hub);
+    for (let i = 0; i < 4; i++) { const g = new THREE.SphereGeometry(1, 24, 16); g.scale(1.2, 5.5, 0.5); g.translate(0, 5.6, 0); g.rotateZ(i * Math.PI / 2); fp.push(paint(g, (col, x, y) => col.set(C(i + 1)))); }
+    const hub = paint(new THREE.SphereGeometry(1.3, 24, 16), col => col.set(WHITE)); fp.push(hub);
     const fm = new THREE.Mesh(mergeColored(fp), popMaterial()); fm.castShadow = true; fan.add(fm);
     fan.position.set(0, 23.6, 3.4); scene.add(fan); ARENA_FX.fan = fan;
   }
   // 置物の足もとのやわらかい影（地面とくっついて見える）
   {
-    const spots = props.map(q => ({ x: q.x, z: q.z, r: q.t === "arch" ? 9.5 : q.t === "wall" ? 9.5 : q.t === "candy" ? 2.2 : q.r * 1.6, sx: q.t === "wall" ? (q.rot === 0 ? 1 : 0.32) : 1, sz: q.t === "wall" ? (q.rot === 0 ? 0.32 : 1) : 1 }));
+    const spots = props.filter(q => !q.deco).map(q => ({ x: q.x, z: q.z, r: q.t === "arch" ? 9.5 : q.t === "wall" ? 9.5 : q.t === "candy" || q.t === "lolly" ? 2.2 : q.t === "block" ? Math.max(q.w, q.d) * 0.85 : q.t === "machine" ? 8 : q.t === "ferris" ? 8 : q.r * 1.6, sx: q.t === "wall" ? (q.rot === 0 ? 1 : 0.32) : 1, sz: q.t === "wall" ? (q.rot === 0 ? 0.32 : 1) : 1 }));
     for (const q of props) if (q.t === "arch") { const dx = Math.cos(q.rot), dz = Math.sin(q.rot); for (const sg of [-1, 1]) spots.push({ x: q.x + dx * 7 * sg, z: q.z + dz * 7 * sg, r: 3.6, sx: 1, sz: 1 }); }
     for (const q of PADS) spots.push({ x: q.x, z: q.z, r: q.r * 1.5, sx: 1, sz: 1 });
     const ao = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: radialTex([[0, "rgba(40,20,90,.55)"], [0.55, "rgba(40,20,90,.22)"], [1, "rgba(40,20,90,0)"]]), transparent: true, depthWrite: false }), spots.length);
@@ -1441,13 +1655,13 @@ function buildArenaInto(scene) {
     ao.renderOrder = 1; scene.add(ao);
   }
   // ---- 外: 雲の海と、遠くに浮かぶ風船
-  const cg = new THREE.IcosahedronGeometry(1, 3), cm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0xf4ecff, emissiveIntensity: 0.25 });
+  const night = !!STAGES[curStage].night, cg = new THREE.IcosahedronGeometry(1, 3), cm = new THREE.MeshStandardMaterial({ color: night ? 0x3a3266 : 0xffffff, roughness: 1, emissive: night ? 0x000000 : 0xf4ecff, emissiveIntensity: 0.25 });
   const N = 150, clouds = new THREE.InstancedMesh(cg, cm, N), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), R = mulberry(31);
   for (let i = 0; i < N; i += 3) { const a = R() * Math.PI * 2, d = AR + 18 + R() * 260, s = 8 + R() * 18; for (let k = 0; k < 3 && i + k < N; k++) { const ox = (k - 1) * s * 0.9, oy = k === 1 ? s * 0.25 : 0; m4.compose(new THREE.Vector3(Math.cos(a) * d - Math.sin(a) * ox, -8 + R() * 5 + oy, Math.sin(a) * d + Math.cos(a) * ox), q4, new THREE.Vector3(s * (k === 1 ? 1.2 : 0.85), s * 0.6, s * (k === 1 ? 1.1 : 0.85))); clouds.setMatrixAt(i + k, m4); } }
   scene.add(clouds);
-  const sea = new THREE.Mesh(new THREE.CircleGeometry(1400, 64), new THREE.MeshBasicMaterial({ color: 0xf6f0ff })); sea.rotation.x = -Math.PI / 2; sea.position.y = -11; scene.add(sea);
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(1400, 64), new THREE.MeshBasicMaterial({ color: P.sea || 0xf6f0ff })); sea.rotation.x = -Math.PI / 2; sea.position.y = -11; scene.add(sea);
   const bal = [];
-  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + 0.4, d = AR + 60 + R() * 90, y = 26 + R() * 30; put(paint(new THREE.SphereGeometry(6, 28, 20), (col, x, yy) => col.copy(Math.floor((Math.atan2(x, yy) + Math.PI) / (Math.PI * 2) * 10) % 2 ? WHITE : C(i))), Math.cos(a) * d, y, Math.sin(a) * d); bal.push(parts.pop()); put(paint(new THREE.CylinderGeometry(1.2, 0.9, 1.6, 12), col => col.setHex(0xb07a4a)), Math.cos(a) * d, y - 8, Math.sin(a) * d); bal.push(parts.pop()); }
+  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + 0.4, d = AR + 60 + R() * 90, y = 26 + R() * 30; put(paint(new THREE.SphereGeometry(6, 28, 20), (col, x, yy) => col.set(Math.floor((Math.atan2(x, yy) + Math.PI) / (Math.PI * 2) * 10) % 2 ? WHITE : C(i))), Math.cos(a) * d, y, Math.sin(a) * d); bal.push(parts.pop()); put(paint(new THREE.CylinderGeometry(1.2, 0.9, 1.6, 12), col => col.setHex(0xb07a4a)), Math.cos(a) * d, y - 8, Math.sin(a) * d); bal.push(parts.pop()); }
   const bm = new THREE.Mesh(mergeColored(bal), popMaterial()); scene.add(bm);
 }
 const PASTEL = [[1.35, 0.85, 0.72], [0.78, 1.2, 1.0], [0.9, 0.9, 1.35], [1.3, 1.15, 0.6], [0.8, 1.05, 1.4], [1.35, 0.88, 1.0], [1.15, 1.15, 1.15]];
@@ -2189,7 +2403,7 @@ function initParts() {
     PARTS.push({ sp, life: 0, max: 1, vx: 0, vy: 0, vz: 0, s0: 1, s1: 1, g: 0, add: true, op: 1 });
   }
 }
-let partIdx = 0;
+let partIdx = 0; const _lc = new THREE.Color();
 function spawnPart(map, color, add, x, y, z, vx, vy, vz, life, s0, s1, g, op = 1) {
   const p = PARTS[partIdx = (partIdx + 1) % PARTS.length], m = p.sp.material;
   if (m.map !== map) { m.map = map; m.needsUpdate = true; }
@@ -2642,6 +2856,7 @@ updSnd();
 
 // 設定の並び
 const OPTS = [
+  { k: "stage", lab: "ステージ", cyc: STAGES.length },
   { k: "rule", lab: "ルール", opts: [["time", "タイムバトル"], ["surv", "サバイバル"]] },
   { k: "cpu", lab: "CPU の数", step: [1, 7] },
   { k: "lv", lab: "CPU の強さ", opts: [[0, "よわい"], [1, "ふつう"], [2, "つよい"]] },
@@ -2656,6 +2871,7 @@ function renderOpts() {
   for (const o of OPTS) {
     if (o.when && !o.when()) continue;
     if (o.pick) { h += `<div class="row"><span class="lab">${o.lab}</span><div class="step"><button data-k="bike" data-d="-1">‹</button><b style="width:auto;min-width:170px;font-family:inherit;font-size:15px;font-weight:900"><i style="display:inline-block;width:10px;height:14px;transform:skewX(-14deg);margin-right:8px;background:${MODELS[cfg.bike].trail}"></i>${MODELS[cfg.bike].n}</b><button data-k="bike" data-d="1">›</button></div></div>`; continue; }
+    if (o.cyc) { h += `<div class="row"><span class="lab">${o.lab}</span><div class="step"><button data-k="${o.k}" data-c="-1">‹</button><b style="width:auto;min-width:170px;font-family:inherit;font-size:16px;font-weight:900">${STAGES[cfg.stage].n}</b><button data-k="${o.k}" data-c="1">›</button></div><span style="font-size:12px;color:var(--dim)">${cfg.stage + 1} / ${o.cyc}</span></div>`; continue; }
     if (o.step) h += `<div class="row"><span class="lab">${o.lab}</span><div class="step"><button data-k="${o.k}" data-d="-1">−</button><b>${cfg[o.k]}</b><button data-k="${o.k}" data-d="1">＋</button></div><span style="font-size:12px;color:var(--dim)">台</span></div>`;
     else h += `<div class="row"><span class="lab">${o.lab}</span><div class="seg">${o.opts.map(([v, t]) => `<button data-k="${o.k}" data-v="${v}" class="${String(cfg[o.k]) === String(v) ? "on" : ""}">${t}</button>`).join("")}</div></div>`;
     if (o.k === "rule") h += `<div class="note">${cfg.rule === "time" ? "やられても復活。時間内にいちばん多く倒した人の勝ち。" : "最後まで残った人がラウンド勝利。軌跡はラウンド中ずっと残る。"}</div>`;
@@ -2665,10 +2881,12 @@ function renderOpts() {
 $("opts").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   const k = b.dataset.k;
-  if (b.dataset.d) cfg[k] = k === "bike" ? (cfg.bike + +b.dataset.d + 10) % 10 : clamp(cfg[k] + +b.dataset.d, 1, 7);
+  if (b.dataset.c) cfg[k] = (cfg[k] + +b.dataset.c + STAGES.length) % STAGES.length;
+  else if (b.dataset.d) cfg[k] = k === "bike" ? (cfg.bike + +b.dataset.d + 10) % 10 : clamp(cfg[k] + +b.dataset.d, 1, 7);
   else cfg[k] = k === "rule" ? b.dataset.v : +b.dataset.v;
   saveCfg(); renderOpts();
   if (k === "tod") setTod(cfg.tod);
+  if (k === "stage" || k === "tod") startAttract();
   if (k === "gq") { useFx = !!cfg.gq; maxDpr = Math.min(devicePixelRatio || 1, cfg.gq ? 2 : coarse ? 1.5 : 1.75); renderer.setPixelRatio(maxDpr); resize(); }
 });
 
@@ -2720,6 +2938,10 @@ function drawMapStatic() {
     g.clearRect(0, 0, mapC.width, mapC.height); g.fillStyle = "rgba(111,125,255,.95)"; g.beginPath(); g.arc(HALF * MS, HALF * MS, AR * MS, 0, 7); g.fill();
     g.fillStyle = "rgba(24,25,28,1)";
     for (const c of colliders) { if (c.r) { g.beginPath(); g.arc((c.x + HALF) * MS, (c.z + HALF) * MS, c.r * MS, 0, 7); g.fill(); } else g.fillRect((c.x0 + HALF) * MS, (c.z0 + HALF) * MS, (c.x1 - c.x0) * MS, (c.z1 - c.z0) * MS); }
+    g.fillStyle = "rgba(120,80,60,1)"; for (const q of BELTS) g.fillRect((q.x0 + HALF) * MS, (q.z0 + HALF) * MS, (q.x1 - q.x0) * MS, (q.z1 - q.z0) * MS);
+    g.fillStyle = "rgba(80,200,255,1)"; for (const q of WATERS) { g.beginPath(); g.arc((q.x + HALF) * MS, (q.z + HALF) * MS, q.r * MS, 0, 7); g.fill(); }
+    g.fillStyle = "rgba(220,245,255,1)"; for (const q of ICES) { g.beginPath(); g.ellipse((q.x + HALF) * MS, (q.z + HALF) * MS, q.rx * MS, q.rz * MS, 0, 0, 7); g.fill(); }
+    g.fillStyle = "rgba(255,140,60,1)"; for (const q of RAMPS) { g.beginPath(); g.arc((q.x + HALF) * MS, (q.z + HALF) * MS, 3.5 * MS, 0, 7); g.fill(); }
     g.fillStyle = "rgba(255,220,80,1)"; for (const q of PADS) { g.beginPath(); g.arc((q.x + HALF) * MS, (q.z + HALF) * MS, q.r * MS, 0, 7); g.fill(); }
   }
   for (const bk of blocks) { g.fillStyle = bk.plaza ? "rgba(120,116,108,.95)" : "rgba(98,98,98,.95)"; g.fillRect((bk.x0 + HALF) * MS, (bk.z0 + HALF) * MS, BS * MS, BS * MS); }
@@ -2851,6 +3073,7 @@ function syncBike(b, dt, alpha) {
   if (V.label) V.label.visible = !G.attract;
   syncTrail(b, x - Math.sin(h) * 0.75, z - Math.cos(h) * 0.75, y);
   if (!SHOW) exhaust(b, x, y, z, h, dt);
+  if (b.wet && b.spd > 5 && Math.random() < 0.5) spawnPart(TX.puff, 0xbfefff, false, x + (Math.random() - 0.5), y + 0.2, z + (Math.random() - 0.5), (Math.random() - 0.5) * 4, 2 + Math.random() * 2, (Math.random() - 0.5) * 4, 0.45, 0.5, 1.1, 10, 1);   // 水しぶき
 }
 let acc = 0, lastT = performance.now(), frames = 0, slowT = 0, fpsT = 0, uiT = 0;
 function frame(now) {
@@ -2890,6 +3113,10 @@ function render(dt, alpha) {
   sun.target.position.set(Math.round(fxp), 0, Math.round(fzp)); sun.position.set(sun.target.position.x + sd.x * 200, sd.y * 200, sun.target.position.z + sd.z * 200);
   updParts(dt); updDebris(dt); updShock(dt);
   if (ARENA_FX.fan) ARENA_FX.fan.rotation.z += dt * 0.9;
+  for (const f of ARENA_FX.ferris) { f.wheel.rotation.z += dt * 0.25; for (const g of f.gond) g.rotation.z = -f.wheel.rotation.z; }
+  for (const t of ARENA_FX.spin) t.rotation.y += dt * 0.7;
+  if (ARENA_FX.belts) for (const t of ARENA_FX.belts) t.offset.x -= dt * 7.5 / 6;
+  if (ARENA_FX.lights) { const L = ARENA_FX.lights, tm = skyUni.uTime.value, cc = _lc; LIGHTS.forEach((l, i) => { const k = 0.25 + 0.95 * Math.max(0, Math.sin(tm * 3.2 - l.ring * 0.9 + (l.k % 2) * 0.6)); L.mesh.setColorAt(i, cc.copy(L.base[i]).multiplyScalar(k)); }); L.mesh.instanceColor.needsUpdate = true; }
   if (zoneMesh) { zoneMesh.visible = G.zoneOn && G.zoneR < HALF * 1.45; if (zoneMesh.visible) { zoneMesh.scale.set(G.zoneR, 1, G.zoneR); zoneMesh.material.map.offset.y = -skyUni.uTime.value * 0.15; } }
   draw();
   drawFx(dt);
@@ -3010,7 +3237,7 @@ const uchOpen = ch => !!ch && ch.readyState === "open";
 const NET = { role: null, peer: null, conns: new Map(), hostConn: null, hostUch: null, myPid: 0, code: "", roster: [], nextPid: 1, hcfg: null, inMatch: false, tries: 0,
   sendAcc: 0, inpAcc: 0, jumpSeq: 0, rin: new Map(), rjump: new Map(), snapT: 0, snapDt: 0.05, lastSnapAt: 0, spec: false, lobbySig: "", status: "" };
 let cfgBackup = null;
-const OCFG_DEF = { rule: "time", cpu: 0, lv: 1, tod: 0, mins: 2, trail: 1, first: 3, zone: 1 };
+const OCFG_DEF = { rule: "time", cpu: 0, lv: 1, tod: 0, mins: 2, trail: 1, first: 3, zone: 1, stage: 0 };
 function loadOcfg() { let o = {}; try { o = JSON.parse(store.get("bike-ocfg") || "{}"); } catch (e) {} const c = Object.assign({}, OCFG_DEF, o); c.cpu = clamp(+c.cpu || 0, 0, MAX_ON - 1); return c; }
 function applyRunCfg(h) { if (!cfgBackup) cfgBackup = Object.assign({}, cfg); Object.assign(cfg, h); }   // ゲストはホストのルールを自分の設定に保存しない
 function restoreCfg() { if (cfgBackup) { Object.assign(cfg, cfgBackup); cfgBackup = null; } }
@@ -3267,10 +3494,10 @@ function enterLobby() {
 function removeLobby3D() { if (lobbyGroup) { scene.remove(lobbyGroup); lobbyGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); lobbyGroup = null; } lobbyRow = []; }
 function buildLobby3D() {
   const R = NET.roster.length ? NET.roster : [{ pid: NET.myPid, name: myName, bike: cfg.bike }];
-  const sig = R.map(p => p.pid + ":" + p.bike).join(",");
+  const sig = R.map(p => p.pid + ":" + p.bike).join(",") + "|" + ((NET.hcfg && NET.hcfg.stage) || 0) + ":" + ((NET.hcfg && NET.hcfg.tod) || 0);
   if (sig === NET.lobbySig && G.bikes.length === R.length) return;
   NET.lobbySig = sig;
-  setArenaSize(Math.max(2, R.length));
+  setArenaSize(Math.max(2, R.length), (NET.hcfg && NET.hcfg.stage) || 0, (NET.hcfg && NET.hcfg.tod) || 0);
   const L = R.map((p, i) => { const b = newBike(i, true, p.name, "", 1, p.bike); b.pid = p.pid; b.local = p.pid === NET.myPid; return b; });
   makeBikes(L); G.human = null;
   removeLobby3D(); lobbyGroup = new THREE.Group(); scene.add(lobbyGroup);
@@ -3307,7 +3534,7 @@ const OL_TOD = ["昼", "夕方", "夜"], OL_LV = ["よわい", "ふつう", "つ
 function rulesText(h) {
   if (!h) return "ルールを待っています…";
   const a = [h.rule === "time" ? "タイムバトル" : "サバイバル", h.rule === "time" ? h.mins + "分" : "先取 " + h.first + "本",
-    "ステージ: " + OL_TOD[h.tod] + "の会場", h.cpu ? `CPU ${h.cpu}台（${OL_LV[h.lv]}）` : "CPU なし",
+    "ステージ: " + STAGES[h.stage || 0].n + (STAGES[h.stage || 0].night ? "" : "（" + OL_TOD[h.tod] + "）"), h.cpu ? `CPU ${h.cpu}台（${OL_LV[h.lv]}）` : "CPU なし",
     h.rule === "time" ? "軌跡: " + OL_TR[h.trail] : "エリア縮小: " + (h.zone ? "あり" : "なし")];
   return a.join("　・　");
 }
@@ -3346,7 +3573,8 @@ $("olBack").addEventListener("click", leaveOnline);
 // けいじ板 → ルール（ホストは変えられる・ゲストは見るだけ）
 const OL_OPTS = [
   { k: "rule", lab: "ルール", opts: [["time", "タイムバトル"], ["surv", "サバイバル"]] },
-  { k: "tod", lab: "ステージ", opts: [[0, "昼の会場"], [1, "夕方の会場"], [2, "夜の会場"]] },
+  { k: "stage", lab: "ステージ", opts: STAGES.map((st, i) => [i, st.s]) },
+  { k: "tod", lab: "時間帯", opts: [[0, "昼"], [1, "夕方"], [2, "夜"]] },
   { k: "cpu", lab: "CPU を足す", step: 1 },
   { k: "lv", lab: "CPU の強さ", opts: [[0, "よわい"], [1, "ふつう"], [2, "つよい"]] },
   { k: "mins", lab: "時間", opts: [[1, "1分"], [2, "2分"], [3, "3分"]], when: h => h.rule === "time" },
@@ -3373,7 +3601,7 @@ $("olOpts").addEventListener("click", e => {
   const k = b.dataset.k, h = NET.hcfg;
   if (b.dataset.d) h.cpu = clamp(h.cpu + +b.dataset.d, 0, MAX_ON - humans().length);
   else h[k] = k === "rule" ? b.dataset.v : +b.dataset.v;
-  if (k === "tod") setTod(h.tod);
+  if (k === "tod" || k === "stage") { NET.lobbySig = ""; buildLobby3D(); }
   store.set("bike-ocfg", JSON.stringify(h));
   fillCpus(); renderOlSet(); broadcastLobby();
 });
