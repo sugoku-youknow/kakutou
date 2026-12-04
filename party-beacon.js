@@ -101,7 +101,7 @@
     if (!document.body) return;
     if (!banner) {
       banner = document.createElement("div"); banner.id = "ykgNetBanner";
-      banner.style.cssText = "position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translateX(-50%);z-index:2147483600;"
+      banner.style.cssText = "position:fixed;left:50%;top:calc(var(--sat,env(safe-area-inset-top)) + 8px);transform:translateX(-50%);z-index:2147483600;"
         + "background:rgba(20,20,28,.92);color:#ffe08a;border:1px solid #f0b25a;border-radius:12px;padding:8px 14px;max-width:88vw;"
         + "font:700 14px/1.45 system-ui,-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;text-align:center;pointer-events:none;box-shadow:0 4px 14px #0008";
       document.body.appendChild(banner);
@@ -207,7 +207,7 @@
     st.textContent = `
 #ykgLobby{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:#111827;color:#e5e7eb;
   font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;-webkit-tap-highlight-color:transparent;
-  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  padding:var(--sat,env(safe-area-inset-top)) 0 var(--sab,env(safe-area-inset-bottom))}
 #ykgLobby *{box-sizing:border-box}
 #ykgLobby button{margin:0;width:auto;min-width:0;height:auto;box-shadow:none;text-transform:none;letter-spacing:normal;line-height:1.2;cursor:pointer}
 #ykgLobby .yl-top{flex:none;display:flex;align-items:center;gap:10px;height:56px;padding:0 12px;border-bottom:1px solid #2c3a52}
