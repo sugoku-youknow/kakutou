@@ -13,6 +13,10 @@
 /* 2026-11-28: 木のおもちゃ風のUI。木目は JS で canvas に描いて --wl（明るい板）/ --wf（床）/ --wd（こげ茶の台）に入れる */
 :root{--ink:#4a2a10;--ink2:#7a5230;--cream:#fff7e6;--pine:#ecd3a2;--edge:#8a5a2b;--edgeD:#6b4320;--red:#d8473b;--blue:#3c7fd8;--wl:none;--wf:none;--wd:none}
 *{box-sizing:border-box}
+/* 2026-12-04: 縦画面のまま横画面を映す（ゆび卓球・シールドファイトと同じ方式）。JS が html に rot90 を付け、body を 90° 回して横長に置く。
+   vw・vmin や (orientation) のメディアクエリは本当の画面（縦）を見てしまうので、JS が --vw/--vmin と html の vport/vland などの印を、映している画面に合わせて付ける */
+:root{--vw:1vw;--vmin:1vmin}
+html.rot90 body{position:fixed;left:0;top:0;transform-origin:0 0;overflow:hidden}
 html,body{margin:0;height:100%;overflow:hidden;background:#4a2c12;color:var(--ink);font-family:"M PLUS Rounded 1c",system-ui,-apple-system,"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer}
 input{font:inherit}
@@ -31,8 +35,8 @@ input{font:inherit}
 #scorebar{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 6px);transform:translateX(-50%);display:flex;gap:5px;justify-content:center;max-width:calc(100% - 180px)}
 .sc{border:2px solid var(--edge);border-radius:10px;padding:2px 8px;font-size:12px;font-weight:800;white-space:nowrap;display:flex;align-items:center;gap:4px;min-width:0;color:var(--ink);background:var(--wl) 0 0/300px auto,var(--pine);box-shadow:0 3px 0 #9a6a35,0 5px 8px #0003}
 .sc .nm{overflow:hidden;text-overflow:ellipsis;max-width:6em}
-@media (max-width:900px){#scorebar.many .sc .nm{max-width:3.2em}}
-@media (orientation:portrait){#scorebar{top:calc(env(safe-area-inset-top) + 68px);left:8px;right:8px;transform:none;max-width:none;flex-wrap:wrap}}
+html.vw900 #scorebar.many .sc .nm{max-width:3.2em}
+html.vport #scorebar{top:calc(env(safe-area-inset-top) + 68px);left:8px;right:8px;transform:none;max-width:none;flex-wrap:wrap}
 .sc i{display:inline-block;width:12px;height:12px;border-radius:3px;border:1.5px solid #0005}
 .sc b{color:#e39a00;letter-spacing:1px;-webkit-text-stroke:.6px #7a4a10}
 .sc.dead{opacity:.5;filter:grayscale(.6)}
@@ -52,7 +56,7 @@ input{font:inherit}
 #screen.toolbar{inset:auto;left:50%;top:6px;transform:translateX(-50%);background:none;padding:0;overflow:visible}
 #screen.toolbar .card{width:auto;padding:6px 10px;display:flex;align-items:center;gap:8px;white-space:nowrap}
 #screen.toolbar .card .btn{width:auto;margin:0;padding:6px 10px;font-size:13px}
-#screen.toolbar input[type=range]{width:min(150px,24vw);accent-color:var(--red)}
+#screen.toolbar input[type=range]{width:min(150px,calc(var(--vw)*24));accent-color:var(--red)}
 .rnd{position:fixed;z-index:2147483200;top:calc(env(safe-area-inset-top) + 8px);width:58px;height:52px;padding:0;border:0;border-radius:12px 12px 6px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#fff;font-size:10px;font-weight:900;white-space:nowrap;box-shadow:inset 0 2px 0 #fff5,0 5px 0 #0004;transition:transform .06s}
 .rnd:active{transform:translateY(4px);box-shadow:inset 0 2px 0 #fff5,0 1px 0 #0004}
 .rnd svg{width:26px;height:22px}
@@ -135,9 +139,9 @@ table.res td:last-child{text-align:right;color:#e39a00;letter-spacing:1px;-webki
 .dcard.tag .face{border-radius:6px;clip-path:polygon(13% 0,100% 0,100% 100%,13% 100%,0 50%)}
 .dcard .art{position:absolute;inset:0;width:100%;height:100%;color:var(--c)}
 .dcard .hole{position:absolute;left:8%;top:calc(50% - 7px);width:14px;height:14px;border-radius:50%;background:#c9a067;box-shadow:0 0 0 3px #fff}
-.dcard .t{position:absolute;right:8%;top:24%;font-size:clamp(20px,4.6vmin,34px);font-weight:900;letter-spacing:2px;line-height:1.05;white-space:nowrap}
+.dcard .t{position:absolute;right:8%;top:24%;font-size:clamp(20px,calc(var(--vmin)*4.6),34px);font-weight:900;letter-spacing:2px;line-height:1.05;white-space:nowrap}
 .dcard .dots{position:absolute;right:8%;top:61%;width:40%;height:3px;color:var(--c);background:radial-gradient(circle,currentColor 1.3px,#0000 1.6px) 0 0/10px 3px;opacity:.7}
-.dcard .s{position:absolute;right:8%;top:69%;font-size:clamp(10px,1.9vmin,13px);font-weight:800;opacity:.75;white-space:nowrap}
+.dcard .s{position:absolute;right:8%;top:69%;font-size:clamp(10px,calc(var(--vmin)*1.9),13px);font-weight:800;opacity:.75;white-space:nowrap}
 .photo{z-index:2;background:#f4ecdc;padding:10px 10px 30px;border-radius:6px;box-shadow:0 0 0 1px #0001}
 .photo .in{position:relative;width:100%;height:100%;border-radius:3px;overflow:hidden;background:var(--wf) 50% 50%/500px auto,#e9cf9c}
 .photo .in .scenew{position:absolute;inset:0}
@@ -145,11 +149,11 @@ table.res td:last-child{text-align:right;color:#e39a00;letter-spacing:1px;-webki
 .photo .blks{position:absolute;left:50%;top:-16px;transform:translateX(-50%) rotate(-3deg);gap:3px}
 .photo .blks span{width:30px;height:32px;font-size:20px;-webkit-text-stroke:4px var(--d);box-shadow:inset 0 2px 0 #fff7,0 4px 0 var(--d),0 6px 8px #0004}
 .photo .blks span.sm{font-size:15px}
-.photo p{position:absolute;left:0;right:0;bottom:7px;margin:0;text-align:center;font-weight:900;font-size:clamp(11px,2vmin,14px)}
+.photo p{position:absolute;left:0;right:0;bottom:7px;margin:0;text-align:center;font-weight:900;font-size:clamp(11px,calc(var(--vmin)*2),14px)}
 .plogo{position:absolute;right:10px;top:16px;z-index:4}
 .plogo .blks span{width:34px;height:36px;font-size:23px;-webkit-text-stroke:4px var(--d)}
 .plogo .blks span.sm{font-size:17px}
-@media (max-width:380px){.plogo .blks span{width:30px;height:32px;font-size:20px}}
+html.vw380 .plogo .blks span{width:30px;height:32px;font-size:20px}
 .dback{left:12px;top:12px;width:96px;height:58px;z-index:9;border-radius:10px;background:linear-gradient(#f4dcae,#e2bf85);border:3px solid #8a5a2b;box-shadow:inset 0 2px 0 #fffb,0 5px 0 #8a5a2b;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:11px;color:var(--ink);filter:none;--r:-4deg;padding:0}
 .dback svg{width:34px;height:20px}
 .dback:active{transform:rotate(-4deg) translateY(4px);box-shadow:0 1px 0 #8a5a2b}
@@ -179,8 +183,8 @@ table.res td:last-child{text-align:right;color:#e39a00;letter-spacing:1px;-webki
 .stc .mm{width:100%;aspect-ratio:1;border-radius:6px;box-shadow:none}
 .stc.on{border-color:#1f4d8f;background:#e3eefc;box-shadow:0 0 0 2px #3c7fd8,0 4px 0 #1f4d8f}
 .mapc.big .mm{width:min(100%,280px)}
-@media (orientation:portrait){.mapc.big{flex-direction:column}.mapc.big .mm{width:min(100%,230px)}}
-@media (orientation:landscape) and (max-height:560px){.mapc.big .mm{width:min(100%,170px)}.stl{grid-template-columns:repeat(5,1fr)}.stc{font-size:11px}}
+html.vport .mapc.big{flex-direction:column}html.vport .mapc.big .mm{width:min(100%,230px)}
+html.vshort .mapc.big .mm{width:min(100%,170px)}html.vshort .stl{grid-template-columns:repeat(5,1fr)}html.vshort .stc{font-size:11px}
 /* ---- ひとりで → 設定画面 / 部屋 ---- */
 #screen.setup{display:block;padding:0}
 .su{min-height:100%;display:flex;flex-direction:column;gap:12px;padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));max-width:900px;margin:0 auto}
@@ -197,14 +201,14 @@ table.res td:last-child{text-align:right;color:#e39a00;letter-spacing:1px;-webki
 .mapc .mm{width:min(100%,260px);aspect-ratio:1;border-radius:10px;box-shadow:0 5px 0 #6b4320,0 8px 14px #0004}
 .mapc .mt{text-align:center}
 .mapc b{font-size:19px;font-weight:900}
-@media (orientation:portrait){.mapc{flex-direction:row;justify-content:center;gap:16px}.mapc .mm{width:136px;flex:none}}
+html.vport .mapc{flex-direction:row;justify-content:center;gap:16px}html.vport .mapc .mm{width:136px;flex:none}
 #screen.setup~#rotB,#screen.setup~#layB{display:none}
 .mapc .note{margin:0}
 .rcol{display:flex;flex-direction:column;gap:14px;min-width:0}
 .sufoot{display:flex;justify-content:flex-end}
 .sufoot .play{min-width:190px}
-@media (min-width:700px){.sub2{grid-template-columns:1.25fr 1fr}}
-@media (orientation:landscape) and (max-height:560px){.sub2{grid-template-columns:1.3fr 1fr}.mapc .mm{width:min(100%,150px)}.mapc{gap:4px;padding:12px}.rcol{gap:10px}.su{gap:8px}}
+html.vwide700 .sub2{grid-template-columns:1.25fr 1fr}
+html.vshort .sub2{grid-template-columns:1.3fr 1fr}html.vshort .mapc .mm{width:min(100%,150px)}html.vshort .mapc{gap:4px;padding:12px}html.vshort .rcol{gap:10px}html.vshort .su{gap:8px}
 
 
 /* ---- オンラインの待機画面（写真）---- */
@@ -304,7 +308,7 @@ button.pol:active{transform:rotate(var(--r)) scale(.96)}
 .res.p{grid-template-rows:auto auto 1fr;grid-template-areas:"ph" "sh" "go"}
 .r-ph{grid-area:ph;min-width:0}.r-sh{grid-area:sh;min-width:0}.r-go{grid-area:go;align-self:end;display:flex;gap:12px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
 .rph{position:relative;max-width:250px;margin:6px auto 0;background:#f4ecdc;padding:9px 9px 36px;border-radius:4px;transform:rotate(-4deg);filter:drop-shadow(4px 8px 6px #3e240f55)}
-.res.p .rph{max-width:min(250px,62vw)}
+.res.p .rph{max-width:min(250px,calc(var(--vw)*62))}
 .rph .pin{position:absolute;left:50%;top:-8px;width:18px;height:18px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff9a8a,#c83b30);box-shadow:0 2px 2px #0005;z-index:1}
 .rph .pic{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;aspect-ratio:1.15;border-radius:2px;background:linear-gradient(color-mix(in srgb,var(--pc) 35%,transparent),color-mix(in srgb,var(--pc) 12%,transparent)),#f1d7a6}
 .rph .pic svg{filter:drop-shadow(0 3px 0 #0003)}
@@ -336,7 +340,7 @@ button.pol:active{transform:rotate(var(--r)) scale(.96)}
 .hchip{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:3px;padding:4px 8px;font-size:12px;font-weight:900;color:var(--ink);border:2px solid var(--edge);border-radius:9px;background:linear-gradient(#f4dcae,#e2bf85);box-shadow:inset 0 2px 0 #fffb,0 3px 0 #8a5a2b}
 .hchip svg{width:20px;height:12px;color:#c83b30}
 .hchip:active{transform:translateY(3px);box-shadow:0 0 0 #8a5a2b}
-@media (orientation:landscape) and (max-height:560px){.card.rc{width:min(580px,100%)}.card.rc table.res td{padding:4px 10px}.card.rc .btn{padding:7px 12px;margin-top:8px}}
+html.vshort .card.rc{width:min(580px,100%)}html.vshort .card.rc table.res td{padding:4px 10px}html.vshort .card.rc .btn{padding:7px 12px;margin-top:8px}
 /* ---- あそびかた ---- */
 .modal{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:16px;background:#2a180aa6}
 .modal .card{width:min(560px,100%);max-height:calc(100% - 8px);overflow:auto;margin:0}
@@ -383,12 +387,10 @@ button.pol:active{transform:rotate(var(--r)) scale(.96)}
 .gokw small:empty{display:none}
 #garage.rdy .gok{background:linear-gradient(#5fc46a,#3a9a46);border-color:#1f5a24;box-shadow:inset 0 2px 0 #fff6,0 5px 0 #1f5a24}
 .gforce{border:2px solid #a8783f;border-radius:8px;background:#f2dcb0;color:var(--ink);font-size:11px;font-weight:900;padding:2px 8px}
-@media (orientation:portrait){
-  .gmain{flex-direction:column-reverse}
-  .gcols{flex:1.2}
-  .gside{flex:1;flex-direction:row}
-  .gstats{flex:1.2;align-self:flex-start}
-}
+html.vport .gmain{flex-direction:column-reverse}
+html.vport .gcols{flex:1.2}
+html.vport .gside{flex:1;flex-direction:row}
+html.vport .gstats{flex:1.2;align-self:flex-start}
 </style>
 </head>
 <body>
@@ -450,6 +452,38 @@ import * as THREE from "three";
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+// ---------- 縦画面のまま横画面を映す（2026-12-04、ゆび卓球・シールドファイトと同じ方式）----------
+// メニューの「横画面」で rotPref をオンにすると、スマホが縦のまま（自動回転オフ・iPhone でも）body を 90° 回して横長に映す。
+// rotDir: 1 = 時計回り（スマホの上を左に倒して持つ）、-1 = 反時計回り（上を右に倒す）。どちらも localStorage に覚える。
+// 本当に横画面（自動回転オン）のときは回さない。回している間、画面の座標・大きさは vpW/vpH/toLocal で「映している横長の画面」に直して使う
+let rotPref = store.get("tank-rot") === "1", rotDir = store.get("tank-rotdir") === "-1" ? -1 : 1, rotOn = false, rotKey = "";
+const vpW = () => rotOn ? innerHeight : innerWidth, vpH = () => rotOn ? innerWidth : innerHeight;
+function toLocal(x, y) {                       // 本当の画面の座標（clientX/Y）→ 映している画面の座標
+  if (!rotOn) return { x, y };
+  return rotDir === 1 ? { x: y, y: innerWidth - x } : { x: innerHeight - y, y: x };
+}
+function applyRot() {
+  const sw = innerWidth, sh = innerHeight, de = document.documentElement, b = document.body;
+  const key = sw + "x" + sh + "|" + rotPref + "|" + rotDir;
+  if (key === rotKey) return false;
+  rotKey = key;
+  rotOn = rotPref && sh > sw;
+  de.classList.toggle("rot90", rotOn);
+  if (rotOn) {
+    b.style.width = sh + "px"; b.style.height = sw + "px";
+    b.style.transform = rotDir === 1 ? "rotate(90deg) translateY(-100%)" : "rotate(-90deg) translateX(-100%)";
+    de.style.setProperty("--vw", sh / 100 + "px"); de.style.setProperty("--vmin", Math.min(sw, sh) / 100 + "px");
+  } else {
+    b.style.width = ""; b.style.height = ""; b.style.transform = "";
+    for (const k of ["--vw", "--vmin"]) de.style.removeProperty(k);
+  }
+  const w = vpW(), h = vpH(), port = h > w;
+  de.classList.toggle("vport", port); de.classList.toggle("vland", !port); de.classList.toggle("vshort", !port && h <= 560);
+  de.classList.toggle("vw900", w <= 900); de.classList.toggle("vw380", w <= 380); de.classList.toggle("vwide700", w >= 700);
+  return true;
+}
+applyRot();
+addEventListener("resize", applyRot);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const PI = Math.PI, TAU = PI * 2;
 const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return d; };
@@ -1851,7 +1885,7 @@ function updAimLine(t) {
 }
 
 // ---------- カメラ（ななめ上から。たて画面ではステージを 90° まわして大きく見せる） ----------
-let VW = innerWidth, VH = innerHeight;
+let VW = vpW(), VH = vpH();
 const camR = new THREE.Vector3(1, 0, 0), camU = new THREE.Vector3(0, 0, -1);
 function fitCamera() {
   const portrait = VH > VW * 1.05, el = 60 * PI / 180, az = 0;   // 2026-11-19: ステージは正方形なので回さない。まん中に置く
@@ -1873,13 +1907,14 @@ function fitCamera() {
   camU.setFromMatrixColumn(camera.matrixWorld, 1); camU.y = 0; camU.normalize();
 }
 function resize() {
-  VW = innerWidth; VH = innerHeight;
+  applyRot();
+  VW = vpW(); VH = vpH();
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(VW, VH, false);
   fitCamera(); applyLayout();
   if (layEdit) renderUI();
   if (!$("garage").classList.contains("hidden")) { sizePreview(); updGarage(); }
   const rb = $("rotBtn"); if (rb) rb.textContent = rotLabel();
-  if ($("rotL")) $("rotL").textContent = innerHeight > innerWidth ? "横画面" : "縦画面";
+  if ($("rotL")) $("rotL").textContent = vpH() > vpW() ? "横画面" : "縦画面";
   if (PARTY && window.ykgLobby && ykgLobby.active) ykgLobby.update({});
 }
 addEventListener("resize", resize);
@@ -1887,14 +1922,15 @@ addEventListener("resize", resize);
 // (2) 画面の大きさが遅れて変わる ことがあるので、少しあとにもう一度合わせ直す
 function afterTurn() {
   try { if (!typing()) { if (scrollX || scrollY) scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } } catch (e) {}
-  if (VW !== innerWidth || VH !== innerHeight) resize();
-  const l = innerWidth > innerHeight;
+  applyRot();
+  if (VW !== vpW() || VH !== vpH()) resize();
+  const l = vpW() > vpH();
   if (l !== homeLand) { homeLand = l; if ((screen === "menu" || screen === "lobby" || (screen === "game" && overInfo)) && !layEdit) renderUI(); }
 }
 for (const ev of ["orientationchange", "resize"]) addEventListener(ev, () => { afterTurn(); setTimeout(afterTurn, 150); setTimeout(afterTurn, 600); });
 if (window.visualViewport) visualViewport.addEventListener("resize", () => setTimeout(afterTurn, 50));
 // 回したお知らせが来ない・早すぎるときのための見張り（大きさか向きがずれていたら合わせ直す）
-setInterval(() => { if (VW !== innerWidth || VH !== innerHeight || (innerWidth > innerHeight) !== homeLand) afterTurn(); }, 700);
+setInterval(() => { if (VW !== vpW() || VH !== vpH() || rotKey !== innerWidth + "x" + innerHeight + "|" + rotPref + "|" + rotDir || (vpW() > vpH()) !== homeLand) afterTurn(); }, 700);
 const typing = () => { const a = document.activeElement; return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA"); };   // 文字入力中はキーボードのためのずれを直さない
 addEventListener("scroll", () => { if ((scrollX || scrollY) && !typing()) scrollTo(0, 0); }, { passive: true });
 addEventListener("orientationchange", () => { for (const ms of [100, 400, 900]) setTimeout(resize, ms); });
@@ -1969,12 +2005,12 @@ canvas.addEventListener("pointerdown", e => {
   if (layEdit) return;
   if (screen !== "game") return;
   if (e.pointerType === "mouse") {
-    IN.mouse = true; IN.mx = e.clientX; IN.my = e.clientY;
+    IN.mouse = true; { const q = toLocal(e.clientX, e.clientY); IN.mx = q.x; IN.my = q.y; }
     if (e.button === 0) fireLocal(); else if (e.button === 2) mineLocal();
     return;
   }
   IN.mouse = false;
-  const gl = stickGeo("stL"), gr = stickGeo("stR"), x = e.clientX, y = e.clientY;
+  const gl = stickGeo("stL"), gr = stickGeo("stR"), q = toLocal(e.clientX, e.clientY), x = q.x, y = q.y;
   const inL = Math.hypot(x - gl.cx, y - gl.cy) < gl.r * 1.5, inR = Math.hypot(x - gr.cx, y - gr.cy) < gr.r * 1.5;
   let s = null;
   if (inL && !IN.tl && (!inR || Math.hypot(x - gl.cx, y - gl.cy) <= Math.hypot(x - gr.cx, y - gr.cy))) { s = IN.tl = { id: e.pointerId, ox: gl.cx, oy: gl.cy, r: gl.r }; setStick(s, x, y); knob("stL", s); }
@@ -1982,10 +2018,11 @@ canvas.addEventListener("pointerdown", e => {
   if (s) { try { canvas.setPointerCapture(e.pointerId); } catch (x2) {} e.preventDefault(); }
 });
 canvas.addEventListener("pointermove", e => {
-  if (e.pointerType === "mouse") { IN.mx = e.clientX; IN.my = e.clientY; IN.mouse = true; return; }
-  if (IN.tl && e.pointerId === IN.tl.id) { setStick(IN.tl, e.clientX, e.clientY); knob("stL", IN.tl); }
+  const q = toLocal(e.clientX, e.clientY);
+  if (e.pointerType === "mouse") { IN.mx = q.x; IN.my = q.y; IN.mouse = true; return; }
+  if (IN.tl && e.pointerId === IN.tl.id) { setStick(IN.tl, q.x, q.y); knob("stL", IN.tl); }
   if (IN.tr && e.pointerId === IN.tr.id) {
-    setStick(IN.tr, e.clientX, e.clientY); knob("stR", IN.tr);
+    setStick(IN.tr, q.x, q.y); knob("stR", IN.tr);
     if (IN.tr.dist > 12) { const [ax, az] = screenToWorld(IN.tr.dx, IN.tr.dy); IN.aimA = Math.atan2(az, ax); IN.aiming = true; }
   }
 });
@@ -2099,8 +2136,10 @@ function prepButtons() {
 // 縦画面 ↔ 横画面（シールドファイトと同じ: 全画面にしてから向きを固定する。iPhone はできないのでボタンを出さない）
 const docEl = document.documentElement;
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-const canRot = () => matchMedia("(pointer:coarse)").matches && !!(window.screen.orientation && window.screen.orientation.lock) && (standalone || !!(docEl.requestFullscreen || docEl.webkitRequestFullscreen));
-const rotLabel = () => innerHeight > innerWidth ? "📱 横画面にする" : "📱 縦画面にする";
+const canLock = () => matchMedia("(pointer:coarse)").matches && !!(window.screen.orientation && window.screen.orientation.lock) && (standalone || !!(docEl.requestFullscreen || docEl.webkitRequestFullscreen));
+// 2026-12-04: 向きの切り替えは、スマホが縦のときは画面を 90° 回す方式にしたので、iPhone でも出す（スマホ・タブレットならいつも）
+const canRot = () => matchMedia("(pointer:coarse)").matches;
+const rotLabel = () => vpH() > vpW() ? "📱 横画面にする" : "📱 縦画面にする";
 // 2026-11-19: えらんだ向きを覚えておき（ykg-orient。ゲーム一覧と共通）、全画面が外れたり、ページを開き直したりしても、次にさわったときに戻す
 const ORI_KEY = "ykg-orient";
 function applyOrient(land) {
@@ -2111,13 +2150,30 @@ function applyOrient(land) {
     if (r && r.then) r.then(lock, () => {}); else setTimeout(lock, 300);
   } catch (e) {}
 }
-function toggleRot() { const toLand = innerHeight > innerWidth; store.set(ORI_KEY, toLand ? "land" : "port"); applyOrient(toLand); }
+// 回しているとき → 縦画面へ戻す。スマホが縦 → 回して横画面に。本当に横画面（自動回転オン）→ 今までどおり縦に固定（できる端末だけ）
+function toggleRot() {
+  if (rotOn) { setRotPref(false); return; }
+  if (innerHeight > innerWidth) { setRotPref(true); return; }
+  setRotPref(false);
+  if (canLock()) { store.set(ORI_KEY, "port"); applyOrient(false); }
+}
+function setRotPref(on) {
+  rotPref = on; store.set("tank-rot", on ? "1" : "0");
+  try { localStorage.removeItem(ORI_KEY); } catch (e) {}   // 前に覚えた「向きの固定」は使わない（回す方式と取り合いにならないように）
+  IN.tl = null; IN.tr = null; knob("stL", null); knob("stR", null);
+  resize(); homeLand = vpW() > vpH(); renderUI();
+}
+function flipRot() {             // 横画面の上下を反対にする（スマホを反対側に倒して持つとき）
+  rotDir = -rotDir; store.set("tank-rotdir", String(rotDir));
+  IN.tl = null; IN.tr = null; knob("stL", null); knob("stR", null);
+  resize(); renderUI();
+}
 function keepOrient() {
   const pref = store.get(ORI_KEY); if (!pref || !canRot()) return;
-  const land = pref === "land", now = innerWidth > innerHeight;
+  const land = pref === "land", now = vpW() > vpH();
   if (land !== now || !(document.fullscreenElement || document.webkitFullscreenElement || standalone)) applyOrient(land);
 }
-if (canRot()) {
+if (canLock()) {
   if (standalone) keepOrient();
   addEventListener("pointerdown", e => { if (!e.target.closest || !e.target.closest("#rotB")) keepOrient(); }, { capture: true });
 }
@@ -2187,7 +2243,7 @@ function deskCard(a, c, t, s, art, P, tag) {
     ${tag ? `<i class="hole"></i>` : ""}<b class="t">${t}</b><i class="dots"></i><small class="s">${s}</small></span></button>`;
 }
 function homeHTML() {
-  const port = innerHeight > innerWidth, L = port ? DESK.port : DESK.land;
+  const port = vpH() > vpW(), L = port ? DESK.port : DESK.land;
   const snd = window.YkgSfx && YkgSfx.muted, off = isOffline();
   const prop = k => `<div class="it prop" style="${deskPos(L[k])}">${DESK_PROPS[k]}</div>`;
   const dk = (a, ic, vb, lb, col, dis) => `<button data-a="${a}" style="background:${col}" ${dis ? "disabled" : ""}><svg viewBox="${vb}"><use href="#${ic}"/></svg>${lb}</button>`;
@@ -2200,7 +2256,7 @@ function homeHTML() {
     ${deskCard("layout", "#2f4f7f", "ボタン配置", "スティックを動かす", `<path d="M0 170V110Q70 60 140 120T300 100V170z" fill="#2f4f7f" opacity=".9"/><g style="color:#2f4f7f"><use href="#i-pad" x="58" y="18" width="90" height="66"/></g>`, L.c4, true)}
     ${port ? `<div class="plogo">${logo}</div>` : `<div class="it photo" style="${deskPos(L.photo)}"><div class="in">${homeScene()}</div>${logo}<p>跳ね返る弾で撃ち合う戦車バトル</p></div>`}
     <button class="it dback" data-a="games" aria-label="ゲーム一覧へもどる"><svg viewBox="0 0 40 24" style="color:#c83b30"><use href="#i-back"/></svg>ゲーム一覧</button>
-    <div class="dock ${port ? "p" : "l"}">${dk("online", "i-many", "0 0 32 28", "みんなで", "#3c7fd8", off)}${dk("rules", "i-book", "0 0 32 28", "あそびかた", "#d9822b")}${dk("snd", snd ? "i-mute" : "i-snd", "0 0 32 28", snd ? "音：オフ" : "音：オン", "#3f9a46")}${canRot() ? dk("rot", "i-rot", "0 0 24 24", port ? "横画面" : "縦画面", "#8a5a2b") : ""}</div>
+    <div class="dock ${port ? "p" : "l"}">${dk("online", "i-many", "0 0 32 28", "みんなで", "#3c7fd8", off)}${dk("rules", "i-book", "0 0 32 28", "あそびかた", "#d9822b")}${dk("snd", snd ? "i-mute" : "i-snd", "0 0 32 28", snd ? "音：オフ" : "音：オン", "#3f9a46")}${canRot() ? dk("rot", "i-rot", "0 0 24 24", port ? "横画面" : "縦画面", "#8a5a2b") : ""}${rotOn ? dk("flip", "i-rot", "0 0 24 24", "上下反対", "#6b4320") : ""}</div>
     ${errMsg && !onlineOpen ? `<div class="derr">${esc(errMsg)}</div>` : ""}
   </div>`;
 }
@@ -2224,7 +2280,7 @@ function stagesHTML() {
 
 // ================= 2026-11-28: オンラインの待機画面（案3: 机にピンでとめた写真）=================
 function lobbyHTML() {
-  const isHost = mode === "host", port = innerHeight > innerWidth, team = !!host.team;
+  const isHost = mode === "host", port = vpH() > vpW(), team = !!host.team;
   const me = lobbyPs.find(p => p.id === myId);
   const tilt = i => [-4, 3, -2, 4][i % 4];
   const photo = (p, i, col) => {
@@ -2268,7 +2324,7 @@ function lobbyHTML() {
 
 // ================= 2026-11-28: 試合の結果（案3: 優勝の写真 ＋ 成績表）=================
 function resultHTML() {
-  const o = overInfo, wt = o.team, team = wt != null, port = innerHeight > innerWidth;
+  const o = overInfo, wt = o.team, team = wt != null, port = vpH() > vpW();
   const iWon = !spectating && o.winners.includes(myId), draw = team ? wt < 0 : !o.winners.length;
   const hist = o.hist || [];
   // 写真: 勝った人（チーム戦はチームの戦車を並べる。引き分けは全員を小さく）
@@ -2353,14 +2409,14 @@ $("hud").addEventListener("pointerdown", e => {
   const el = e.target.closest && e.target.closest(".lay"); if (!el) return;
   e.preventDefault(); e.stopPropagation();
   editSel = el.id; const L = layOf(el.id);
-  layDrag = { id: el.id, sx: e.clientX, sy: e.clientY, x0: L.x, y0: L.y, pid: e.pointerId };
+  const q = toLocal(e.clientX, e.clientY); layDrag = { id: el.id, sx: q.x, sy: q.y, x0: L.x, y0: L.y, pid: e.pointerId };
   try { el.setPointerCapture(e.pointerId); } catch (x) {}
   renderUI();
 });
 $("hud").addEventListener("pointermove", e => {
   if (!layDrag || e.pointerId !== layDrag.pid) return;
-  const L = layOf(layDrag.id);
-  setLay(layDrag.id, { ...L, x: clamp(layDrag.x0 + (e.clientX - layDrag.sx) / VW, .03, .97), y: clamp(layDrag.y0 + (e.clientY - layDrag.sy) / VH, .05, .97) });
+  const L = layOf(layDrag.id), q = toLocal(e.clientX, e.clientY);
+  setLay(layDrag.id, { ...L, x: clamp(layDrag.x0 + (q.x - layDrag.sx) / VW, .03, .97), y: clamp(layDrag.y0 + (q.y - layDrag.sy) / VH, .05, .97) });
   applyLayout();
 });
 for (const ev of ["pointerup", "pointercancel"]) $("hud").addEventListener(ev, () => { layDrag = null; });
@@ -2418,7 +2474,7 @@ function renderUI() {
   $("hud").classList.toggle("hidden", !inGame && !lay);
   $("hud").classList.toggle("editing", lay);
   $("rotB").classList.toggle("hidden", !canRot());
-  $("rotL").textContent = innerHeight > innerWidth ? "横画面" : "縦画面";
+  $("rotL").textContent = vpH() > vpW() ? "横画面" : "縦画面";
   $("layB").classList.toggle("hidden", lay || spectating);
   s.classList.toggle("clear", inGame);
   s.classList.toggle("toolbar", lay);
@@ -2470,8 +2526,8 @@ function renderUI() {
   s.innerHTML = h;
 }
 $("screen").addEventListener("input", e => { if (e.target.id === "name" && !PARTY) store.set("tank-name", e.target.value.trim().slice(0, 12)); });
-let homeLand = innerWidth > innerHeight;   // 向きが変わったときだけ（横画面/縦画面ボタンの文字）。キーボードの出し入れでは描き直さない
-addEventListener("resize", () => { const l = innerWidth > innerHeight; if (l === homeLand) return; homeLand = l; if ((screen === "menu" || screen === "lobby" || (screen === "game" && overInfo)) && !layEdit) renderUI(); });
+let homeLand = vpW() > vpH();   // 向きが変わったときだけ（横画面/縦画面ボタンの文字）。キーボードの出し入れでは描き直さない
+addEventListener("resize", () => { const l = vpW() > vpH(); if (l === homeLand) return; homeLand = l; if ((screen === "menu" || screen === "lobby" || (screen === "game" && overInfo)) && !layEdit) renderUI(); });
 $("screen").addEventListener("click", async e => {
   const b = e.target.closest("[data-a]"); if (!b || b.disabled) return;
   const a = b.dataset.a;
@@ -2479,6 +2535,7 @@ $("screen").addEventListener("click", async e => {
   else if (a === "join") { fixName(); joinRoom($("code").value); }
   else if (a === "practice") { fixName(); startPractice(false); }
   else if (a === "rot") { fixName(); toggleRot(); }
+  else if (a === "flip") flipRot();
   else if (a === "layout") { if (screen === "menu") fixName(); enterLayout(); }
   else if (a === "laydone") exitLayout();
   else if (a === "layone") { const o = layOri(); if (LAY[o]) delete LAY[o][editSel]; store.set("tank-layout", JSON.stringify(LAY)); renderUI(); }
@@ -2580,8 +2637,8 @@ function initGarage() {
     });
     // 上下になぞって選ぶ
     let sy = null;
-    win.addEventListener("pointerdown", e => { sy = e.clientY; win.dataset.dragged = ""; gFocus = ci; });
-    win.addEventListener("pointermove", e => { if (sy == null) return; const d = e.clientY - sy, step = Math.max(36, win.clientHeight / 4); if (Math.abs(d) > step) { gStep(ci, d > 0 ? -1 : 1); sy = e.clientY; win.dataset.dragged = "1"; } });
+    win.addEventListener("pointerdown", e => { sy = toLocal(e.clientX, e.clientY).y; win.dataset.dragged = ""; gFocus = ci; });
+    win.addEventListener("pointermove", e => { if (sy == null) return; const ly = toLocal(e.clientX, e.clientY).y, d = ly - sy, step = Math.max(36, win.clientHeight / 4); if (Math.abs(d) > step) { gStep(ci, d > 0 ? -1 : 1); sy = ly; win.dataset.dragged = "1"; } });
     win.addEventListener("pointerup", () => { sy = null; setTimeout(() => { win.dataset.dragged = ""; }, 0); });
     win.addEventListener("pointercancel", () => { sy = null; });
     win.addEventListener("wheel", e => { e.preventDefault(); gStep(ci, e.deltaY > 0 ? 1 : -1); }, { passive: false });
