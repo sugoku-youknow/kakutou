@@ -47,6 +47,10 @@
   #feed div { font-size:12px; font-weight:700; background:rgba(12,13,15,.6); padding:3px 10px; border-radius:6px; white-space:nowrap; animation:fd 3.4s forwards; }
   @keyframes fd { 0% { opacity:0; transform:translateY(-6px); } 7% { opacity:1; transform:none; } 85% { opacity:1; } 100% { opacity:0; } }
   #msg { position:absolute; left:0; right:0; top:30%; text-align:center; pointer-events:none; }
+  #gmk { position:absolute; left:50%; top:calc(78px + env(safe-area-inset-top)); transform:translateX(-50%); font-weight:900; font-size:17px; line-height:1.3; color:#2a2140; background:#fff; border:3px solid #2a2140; border-radius:999px; box-shadow:0 4px 0 #ff5fa2; padding:3px 16px 4px; white-space:nowrap; pointer-events:none; }
+  #gmk[hidden] { display:none; }
+  #gmk.on { animation:gmkIn .35s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes gmkIn { from { transform:translateX(-50%) scale(.6); opacity:0; } to { transform:translateX(-50%) scale(1); opacity:1; } }
   #msg .big { font-family:Oswald,sans-serif; font-weight:700; font-size:92px; font-style:italic; line-height:1; text-shadow:0 4px 30px rgba(0,0,0,.45); }
   #msg .mid { display:inline-block; font-family:Oswald,"Zen Kaku Gothic New",sans-serif; font-weight:700; font-size:40px; font-style:italic; letter-spacing:.12em; line-height:1.15; padding:4px 40px 6px;
     background:linear-gradient(90deg,transparent,rgba(12,13,15,.78) 18%,rgba(12,13,15,.78) 82%,transparent); }
@@ -277,29 +281,115 @@
   #layBar button.pri { background:linear-gradient(#ff9a52,#ff5f1f); color:#fff; }
   #home:not([hidden]) ~ #rot, #setup:not([hidden]) ~ #rot, #olobby:not([hidden]) ~ #rot { bottom:auto; top:12px; right:auto; left:calc(170px + env(safe-area-inset-left)); width:40px; height:40px; background:linear-gradient(#ffffff,#e4e8f0); border:3px solid var(--ink2); box-shadow:0 4px 0 var(--ink2); }
   #home:not([hidden]) ~ #rot svg path, #home:not([hidden]) ~ #rot svg rect, #setup:not([hidden]) ~ #rot svg path, #setup:not([hidden]) ~ #rot svg rect { stroke:var(--ink2); }
-  /* ===== オンライン（回転台ショールーム） ===== */
-  #olobby #olBack { left:calc(14px + env(safe-area-inset-left)); top:12px; }
-  #olobby:not([hidden]) ~ #rot { left:calc(14px + env(safe-area-inset-left)) !important; top:62px !important; }
-  #olTicker { position:absolute; left:50%; top:10px; transform:translateX(-50%); width:min(520px, calc(100% - 300px)); height:40px; background:#1b1626; border:3px solid var(--ink2); border-radius:12px; box-shadow:0 4px 0 var(--ink2), inset 0 0 12px #000; overflow:hidden; cursor:pointer; }
-  #olTickerIn { position:absolute; top:7px; left:0; white-space:nowrap; font-weight:900; font-size:17px; color:#ffd23a; text-shadow:0 0 8px #ff9a1f; animation:olScroll 22s linear infinite; padding-left:100%; }
-  @keyframes olScroll { from { transform:translateX(0); } to { transform:translateX(-100%); } }
-  #olTickerTag { position:absolute; right:-3px; bottom:-3px; background:var(--yl); color:var(--ink2); font-size:10px; font-weight:900; padding:1px 8px; border:2px solid var(--ink2); border-radius:8px 0 10px 0; }
-  #olCode { position:absolute; right:calc(14px + env(safe-area-inset-right)); top:12px; background:#fff; border:3px solid var(--ink2); border-radius:12px; box-shadow:0 4px 0 var(--ink2); padding:5px 12px; font-weight:900; font-size:12px; }
-  #olCode:empty { display:none; } #olCode b { font-family:"Dela Gothic One",sans-serif; font-size:20px; letter-spacing:.12em; color:var(--pk); margin-left:4px; }
-  #olPlates { position:absolute; inset:0; pointer-events:none; }
-  .olPlate { position:absolute; transform:translate(-50%, 0); background:#fff; border:3px solid var(--ink2); border-radius:14px; box-shadow:0 4px 0 var(--ink2); padding:4px 8px 6px; text-align:center; min-width:96px; pointer-events:auto; }
-  .olPlate.me { background:#fff1f8; outline:3px solid var(--pk); }
-  .olName { display:flex; align-items:center; justify-content:center; gap:5px; font-size:12px; font-weight:900; white-space:nowrap; }
-  .olAv { width:26px; height:26px; border-radius:50%; overflow:hidden; border:2px solid var(--ink2); background:#ffe6f2; display:grid; place-items:center; flex:none; }
-  .olAv img { width:100%; height:100%; object-fit:cover; } .olAv.cpu { background:#efe8ff; font-size:8px; font-weight:900; color:var(--pu); }
-  .olBike { display:flex; align-items:center; justify-content:center; gap:4px; font-size:10px; font-weight:900; color:#6a6288; margin:3px 0; white-space:nowrap; }
-  .olBike button { width:22px; height:22px; border-radius:8px; border:2px solid var(--ink2); background:linear-gradient(#ffd85a,#f2a915); font-weight:900; padding:0; box-shadow:0 2px 0 var(--ink2); }
-  .olTag { display:inline-block; font-size:10px; font-weight:900; padding:1px 8px; border-radius:8px; border:2px solid var(--ink2); }
-  .olTag.host { background:var(--yl); } .olTag.ok { background:#7ee08f; } .olTag.wait { background:#efedf7; color:#6a6288; } .olTag.cpu { background:#d9ccff; }
-  #olStatus { position:absolute; left:calc(18px + env(safe-area-inset-left)); bottom:22px; max-width:46%; color:#fff; font-weight:900; font-size:14px; -webkit-text-stroke:3px var(--ink2); paint-order:stroke fill; }
-  #olobby #olGo { right:calc(18px + env(safe-area-inset-right)); bottom:16px; width:220px; height:72px; font-size:26px; }
-  #olobby #olGo.off { filter:grayscale(.8) brightness(.9); }
-  #olobby #olGo.ready { background:linear-gradient(#7ee08f,#36b25a); }
+  /* ===== オンライン（2026-12-05: 待合室 → バイクえらび → ステージ決め。844×390 の箱を画面に合わせて拡大） ===== */
+  #olobby { background:#efe9ff; overflow:hidden; }
+  #olobby:not([hidden]) ~ #rot { left:calc(104px + env(safe-area-inset-left)) !important; top:10px !important; width:36px !important; height:36px !important; }
+  #olBgImg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none; }
+  #olobby.sc-wait #olBgImg { display:block; }
+  #olobby.sc-roul { background:#3b2b6e; }
+  #olBox { position:absolute; left:50%; top:50%; width:844px; height:390px; transform:translate(-50%,-50%) scale(var(--olS,1)); }
+  #olScene { position:absolute; inset:0; }
+  .olBtnS { position:absolute; left:12px; top:10px; font:inherit; font-size:12px; font-weight:900; color:var(--ink2); background:#fff; border:2px solid var(--ink2); border-radius:10px; box-shadow:0 3px 0 var(--ink2); padding:4px 10px; min-height:30px; z-index:3; }
+  .olBtnS:active { transform:translateY(2px); box-shadow:0 1px 0 var(--ink2); }
+  #olTitle { position:absolute; left:0; width:844px; top:8px; text-align:center; font-family:"Dela Gothic One",sans-serif; font-size:24px; color:#fff; -webkit-text-stroke:6px var(--ink2); paint-order:stroke fill; pointer-events:none; white-space:nowrap; }
+  #olCode { position:absolute; right:12px; top:10px; background:#fff; border:2px solid var(--ink2); border-radius:10px; box-shadow:0 3px 0 var(--ink2); padding:3px 10px; font-size:12px; font-weight:900; }
+  #olCode b { font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:17px; color:var(--pk); margin-left:2px; }
+  #olCode:empty { display:none; }
+  #olToast { position:absolute; left:50%; top:48px; transform:translateX(-50%); background:var(--pk); color:#fff; border:2px solid var(--ink2); border-radius:12px; box-shadow:0 3px 0 var(--ink2); padding:3px 14px; font-size:14px; font-weight:900; white-space:nowrap; z-index:4; pointer-events:none; }
+  #olToast.on { animation:pop .25s ease-out; }
+  .olGo { position:absolute; right:14px; bottom:12px; width:170px; height:62px; font:inherit; color:#fff; background:linear-gradient(#ff9a52,#ff5f1f); border:3px solid var(--ink2); border-radius:16px; box-shadow:0 5px 0 var(--ink2); display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.05; padding:0; z-index:3; }
+  .olGo small { font-family:Oswald,sans-serif; font-size:10px; letter-spacing:.14em; }
+  .olGo small.jp { font-family:inherit; font-size:11px; font-weight:900; letter-spacing:0; margin-bottom:2px; }
+  .olGo b { font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:24px; }
+  .olGo:active { transform:translateY(3px); box-shadow:0 2px 0 var(--ink2); }
+  .olGo.off { opacity:.5; filter:grayscale(.4); }
+  #olGoNote { position:absolute; right:14px; bottom:80px; width:170px; text-align:center; font-size:11px; font-weight:900; color:#fff; -webkit-text-stroke:3px var(--ink2); paint-order:stroke fill; line-height:1.3; pointer-events:none; }
+  #olWaitMsg { position:absolute; right:14px; bottom:14px; width:190px; box-sizing:border-box; background:rgba(42,33,64,.86); color:#fff; border:3px solid var(--ink2); border-radius:16px; padding:8px 10px; font-size:13px; font-weight:900; line-height:1.4; text-align:center; z-index:3; }
+  #olWaitMsg:empty { display:none; }
+  /* 1-C 待合室（ふわふわ控え室） */
+  .olTramp { position:absolute; left:92px; top:262px; width:660px; height:150px; border-radius:50%; background:radial-gradient(ellipse at 50% 30%,#ffd0e6,#ff8fc6 60%,#ff5fa2); border:4px solid var(--ink2); box-shadow:inset 0 -10px 0 rgba(42,33,64,.18); box-sizing:border-box; }
+  .olTramp::after { content:""; position:absolute; left:24px; top:10px; right:24px; bottom:34px; border-radius:50%; border:4px dashed rgba(255,255,255,.85); }
+  .olAvW { position:absolute; top:150px; width:96px; margin-left:-48px; height:180px; pointer-events:none; }
+  .olAvW .bo { position:absolute; left:0; right:0; top:0; display:flex; flex-direction:column; align-items:center; gap:2px; animation:olBounce 1.15s infinite; animation-delay:var(--d); transform-origin:50% 100%; }
+  .olAvW .ic { position:relative; width:66px; height:66px; border-radius:50%; background:#fff; border:3px solid var(--ink2); box-shadow:0 4px 0 var(--ink2); display:grid; place-items:center; box-sizing:border-box; }
+  .olAvW .ic img { width:100%; height:100%; object-fit:cover; border-radius:50%; }
+  .olAvW.cpu .ic { background:#efe8ff; color:var(--pu); line-height:1; }
+  .olAvW.cpu .ic b { font-family:Oswald,sans-serif; font-size:17px; } .olAvW.cpu .ic em { display:block; font-style:normal; font-size:10px; font-weight:900; text-align:center; }
+  .olAvW.small .ic { width:56px; height:56px; }
+  .olAvW .nm { background:#fff; border:2px solid var(--ink2); border-radius:8px; padding:0 6px; font-size:12px; font-weight:900; white-space:nowrap; max-width:92px; overflow:hidden; text-overflow:ellipsis; }
+  .olAvW.me .ic { border-color:var(--cy); box-shadow:0 0 0 4px var(--cy), 0 4px 0 var(--ink2); }
+  .olAvW.me .nm { background:var(--cy); }
+  .olAvW.me .bo { pointer-events:auto; cursor:pointer; }
+  .olAvW .x { position:absolute; right:-8px; top:-8px; width:24px; height:24px; border-radius:50%; border:2px solid var(--ink2); background:#fff; font:inherit; font-size:14px; font-weight:900; line-height:1; padding:0; color:var(--ink2); pointer-events:auto; }
+  .olAvW .hs { position:absolute; left:-8px; top:-8px; background:var(--yl); border:2px solid var(--ink2); border-radius:8px; font-size:9px; font-weight:900; padding:0 4px; }
+  .olAvW .sh { position:absolute; left:50%; width:54px; margin-left:-27px; top:160px; height:12px; border-radius:50%; background:rgba(42,33,64,.28); animation:olShadow 1.15s infinite; animation-delay:var(--d); }
+  .olAvW.hop .bo { animation:olHop .85s 1; } .olAvW.hop .sh { animation:olHopSh .85s 1; }
+  @keyframes olBounce { 0% { transform:translateY(80px) scale(1.08,.9); animation-timing-function:cubic-bezier(.2,.6,.4,1); } 8% { transform:translateY(72px); animation-timing-function:cubic-bezier(.2,.6,.4,1); } 50% { transform:translateY(0); animation-timing-function:cubic-bezier(.6,0,.8,.4); } 100% { transform:translateY(80px) scale(1.08,.9); } }
+  @keyframes olShadow { 0% { transform:scale(1); opacity:1; animation-timing-function:cubic-bezier(.2,.6,.4,1); } 50% { transform:scale(.55); opacity:.45; animation-timing-function:cubic-bezier(.6,0,.8,.4); } 100% { transform:scale(1); opacity:1; } }
+  @keyframes olHop { 0% { transform:translateY(80px) scale(1.15,.8); animation-timing-function:cubic-bezier(.2,.7,.4,1); } 48% { transform:translateY(-95px) rotate(200deg); animation-timing-function:cubic-bezier(.6,0,.8,.4); } 100% { transform:translateY(80px) rotate(360deg); } }
+  @keyframes olHopSh { 0% { transform:scale(1); } 48% { transform:scale(.3); opacity:.3; } 100% { transform:scale(1); } }
+  .olSeats { position:absolute; left:28px; top:106px; display:flex; flex-direction:column; gap:8px; align-items:center; }
+  .olSeat { width:48px; height:48px; border-radius:50%; border:3px dashed var(--ink2); background:rgba(255,255,255,.6); display:flex; flex-direction:column; align-items:center; justify-content:center; font:inherit; font-weight:900; font-size:16px; padding:0; color:var(--ink2); line-height:1; box-sizing:border-box; }
+  button.olSeat { background:rgba(255,255,255,.92); cursor:pointer; } button.olSeat small { font-size:9px; }
+  .olSeats > small { font-size:11px; font-weight:900; background:#fff; border-radius:6px; padding:0 5px; }
+  .olHint { position:absolute; top:142px; background:#fff; border:2px solid var(--ink2); border-radius:12px; padding:3px 9px; font-size:12px; font-weight:900; white-space:nowrap; pointer-events:none; }
+  .olLv { position:absolute; left:12px; bottom:14px; background:#fff; border:3px solid var(--ink2); border-radius:14px; box-shadow:0 4px 0 var(--ink2); padding:5px 8px; display:flex; align-items:center; gap:5px; font-size:12px; font-weight:900; }
+  .olLv button { font:inherit; font-size:12px; font-weight:900; border:2px solid var(--ink2); border-radius:10px; background:#efedf7; padding:3px 8px; color:var(--ink2); }
+  .olLv button.on { background:linear-gradient(#ff9ac8,#ff5fa2); color:#fff; }
+  /* 2-C バイクえらび（カタログ棚・早いもの勝ち） / 3-B ステージカード */
+  .olGrid { position:absolute; display:grid; gap:8px; }
+  .olCard { position:relative; background:#fff; border:3px solid var(--ink2); border-radius:12px; box-shadow:0 4px 0 var(--ink2); overflow:hidden; display:flex; flex-direction:column; font:inherit; font-size:10px; font-weight:900; line-height:1.2; padding:0; color:var(--ink2); text-align:center; cursor:pointer; min-height:0; width:100%; height:100%; }
+  .olCard > img { width:100%; flex:1; min-height:0; object-fit:cover; display:block; pointer-events:none; }
+  .olCard > span { padding:4px 4px 5px; align-self:stretch; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .olCard.st { font-size:12px; }
+  .olCard.taken { filter:saturate(.5); }
+  .olCard.look { border-color:var(--cy); box-shadow:0 0 0 3px var(--ink2), 0 5px 0 var(--ink2); }
+  .olCard.sel { border:5px solid var(--yl); box-shadow:0 0 0 3px var(--ink2), 0 5px 0 var(--ink2); }
+  .olCard.myflag:not(.sel) { border-color:var(--cy); box-shadow:0 0 0 3px var(--ink2), 0 5px 0 var(--ink2); }
+  .olCard.omk { background:#fff7d6; justify-content:center; gap:4px; }
+  .olCard.omk b.q { font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:34px; line-height:1; }
+  .olPins { position:absolute; top:4px; right:4px; display:flex; flex-direction:row-reverse; gap:2px; pointer-events:none; }
+  .olFlags { position:absolute; top:4px; left:4px; display:flex; gap:2px; pointer-events:none; }
+  .olPins img, .olFlags img, .olPins i { width:24px; height:24px; border-radius:50%; border:2px solid var(--ink2); background:#fff; box-sizing:border-box; }
+  .olPins .me, .olFlags .me { border-color:var(--cy); box-shadow:0 0 0 2px var(--cy); }
+  .olStamp { position:absolute; left:6px; right:6px; top:34px; transform:rotate(-10deg); border:3px solid #e2335f; border-radius:10px; color:#e2335f; background:rgba(255,255,255,.92); display:flex; align-items:center; justify-content:center; gap:4px; padding:3px 0; font-size:13px; pointer-events:none; }
+  .olStamp img { width:22px; height:22px; border-radius:50%; }
+  .olStamp.me { border-color:#13a3b6; color:#13a3b6; }
+  .olTag2 { position:absolute; right:4px; top:4px; display:flex; align-items:center; gap:3px; border:2px solid var(--ink2); border-radius:8px; padding:0 6px; font-size:10px; pointer-events:none; }
+  .olTag2.h { background:var(--yl); } .olTag2.f { background:var(--cy); }
+  .olTag2 img { width:18px; height:18px; border-radius:50%; background:#fff; margin-left:-5px; }
+  .olSticker { position:absolute; left:452px; top:14px; background:var(--pk); color:#fff; border:2px solid var(--ink2); border-radius:10px; padding:1px 8px; font-size:12px; font-weight:900; transform:rotate(-4deg); }
+  .olPanel { position:absolute; background:#fff; border:3px solid var(--ink2); border-radius:16px; box-shadow:0 5px 0 var(--ink2); box-sizing:border-box; }
+  .olBkP { padding:8px 12px; display:flex; flex-direction:column; gap:4px; }
+  .olBkP .pn { font-size:15px; font-weight:900; }
+  .olBkP .pd { margin:0 0 1px; font-size:10.5px; font-weight:700; line-height:1.35; height:2.7em; overflow:hidden; }
+  .olBkP .pw { margin:0; font-size:10px; font-weight:900; color:#4a4268; min-height:1.3em; }
+  .olBar { display:grid; grid-template-columns:5.2em minmax(0,1fr); align-items:center; gap:6px; font-size:11px; font-weight:900; height:15px; }
+  .olBar > span:last-child { display:flex; gap:2px; } .olBar i { flex:1; height:8px; border-radius:4px; background:#ece8f6; } .olBar i.on { background:var(--pk); }
+  .olGet { margin-top:auto; height:50px; font:inherit; color:#fff; background:linear-gradient(#5fd78a,#2fa65a); border:3px solid var(--ink2); border-radius:14px; box-shadow:0 4px 0 var(--ink2); display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.05; padding:0; flex:none; }
+  .olGet small { font-family:Oswald,sans-serif; font-size:10px; letter-spacing:.14em; } .olGet b { font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:19px; }
+  .olGet.undo { background:linear-gradient(#ffffff,#e4e8f0); color:var(--ink2); }
+  .olGet:disabled { opacity:.5; filter:grayscale(.5); }
+  .olGet:active:not(:disabled) { transform:translateY(3px); box-shadow:0 1px 0 var(--ink2); }
+  .olRules { right:12px; top:48px; width:192px; padding:8px 10px; display:flex; flex-direction:column; gap:1px; }
+  .olRules .rh { font-size:13px; font-weight:900; margin-bottom:2px; display:flex; align-items:center; gap:5px; }
+  .olRules .rl { display:flex; justify-content:space-between; gap:6px; font-size:12px; font-weight:900; border-bottom:2px dotted #d9d4ea; padding:3px 0; }
+  .olRules .rl b { color:#d6337a; }
+  .olRuleB { margin-top:6px; font:inherit; font-size:12px; font-weight:900; color:var(--ink2); background:var(--yl); border:2px solid var(--ink2); border-radius:10px; box-shadow:0 3px 0 var(--ink2); min-height:32px; }
+  .olNote { position:absolute; right:12px; width:192px; margin:0; font-size:11.5px; font-weight:900; line-height:1.45; background:#fff; border:2px solid var(--ink2); border-radius:12px; padding:6px 8px; box-sizing:border-box; }
+  /* 3-C おまかせルーレット */
+  .olRStripe { position:absolute; left:0; right:0; top:116px; height:150px; background:repeating-linear-gradient(90deg,rgba(255,255,255,.06) 0 30px,transparent 30px 60px); }
+  .olRC { position:absolute; left:342px; top:120px; width:160px; height:122px; background:#fff; border:3px solid var(--ink2); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; font-size:11px; font-weight:900; text-align:center; box-sizing:border-box; }
+  .olRC img { width:100%; flex:1; min-height:0; object-fit:cover; display:block; }
+  .olRC span { padding:3px; }
+  .olRC.ctr { border:5px solid var(--yl); box-shadow:0 0 0 3px var(--ink2), 0 0 30px rgba(255,201,58,.7); }
+  .olRPtr { position:absolute; left:406px; top:62px; }
+  .olRDrum { position:absolute; left:0; right:0; top:274px; text-align:center; font-family:"Dela Gothic One",sans-serif; font-size:22px; color:var(--yl); -webkit-text-stroke:5px var(--ink2); paint-order:stroke fill; letter-spacing:.06em; }
+  .olRBtns { position:absolute; left:12px; bottom:12px; display:flex; gap:8px; align-items:center; }
+  .olRB { font:inherit; font-size:13px; font-weight:900; color:var(--ink2); background:#fff; border:3px solid var(--ink2); border-radius:14px; box-shadow:0 4px 0 var(--ink2); min-height:48px; padding:0 14px; }
+  .olRB.pk { color:#fff; background:var(--pk); }
+  .olRB:disabled { opacity:.5; }
+  .olRInfo { position:absolute; left:322px; width:200px; bottom:16px; background:rgba(255,255,255,.92); border:2px solid var(--ink2); border-radius:12px; padding:5px 8px; font-size:12px; font-weight:900; line-height:1.35; text-align:center; box-sizing:border-box; }
   #olSet .seg button:disabled, #olSet .step button:disabled { opacity:.7; cursor:default; }
   #olSet .row { display:flex; align-items:center; gap:8px; min-height:38px; border-top:2px dashed #d9d4ea; }
   #olSet .row:first-child { border-top:0; }
@@ -386,6 +476,7 @@
     <canvas id="mini"></canvas>
     <div id="board"></div>
     <div id="msg"></div>
+    <div id="gmk" hidden></div>
     <div id="meter"></div>
     <div id="stk" class="idle"></div><div id="knob" class="idle"></div>
     <button class="act" id="jumpB" aria-label="ジャンプ" data-nosfx>
@@ -428,12 +519,17 @@
   </div>
 
   <div id="olobby" class="scr pop" hidden>
-    <button class="gl sm" id="olBack">‹ 退出</button>
-    <div id="olTicker"><div id="olTickerIn"></div><span id="olTickerTag">タップで設定</span></div>
-    <div id="olCode"></div>
-    <div id="olPlates"></div>
-    <div id="olStatus"></div>
-    <button class="gl big" id="olGo"><span>スタート</span></button>
+    <img id="olBgImg" alt="">
+    <div id="olBox">
+      <div id="olScene"></div>
+      <div id="olTitle"></div>
+      <button class="olBtnS" id="olBack">‹ 退出</button>
+      <div id="olCode"></div>
+      <div id="olToast" hidden></div>
+      <div id="olGoNote"></div>
+      <button class="olGo" id="olGo"><small>NEXT</small><b>つぎへ</b></button>
+      <div id="olWaitMsg"></div>
+    </div>
   </div>
   <div id="avEd" hidden>
     <div class="aeDrag" id="aeDrag"></div>
@@ -462,7 +558,7 @@
   </div>
   <div id="olSet" class="modal popm" hidden><div class="card" style="width:min(600px,100%)">
     <h3 id="olSetTtl">ルール</h3>
-    <p id="olLock" style="margin:-4px 0 6px;font-weight:900">🔒 ルールはホストが決めます（見るだけ）</p>
+    <p id="olLock" style="margin:-4px 0 6px;font-weight:900">ルールはホストが決めます（見るだけ）</p>
     <div id="olOpts"></div>
     <div class="btns"><button class="btn pri" id="olSetOk">とじる</button></div>
   </div></div>
@@ -708,6 +804,303 @@ const BELTS = [], WATERS = [], ICES = [], RAMPS = [], LIGHTS = [];
 const inBelt = (x, z) => BELTS.find(q => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
 const inWater = (x, z) => WATERS.some(q => Math.hypot(x - q.x, z - q.z) < q.r);
 const inIce = (x, z) => ICES.some(q => ((x - q.x) / q.rx) ** 2 + ((z - q.z) / q.rz) ** 2 < 1);
+// ======================================================================
+//  ステージのしかけ（2026-12-05）: ステージ 1〜6 に 3 つずつ
+//  時間で決まる動き（ベルトの向き・汽車・信号・波・泡・花火・ふぶき・雪玉など）は G.t（ラウンドの時間）だけで決める。
+//  ゲストも同じ式で同じ動きを見る。送るのは「できごと」（キャンディ・氷のひびなど）と空中技の角度だけ
+// ======================================================================
+const TAU = Math.PI * 2;
+const hsh = (a, b = 0, c = 0) => mulberry(Math.imul(a + 1013, 73856093) ^ Math.imul(b + 7, 19349663) ^ Math.imul(c + 3, 83492791))();
+const GM = { chocs: [], inter: [], cars: [], subs: [], rings: [], train: null, ice: null, hp: false, trick: false, lt: null, dyn: [], rT: 0 };
+const GMV = { flash: 0, dk: 0, bz: 0, note: "", noteT: 0, hold: "", prevT: 0, clk: 0, bell: 0, bellK: false, spl: 0, wnd: 0, sway: { value: 0 }, wind: { x: 0, z: 0, k: 0 } };
+// 1-A ベルトが逆回り（15 秒ごと。切りかわる 2.5 秒前からランプが点滅）
+const BELT_P = 15;
+const beltDir = t => Math.floor(t / BELT_P) % 2 ? -1 : 1;
+const beltWarn = t => t > 2 && BELT_P - t % BELT_P < 2.5;
+// 1-C キャンディシャワー（21 秒ごとに 6 秒間。4 か所にまとめて降る。影が先に出る。落ちてはねている 1 秒の間に当たるとスピン）
+const CANDY = { P: 21, T0: 9, DUR: 6, N: 26, REG: 4, FALL: 1.4, RAD: 15, GND: 1.5 };   // GND: 落ちてから当たる・はねている時間
+let candyC = { c: -2, list: [] };
+const candyCycle = t => t < CANDY.T0 - 2 ? -1 : Math.floor((t - CANDY.T0 + 2) / CANDY.P);
+function candyList(c) {
+  if (candyC.c === c) return candyC.list;
+  const L = [], DR = dioR(), st = CANDY.T0 + c * CANDY.P, a0 = hsh(c, 11) * TAU;
+  for (let reg = 0; reg < CANDY.REG; reg++) {
+    const ca = a0 + reg * TAU / CANDY.REG + (hsh(c, 12, reg) - 0.5) * 0.8, cd = DR + 20 + hsh(c, 13 + reg) * Math.max(4, AR - DR - 40), cx = Math.cos(ca) * cd, cz = Math.sin(ca) * cd;
+    for (let j = 0; j < CANDY.N; j++) {
+      const id = 100 + reg * 50 + j, a = hsh(c, id, 1) * TAU, r = Math.sqrt(hsh(c, id, 2)) * CANDY.RAD;
+      let x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; const d = Math.hypot(x, z);
+      if (d > AR - 4) { x *= (AR - 4) / d; z *= (AR - 4) / d; } else if (d < DR + 2) { x *= (DR + 2) / d; z *= (DR + 2) / d; }
+      const ts = st + j / CANDY.N * CANDY.DUR + hsh(c, id, 3) * 0.2;
+      L.push({ x, z, ts, tl: ts + CANDY.FALL });
+    }
+  }
+  candyC = { c, list: L }; return L;
+}
+// 2-A 汽車（外側の道を回る線路。13 m/s）・踏切 8 か所
+const TRAIN_V = 13, TRAIN_CARS = 4, CAR_L = 4.8, XINGS = 8;
+const trainHead = t => GM.train.a0 + TRAIN_V / GM.rT * t;
+function trainCircles(t, fn) { const h = trainHead(t), r = GM.rT; for (let i = 0; i < TRAIN_CARS * 2; i++) { const a = h - (1.2 + i * 2.4) / r, c = Math.cos(a), s = Math.sin(a); fn(c * r, s * r, -s * TRAIN_V, c * TRAIN_V); } }
+function xingOn(k, t) {
+  if (!GM.train) return false;
+  const r = GM.rT, ph = k / XINGS * TAU + 0.2, h = trainHead(t), ahead = ((ph - h) % TAU + TAU) % TAU * r, behind = ((h - ph) % TAU + TAU) % TAU * r;
+  return ahead < 48 || behind < TRAIN_CARS * CAR_L + 5;
+}
+// 2-B 信号（交差点ごとに 9 秒で入れかわる。上がっているゲートは南北 or 東西）
+const GATE_H = 2.6, GATE_P = 9;
+function gateH(I, set, t) { const u = (t + I.off) / GATE_P, fu = Math.floor(u), f = (u - fu) * GATE_P; return set === fu % 2 ? GATE_H * Math.min(1, f / 0.6) : GATE_H * Math.max(0, 1 - f / 0.4); }
+const gateWarn = (I, t) => GATE_P - (t + I.off) % GATE_P < 1.8;
+function gmGates(t) { for (const I of GM.inter) for (const g of I.g) { const h = gateH(I, g.set, t); colliders[g.ci].h = h > 0.05 ? h : -1; } }   // 下りているときは -1（地面のバイクも当たらない）
+// 2-C ねじまきミニカー（積み木のまわりをぐるぐる）
+function carPos(C, t) {
+  const s = ((C.s0 + C.v * t) % C.len + C.len) % C.len, k = Math.min(3, Math.floor(s / 25)), f = (s - k * 25) / 25, A = C.p[k], B = C.p[(k + 1) % 4], dx = B[0] - A[0], dz = B[1] - A[1];
+  return [A[0] + dx * f, A[1] + dz * f, Math.atan2(dx, dz), dx / 25 * C.v, dz / 25 * C.v];
+}
+// 3-A 大波（26 秒ごと。2.5 秒前に予告 → 外側から水びたし → 引く）
+const WAVE = { P: 26, T0: 10 };
+const waveU = t => t < WAVE.T0 - 2.5 ? -1 : (t - WAVE.T0 + 2.5) % WAVE.P;
+function waveR(t) {   // 水びたしの内側の半径（波がないときは 1e9）
+  const u = waveU(t); if (u < 2.5) return 1e9;
+  const k = u < 5 ? (u - 2.5) / 2.5 : u < 10 ? 1 : u < 13 ? 1 - (u - 10) / 3 : 0; if (k <= 0) return 1e9;
+  return AR + 1 - (AR * 0.3 + 1) * (1 - (1 - k) * (1 - k));
+}
+const waveWarn = t => { const u = waveU(t); return u >= 0 && u < 2.5; };
+// 3-B ソーダの泡（6 秒ごと。1.3 秒シュワシュワ → 1.4 秒ふき出す）
+const SUB_P = 6, SUB_E = 2.7;
+function subPh(q, t) { if (t < 3) return 0; const u = ((t + q.off) % SUB_P + SUB_P) % SUB_P; return u < 1.3 ? 1 : u < SUB_E ? 2 : 0; }
+// 4-A 光るマス（3 本のうずまきが回る。光っているマスの上だけ速い）
+const litOn = (m, k, n, t) => Math.sin(3 * (k / n) * TAU + m * 0.55 - t * 1.25) > 0.45;
+function litAt(x, z, t) {
+  const L = GM.lt; if (!L) return false;
+  const d = Math.hypot(x, z), m = Math.round((d - L.r0) / L.st); if (m < 0 || m >= L.n.length) return false;
+  const n = L.n[m], r = L.r0 + m * L.st; let a = Math.atan2(z, x); if (a < 0) a += TAU;
+  const k = Math.round(a / TAU * n) % n, ta = k / n * TAU;
+  return Math.hypot(x - Math.cos(ta) * r, z - Math.sin(ta) * r) < 2.0 && litOn(m, k, n, t);
+}
+// 4-B サーチライト（いちばん倒している人。みんな 0 のときは 12 秒ごとに順番）
+function spotTarget() {
+  const L = G.bikes; if (!L.length) return null;
+  let best = L[0]; for (const b of L) if (b.kills > best.kills || b.kills === best.kills && b.deaths < best.deaths) best = b;
+  return best.kills > 0 ? best : L[(Math.floor(G.t / 12) + G.round) % L.length];
+}
+// 4-C 花火 → 停電（34 秒ごと。花火 2.5 秒 → まっ暗 5 秒）
+const FW = { P: 34, T0: 16 };
+const fwU = t => t < FW.T0 ? -1 : (t - FW.T0) % FW.P;
+function blackK(t) { const u = fwU(t); return u < 2.6 || u > 7.6 ? 0 : Math.min(1, (u - 2.6) / 0.3, (7.6 - u) / 0.6); }
+// 5-C ハーフパイプ（外側 10 m が坂。いちばん上は 5.2 m）
+const HP_W = 10, HP_H = 5.2;
+function hpY(d) { const L = AR - 2.2, u = (d - L + HP_W) / HP_W; return u <= 0 ? 0 : HP_H * Math.min(1, u) ** 2; }
+// 6-A 転がる雪玉（3 個。20 秒ごとに会場を横切る。まん中のジオラマはよける）
+const SNOW_N = 3, SB_R = 2.3, SB_P = 20;
+function ballAt(i, t) {
+  const tt = t - 5 - i * 4; if (tt < 0) return null;
+  const c = Math.floor(tt / SB_P), u = tt - c * SB_P; if (u > SB_P - 3) return null;
+  const DR = dioR(), a = hsh(i, c, 21) * TAU, off = (DR + 9 + hsh(i, c, 22) * Math.max(2, AR * 0.55 - DR - 9)) * (hsh(i, c, 23) < 0.5 ? -1 : 1);
+  const R = AR - 3, L = 2 * Math.sqrt(Math.max(1, R * R - off * off)), v = L / (SB_P - 3), mx = Math.cos(a) * off, mz = Math.sin(a) * off, tx = -Math.sin(a), tz = Math.cos(a), s = -L / 2 + v * u;
+  return [mx + tx * s, mz + tz * s, tx * v, tz * v];
+}
+// 6-B ふぶき（30 秒ごと。2 秒前に予告 → 7 秒くらい横風）
+const BZ = { P: 30, T0: 12 };
+const bzU = t => t < BZ.T0 - 2 ? -1 : (t - BZ.T0 + 2) % BZ.P;
+function blizK(t) { const u = bzU(t); return u < 2 ? 0 : u < 3 ? u - 2 : u < 9 ? 1 : u < 10.5 ? 1 - (u - 9) / 1.5 : 0; }
+const blizWarn = t => { const u = bzU(t); return u >= 0 && u < 2; };
+const blizDir = t => hsh(Math.floor((t - BZ.T0 + 2) / BZ.P), 7, 7) * TAU;
+// 6-C 氷のひび（4 m のマス。2 回通るとひび、4 回で割れて水たまり。22 秒でまた凍る）
+function iceCell(x, z) {
+  const I = GM.ice; if (!I) return -1;
+  const gx = Math.floor((x - I.x0) / I.cs), gz = Math.floor((z - I.z0) / I.cs); if (gx < 0 || gz < 0 || gx >= I.n || gz >= I.n) return -1;
+  const c = gx * I.n + gz; return I.ok[c] ? c : -1;
+}
+const iceStAt = (x, z) => { const c = iceCell(x, z); return c < 0 ? 0 : GM.ice.st[c]; };
+function iceHit(c) {
+  const I = GM.ice; I.cnt[c] = Math.min(250, I.cnt[c] + 1);
+  if (I.st[c] === 0 && I.cnt[c] >= 2) { I.st[c] = 1; I.dirty = true; ev({ t: "ice", c, s: 1 }); }
+  else if (I.st[c] === 1 && I.cnt[c] >= 4) { I.st[c] = 2; I.bt[c] = G.t; I.brk.push(c); I.dirty = true; ev({ t: "ice", c, s: 2 }); }
+}
+function iceSet(c, s) { const I = GM.ice; if (!I || c < 0 || c >= I.st.length) return; I.st[c] = s; if (s === 0) I.cnt[c] = 0; I.dirty = true; }
+// 水びたし（見た目用。ゲストは moveBike を動かさないので位置から決める）
+const gmWet = (x, z) => (WATERS.length > 0 && inWater(x, z)) || (curStage === 3 && ARENA && Math.hypot(x, z) > waveR(simT())) || (GM.ice != null && iceStAt(x, z) === 2);
+// 見た目用の時間（ホストは 1 コマの間を、ゲストは最後の状態からの時間を足してなめらかに）
+function simT() {
+  const run = G.phase === "play" || G.phase === "rend" || G.phase === "attract";
+  if (NET.role === "guest") return G.t + (run ? Math.min((performance.now() - NET.snapT) / 1000, 0.2) : 0);
+  return G.t + (run ? Math.min(acc, DT) : 0);
+}
+
+// ---------- 会場を作るとき（mulberry だけで決める → ゲストも同じ） ----------
+function genGimmicks(stage, DR) {
+  Object.assign(GM, { chocs: [], inter: [], cars: [], subs: [], rings: [], train: null, ice: null, hp: false, trick: false, lt: null, rT: 0 }); GM.dyn.length = 0;
+  candyC = { c: -2, list: [] };
+  if (!ARENA) return;
+  const R = mulberry(4242 + AR * 7 + stage * 131);
+  const freeAt = (x, z, r) => {   // 置物・ほかのしかけと重ならない
+    const d = Math.hypot(x, z); if (d < DR + r + 6 || d > AR - r - 12) return false;
+    for (const c of colliders) if (c.r ? Math.hypot(c.x - x, c.z - z) < c.r + r + 3 : x > c.x0 - r - 3 && x < c.x1 + r + 3 && z > c.z0 - r - 3 && z < c.z1 + r + 3) return false;
+    for (const q of PADS) if (Math.hypot(q.x - x, q.z - z) < q.r + r + 3) return false;
+    for (const q of BELTS) if (x > q.x0 - r - 3 && x < q.x1 + r + 3 && z > q.z0 - r - 3 && z < q.z1 + r + 3) return false;
+    for (const q of WATERS) if (Math.hypot(q.x - x, q.z - z) < q.r + r + 3) return false;
+    for (const q of RAMPS) if (Math.hypot(q.x - x, q.z - z) < r + 9) return false;
+    for (const q of GM.chocs) if (Math.hypot(q.x - x, q.z - z) < q.r + r + 6) return false;
+    for (const q of GM.subs) if (Math.hypot(q.x - x, q.z - z) < q.r + r + 8) return false;
+    return true;
+  };
+  const place = (n, r, d0, d1, fn) => { for (let i = 0, k = 0; i < n && k < 600; k++) { const a = R() * TAU, d = d0 + R() * (d1 - d0), x = Math.cos(a) * d, z = Math.sin(a) * d; if (freeAt(x, z, r)) { fn(x, z, i); i++; } } };
+  if (stage === 1) place(AR > 110 ? 3 : 2, 7.5, DR + 20, AR - 18, (x, z) => GM.chocs.push({ x, z, r: 7.5 }));
+  else if (stage === 2) {
+    GM.rT = AR - 6.5; GM.train = { a0: R() * TAU };
+    // 信号の交差点: まわりの 4 つに積み木がある所
+    const step = 25, blk = new Map();
+    for (const q of props) if (q.t === "block") blk.set(Math.round(q.x / step) + "," + Math.round(q.z / step), q);
+    const re = q => q.x + q.w / 2, le = q => q.x - q.w / 2, te = q => q.z + q.d / 2, be = q => q.z - q.d / 2, cand = [];
+    for (let i = -7; i <= 6; i++) for (let j = -7; j <= 6; j++) {
+      const BL = blk.get(i + "," + j), BR = blk.get((i + 1) + "," + j), TL = blk.get(i + "," + (j + 1)), TR = blk.get((i + 1) + "," + (j + 1));
+      if (!BL || !BR || !TL || !TR) continue;
+      const xL = Math.max(re(BL), re(TL)), xR = Math.min(le(BR), le(TR)), zB = Math.max(te(BL), te(BR)), zT = Math.min(be(TL), be(TR));
+      if (xR - xL < 6 || zT - zB < 6 || xR - xL > 24 || zT - zB > 24) continue;
+      const cx = (xL + xR) / 2, cz = (zB + zT) / 2, d = Math.hypot(cx, cz);
+      if (d < DR + 18 || d > AR - 26) continue;
+      cand.push({ i, j, cx, cz, xL, xR, zB, zT });
+    }
+    for (let k = cand.length - 1; k > 0; k--) { const m = Math.floor(R() * (k + 1)); [cand[k], cand[m]] = [cand[m], cand[k]]; }
+    const nI = AR > 110 ? 6 : 4;
+    for (const c of cand) {
+      if (GM.inter.length >= nI) break;
+      if (GM.inter.some(u => Math.abs(u.i - c.i) + Math.abs(u.j - c.j) < 2)) continue;
+      const I = { cx: c.cx, cz: c.cz, i: c.i, j: c.j, off: R() * GATE_P * 2, g: [], lp: -1 }, T = 0.45, E = 0.8;
+      const gs = [
+        { set: 0, x0: c.xL - E, x1: c.xR + E, z0: c.zT - T, z1: c.zT + T }, { set: 0, x0: c.xL - E, x1: c.xR + E, z0: c.zB - T, z1: c.zB + T },
+        { set: 1, x0: c.xL - T, x1: c.xL + T, z0: c.zB - E, z1: c.zT + E }, { set: 1, x0: c.xR - T, x1: c.xR + T, z0: c.zB - E, z1: c.zT + E },
+      ];
+      for (const g of gs) { g.ci = colliders.length; colliders.push({ x0: g.x0, x1: g.x1, z0: g.z0, z1: g.z1, h: -1, gate: 1 }); I.g.push(g); }
+      GM.inter.push(I);
+    }
+    // ミニカー: 積み木のまわりの道（信号の交差点・ジオラマ・線路は通らない）
+    const gateC = new Set(GM.inter.map(I => I.i + "," + I.j)), loops = [];
+    const segD0 = (A, B) => { const dx = B[0] - A[0], dz = B[1] - A[1], u = clamp(-(A[0] * dx + A[1] * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(A[0] + dx * u, A[1] + dz * u); };
+    for (const key of blk.keys()) {
+      const [gx, gz] = key.split(",").map(Number), cs = [[gx - 1, gz - 1], [gx, gz - 1], [gx, gz], [gx - 1, gz]];
+      if (cs.some(([i, j]) => gateC.has(i + "," + j))) continue;
+      const P = cs.map(([i, j]) => [(i + 0.5) * step, (j + 0.5) * step]);
+      if (P.some(p => Math.hypot(p[0], p[1]) > AR - 15)) continue;
+      if (P.some((p, k) => segD0(p, P[(k + 1) % 4]) < DR + 5)) continue;
+      loops.push({ gx, gz, P });
+    }
+    for (let k = loops.length - 1; k > 0; k--) { const m = Math.floor(R() * (k + 1)); [loops[k], loops[m]] = [loops[m], loops[k]]; }
+    const used = [];
+    for (const L of loops) {
+      if (GM.cars.length >= (AR > 110 ? 5 : 3)) break;
+      if (used.some(u => Math.max(Math.abs(u.gx - L.gx), Math.abs(u.gz - L.gz)) < 2)) continue;
+      used.push(L); const dir = GM.cars.length % 2 ? -1 : 1, p = dir > 0 ? L.P : L.P.slice().reverse();
+      GM.cars.push({ p, len: 100, v: 7.5 + R() * 2, s0: R() * 100 });
+    }
+  } else if (stage === 3) place(AR > 110 ? 9 : 7, 3.0, DR + 16, AR - 16, (x, z, i) => GM.subs.push({ x, z, r: 3.0, off: i * 0.93 + R() * SUB_P }));
+  else if (stage === 4) {   // 光るマス（輪を 5.4 m ごとに。マスは 3.4 m）
+    const r0 = DR + 4.5, st = 5.4, ns = [];
+    for (let m = 0; r0 + m * st < AR - 9; m++) { const r = r0 + m * st, n = Math.round(r * TAU / 5.4); ns.push(n); for (let k = 0; k < n; k++) { const a = k / n * TAU; LIGHTS.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, ring: m, k, n, a }); } }
+    GM.lt = { r0, st, n: ns };
+  } else if (stage === 5) {
+    GM.trick = true; GM.hp = true;
+    const hp0 = AR - 12.5;   // ハーフパイプの坂にかかるポヨン床・ジャンプ台はなくす
+    for (let i = PADS.length - 1; i >= 0; i--) if (Math.hypot(PADS[i].x, PADS[i].z) + PADS[i].r > hp0) PADS.splice(i, 1);
+    for (let i = RAMPS.length - 1; i >= 0; i--) if (Math.hypot(RAMPS[i].x, RAMPS[i].z) + 6 > hp0) RAMPS.splice(i, 1);
+    for (const q of RAMPS) { const dx = Math.sin(q.rot), dz = Math.cos(q.rot), x = q.x + dx * 16, z = q.z + dz * 16, d = Math.hypot(x, z); if (d > AR - 14 || d < DR + 4) continue; GM.rings.push({ x, z, y: 3.6, dx, dz }); }
+  } else if (stage === 6) {
+    const I = { cs: 4, x0: -AR, z0: -AR, n: Math.ceil(2 * AR / 4) }, N = I.n * I.n;
+    Object.assign(I, { ok: new Uint8Array(N), cnt: new Uint8Array(N), st: new Uint8Array(N), bt: new Float32Array(N), brk: [], dirty: true });
+    for (let gx = 0; gx < I.n; gx++) for (let gz = 0; gz < I.n; gz++) { const x = I.x0 + (gx + 0.5) * 4, z = I.z0 + (gz + 0.5) * 4; if (inIce(x, z) && Math.hypot(x, z) > DR + 1.5) I.ok[gx * I.n + gz] = 1; }
+    GM.ice = I;
+  }
+}
+function gmBadSpawn(x, z) {   // 沼・泡・信号の交差点・線路の上には出さない
+  for (const q of GM.chocs) if (Math.hypot(x - q.x, z - q.z) < q.r + 4) return true;
+  for (const q of GM.subs) if (Math.hypot(x - q.x, z - q.z) < q.r + 5) return true;
+  for (const I of GM.inter) if (Math.hypot(x - I.cx, z - I.cz) < 13) return true;
+  return GM.rT > 0 && Math.abs(Math.hypot(x, z) - GM.rT) < 5;
+}
+
+// ---------- 1 コマごと（ホストと CPU 戦だけ） ----------
+function gmGround(b, dt) {   // 地面にいるときの床のしかけ
+  const st = curStage, t = G.t;
+  b.choc = false; b.lit = false;
+  if (st === 1) { for (const q of GM.chocs) if ((b.x - q.x) ** 2 + (b.z - q.z) ** 2 < q.r * q.r) { b.choc = true; break; } }
+  else if (st === 3) {
+    if (!b.wet && Math.hypot(b.x, b.z) > waveR(t)) b.wet = true;
+    for (const q of GM.subs) if (subPh(q, t) === 2 && b.vy <= 0 && (b.x - q.x) ** 2 + (b.z - q.z) ** 2 < q.r * q.r) { b.vy = 15.5; b.rampT = t; ev({ t: "soda", b: b.i, x: q.x, z: q.z }); break; }
+  } else if (st === 4) b.lit = litAt(b.x, b.z, t);
+  else if (st === 6 && GM.ice) {
+    const c = iceCell(b.x, b.z);
+    if (c >= 0) { if (GM.ice.st[c] === 2) b.wet = true; if (c !== b.iceC) { b.iceC = c; iceHit(c); } } else b.iceC = -1;
+  }
+}
+function gmTrick(b, dt, air) {   // 5-B 空中でスティックを倒すとくるっと回る。1 回転ごとにブースト。中途半端に着地するとスリップ
+  if (air && b.y > b.gy + 0.5) {
+    b.airT = (b.airT || 0) + dt; if (b.airT < 0.1) return;
+    const q0 = b.tq || 0, s = b.human ? b.inp.steer : 0;
+    let q1;
+    if (Math.abs(s) > 0.4) q1 = q0 - s * 8.5 * dt;
+    else { const tg = Math.round(q0 / TAU) * TAU; q1 = q0 + clamp(tg - q0, -5 * dt, 5 * dt); }   // はなすと近いほうの 1 回転にそろう
+    b.tq = q1;
+    const n0 = Math.trunc(q0 / TAU), n1 = Math.trunc(q1 / TAU);
+    if (n1 !== n0 && Math.abs(n1) > Math.abs(n0)) { b.boost = Math.min(1, b.boost + 0.4); ev({ t: "trick", b: b.i, n: Math.abs(n1) }); }
+  } else if (!air) {
+    if (b.tq) { const rem = wrapA(b.tq); if (Math.abs(rem) > 0.9) { b.slipT = LAND_SLIP; b.spd *= 0.55; b.fh = wrapA(b.h + Math.sign(rem) * 1.1); ev({ t: "bail", b: b.i }); } b.tq = 0; }
+    b.airT = 0;
+  }
+}
+function gmHalfPipe(b) {   // 5-C 坂: 上るとおそく、下るとはやく。ふちまで上ると飛び出して向きが反対に
+  const d = Math.hypot(b.x, b.z); if (d < 1) return;
+  const L = AR - 2.2, u = (d - L + HP_W) / HP_W; if (u <= 0) return;
+  const nx = b.x / d, nz = b.z / d, fx = Math.sin(b.h), fz = Math.cos(b.h), fn = fx * nx + fz * nz, sl = 2 * HP_H * Math.min(1, u) / HP_W, sn = sl / Math.sqrt(1 + sl * sl);
+  b.spd = Math.max(2, b.spd - GRAV * sn * fn * DT * 0.9);
+  if (d > L - 0.7 && fn > 0.25 && b.spd > 9 && b.vy <= 0) {
+    b.vy = 5 + 6 * fn; b.h = b.fh = Math.atan2(fx - 2 * fn * nx, fz - 2 * fn * nz); b.wallT = 0; b.kx = b.kz = 0; b.rampT = G.t; b.hpJ = true;   // hpJ: この飛び出しの着地はすべらない
+    ev({ t: "jump", b: b.i, pad: 1 });
+  }
+}
+function gmRings(b) {   // 5-A 空中の輪をくぐるとブースト満タン
+  if (G.t - (b.ringT || -9) < 0.6) return;
+  for (let i = 0; i < GM.rings.length; i++) {
+    const q = GM.rings[i], s0 = (b.ox - q.x) * q.dx + (b.oz - q.z) * q.dz, s1 = (b.x - q.x) * q.dx + (b.z - q.z) * q.dz;
+    if (s0 >= 0 || s1 < 0) continue;
+    const lat = (b.x - q.x) * q.dz - (b.z - q.z) * q.dx, vy = b.y + 0.7 - q.y;
+    if (lat * lat + vy * vy < 2.7 * 2.7) { b.ringT = G.t; b.boost = 1; b.turbo = Math.max(b.turbo || 0, 0.9); b.turboLv = 2; ev({ t: "ring", b: b.i, r: i }); return; }
+  }
+}
+function dynHit(b, o) {   // 動くもの（汽車・ミニカー・雪玉）に当たった: 押し出してはじく
+  const dx = b.x - o.x, dz = b.z - o.z, rr = o.r + BIKE_R, d2 = dx * dx + dz * dz; if (d2 >= rr * rr) return;
+  const d = Math.sqrt(d2) || 1e-6, nx = dx / d, nz = dz / d; b.x = o.x + nx * rr; b.z = o.z + nz * rr;
+  wallResponse(b, nx, nz, b.x - nx * BIKE_R, b.z - nz * BIKE_R);
+  if (G.t - (b.knT || -9) < 0.5) return;
+  b.knT = G.t; const vn = Math.max(0, o.vx * nx + o.vz * nz), p = [14, 13, 16][o.k] + vn * 0.6;
+  b.kx = (b.kx || 0) + nx * p; b.kz = (b.kz || 0) + nz * p; b.spd *= [0.7, 0.75, 0.6][o.k];
+  ev({ t: "knock", b: b.i, k: o.k, x: b.x, z: b.z });
+}
+function gmStep() {
+  const st = curStage, t = G.t; GM.dyn.length = 0;
+  if (!ARENA || !st) return;
+  if (st === 1) {   // キャンディが落ちた瞬間に、そこにいたらスピン
+    const c = candyCycle(t);
+    if (c >= 0) for (const q of candyList(c)) if (!q.hit && t >= q.tl && t < q.tl + CANDY.GND) for (const b of G.bikes)
+      if (b.alive && b.y < 1.8 && (b.x - q.x) ** 2 + (b.z - q.z) ** 2 < 2.5 * 2.5 && G.t - (b.cdT || -9) > 1) { q.hit = true; b.cdT = G.t; b.spd *= 0.62; b.slipT = LAND_SLIP * 0.8; ev({ t: "candy", b: b.i, x: q.x, z: q.z }); }
+  } else if (st === 2) {
+    gmGates(t);
+    if (GM.train) trainCircles(t, (x, z, vx, vz) => GM.dyn.push({ x, z, vx, vz, r: 1.7, k: 0 }));
+    for (const C of GM.cars) { const p = carPos(C, t); GM.dyn.push({ x: p[0], z: p[1], vx: p[3], vz: p[4], r: 1.5, k: 1 }); }
+  } else if (st === 6) {
+    for (let i = 0; i < SNOW_N; i++) { const p = ballAt(i, t); if (p) GM.dyn.push({ x: p[0], z: p[1], vx: p[2], vz: p[3], r: SB_R, k: 2 }); }
+    const I = GM.ice;
+    if (I) for (let j = I.brk.length - 1; j >= 0; j--) { const c = I.brk[j]; if (t - I.bt[c] > 22) { I.st[c] = 0; I.cnt[c] = 0; I.brk.splice(j, 1); I.dirty = true; ev({ t: "ice", c, s: 0 }); } }
+  }
+  for (const o of GM.dyn) for (const b of G.bikes) if (b.alive && b.y < (o.k === 2 ? 4 : 2.6)) dynHit(b, o);
+}
+function gmRoundReset() {   // ラウンドの最初（ゲストも）
+  const I = GM.ice; if (I) { I.cnt.fill(0); I.st.fill(0); I.bt.fill(0); I.brk.length = 0; I.dirty = true; }
+  for (const b of G.bikes) { b.tq = 0; b.otq = 0; b.airT = 0; b.iceC = -1; b.choc = false; b.lit = false; b.onG = true; b.vch = 0; b.vmx = null; b.hpJ = false; b.cdT = b.knT = b.ringT = b.rampT = -9; }   // G.t はラウンドごとに 0 にもどるので、待ち時間の記録も消す
+  candyC = { c: -2, list: [] };
+  if (GM.inter.length) gmGates(0);
+  GMV.prevT = 0;
+  if (ARENA_FX.gm && ARENA_FX.gm.reset) ARENA_FX.gm.reset();
+}
+
 function genArena(stage = curStage) {
   colliders.length = 0; props.length = 0; PADS.length = 0; spawnPts.length = 0;
   BELTS.length = 0; WATERS.length = 0; ICES.length = 0; RAMPS.length = 0; LIGHTS.length = 0;
@@ -757,7 +1150,6 @@ function genArena(stage = curStage) {
     for (let i = 0; i < N(5); i++) place(30 * S, 110 * S, 5, (x, z) => props.push({ t: "tent", x, z, r: 5, c: i }), 12);
     for (let i = 0; i < N(12); i++) place(18 * S, 115 * S, 1, (x, z) => props.push({ t: "lamp", x, z, r: 0.6, c: i }), 10);
     for (let i = 0; i < N(3); i++) place(15 * S, 105 * S, 4, (x, z) => PADS.push({ x, z, r: 3.6, c: i }), 10);
-    for (let r = DR + 4; r < AR - 8; r += 13) { const n = Math.round(r * Math.PI * 2 / 7); for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; LIGHTS.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, ring: Math.round(r / 13), k }); } }
   } else if (stage === 5) {   // ジャンプパーク: ジャンプ台・ポヨン
     for (let i = 0; i < N(11); i++) place(14 * S, 108 * S, 6, (x, z) => RAMPS.push({ x, z, rot: Math.floor(R() * 8) * Math.PI / 4, w: 7, l: 8, c: i }), 8);
     for (let i = 0; i < N(10); i++) place(14 * S, 112 * S, 4, (x, z) => PADS.push({ x, z, r: 3.6, c: i }), 8);
@@ -784,10 +1176,11 @@ function genArena(stage = curStage) {
     else if (q.t === "wall") { const L = 8.2, Wd = 1.4; colliders.push(q.rot === 0 ? { x0: q.x - L, x1: q.x + L, z0: q.z - Wd, z1: q.z + Wd, h: 2.6 } : { x0: q.x - Wd, x1: q.x + Wd, z0: q.z - L, z1: q.z + L, h: 2.6 }); }
   }
   colliders.push({ x: 0, z: 0, r: DR, h: 60 });   // まん中の巨大ジオラマ（高いので飛びこえられない）
+  genGimmicks(stage, DR);   // 2026-12-05 ステージのしかけ
   for (let k = 0; spawnPts.length < 60 && k < 3000; k++) {
     const a = R() * Math.PI * 2, d = 18 + R() * (AR - 32), x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (colliders.some(c => c.r ? Math.hypot(c.x - x, c.z - z) < c.r + 7 : x > c.x0 - 7 && x < c.x1 + 7 && z > c.z0 - 7 && z < c.z1 + 7)) continue;
-    if (inWater(x, z) || RAMPS.some(q => Math.hypot(q.x - x, q.z - z) < 8)) continue;
+    if (inWater(x, z) || RAMPS.some(q => Math.hypot(q.x - x, q.z - z) < 8) || gmBadSpawn(x, z)) continue;
     const tang = Math.atan2(-Math.sin(a), Math.cos(a)) + (R() < 0.5 ? 0 : Math.PI);
     spawnPts.push({ x, z, h: wrapA(tang) });
   }
@@ -807,7 +1200,7 @@ function fillStaticGrid() {
   sSeen = new Uint32Array(colliders.length + 1); rSeen = new Uint32Array(colliders.length + 1);
 }
 function groundY(x, z) {
-  if (ARENA) return 0;
+  if (ARENA) return GM.hp ? hpY(Math.hypot(x, z)) : 0;   // ジャンプパークは外側がハーフパイプ
   const u = x + HALF - RW, v = z + HALF - RW, P = BS + RW;
   if (u < 0 || v < 0) return 0;
   const i = Math.floor(u / P), j = Math.floor(v / P);
@@ -917,6 +1310,7 @@ function moveBike(b, dt) {
   if (inp.boost && b.boost > 0.01) { b.boosting = true; b.boost = Math.max(0, b.boost - K.buse * dt); }
   else { b.boosting = false; b.boost = Math.min(1, b.boost + K.breg * dt); }
   const air = b.y > b.gy + 0.2;
+  if (GM.trick) gmTrick(b, dt, air);   // 5-B 空中で技
   if (b.fh == null) b.fh = b.h;
   // ドリフト（カート風）: ボタンを押したままハンドルを切ると、その向きにドリフト。切り足すと小さく、もどすと大きく回る。
   // ドリフト中はターボがたまる（青 → オレンジ → むらさき）。ボタンをはなすと、たまった段階のぶんだけ加速
@@ -934,11 +1328,11 @@ function moveBike(b, dt) {
   // 車体を回す（空中でも少し回せるが、進む向きは地面につくまで変わらない）
   // 2026-12-05 ドリフト中のスティックの効きを大きく: 内側にいっぱい → とても小さく、はなす → ふつう、外側にいっぱい → ほぼまっすぐな大回り
   let w = D.dir ? D.dir * (2.3 + 1.72 * b.steer * D.dir) : b.steer * TURN * (b.boosting ? 0.85 : 1);
-  if (air) w *= 0.4;
+  if (air) w *= GM.trick && b.human && (b.airT || 0) > 0.1 ? 0 : 0.4;   // ジャンプパークでは空中のスティックは技に使う
   b.fh = wrapA(b.fh - w * dt);
   // 進む向きが車体の向きに追いつく。着地の直後・氷の上はすべる。壁に当たった直後は車体が壁ぞいに向き直る
   b.slipT = Math.max(0, (b.slipT || 0) - dt);
-  const ice = ARENA && ICES.length > 0 && !air && inIce(b.x, b.z);
+  const ice = ARENA && ICES.length > 0 && !air && inIce(b.x, b.z) && !(GM.ice && iceStAt(b.x, b.z) === 2);   // 割れた所は水（すべらないが遅い）
   let err = wrapA(b.fh - b.h);
   if (b.wallT > 0) { b.wallT -= dt; b.fh = wrapA(b.fh - err * Math.min(1, dt * 11)); }
   else {
@@ -956,19 +1350,22 @@ function moveBike(b, dt) {
   const lim = D.dir ? 0.9 : 1.2; if (Math.abs(err) > lim) { b.fh = wrapA(b.h + Math.sign(err) * lim); err = Math.sign(err) * lim; }
   // 速さ: カーブ・横すべり・水で遅くなる。ターボ中は速い
   const slipLoss = air ? 0 : clamp(Math.abs(err) - (D.dir ? 0.35 : 0.12), 0, 0.8) * 0.55;
-  let target = (b.boosting ? K.bspd : K.spd) * (air ? 1 : 1 - Math.abs(b.steer) * CURVE * (1 - b.drift)) * (1 - 0.06 * b.drift) * (1 - slipLoss) * (b.wet ? 0.68 : 1);
+  let target = (b.boosting ? K.bspd : K.spd) * (air ? 1 : 1 - Math.abs(b.steer) * CURVE * (1 - b.drift)) * (1 - 0.06 * b.drift) * (1 - slipLoss) * (b.wet ? 0.68 : 1) * (b.choc ? 0.55 : 1);
+  if (b.lit) target = Math.max(target, K.spd * 1.25);   // 4-A 光っているマスの上は速い
   if (b.turbo > 0) { b.turbo -= dt; target = Math.max(target, K.spd * (1.2 + 0.07 * (b.turboLv || 1))); }
-  if (b.spd < target) b.spd = Math.min(target, b.spd + (b.boosting || b.turbo > 0 ? K.acc * 2.2 : K.acc) * dt); else b.spd = Math.max(target, b.spd - 12 * dt);
+  if (b.spd < target) b.spd = Math.min(target, b.spd + (b.boosting || b.turbo > 0 || b.lit ? K.acc * 2.2 : K.acc) * dt); else b.spd = Math.max(target, b.spd - 12 * dt);
   b.x += Math.sin(b.h) * b.spd * dt; b.z += Math.cos(b.h) * b.spd * dt;
   if (b.kx || b.kz) { b.x += b.kx * dt; b.z += b.kz * dt; const kd = Math.exp(-dt * 7); b.kx *= kd; b.kz *= kd; if (Math.abs(b.kx) + Math.abs(b.kz) < 0.05) b.kx = b.kz = 0; }   // 壁からのはね返り
+  if (curStage === 6 && ARENA) { const k = blizK(G.t); if (k > 0) { const a = blizDir(G.t); b.x += Math.cos(a) * 5.5 * k * dt; b.z += Math.sin(a) * 5.5 * k * dt; } }   // 6-B ふぶきの横風
   if (ARENA && !air) {
-    const bl = BELTS.length && inBelt(b.x, b.z); if (bl) { b.x += bl.dx * 7.5 * dt; b.z += bl.dz * 7.5 * dt; }   // ベルトコンベアに流される
+    const bl = BELTS.length && inBelt(b.x, b.z); if (bl) { const bd = beltDir(G.t); b.x += bl.dx * bd * 7.5 * dt; b.z += bl.dz * bd * 7.5 * dt; }   // ベルトコンベアに流される（ときどき逆回り）
     b.wet = WATERS.length > 0 && inWater(b.x, b.z);
+    if (curStage) gmGround(b, dt);   // 床のしかけ（チョコ・波・泡・光るマス・氷のひび）
     if (RAMPS.length && b.vy <= 0 && G.t - (b.rampT || -9) > 0.6) for (const q of RAMPS) {   // 坂のジャンプ台: 上り坂の向きに走っていると飛ぶ
       const dx = b.x - q.x, dz = b.z - q.z, lx = dx * Math.cos(q.rot) - dz * Math.sin(q.rot), lz = dx * Math.sin(q.rot) + dz * Math.cos(q.rot);
       if (Math.abs(lx) < q.w / 2 && lz > q.l * 0.1 && lz < q.l / 2 + 0.5 && Math.cos(wrapA(b.h - q.rot)) > 0.35) { b.vy = 8.5 + b.spd * 0.16; b.rampT = G.t; ev({ t: "jump", b: b.i, pad: 1 }); break; }
     }
-  } else b.wet = false;
+  } else { b.wet = false; b.choc = false; b.lit = false; }
   if (inp.jumpT > 0) {
     inp.jumpT -= dt;
     if (!air && b.jumpCd <= 0) { inp.jumpT = 0; b.vy = K.jv; b.jumpCd = K.jcd; ev({ t: "jump", b: b.i }); }
@@ -976,9 +1373,14 @@ function moveBike(b, dt) {
   b.jumpCd = Math.max(0, b.jumpCd - dt);
   b.vy -= GRAV * dt; b.y += b.vy * dt;
   const gy = groundY(b.x, b.z); b.gy = gy;
-  if (b.y <= gy) { if (b.vy < -2.5) { b.slipT = LAND_SLIP * clamp(-b.vy / 9, 0.45, 1); b.spd *= 1 - 0.18 * Math.min(1, Math.abs(wrapA(b.fh - b.h))); } if (b.vy < -7) { b.spd *= 1 - clamp((-b.vy - 6) * 0.035, 0, 0.3) * K.dur; ev({ t: "land", b: b.i }); } b.y = gy; b.vy = 0; }   // 着地で減速
+  if (GM.hp && b.onG && b.vy <= 0 && b.y > gy && b.y - gy < 0.9) { b.y = gy; b.vy = 0; }   // ハーフパイプを下るときは坂にくっつく
+  const hpLand = GM.hp && (gy > 0.15 || b.hpJ);   // ハーフパイプの坂への着地・ふちから飛び出したあとの着地はすべらない
+  if (b.y <= gy) { if (b.vy < -2.5 && !hpLand) { b.slipT = LAND_SLIP * clamp(-b.vy / 9, 0.45, 1); b.spd *= 1 - 0.18 * Math.min(1, Math.abs(wrapA(b.fh - b.h))); } if (b.vy < -7) { if (!hpLand) b.spd *= 1 - clamp((-b.vy - 6) * 0.035, 0, 0.3) * K.dur; ev({ t: "land", b: b.i }); } b.y = gy; b.vy = 0; }   // 着地で減速
+  b.onG = b.y <= gy + 0.01; if (b.onG) b.hpJ = false;
   collideStatic(b);
+  if (GM.rings.length) gmRings(b);   // 5-A 空中の輪
   if (ARENA) {
+    if (GM.hp && b.onG && b.gy > 0.01) gmHalfPipe(b);   // 5-C ハーフパイプ
     const d = Math.hypot(b.x, b.z), lim = AR - 1.7 - BIKE_R;
     if (d > lim) {   // 丸いクッションの外壁: 中へ押し返し、壁ぞいにすべる
       const nx = -b.x / d, nz = -b.z / d; b.x += nx * (d - lim); b.z += nz * (d - lim);
@@ -1169,7 +1571,9 @@ function rayTrails(b, ox, oz, dx, dz, L) {
 function aiThink(b, lv) {
   const A = b.ai, L = lv.look * 1.2 * Math.max(0.8, b.spd / SPD);   // 2026-12-04 曲がるのがゆっくりになったぶん遠くまで見る
   let tgt = null, td = 1e9;
-  for (const o of G.bikes) if (o !== b && o.alive) { const d = Math.hypot(o.x - b.x, o.z - b.z); if (d < td) { td = d; tgt = o; } }
+  const spT = curStage === 4 && ARENA ? spotTarget() : null;   // 4-B サーチライトに照らされた人をねらう
+  for (const o of G.bikes) if (o !== b && o.alive) { const d = Math.hypot(o.x - b.x, o.z - b.z) * (o === spT ? 0.4 : 1); if (d < td) { td = d; tgt = o; } }
+  if (tgt) td = Math.hypot(tgt.x - b.x, tgt.z - b.z);
   let aimA = null, aimW = 0;
   if (tgt && td < 140) {
     const lead = clamp(td / Math.max(b.spd, 8), 0, 1.8) * lv.cut;
@@ -1193,6 +1597,7 @@ function aiThink(b, lv) {
       const fx = o.x + Math.sin(o.h) * 4 - b.x, fz = o.z + Math.cos(o.h) * 4 - b.z, t = fx * dx + fz * dz;
       if (t > 0 && t < free && Math.abs(fx * dz - fz * dx) < 2.5) free = t;
     }
+    for (const o of GM.dyn) { const fx = o.x + o.vx * 0.5 - b.x, fz = o.z + o.vz * 0.5 - b.z, t = fx * dx + fz * dz; if (t > 0 && t < free && Math.abs(fx * dz - fz * dx) < o.r + 1.5) free = t; }   // 汽車・ミニカー・雪玉もよける
     if (G.zoneOn) { const fx = b.x, fz = b.z, r = G.zoneR - 8, bq = fx * dx + fz * dz, cq = fx * fx + fz * fz - r * r, disc = bq * bq - cq; const t = disc > 0 ? -bq + Math.sqrt(disc) : 0; free = Math.min(free, Math.max(0, t)); }
     if (a === 0) straightFree = free;
     let s = (free / L) * 3.2 - (free < L * 0.35 ? 2 : 0) - Math.abs(a) * 0.35;
@@ -1236,6 +1641,7 @@ function simStep() {
   for (const b of G.bikes) if (!b.human && b.alive) aiUpdate(b, dt);
   for (const b of G.bikes) moveBike(b, dt);
   bikeBumps();
+  gmStep();   // 動くしかけ（汽車・ミニカー・雪玉・キャンディ・信号・氷）
   for (const b of G.bikes) if (b.alive) emitTrail(b);
   if (G.phase !== "rend") {
     for (const b of G.bikes) if (b.alive && b.inv <= 0) { const k = trailHit(b); if (k) killBike(b, k === b ? null : k, k === b ? "self" : "trail"); }
@@ -1868,11 +2274,14 @@ function buildEdge(scene, glow, C) {
     add(new THREE.TorusGeometry(AR, 1.3, 16, 360), (col, x, y) => col.setHex(Math.floor((Math.atan2(y, x) + PI) / (2 * PI) * 64) % 2 ? 0xffd23a : 0x7a2fd0)).rotateX(PI / 2).translate(0, 1.3, 0);
     const nb = Math.round(2 * PI * AR / 2.4), BC = [0xfff27a, 0xff8ad0, 0x7ff3ff, 0xffb347]; for (let i = 0; i < nb; i++) { const a = i / nb * 2 * PI; addG(new THREE.SphereGeometry(0.26, 6, 4), BC[i % 4], Math.cos(a) * AR, 2.75, Math.sin(a) * AR); }
     posts(AR + 1, (x, z, a, i) => { add(new THREE.CylinderGeometry(0.6, 0.8, 7, 14), (col, px, py) => col.setHex(Math.floor(py + 100) % 2 ? 0xffd23a : 0x7a2fd0), x, 3.5, z); glow.push(paint(starGeo(1.1, 0.3), pc(BC[i % 4])).rotateY(PI / 2 - a).translate(x, 8.2, z)); });
-  } else if (st === 5) {   // コンクリートのバリア（オレンジのしま）と照明の塔
-    add(lathe([[AR - 0.6, 2.8], [AR - 0.7, 1.4], [AR - 1.6, 0.4], [AR - 1.6, 0]], 360), around(72, 0xff7a2e, 0xf2f2f2));
-    add(lathe([[AR + 1.6, 0], [AR + 1.6, 0.4], [AR + 0.7, 1.4], [AR + 0.6, 2.8]], 360), 0xc9cdd6);
-    add(new THREE.RingGeometry(AR - 0.6, AR + 0.6, 360, 1).rotateX(-PI / 2), 0x6b7280, 0, 2.8, 0);
-    posts(AR + 3, (x, z, a, i) => { if (i % 2) return; rod([x, 0, z], [x, 15, z], 0.3, 0x8f97a6, 10); add(new THREE.BoxGeometry(3.4, 1.6, 0.6), 0x55606a, x, 15.6, z, PI / 2 - a + PI); glow.push(paint(new THREE.PlaneGeometry(3.0, 1.2), pc(0xfff8e0)).rotateY(-PI / 2 - a).translate(x - Math.cos(a) * 0.32, 15.6, z - Math.sin(a) * 0.32)); });
+  } else if (st === 5) {   // 2026-12-05 外周はハーフパイプ（外側 10 m が坂、いちばん上 5.2 m）。ふちにオレンジのパイプ、上は足場・手すり・照明の塔
+    const pr = []; for (let i = 0; i <= 16; i++) { const u = i / 16; pr.push([AR - 12.2 + u * 10, 5.2 * u * u + 0.03]); }
+    pr.push([AR - 2.2, 5.23], [AR + 2.6, 5.23], [AR + 2.6, 0]);
+    add(lathe(pr, 360), (col, x, y, z) => col.setHex(y > 5.15 ? 0x9aa0ab : y < 0.12 ? 0x37a0ff : y > 4.3 && y < 4.75 ? 0xff7a2e : Math.floor(y / 1.1 + 100) % 2 ? 0xc3c8d1 : 0xb3b9c4));   // 坂はグレーのしま＋上のほうにオレンジの線
+    add(new THREE.TorusGeometry(AR - 2.2, 0.32, 10, 360).rotateX(PI / 2), 0xff7a2e, 0, 5.32, 0);
+    add(flatRing(AR + 2.2, 0.12, 360, 6), 0xff7a2e, 0, 6.6, 0);
+    const nr = Math.round(2 * PI * AR / 5); for (let i = 0; i < nr; i++) { const a = i / nr * 2 * PI, x = Math.cos(a) * (AR + 2.2), z = Math.sin(a) * (AR + 2.2); rod([x, 5.2, z], [x, 6.6, z], 0.09, 0xff7a2e, 6); }
+    posts(AR + 4.4, (x, z, a, i) => { if (i % 2) return; rod([x, 0, z], [x, 18, z], 0.3, 0x8f97a6, 10); add(new THREE.BoxGeometry(3.4, 1.6, 0.6), 0x55606a, x, 18.6, z, PI / 2 - a + PI); glow.push(paint(new THREE.PlaneGeometry(3.0, 1.2), pc(0xfff8e0)).rotateY(-PI / 2 - a).translate(x - Math.cos(a) * 0.32, 18.6, z - Math.sin(a) * 0.32)); });
   } else if (st === 6) {   // 雪の土手（もこもこ）と氷のブロック
     add(lathe([[AR - 1.9, 0], [AR - 1.5, 1.0], [AR - 0.6, 1.9], [AR + 0.6, 2.1], [AR + 1.8, 1.3], [AR + 2.5, 0]], 360), 0xffffff);
     const ni = Math.round(2 * PI * AR / 9); for (let i = 0; i < ni; i++) { const a = (i + 0.3) / ni * 2 * PI; add(new THREE.BoxGeometry(1.6, 1.4, 1.4), 0xbfe6ff, Math.cos(a) * (AR + 0.4), 2.3, Math.sin(a) * (AR + 0.4), -a + (i % 3) * 0.3); }
@@ -1907,17 +2316,319 @@ function buildStageBg(scene, glow) {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.35, map: TX.glow, transparent: true, depthWrite: false })); pts.frustumCulled = false; scene.add(pts);
     ARENA_FX.dio.push(dt => { const p = g.attributes.position.array, cx = camera.position.x, cz = camera.position.z;
-      for (let i = 0; i < n; i++) { let y = p[i * 3 + 1] - dt * (1.6 + (i % 4) * 0.3); if (y < 0) y += 30; p[i * 3 + 1] = y;
+      for (let i = 0; i < n; i++) { let y = p[i * 3 + 1] - dt * (1.6 + (i % 4) * 0.3) * (1 + GMV.wind.k * 2); if (y < 0) y += 30; p[i * 3 + 1] = y; p[i * 3] += GMV.wind.x * dt * 1.6; p[i * 3 + 2] += GMV.wind.z * dt * 1.6;
         let x = p[i * 3] - cx, z = p[i * 3 + 2] - cz; if (x > 35) p[i * 3] -= 70; else if (x < -35) p[i * 3] += 70; if (z > 35) p[i * 3 + 2] -= 70; else if (z < -35) p[i * 3 + 2] += 70; }
       g.attributes.position.needsUpdate = true; });
   }
   if (L.length) { const m = new THREE.Mesh(mergeColored(L), popMaterial({ side: THREE.DoubleSide })); scene.add(m); }
 }
+// ---------- ステージのしかけの見た目（2026-12-05）。動きは simT() から計算するので、ホストもゲストも同じに見える ----------
+const _gq = new THREE.Quaternion(), _q0 = new THREE.Quaternion(), _gv = new THREE.Vector3(), _gv2 = new THREE.Vector3(), _gs = new THREE.Vector3(), _gm4 = new THREE.Matrix4(), _gw = new THREE.Color(0xffffff), ZERO4 = new THREE.Matrix4().makeScale(0, 0, 0);
+function gmNote(txt, dur) { GMV.note = txt; GMV.noteT = dur; }
+function buildGimmicks(scene) {
+  const st = curStage, V = { st }, PI = Math.PI, P = (g, c) => paint(g, pc(c));
+  const glowMat = hex => { const m = new THREE.MeshBasicMaterial({ color: hex }); m.toneMapped = false; return m; };
+  ARENA_FX.gm = V;
+  const stripes = (len, w, d, n, cA, cB, axis = "x") => { const L = []; for (let k = 0; k < n; k++) { const c = (k + 0.5) / n * len - len / 2, s = len / n - 0.03; L.push(P(axis === "x" ? new THREE.BoxGeometry(s, w, d).translate(c, 0, 0) : new THREE.BoxGeometry(d, w, s).translate(0, 0, c), k % 2 ? cA : cB)); } return L; };   // 交互の色の箱を並べた棒
+  if (st === 1) {
+    // ベルトの両はしのランプ（逆回りになる前に点滅）
+    const L = [], K = decoKit(L), lg = new THREE.SphereGeometry(0.55, 16, 12); V.lampMat = glowMat(0x5a3a1a);
+    for (const q of BELTS) for (const x of [q.x0 - 1.2, q.x1 + 1.2]) for (const z of [q.z0 - 0.4, q.z1 + 0.4]) {
+      K.rod([x, 0, z], [x, 3.2, z], 0.16, 0x2a2140); K.add(new THREE.CylinderGeometry(0.62, 0.62, 0.3, 16), 0x2a2140, x, 3.2, z);
+      const m = new THREE.Mesh(lg, V.lampMat); m.position.set(x, 3.75, z); scene.add(m);
+    }
+    // チョコの沼（つやつやの茶色・ふちのかたまり・ぷくぷくする泡）
+    V.chocBub = [];
+    for (const q of GM.chocs) {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(q.r, 48).rotateX(-PI / 2), new THREE.MeshStandardMaterial({ color: 0x5b2f17, roughness: 0.16, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+      m.position.set(q.x, 0.05, q.z); m.receiveShadow = true; scene.add(m);
+      L.push(P(new THREE.TorusGeometry(q.r, 0.45, 8, 48).rotateX(PI / 2).translate(q.x, 0.12, q.z), 0x8a5232));
+      for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + 0.4, rr = q.r + 0.3; L.push(P(new THREE.SphereGeometry(0.9 + (k % 3) * 0.25, 12, 8).scale(1, 0.55, 1).translate(q.x + Math.cos(a) * rr, 0.15, q.z + Math.sin(a) * rr), k % 2 ? 0x6b3a1e : 0x8a5232)); }
+      const bm = new THREE.MeshStandardMaterial({ color: 0x6b3a1e, roughness: 0.18 });
+      for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 8, 0, TAU, 0, PI / 2), bm), a = k * 1.7, rr = q.r * (0.2 + 0.17 * k); b.position.set(q.x + Math.cos(a) * rr, 0.05, q.z + Math.sin(a) * rr); scene.add(b); V.chocBub.push({ m: b, ph: k * 1.3 }); }
+    }
+    if (L.length) { const m = new THREE.Mesh(mergeColored(L), popMaterial()); m.castShadow = true; m.receiveShadow = true; scene.add(m); }
+    if (GM.chocs.length) {   // チョコのタイヤのあと（しばらく残って、細くなって消える）
+      const n = 300, im = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.42, 1.25).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x4a2410, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), n);
+      for (let i = 0; i < n; i++) im.setMatrixAt(i, ZERO4); im.frustumCulled = false; scene.add(im);
+      V.marks = { im, list: Array.from({ length: n }, () => ({ t: -99, x: 0, z: 0, h: 0 })), i: 0 };
+    }
+    {   // キャンディシャワー（つつみ紙のキャンディと、落ちる所の影）
+      const geo = mergeColored([P(new THREE.SphereGeometry(0.75, 16, 12).scale(1.25, 1, 1), 0xffffff), ...[-1, 1].map(s => P(new THREE.ConeGeometry(0.55, 0.9, 12).rotateZ(s * PI / 2).translate(s * 1.25, 0, 0), 0xffffff))]);
+      const n = CANDY.N * CANDY.REG, im = new THREE.InstancedMesh(geo, popMaterial(), n), sh = new THREE.InstancedMesh(new THREE.CircleGeometry(1.3, 20).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x2a1a40, transparent: true, opacity: 0.35, depthWrite: false }), n);
+      const CC = [0xff5fa2, 0xffd23a, 0x37cfe0, 0x8a63ff, 0x7fe36b, 0xff8a3d], cc = new THREE.Color();
+      for (let i = 0; i < n; i++) { im.setMatrixAt(i, ZERO4); sh.setMatrixAt(i, ZERO4); im.setColorAt(i, cc.setHex(CC[i % 6])); }
+      im.castShadow = true; im.frustumCulled = sh.frustumCulled = false; scene.add(im, sh); V.candy = { im, sh, CC, on: false };
+    }
+  } else if (st === 2) {
+    const L = [], K = decoKit(L), r = GM.rT;
+    // 線路（外側の道をぐるっと）
+    for (const dr of [-0.75, 0.75]) K.add(K.flatRing(r + dr, 0.13, 360, 6), 0x8f97a6, 0, 0.18, 0);
+    const ns = Math.round(TAU * r / 1.6); for (let k = 0; k < ns; k++) { const a = k / ns * TAU; K.add(new THREE.BoxGeometry(2.5, 0.14, 0.55), 0x9a5e3c, Math.cos(a) * r, 0.07, Math.sin(a) * r, -a); }
+    // 踏切（汽車が来る前にカンカン鳴って、ランプが点滅し、バーが下りる）
+    V.xing = [];
+    for (let k = 0; k < XINGS; k++) {
+      const ph = k / XINGS * TAU + 0.2, rr = r - 3.4, x = Math.cos(ph) * rr, z = Math.sin(ph) * rr, ry = -ph - PI / 2, tx = -Math.sin(ph), tz = Math.cos(ph);
+      K.rod([x, 0, z], [x, 3.7, z], 0.13, 0xffffff);
+      for (const s of [-1, 1]) for (const g of stripes(2.4, 0.34, 0.1, 5, 0xffffff, 0xe8203a)) L.push(g.rotateZ(s * 0.6).rotateY(ry).translate(x, 3.4, z));
+      K.add(new THREE.BoxGeometry(1.5, 0.55, 0.3), 0x2a2140, x, 2.55, z, ry);
+      const lm = [glowMat(0x401010), glowMat(0x401010)];
+      lm.forEach((m, s) => { const sp = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 8), m); sp.position.set(x + tx * (s ? 0.45 : -0.45), 2.55, z + tz * (s ? 0.45 : -0.45)); scene.add(sp); });
+      const arm = new THREE.Group(); arm.position.set(x, 1.25, z); arm.rotation.set(0, ry, PI / 2);
+      arm.add(new THREE.Mesh(mergeColored(stripes(6.4, 0.38, 0.38, 8, 0xffffff, 0xe8203a).map(g => g.translate(3.3, 0, 0))), popMaterial())); arm.children[0].castShadow = true; scene.add(arm);
+      V.xing.push({ arm, lm, k, a: PI / 2 });
+    }
+    if (L.length) { const m = new THREE.Mesh(mergeColored(L.splice(0)), popMaterial()); m.receiveShadow = true; m.castShadow = true; scene.add(m); }
+    // 汽車（機関車＋貨車 3 両）
+    V.train = []; const CC = [0x37a0ff, 0xffd23a, 0x5ac85a];
+    for (let k = 0; k < TRAIN_CARS; k++) {
+      const parts = [];
+      if (k === 0) parts.push(P(new THREE.CylinderGeometry(1.0, 1.0, 3.0, 18).rotateX(PI / 2).translate(0, 1.6, 0.7), 0xff4f6b), P(new THREE.BoxGeometry(2.4, 2.5, 1.8).translate(0, 1.85, -1.3), 0xff4f6b), P(new THREE.BoxGeometry(2.6, 0.25, 2.1).translate(0, 3.2, -1.3), 0x2b2833), P(new THREE.CylinderGeometry(0.4, 0.3, 1.3, 12).translate(0, 3.0, 1.6), 0x2b2833), P(new THREE.SphereGeometry(0.33, 10, 8).translate(0, 1.6, 2.25), 0xfff3b0));
+      else parts.push(P(new THREE.BoxGeometry(2.4, 1.5, 4.0).translate(0, 1.35, 0), CC[k - 1]), P(new THREE.BoxGeometry(1.1, 1.1, 1.1).translate(-0.5, 2.65, -0.8), CC[k % 3]), P(new THREE.BoxGeometry(1.1, 1.1, 1.1).translate(0.45, 2.65, 0.8), 0xff8a3d));
+      parts.push(P(new THREE.BoxGeometry(2.5, 0.45, 4.4).translate(0, 0.45, 0), 0x2b2833));
+      for (const zz of [-1.4, 1.4]) for (const s of [-1, 1]) parts.push(P(new THREE.CylinderGeometry(0.55, 0.55, 0.25, 14).rotateZ(PI / 2).translate(s * 1.2, 0.55, zz), k ? 0xffffff : 0xffd23a));
+      const m = new THREE.Mesh(mergeColored(parts), popMaterial()); m.castShadow = true; scene.add(m); V.train.push(m);
+    }
+    // 信号のゲート（積み木のかべが床から上がる）と、両はしのランプ（赤 = 上がっている・緑 = 通れる・黄色の点滅 = もうすぐかわる）
+    V.gates = [];
+    for (const I of GM.inter) for (const g of I.g) {
+      const lx = g.x1 - g.x0, lz = g.z1 - g.z0, ax = lx > lz, len = ax ? lx : lz, cx = (g.x0 + g.x1) / 2, cz = (g.z0 + g.z1) / 2;
+      const m = new THREE.Mesh(mergeColored(stripes(len, 1, 0.9, Math.max(3, Math.round(len / 1.6)), 0xffffff, g.set ? 0x2f7df5 : 0xe8423b, ax ? "x" : "z").map(q => q.translate(0, 0.5, 0))), popMaterial());
+      m.position.set(cx, 0, cz); m.scale.y = 0.001; m.visible = false; m.castShadow = true; scene.add(m);
+      const lm = glowMat(0x103010), ends = ax ? [[g.x0, cz], [g.x1, cz]] : [[cx, g.z0], [cx, g.z1]];
+      for (const [ex, ez] of ends) { K.rod([ex, 0, ez], [ex, 3.6, ez], 0.18, 0x2a2140); const s = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), lm); s.position.set(ex, 3.85, ez); scene.add(s); }
+      V.gates.push({ I, g, m, lm });
+    }
+    if (L.length) { const m = new THREE.Mesh(mergeColored(L.splice(0)), popMaterial()); m.castShadow = true; scene.add(m); }
+    // ねじまきミニカー（上のねじが回る）
+    V.cars = []; const CCAR = [0xff5fa2, 0x37cfe0, 0xffd23a, 0x8a63ff, 0x5ac85a, 0xff8a3d];
+    GM.cars.forEach((C, k) => {
+      const g = new THREE.Group(), body = new THREE.ExtrudeGeometry(rrShape(2.0, 3.0, 0.6), { depth: 0.9, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.2, bevelSegments: 2, curveSegments: 4 });
+      body.rotateX(-PI / 2); body.translate(0, 0.45, 0);
+      const parts = [P(body, CCAR[k % 6]), P(new THREE.BoxGeometry(1.6, 0.8, 1.5).translate(0, 1.95, -0.2), 0xffffff), P(new THREE.BoxGeometry(1.64, 0.5, 1.2).translate(0, 1.95, -0.2), 0x9fe0ff), P(new THREE.SphereGeometry(0.2, 8, 6).translate(-0.6, 0.9, 1.65), 0xfff3b0), P(new THREE.SphereGeometry(0.2, 8, 6).translate(0.6, 0.9, 1.65), 0xfff3b0)];
+      for (const zz of [-1.0, 1.0]) for (const s of [-1, 1]) parts.push(P(new THREE.CylinderGeometry(0.45, 0.45, 0.35, 14).rotateZ(PI / 2).translate(s * 1.05, 0.45, zz), 0x2a2140));
+      const m = new THREE.Mesh(mergeColored(parts), popMaterial()); m.castShadow = true; g.add(m);
+      const key = new THREE.Mesh(mergeColored([P(new THREE.CylinderGeometry(0.09, 0.09, 0.8, 8).translate(0, 0.4, 0), 0xc9ced8), P(new THREE.TorusGeometry(0.38, 0.12, 8, 18).translate(-0.48, 1.0, 0), 0xc9ced8), P(new THREE.TorusGeometry(0.38, 0.12, 8, 18).translate(0.48, 1.0, 0), 0xc9ced8)]), popMaterial());
+      key.position.set(0, 2.35, -0.2); g.add(key); scene.add(g); V.cars.push({ g, key, h: null });
+    });
+  } else if (st === 3) {
+    {   // 大波: 外側から水がせまってくる輪（内側のふちは白い泡）
+      const seg = 160, n = (seg + 1) * 3, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), idx = [];
+      for (let i = 0; i <= seg; i++) for (let row = 0; row < 3; row++) col.set(row === 0 ? [1, 1, 1] : row === 1 ? [0.72, 0.93, 1] : [0.3, 0.76, 1], (i * 3 + row) * 3);
+      for (let i = 0; i < seg; i++) for (let row = 0; row < 2; row++) { const a = i * 3 + row, b = (i + 1) * 3 + row; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); geo.setIndex(idx);
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+      m.position.y = 0.09; m.visible = false; m.frustumCulled = false; m.renderOrder = 2; scene.add(m); V.wave = { m, geo, seg };
+    }
+    // ソーダの泡: 床のふた（いつも見える）と、ふき出す柱
+    V.subs = []; const capL = [];
+    for (const q of GM.subs) {
+      capL.push(P(new THREE.CylinderGeometry(q.r, q.r + 0.2, 0.12, 24).translate(q.x, 0.06, q.z), 0x9fe8ff));
+      capL.push(paint(new THREE.TorusGeometry(q.r, 0.22, 8, 28).rotateX(PI / 2).translate(q.x, 0.14, q.z), (c, x, y, z) => c.setHex(Math.floor((Math.atan2(z - q.z, x - q.x) + PI) / TAU * 12) % 2 ? 0xffffff : 0x37cfe0)));
+      for (let k = 0; k < 5; k++) { const a = k / 5 * TAU, rr = q.r * 0.5; capL.push(P(new THREE.SphereGeometry(0.28, 10, 6, 0, TAU, 0, PI / 2).translate(q.x + Math.cos(a) * rr, 0.1, q.z + Math.sin(a) * rr), 0xffffff)); }
+      const c2 = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.3, 1, 18, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xdff8ff, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
+      c2.position.set(q.x, 0, q.z); c2.visible = false; scene.add(c2); V.subs.push({ q, col: c2, lp: 0 });
+    }
+    if (capL.length) scene.add(new THREE.Mesh(mergeColored(capL), popMaterial()));
+    // カモメ
+    V.gulls = [];
+    for (let k = 0; k < 6; k++) {
+      const g = new THREE.Group(), wm = popMaterial({ vertexColors: false, color: 0xf4f4f4, side: THREE.DoubleSide }), wings = [];
+      g.add(new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8).scale(0.8, 0.7, 1.6), popMaterial({ vertexColors: false, color: 0xffffff })));
+      g.add(new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.5, 8).rotateX(PI / 2).translate(0, 0, 0.95), popMaterial({ vertexColors: false, color: 0xffb02e })));
+      for (const s of [-1, 1]) { const w = new THREE.Group(); w.add(new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 0.8).translate(s * 1.1, 0, 0), wm)); g.add(w); wings.push(w); }
+      scene.add(g); V.gulls.push({ g, wings, r: AR * 0.35 + k * 11, y: 18 + (k % 3) * 6, w: (k % 2 ? 1 : -1) * (0.12 + k * 0.02), a0: k * 1.1 });
+    }
+  } else if (st === 4) {
+    // サーチライト（空からの光の柱・床の丸い光・名前の札）
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 5.2, 60, 28, 1, true).translate(0, 30, 0), new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    const spot = new THREE.Mesh(new THREE.CircleGeometry(5.6, 40).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: TX.glow, color: 0xfff0b0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    beam.material.toneMapped = false; spot.material.toneMapped = false; spot.renderOrder = 3;
+    const c = mkC(512, 128), tex2 = new THREE.CanvasTexture(c); tex2.colorSpace = THREE.SRGBColorSpace;
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex2, depthWrite: false, depthTest: false, transparent: true })); tag.scale.set(7.2, 1.8, 1); tag.renderOrder = 6; tag.visible = false;
+    scene.add(beam, spot, tag); V.spot = { beam, spot, tag, c, tex: tex2, x: 0, z: 0, who: -1 };
+  } else if (st === 5) {
+    V.rings = []; const rm = glowMat(0xffc93a); rm.color.multiplyScalar(1.25);
+    for (const q of GM.rings) { const m = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.3, 12, 44), rm); m.position.set(q.x, q.y, q.z); m.rotation.y = Math.atan2(q.dx, q.dz); scene.add(m); V.rings.push({ m, pop: 0 }); }
+  } else if (st === 6) {
+    V.balls = [];
+    for (let i = 0; i < SNOW_N; i++) { const m = new THREE.Mesh(paint(new THREE.IcosahedronGeometry(SB_R, 3), (col, x, y, z) => col.setHex(Math.sin(x * 2.1) + Math.cos(y * 1.7 + z * 2.3) > 1.2 ? 0xdbeeff : 0xffffff)), popMaterial()); m.castShadow = true; m.visible = false; scene.add(m); V.balls.push({ m, q: new THREE.Quaternion() }); }
+    if (GM.ice) {   // 氷のひびと、割れた穴（水）
+      const mk = draw => { const c = mkC(128, 128), g = c.getContext("2d"); draw(g); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+      const blob = (g, Rr, r0, rj) => { g.beginPath(); for (let k = 0; k < 18; k++) { const a = k / 18 * TAU, r = r0 + Rr() * rj; k ? g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r) : g.moveTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } g.closePath(); g.fill(); };
+      const crackT = mk(g => { const Rr = mulberry(9); g.lineCap = "round"; for (const [w, c] of [[5, "rgba(80,140,210,.55)"], [2.4, "rgba(255,255,255,.95)"]]) { g.strokeStyle = c; g.lineWidth = w; const R2 = mulberry(9); for (let k = 0; k < 7; k++) { g.beginPath(); let x = 64, y = 64; g.moveTo(x, y); const a0 = k / 7 * TAU + R2(); for (let s = 0; s < 5; s++) { x += Math.cos(a0 + (R2() - 0.5)) * 12; y += Math.sin(a0 + (R2() - 0.5)) * 12; g.lineTo(x, y); } g.stroke(); } } void Rr; });
+      const holeT = mk(g => { const Rr = mulberry(5); g.fillStyle = "#ffffff"; blob(g, Rr, 52, 10); g.fillStyle = "#2b7fc0"; blob(g, Rr, 42, 9); g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(44, 52, 26, 4); g.fillRect(58, 70, 18, 3); });
+      const mkIM = (t, s, y) => { const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(s, s).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }), 500); im.count = 0; im.frustumCulled = false; im.position.y = y; scene.add(im); return im; };
+      V.cracks = mkIM(crackT, 4.6, 0.06); V.holes = mkIM(holeT, 4.4, 0.07);
+    }
+  }
+  V.reset = () => { if (V.marks) for (const q of V.marks.list) q.t = -99; if (GM.ice) GM.ice.dirty = true; if (V.spot) V.spot.who = -1; };
+}
+function gmFirework(c, k) {   // 4-C 花火（空で丸く広がる光＋ドーンという音＋一瞬明るく）
+  const a = hsh(c, k, 31) * TAU, d = AR * 0.3 + hsh(c, k, 32) * AR * 0.9, x = Math.cos(a) * d, z = Math.sin(a) * d, y = 38 + hsh(c, k, 33) * 22;
+  const col = [0xff5fa2, 0xffd23a, 0x3fe0ff, 0x9a6bff, 0x7fff6b, 0xff8a3d][(c + k) % 6];
+  for (let i = 0; i < 34; i++) { const th = Math.random() * TAU, ph = Math.acos(2 * Math.random() - 1), s = 13 + Math.random() * 3; spawnPart(TX.glow, col, true, x, y, z, Math.sin(ph) * Math.cos(th) * s, Math.cos(ph) * s, Math.sin(ph) * Math.sin(th) * s, 1.5 + Math.random() * 0.4, 2.4, 0.6, 7, 1); }
+  GMV.flash = Math.max(GMV.flash, 0.8);
+  const dist = camera.position.distanceTo(_gv2.set(x, y, z)), v = clamp(1 - dist / 260, 0.15, 1);
+  setTimeout(() => { thump(110, 40, 0.6, 0.35 * v); noiseHit(0.5, 0.2 * v, "lowpass", 1400, 200); }, Math.min(500, dist * 2));
+}
+function gmLight(dt, t) {   // 4-C 停電・6-B ふぶきの明るさと霧（いつも TOD の値から計算するので、ステージを出ればもとにもどる）
+  let dk = 0, bz = 0;
+  if (ARENA && !G.attract && (G.phase === "play" || G.phase === "rend" || G.phase === "count")) { if (curStage === 4) dk = blackK(t); else if (curStage === 6) bz = blizK(t); }
+  GMV.flash = Math.max(0, GMV.flash - dt * 2.5);
+  const fl = 1 + GMV.flash * 1.2;
+  sun.intensity = TOD.sunI * (1 - 0.95 * dk) * fl; hemi.intensity = TOD.hemiI * (1 - 0.93 * dk) * fl;
+  scene.fog.density = TOD.fogD * (1 + 12 * bz); scene.fog.color.set(TOD.fog); if (bz > 0) scene.fog.color.lerp(_gw, 0.85 * bz);
+  if (Math.abs(dk - GMV.dk) > 0.01 || (dk === 0 && GMV.dk !== 0)) {
+    GMV.dk = dk;
+    if (arenaGroup) arenaGroup.traverse(o => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial) o.material.envMapIntensity = TOD.envI * (o.material.userData.envK ?? 1) * (1 - 0.9 * dk); });
+  }
+  GMV.bz = bz;
+}
+function gmRender(dt) {
+  const V = ARENA_FX.gm, t = simT(), st = curStage, pt = GMV.prevT, me = G.attract ? null : G.human, cam = camera.position;
+  GMV.prevT = t; GMV.clk += dt; GMV.sway.value += dt;
+  const back = t < pt - 0.3, cross = x => !back && pt < x && t >= x;
+  GMV.wind.k = 0; GMV.hold = "";
+  if (V && V.st === st && ARENA) {
+    if (st === 1) {
+      const dir = beltDir(t), warn = beltWarn(t);
+      if (ARENA_FX.belts) for (const tx of ARENA_FX.belts) tx.offset.x -= dt * 7.5 / 6 * dir;
+      if (V.lampMat) { const on = warn && Math.floor(t * 6) % 2 === 0; V.lampMat.color.setHex(on ? 0xffa020 : 0x5a3a1a); if (on) V.lampMat.color.multiplyScalar(1.6); }
+      if (me && warn && !GMV.s1w) gmNote("ベルトが逆回りになるよ！", 2);
+      if (me && warn && Math.floor(t * 3) !== Math.floor(pt * 3) && BELTS.some(q => Math.hypot(me.x - (q.x0 + q.x1) / 2, me.z - (q.z0 + q.z1) / 2) < 70)) thump(880, 860, 0.08, 0.06);
+      if (!back && GMV.s1d != null && dir !== GMV.s1d && me) thump(160, 60, 0.3, 0.25);
+      GMV.s1w = warn; GMV.s1d = dir;
+      for (const B of V.chocBub) B.m.scale.setScalar(0.5 + 0.5 * Math.abs(Math.sin(GMV.clk * 1.3 + B.ph)));
+      if (V.marks) {   // チョコの沼から出たあと 3 秒、タイヤのあとが残る
+        const M = V.marks;
+        for (const b of G.bikes) {
+          if (!b.alive) { b.vch = 0; b.vmx = null; continue; }
+          const gr = b.y < b.gy + 0.3, inC = gr && GM.chocs.some(q => (b.x - q.x) ** 2 + (b.z - q.z) ** 2 < q.r * q.r);
+          if (inC) { b.vch = 3; if (b.spd > 4 && Math.random() < 0.3) spawnPart(TX.puff, 0x6b3a1e, false, b.x, 0.3, b.z, (Math.random() - 0.5) * 3, 1.5, (Math.random() - 0.5) * 3, 0.5, 0.4, 0.9, 8, 1); }
+          else b.vch = Math.max(0, (b.vch || 0) - dt);
+          if (b.vch > 0 && gr) {
+            if (b.vmx == null || Math.hypot(b.x - b.vmx, b.z - b.vmz) > 1.05) { b.vmx = b.x; b.vmz = b.z; const q = M.list[M.i = (M.i + 1) % M.list.length]; q.t = GMV.clk; q.x = b.x - Math.sin(b.h) * 0.7; q.z = b.z - Math.cos(b.h) * 0.7; q.h = b.h; }
+          } else b.vmx = null;
+        }
+        M.list.forEach((q, i) => { const age = GMV.clk - q.t; if (age > 8) { if (q.t > -50) { M.im.setMatrixAt(i, ZERO4); q.t = -99; } return; } const w = age < 5 ? 1 : 1 - (age - 5) / 3; _gq.setFromAxisAngle(_gv.set(0, 1, 0), q.h); _gm4.compose(_gv2.set(q.x, 0.04, q.z), _gq, _gs.set(w, 1, 1)); M.im.setMatrixAt(i, _gm4); });
+        M.im.instanceMatrix.needsUpdate = true;
+      }
+      if (V.candy) {
+        const C = V.candy, c = candyCycle(t);
+        if (c >= 0) {
+          const L = candyList(c); let snd = 0; C.on = true;
+          if (me && cross(CANDY.T0 + c * CANDY.P - 1)) gmNote("キャンディシャワー！", 2);
+          L.forEach((q, i) => {
+            let y = 0.7, s = 0, ss = 0;
+            if (t >= q.ts - 0.5 && t < q.tl) { const f = Math.min(1, (q.tl - t) / CANDY.FALL); y = 0.7 + 26 * f * f; s = 1; ss = 0.35 + 0.65 * (1 - f); }
+            else if (t >= q.tl && t < q.tl + CANDY.GND) { y = 0.7 + Math.abs(Math.sin((t - q.tl) * 7)) * 0.5 * (1 - (t - q.tl) / CANDY.GND); s = 1; ss = 1; }
+            else if (t >= q.tl + CANDY.GND && t < q.tl + CANDY.GND + 0.3) { s = ss = 1 - (t - q.tl - CANDY.GND) / 0.3; }
+            if (s > 0) { _gq.setFromAxisAngle(_gv.set(0.3, 1, 0.2).normalize(), t * 5 + i); _gm4.compose(_gv2.set(q.x, y, q.z), _gq, _gs.setScalar(s)); C.im.setMatrixAt(i, _gm4); } else C.im.setMatrixAt(i, ZERO4);
+            if (ss > 0) { _gm4.compose(_gv2.set(q.x, 0.06, q.z), _q0, _gs.setScalar(ss)); C.sh.setMatrixAt(i, _gm4); } else C.sh.setMatrixAt(i, ZERO4);
+            if (cross(q.tl) && cam.distanceTo(_gv2.set(q.x, 1, q.z)) < 60) { for (let p = 0; p < 4; p++) spawnPart(TX.star, C.CC[i % 6], false, q.x, 0.8, q.z, (Math.random() - 0.5) * 6, 3 + Math.random() * 3, (Math.random() - 0.5) * 6, 0.5, 0.6, 0.2, 14, 1); if (snd++ < 2) thump(700 + Math.random() * 300, 300, 0.07, 0.05); }
+          });
+          C.im.instanceMatrix.needsUpdate = true; C.sh.instanceMatrix.needsUpdate = true;
+        } else if (C.on) { C.on = false; for (let i = 0; i < CANDY.N * CANDY.REG; i++) { C.im.setMatrixAt(i, ZERO4); C.sh.setMatrixAt(i, ZERO4); } C.im.instanceMatrix.needsUpdate = true; C.sh.instanceMatrix.needsUpdate = true; }
+      }
+    } else if (st === 2) {
+      if (GM.inter.length) gmGates(t);   // ゲストもカメラ・見た目のために高さを合わせる
+      for (const Q of V.gates) {
+        const h = Math.max(0, gateH(Q.I, Q.g.set, t)), ph = Math.floor((t + Q.I.off) / GATE_P) % 2, w = gateWarn(Q.I, t);
+        Q.m.visible = h > 0.03; Q.m.scale.y = Math.max(0.001, h);
+        Q.lm.color.setHex(w && Math.floor(t * 6) % 2 ? 0xffc020 : Q.g.set === ph ? 0xff2a2a : 0x2aff5a).multiplyScalar(1.15);
+      }
+      if (me) for (const I of GM.inter) { const ph = Math.floor((t + I.off) / GATE_P) % 2; if (I.lp >= 0 && ph !== I.lp && Math.hypot(me.x - I.cx, me.z - I.cz) < 35) thump(240, 110, 0.25, 0.18); I.lp = ph; }
+      if (GM.train && V.train) {
+        const h = trainHead(t), r = GM.rT;
+        V.train.forEach((m, k) => { const a = h - (k * CAR_L + CAR_L / 2) / r; m.position.set(Math.cos(a) * r, 0.25, Math.sin(a) * r); m.rotation.y = -a; });
+        const lo = V.train[0]; if (Math.random() < 0.3 && cam.distanceTo(lo.position) < 120) spawnPart(TX.puff, 0xffffff, false, lo.position.x - Math.sin(lo.rotation.y) * -1.6, 4.0, lo.position.z - Math.cos(lo.rotation.y) * -1.6, (Math.random() - 0.5) * 1.5, 2.5, (Math.random() - 0.5) * 1.5, 1.1, 0.7, 2.2, -0.6, 1);
+        let near = false;
+        for (const X of V.xing) {
+          const on = xingOn(X.k, t); X.a += ((on ? 0 : Math.PI / 2) - X.a) * Math.min(1, dt * 3); X.arm.rotation.z = X.a;
+          const bl = Math.floor(t * 2.6) % 2; X.lm[0].color.setHex(on && bl ? 0xff2020 : 0x401010); X.lm[1].color.setHex(on && !bl ? 0xff2020 : 0x401010);
+          if (on) { X.lm[bl ? 0 : 1].color.multiplyScalar(1.5); if (me && cam.distanceTo(X.arm.position) < 45) near = true; }
+        }
+        if (near) { GMV.bell -= dt; if (GMV.bell <= 0) { GMV.bell = 0.36; GMV.bellK = !GMV.bellK; thump(GMV.bellK ? 1250 : 1040, GMV.bellK ? 1240 : 1030, 0.12, 0.08); } }
+        if (me && cam.distanceTo(lo.position) < 40 && Math.floor(GMV.clk / 9) !== Math.floor((GMV.clk - dt) / 9)) { thump(620, 600, 0.5, 0.1); setTimeout(() => thump(520, 500, 0.6, 0.1), 260); }   // ポッポー
+      }
+      GM.cars.forEach((C, k) => { const v = V.cars[k], p = carPos(C, t); if (v.h == null) v.h = p[2]; v.h += wrapA(p[2] - v.h) * Math.min(1, dt * 7); v.g.position.set(p[0], Math.abs(Math.sin(GMV.clk * 9 + k)) * 0.12, p[1]); v.g.rotation.y = v.h; v.key.rotation.y += dt * 4; });
+    } else if (st === 3) {
+      const rIn = waveR(t), W = V.wave;
+      if (W) { W.m.visible = rIn < AR + 0.5; if (W.m.visible) { const p = W.geo.attributes.position.array; for (let i = 0; i <= W.seg; i++) { const a = i / W.seg * TAU, c = Math.cos(a), s = Math.sin(a), wob = Math.sin(a * 9 + GMV.clk * 2) * 0.6, rr = [rIn + wob, rIn + 1.8 + wob, AR + 3]; for (let row = 0; row < 3; row++) { const o = (i * 3 + row) * 3; p[o] = c * rr[row]; p[o + 1] = row === 0 ? 0.03 : 0; p[o + 2] = s * rr[row]; } } W.geo.attributes.position.needsUpdate = true; } }
+      const ww = waveWarn(t);
+      if (me && ww && !GMV.s3w) { gmNote("大波が来る！", 2.2); noiseHit(2.2, 0.16, "lowpass", 300, 900); }
+      GMV.s3w = ww;
+      if (ww && Math.random() < 0.6) { const a = Math.random() * TAU; spawnPart(TX.puff, 0xffffff, false, Math.cos(a) * (AR + 2), 0.5, Math.sin(a) * (AR + 2), -Math.cos(a) * 3, 4 + Math.random() * 3, -Math.sin(a) * 3, 0.8, 1, 2.6, 8, 1); }
+      for (const S of V.subs) {
+        const q = S.q, ph = subPh(q, t), u = ((t + q.off) % SUB_P + SUB_P) % SUB_P, dist = cam.distanceTo(_gv2.set(q.x, 1, q.z));
+        if (ph === 1 && dist < 90 && Math.random() < 0.5) spawnPart(TX.glow, 0xbff4ff, true, q.x + (Math.random() - 0.5) * 3, 0.3, q.z + (Math.random() - 0.5) * 3, 0, 2 + Math.random() * 2, 0, 0.6, 0.35, 0.15, -1, 0.9);
+        if (ph === 2) { const k = clamp((u - 1.3) / 0.15, 0, 1) * clamp((SUB_E - u) / 0.3, 0, 1); S.col.visible = true; S.col.scale.set(1, 0.1 + 7 * k, 1); if (dist < 90) for (let n = 0; n < 2; n++) spawnPart(TX.glow, 0xe6fbff, true, q.x + (Math.random() - 0.5) * 2.5, 0.5 + Math.random() * 5, q.z + (Math.random() - 0.5) * 2.5, (Math.random() - 0.5) * 3, 6 + Math.random() * 5, (Math.random() - 0.5) * 3, 0.7, 0.5, 0.2, 6, 1); }
+        else S.col.visible = false;
+        if (S.lp !== 2 && ph === 2 && me && dist < 40) noiseHit(0.7, 0.16, "highpass", 2500, 6000);
+        S.lp = ph;
+      }
+      for (const g of V.gulls) { const a = g.a0 + GMV.clk * g.w, sg = Math.sign(g.w); g.g.position.set(Math.cos(a) * g.r, g.y + Math.sin(GMV.clk * 0.7 + g.a0) * 2, Math.sin(a) * g.r); g.g.rotation.y = Math.atan2(-Math.sin(a) * sg, Math.cos(a) * sg); const f = Math.sin(GMV.clk * 7 + g.a0) * 0.55; g.wings[0].rotation.z = -f; g.wings[1].rotation.z = f; }
+      GMV.spl -= dt; if (GMV.spl <= 0) { GMV.spl = 0.22; const a = Math.atan2(cam.z, cam.x) + (Math.random() - 0.5) * 1.6, x = Math.cos(a) * (AR + 4), z = Math.sin(a) * (AR + 4); for (let n = 0; n < 5; n++) spawnPart(TX.puff, 0xffffff, false, x + (Math.random() - 0.5) * 3, 0.4, z + (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2, 5 + Math.random() * 3, (Math.random() - 0.5) * 2, 0.9, 0.8, 2, 10, 1); }
+      for (const b of G.bikes) if (b.alive && b.y < b.gy + 0.2 && b.spd > 9 && Math.random() < 0.3) {   // 走ると砂ぼこり
+        const wet = Math.hypot(b.x, b.z) > rIn || (WATERS.length > 0 && inWater(b.x, b.z)); if (wet || cam.distanceTo(_gv2.set(b.x, 1, b.z)) > 70) continue;
+        spawnPart(TX.puff, 0xf0d595, false, b.x - Math.sin(b.h) * 1.0, 0.3, b.z - Math.cos(b.h) * 1.0, (Math.random() - 0.5) * 2, 1 + Math.random(), (Math.random() - 0.5) * 2, 0.55, 0.5, 1.5, 2, 1);
+      }
+    } else if (st === 4) {
+      if (ARENA_FX.lights) { const L = ARENA_FX.lights, cc = _lc; LIGHTS.forEach((l, i) => L.mesh.setColorAt(i, cc.copy(L.base[i]).multiplyScalar(litOn(l.ring, l.k, l.n, t) ? 1.0 : 0.16))); L.mesh.instanceColor.needsUpdate = true; }
+      const sp = V.spot, tg = spotTarget();
+      if (sp && tg && tg.vis) {
+        const tp = tg.vis.root.position; if (sp.who < 0) { sp.x = tp.x; sp.z = tp.z; }
+        const k = Math.min(1, dt * 3.5); sp.x += (tp.x - sp.x) * k; sp.z += (tp.z - sp.z) * k; sp.beam.position.set(sp.x, 0, sp.z); sp.spot.position.set(sp.x, 0.09, sp.z); sp.beam.material.opacity = 0.12 * clamp((Math.hypot(cam.x - sp.x, cam.z - sp.z) - 8) / 8, 0, 1); sp.beam.visible = sp.beam.material.opacity > 0.005;   // カメラが光の柱の中に入ると画面が白くなるので、近いときは消す
+        if (sp.who !== tg.i) {
+          sp.who = tg.i; const g = sp.c.getContext("2d"), s = "★ " + tg.name; let fs = 64;
+          g.clearRect(0, 0, 512, 128); g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+          do { g.font = `900 ${fs}px 'Zen Kaku Gothic New', sans-serif`; fs -= 4; } while (g.measureText(s).width > 470 && fs > 28);
+          g.lineWidth = 14; g.strokeStyle = "#2a2140"; g.strokeText(s, 256, 66); g.fillStyle = "#ffd23a"; g.fillText(s, 256, 66); sp.tex.needsUpdate = true;
+          if (me && tg === me && G.phase === "play") gmNote("ライトに照らされた！ ねらわれるよ", 2.5);
+        }
+        sp.tag.visible = tg.alive && tg !== me && !G.attract; sp.tag.position.set(tp.x, tp.y + 4.6, tp.z);
+        if (me && tg === me && tg.alive) GMV.hold = "★ ねらわれ中";
+      }
+      const u = fwU(t);
+      if (u >= 0 && u < 2.6) { const c = Math.floor((t - FW.T0) / FW.P); for (let k = 0; k < 6; k++) if (cross(FW.T0 + c * FW.P + 0.15 + k * 0.4)) gmFirework(c, k); }
+      if (me && u >= 2.6 && cross(t - u + 2.6)) gmNote("停電！", 1.6);
+    } else if (st === 5) {
+      for (const R of V.rings) { R.pop = Math.max(0, R.pop - dt * 2.5); R.m.scale.setScalar(1 + 0.06 * Math.sin(GMV.clk * 3) + R.pop * 0.5); }
+    } else if (st === 6) {
+      for (let i = 0; i < V.balls.length; i++) {
+        const B = V.balls[i], p = ballAt(i, t); B.m.visible = !!p; if (!p) continue;
+        B.m.position.set(p[0], SB_R - 0.1, p[1]); const sp = Math.hypot(p[2], p[3]);
+        if (sp > 0.01) { _gq.setFromAxisAngle(_gv.set(p[3] / sp, 0, -p[2] / sp), sp * dt / SB_R); B.q.premultiply(_gq); B.m.quaternion.copy(B.q);
+          if (Math.random() < 0.4 && cam.distanceTo(B.m.position) < 90) spawnPart(TX.puff, 0xffffff, false, p[0] - p[2] / sp * SB_R, 0.4, p[1] - p[3] / sp * SB_R, (Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2, 0.7, 0.8, 2, 3, 1); }
+      }
+      const bz = blizK(t), a = blizDir(t), bw = blizWarn(t);
+      GMV.wind.x = Math.cos(a) * 9 * bz; GMV.wind.z = Math.sin(a) * 9 * bz; GMV.wind.k = bz;
+      if (me && bw && !GMV.s6w) { gmNote("ふぶきが来る！", 2); noiseHit(2.5, 0.12, "bandpass", 400, 1200); }
+      GMV.s6w = bw;
+      if (bz > 0.3 && me) { GMV.wnd -= dt; if (GMV.wnd <= 0) { GMV.wnd = 0.9; noiseHit(1.2, 0.07 * bz, "bandpass", 600 + Math.random() * 500, 300); } }
+      const I = GM.ice;
+      if (I && I.dirty && V.cracks) {
+        I.dirty = false; let nc = 0, nh = 0;
+        for (let c = 0; c < I.st.length; c++) { const s = I.st[c]; if (!s) continue; const gx = Math.floor(c / I.n), gz = c % I.n; _gq.setFromAxisAngle(_gv.set(0, 1, 0), (c * 1.7) % TAU); _gm4.compose(_gv2.set(I.x0 + (gx + 0.5) * I.cs, 0, I.z0 + (gz + 0.5) * I.cs), _gq, _gs.setScalar(1)); if (s === 1 && nc < 500) V.cracks.setMatrixAt(nc++, _gm4); else if (s === 2 && nh < 500) V.holes.setMatrixAt(nh++, _gm4); }
+        V.cracks.count = nc; V.holes.count = nh; V.cracks.instanceMatrix.needsUpdate = true; V.holes.instanceMatrix.needsUpdate = true;
+      }
+    }
+  }
+  gmLight(dt, t);
+  // 上のまん中の小さな知らせ
+  GMV.noteT -= dt;
+  const el = $("gmk"), txt = !$("hud").hidden && !G.attract ? (GMV.noteT > 0 ? GMV.note : GMV.hold) : "";
+  if (!txt) { if (!el.hidden) el.hidden = true; }
+  else if (el.hidden || el.textContent !== txt) { el.textContent = txt; el.hidden = false; el.classList.remove("on"); void el.offsetWidth; el.classList.add("on"); }
+}
+
+const BZL = Array.from({ length: 70 }, () => ({ x: Math.random() * 1.2 - 0.1, y: Math.random(), l: Math.random() }));   // ふぶきの雪のすじ（画面の上）
 function buildArenaInto(scene) {
   const P = STAGES[curStage].pal, C = i => new THREE.Color(P.b[((i % P.b.length) + P.b.length) % P.b.length]), WHITE = new THREE.Color(0xffffff);
-  const parts = [], glow = [];
+  const parts = [], glow = [], leafParts = [];
   const put = (geo, x, y, z, ry = 0) => { geo.rotateY(ry); geo.translate(x, y, z); parts.push(geo); };
-  ARENA_FX.fan = null; ARENA_FX.ferris = []; ARENA_FX.spin = []; ARENA_FX.belts = null; ARENA_FX.lights = null; ARENA_FX.water = null; ARENA_FX.dio = [];
+  ARENA_FX.fan = null; ARENA_FX.ferris = []; ARENA_FX.spin = []; ARENA_FX.belts = null; ARENA_FX.lights = null; ARENA_FX.water = null; ARENA_FX.dio = []; ARENA_FX.gm = null;
   // ---- 床: 色の輪（くっきりした形）＋ぷっくりしたマットの継ぎ目の絵＋白い矢印
   {
     const FS = floorStyle(curStage);   // 2026-12-04 床の模様と色の輪はステージごと
@@ -1999,7 +2710,7 @@ function buildArenaInto(scene) {
     } else if (q.t === "palm") {   // ヤシの木
       let px = 0, py = 0; const lean = (q.c % 3 - 1) * 0.08;
       for (let k = 0; k < 6; k++) { put(paint(new THREE.SphereGeometry(0.5 - k * 0.03, 14, 10).scale(1, 1.4, 1), col => col.setHex(k % 2 ? 0xb07a4a : 0x8a5a32)), q.x + px, py + 0.6, q.z); py += q.h / 6; px += lean * k; }
-      for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2, g = new THREE.SphereGeometry(1, 16, 10).scale(0.5, 0.18, 2.6); g.rotateX(0.5); g.translate(0, 0, 2.2); g.rotateY(a); put(paint(g, col => col.setHex(k % 2 ? 0x36b25a : 0x4fd06a)), q.x + px, py + 0.4, q.z); }
+      for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2, g = new THREE.SphereGeometry(1, 16, 10).scale(0.5, 0.18, 2.6); g.rotateX(0.5); g.translate(0, 0, 2.2); g.rotateY(a); put(paint(g, col => col.setHex(k % 2 ? 0x36b25a : 0x4fd06a)), q.x + px, py + 0.4, q.z); leafParts.push(parts.pop()); }   // 葉は風でゆれる（別のメッシュ）
       for (let k = 0; k < 3; k++) put(paint(new THREE.SphereGeometry(0.35, 12, 10), col => col.setHex(0x8a5a32)), q.x + px + Math.cos(k * 2.1) * 0.5, py, q.z + Math.sin(k * 2.1) * 0.5);
     } else if (q.t === "umbrella") {   // ビーチパラソル
       put(paint(new THREE.CylinderGeometry(0.1, 0.1, 4, 8), col => col.set(WHITE)), q.x, 2, q.z);
@@ -2078,6 +2789,12 @@ function buildArenaInto(scene) {
     sm.receiveShadow = true; scene.add(sm);
   }
   const mesh = new THREE.Mesh(mergeColored(parts), popMaterial()); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
+  if (leafParts.length) {   // 3-C ヤシの葉が海風でゆれる（上のほうほど大きく）
+    const lm = popMaterial();
+    lm.onBeforeCompile = sh => { popRim(sh); sh.uniforms.uSway = GMV.sway; sh.vertexShader = "uniform float uSway;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n float swk = clamp((position.y - 5.0) * 0.5, 0.0, 1.0); transformed.x += sin(uSway * 1.7 + position.z * 0.21) * 0.32 * swk; transformed.z += cos(uSway * 1.3 + position.x * 0.19) * 0.32 * swk; transformed.y += sin(uSway * 2.6 + position.x * 0.7 + position.z * 0.7) * 0.22 * swk;"); };
+    lm.customProgramCacheKey = () => "palmSway";
+    const lmesh = new THREE.Mesh(mergeColored(leafParts), lm); lmesh.castShadow = true; scene.add(lmesh);
+  }
   if (glow.length) { const gm = new THREE.MeshBasicMaterial({ vertexColors: true }); gm.toneMapped = false; gm.color.setScalar(1.6); scene.add(new THREE.Mesh(mergeColored(glow), gm)); }   // 1.6 倍: ブルームのしきい値をこえて、光る飾りだけ光る
   // ---- しかけの床
   if (BELTS.length) {   // ベルトコンベア（矢印が流れる）
@@ -2109,12 +2826,13 @@ function buildArenaInto(scene) {
     }
     scene.add(new THREE.Mesh(mergeColored(bank), popMaterial()));
   }
-  if (LIGHTS.length) {   // 光る床（リズムで光る）
+  if (LIGHTS.length) {   // 2026-12-05 光るマス（角の丸い四角。うずまきの形に光り、光っているマスの上だけ速い）
     const lm = new THREE.MeshBasicMaterial({ color: 0xffffff }); lm.toneMapped = false;
-    const im2 = new THREE.InstancedMesh(new THREE.CircleGeometry(1.1, 20).rotateX(-Math.PI / 2), lm, LIGHTS.length), m4 = new THREE.Matrix4(), cc = new THREE.Color();
-    LIGHTS.forEach((l, i) => { m4.makeTranslation(l.x, 0.05, l.z); im2.setMatrixAt(i, m4); im2.setColorAt(i, cc.copy(C(l.k + l.ring))); });
-    scene.add(im2); ARENA_FX.lights = { mesh: im2, base: LIGHTS.map((l, i) => C(l.k + l.ring).clone()) };
+    const im2 = new THREE.InstancedMesh(new THREE.ShapeGeometry(rrShape(3.4, 3.4, 0.7)).rotateX(-Math.PI / 2), lm, LIGHTS.length), m4 = new THREE.Matrix4(), cc = new THREE.Color(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), p4 = new THREE.Vector3();
+    LIGHTS.forEach((l, i) => { m4.compose(p4.set(l.x, 0.05, l.z), q4.setFromAxisAngle(up, -l.a), one); im2.setMatrixAt(i, m4); im2.setColorAt(i, cc.copy(C(l.k + l.ring))); });
+    scene.add(im2); ARENA_FX.lights = { mesh: im2, base: LIGHTS.map(l => C(l.k + l.ring).clone()) };
   }
+  buildGimmicks(scene);   // 2026-12-05 ステージのしかけの見た目
   // ---- 回るもの: 観覧車・メリーゴーラウンドの屋根
   for (const q of props) {
     if (q.t === "ferris") {
@@ -3558,6 +4276,7 @@ function resize() {
   mini.width = Math.round(118 * d); mini.height = Math.round(118 * d);
   updRotBtn();
   if (typeof applyLayout === "function" && window.__bikeLayReady) applyLayout();
+  if (typeof olFit === "function" && !$("olobby").hidden) olFit();
 }
 function updRotBtn() { $("rot").hidden = !(rotOn || (canLock && coarse)) || ($("home").hidden && $("olobby").hidden); }   // 画面の向きはメニューでだけ変える
 let lastSW = innerWidth, lastSH = innerHeight;
@@ -3759,6 +4478,7 @@ function startRound() {
   G.zoneOn = G.rule === "surv" && cfg.zone === 1; G.zoneR = G.zoneOn ? HALF * 1.5 : 9999;
   for (const c of tGrid) c.length = 0;
   for (const b of G.bikes) { b.alive = true; b.inv = 0; b.deadT = 0; }
+  gmRoundReset();
   startPositions();
   G.phase = "count"; G.phaseT = 0; camState.init = false; lastCount = -1;
   if (G.rule === "surv") showMsg(`<div class="mid pop">ROUND ${G.round}</div>`, 1.4);
@@ -3965,6 +4685,26 @@ function handleEvents() {
       showMsg(w ? `<div class="mid pop"><u style="background:${w.color}"></u>${w === me ? "ROUND WIN" : esc(w.name) + " WINS"}</div><div class="sub">${G.bikes.map(b => `${esc(b.name)} ${b.wins}`).join("　")}</div>` : `<div class="mid pop">DRAW</div>`, 3);
       if (Sfx) (w === me ? Sfx.select() : Sfx.miss());
     } else if (e.t === "spawn") { const b = G.bikes[e.b]; spawnPart(TX.glow, b.color, true, b.x, b.y + 1, b.z, 0, 0, 0, 0.5, 1, 6, 0, 0.8); }
+    // ---- ステージのしかけ（2026-12-05）
+    else if (e.t === "candy") { const b = G.bikes[e.b]; if (b && b.vis) b.vis.spinT = 0.6;
+      for (let k = 0; k < 8; k++) spawnPart(TX.star, [0xff5fa2, 0xffd23a, 0x37cfe0][k % 3], false, e.x, 1, e.z, (Math.random() - 0.5) * 7, 3 + Math.random() * 3, (Math.random() - 0.5) * 7, 0.6, 0.7, 0.2, 12, 1);
+      if (me && e.b === me.i) { thump(900, 300, 0.2, 0.25); camState.shake = Math.max(camState.shake, 0.2); gmNote("キャンディが当たった！", 1.4); } }
+    else if (e.t === "knock") {
+      if (e.k === 2) for (let k = 0; k < 10; k++) spawnPart(TX.puff, 0xffffff, false, e.x, 1, e.z, (Math.random() - 0.5) * 8, 2 + Math.random() * 3, (Math.random() - 0.5) * 8, 0.7, 0.9, 2.2, 6, 1);
+      else for (let k = 0; k < 7; k++) spawnPart(TX.glow, 0xffc46a, true, e.x, 1, e.z, (Math.random() - 0.5) * 8, Math.random() * 5, (Math.random() - 0.5) * 8, 0.3, 0.3, 0.05, 20);
+      if (me && e.b === me.i) { camState.shake = Math.max(camState.shake, 0.35); if (e.k === 0) { thump(140, 50, 0.4, 0.5); noiseHit(0.3, 0.3, "lowpass", 900, 200); } else if (e.k === 1) thump(420, 180, 0.15, 0.35); else { noiseHit(0.45, 0.35, "lowpass", 700, 150); thump(110, 50, 0.3, 0.4); } } }
+    else if (e.t === "soda") { for (let k = 0; k < 14; k++) spawnPart(TX.glow, 0xe6fbff, true, e.x + (Math.random() - 0.5) * 3, 0.5, e.z + (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 4, 7 + Math.random() * 6, (Math.random() - 0.5) * 4, 0.7, 0.5, 0.2, 8, 1);
+      if (me && e.b === me.i) { noiseHit(0.5, 0.3, "highpass", 2000, 6000); thump(300, 900, 0.25, 0.25); } }
+    else if (e.t === "ring") { const GV = ARENA_FX.gm, q = GM.rings[e.r]; if (GV && GV.rings && GV.rings[e.r]) GV.rings[e.r].pop = 1;
+      if (q) for (let k = 0; k < 14; k++) { const a = k / 14 * TAU, c = Math.cos(a), sn = Math.sin(a); spawnPart(TX.glow, 0xffd23a, true, q.x + q.dz * c * 2.4, q.y + sn * 2.4, q.z - q.dx * c * 2.4, q.dz * c * 4, sn * 4, -q.dx * c * 4, 0.5, 0.6, 0.1, 0, 1); }
+      if (me && e.b === me.i) { if (Sfx) Sfx.coin(); gmNote("ブースト満タン！", 1.4); } }
+    else if (e.t === "trick") { if (me && e.b === me.i) { gmNote(`${e.n} 回転！ ブースト +`, 1.3); thump(500 + e.n * 150, 900 + e.n * 200, 0.15, 0.2); } }
+    else if (e.t === "bail") { const b = G.bikes[e.b]; if (b) for (let k = 0; k < 5; k++) spawnPart(TX.smoke, 0x8a8a88, false, b.x, b.y + 0.3, b.z, (Math.random() - 0.5) * 3, 0.8, (Math.random() - 0.5) * 3, 0.7, 0.8, 2.2, 0, 0.5);
+      if (me && e.b === me.i) { if (Sfx) Sfx.miss(); gmNote("着地しっぱい…", 1.4); } }
+    else if (e.t === "ice") { if (NET.role === "guest") iceSet(e.c, e.s); const I = GM.ice;
+      if (I && e.s > 0) { const x = I.x0 + (Math.floor(e.c / I.n) + 0.5) * I.cs, z = I.z0 + (e.c % I.n + 0.5) * I.cs, dist = camera.position.distanceTo(_v.set(x, 0, z));
+        if (e.s === 2) { for (let k = 0; k < 8; k++) spawnPart(TX.puff, 0xd8f0ff, false, x, 0.3, z, (Math.random() - 0.5) * 5, 2 + Math.random() * 2, (Math.random() - 0.5) * 5, 0.6, 0.6, 1.4, 8, 1); if (dist < 40) { noiseHit(0.35, 0.3, "highpass", 3000, 1200); thump(260, 90, 0.2, 0.2); } }
+        else if (dist < 25) noiseHit(0.12, 0.15, "highpass", 4000, 2500); } }
   }
   G.ev.length = 0;
 }
@@ -3975,8 +4715,9 @@ function drawMapStatic() {
   if (ARENA) {
     g.clearRect(0, 0, mapC.width, mapC.height); g.fillStyle = "rgba(111,125,255,.95)"; g.beginPath(); g.arc(HALF * MS, HALF * MS, AR * MS, 0, 7); g.fill();
     g.fillStyle = "rgba(24,25,28,1)";
-    for (const c of colliders) { if (c.r) { g.beginPath(); g.arc((c.x + HALF) * MS, (c.z + HALF) * MS, c.r * MS, 0, 7); g.fill(); } else g.fillRect((c.x0 + HALF) * MS, (c.z0 + HALF) * MS, (c.x1 - c.x0) * MS, (c.z1 - c.z0) * MS); }
+    for (const c of colliders) { if (c.gate) continue; if (c.r) { g.beginPath(); g.arc((c.x + HALF) * MS, (c.z + HALF) * MS, c.r * MS, 0, 7); g.fill(); } else g.fillRect((c.x0 + HALF) * MS, (c.z0 + HALF) * MS, (c.x1 - c.x0) * MS, (c.z1 - c.z0) * MS); }
     g.fillStyle = "rgba(120,80,60,1)"; for (const q of BELTS) g.fillRect((q.x0 + HALF) * MS, (q.z0 + HALF) * MS, (q.x1 - q.x0) * MS, (q.z1 - q.z0) * MS);
+    g.fillStyle = "rgba(110,60,30,1)"; for (const q of GM.chocs) { g.beginPath(); g.arc((q.x + HALF) * MS, (q.z + HALF) * MS, q.r * MS, 0, 7); g.fill(); }
     g.fillStyle = "rgba(80,200,255,1)"; for (const q of WATERS) { g.beginPath(); g.arc((q.x + HALF) * MS, (q.z + HALF) * MS, q.r * MS, 0, 7); g.fill(); }
     g.fillStyle = "rgba(220,245,255,1)"; for (const q of ICES) { g.beginPath(); g.ellipse((q.x + HALF) * MS, (q.z + HALF) * MS, q.rx * MS, q.rz * MS, 0, 0, 7); g.fill(); }
     g.fillStyle = "rgba(255,140,60,1)"; for (const q of RAMPS) { g.beginPath(); g.arc((q.x + HALF) * MS, (q.z + HALF) * MS, 3.5 * MS, 0, 7); g.fill(); }
@@ -4083,6 +4824,7 @@ function updCamera(dt, alpha) {
   let tx = x - Math.sin(camState.yaw) * dist, tz = z - Math.cos(camState.yaw) * dist, ty = camState.ly + hgt;
   const k = camClip(x, y + 1.5, z, tx, ty, tz);
   if (k < 1) { tx = x + (tx - x) * k; tz = z + (tz - z) * k; ty = lerp(y + 1.5, ty, k) + (1 - k) * 0.8; }
+  if (GM.hp) ty = Math.max(ty, hpY(Math.hypot(tx, tz)) + 1.4);
   const sm = 1 - Math.exp(-dt * 14);
   camState.x += (tx - camState.x) * sm; camState.y += (ty - camState.y) * sm; camState.z += (tz - camState.z) * sm;
   const sh = shake * shake;
@@ -4106,7 +4848,15 @@ function syncBike(b, dt, alpha) {
   const D = b.dr, sv = wrapA((b.fh ?? b.h) - b.h) - (D && D.dir ? D.dir * 0.28 : 0) * b.drift;
   V.slip = (V.slip || 0) + (sv - (V.slip || 0)) * Math.min(1, dt * 14);
   const hb = h + V.slip;
-  V.root.position.set(x, y, z); V.root.rotation.y = hb;
+  V.root.position.set(x, y, z);
+  const tqv = NET.role === "guest" ? lerp(b.otq || 0, b.tq || 0, alpha) : (b.tq || 0);   // 空中技で回っている角度
+  if (V.spinT > 0) V.spinT = Math.max(0, V.spinT - dt);   // キャンディが当たってくるっと 1 回転
+  V.root.rotation.y = hb + tqv + (V.spinT > 0 ? TAU * (1 - V.spinT / 0.6) : 0);
+  if (GM.hp) {   // ハーフパイプの坂では車体を坂に合わせて傾ける
+    const d = Math.hypot(x, z) || 1, u = (d - (AR - 2.2) + HP_W) / HP_W, sl = u > 0 && u < 1 && y < b.gy + 0.3 ? 2 * HP_H * u / HP_W : 0, nx = x / d, nz = z / d;
+    const fn = Math.sin(hb) * nx + Math.cos(hb) * nz, rn = Math.cos(hb) * nx - Math.sin(hb) * nz, kk = Math.min(1, dt * 10);
+    V.root.rotation.order = "YXZ"; V.hpx = lerp(V.hpx || 0, -Math.atan(sl * fn), kk); V.hpz = lerp(V.hpz || 0, Math.atan(sl * rn), kk); V.root.rotation.x = V.hpx; V.root.rotation.z = V.hpz;
+  } else if (V.hpx || V.hpz) { V.hpx = V.hpz = 0; V.root.rotation.x = V.root.rotation.z = 0; }
   V.hopV = (V.hopV || 0) - 26 * dt; V.hopY = Math.max(0, (V.hopY || 0) + V.hopV * dt); if (V.hopY <= 0) V.hopV = Math.max(0, V.hopV); V.pitch.position.y = V.hopY;   // ドリフトを始めたときの小さなジャンプ（見た目だけ）
   V.lean.visible = show;
   const air = b.y > b.gy + 0.2;
@@ -4139,7 +4889,7 @@ function syncBike(b, dt, alpha) {
   if (V.label) V.label.visible = !G.attract;
   syncTrail(b, x - Math.sin(hb) * 0.75, z - Math.cos(hb) * 0.75, y);
   if (!SHOW) exhaust(b, x, y, z, hb, dt);
-  if (b.wet && b.spd > 5 && Math.random() < 0.5) spawnPart(TX.puff, 0xbfefff, false, x + (Math.random() - 0.5), y + 0.2, z + (Math.random() - 0.5), (Math.random() - 0.5) * 4, 2 + Math.random() * 2, (Math.random() - 0.5) * 4, 0.45, 0.5, 1.1, 10, 1);   // 水しぶき
+  if ((NET.role === "guest" ? gmWet(b.x, b.z) && y < b.gy + 0.3 : b.wet) && b.spd > 5 && Math.random() < 0.5) spawnPart(TX.puff, 0xbfefff, false, x + (Math.random() - 0.5), y + 0.2, z + (Math.random() - 0.5), (Math.random() - 0.5) * 4, 2 + Math.random() * 2, (Math.random() - 0.5) * 4, 0.45, 0.5, 1.1, 10, 1);   // 水しぶき
 }
 let acc = 0, lastT = performance.now(), frames = 0, slowT = 0, fpsT = 0, uiT = 0;
 // 2026-12-04: 自分がやられたときのスローモーション（CPU 戦は世界ごとゆっくり。オンラインはほかの人がいるので見た目だけ）
@@ -4164,7 +4914,7 @@ function frame(now) {
     sky.position.copy(camera.position); updParts(dt); draw(); return;
   }
   // 2026-12-04: 画質はいつも高画質（重くても自動で下げない）
-  if (G.phase === "olobby") { lobbyFrame(dt); render(dt, 1); return; }
+  if (G.phase === "olobby") { lobbyFrame(dt); return; }   // 2026-12-05 ロビーは 2D の画面だけ（3D は描かない）
   if (NET.role === "guest") { readInput(dt); netTick(dt); render(dt, guestAlpha()); return; }
   if (!paused || NET.role) {
     readInput(dt);
@@ -4192,8 +4942,7 @@ function render(dt, alpha) {
   for (const f of ARENA_FX.dio) f(dt, skyUni.uTime.value);   // ジオラマの動くもの（汽車・光・雪など）
   for (const f of ARENA_FX.ferris) { f.wheel.rotation.z += dt * 0.25; for (const g of f.gond) g.rotation.z = -f.wheel.rotation.z; }
   for (const t of ARENA_FX.spin) t.rotation.y += dt * 0.7;
-  if (ARENA_FX.belts) for (const t of ARENA_FX.belts) t.offset.x -= dt * 7.5 / 6;
-  if (ARENA_FX.lights) { const L = ARENA_FX.lights, tm = skyUni.uTime.value, cc = _lc; LIGHTS.forEach((l, i) => { const k = 0.25 + 0.95 * Math.max(0, Math.sin(tm * 3.2 - l.ring * 0.9 + (l.k % 2) * 0.6)); L.mesh.setColorAt(i, cc.copy(L.base[i]).multiplyScalar(k)); }); L.mesh.instanceColor.needsUpdate = true; }
+  gmRender(dt);   // ステージのしかけの見た目・音・知らせ
   if (zoneMesh) { zoneMesh.visible = G.zoneOn && G.zoneR < HALF * 1.45; if (zoneMesh.visible) { zoneMesh.scale.set(G.zoneR, 1, G.zoneR); zoneMesh.material.map.offset.y = -skyUni.uTime.value * 0.15; } }
   draw();
   drawFx(dt);
@@ -4234,6 +4983,13 @@ function drawFx(dt) {
   }
   if (slowFlash > 0) { fxg.fillStyle = `rgba(255,255,255,${0.85 * slowFlash * slowFlash})`; fxg.fillRect(0, 0, W, H); slowFlash = Math.max(0, slowFlash - dt * 4.5); }
   if (me && me.alive && me.outT > 0) { fxg.fillStyle = `rgba(255,40,20,${0.12 + 0.1 * Math.sin(performance.now() / 90)})`; fxg.fillRect(0, 0, W, H); }
+  if (GMV.bz > 0.01 && !G.attract) {   // 6-B ふぶき: 画面が白っぽくなって、雪のすじが風の向きに流れる
+    const k = GMV.bz, sx = -GMV.wind.x * Math.cos(camState.yaw) + GMV.wind.z * Math.sin(camState.yaw), dir = sx >= 0 ? 1 : -1, sp = 0.5 + Math.min(1, Math.abs(sx) / 9) * 1.3;
+    fxg.fillStyle = `rgba(236,246,255,${0.32 * k})`; fxg.fillRect(0, 0, W, H);
+    fxg.strokeStyle = `rgba(255,255,255,${0.8 * k})`; fxg.lineCap = "round";
+    for (const q of BZL) { q.x += dir * dt * sp * (0.6 + q.l); q.y += dt * (0.2 + q.l * 0.25); if (q.x > 1.1) q.x -= 1.2; else if (q.x < -0.1) q.x += 1.2; if (q.y > 1.05) q.y -= 1.1;
+      const L = (18 + q.l * 46) * Math.max(0.6, W / 900); fxg.lineWidth = 1 + q.l * 2.5; fxg.beginPath(); fxg.moveTo(q.x * W, q.y * H); fxg.lineTo(q.x * W - dir * L, q.y * H - L * 0.2); fxg.stroke(); }
+  }
 }
 const fmtT = s => { s = Math.ceil(s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 function updHud() {
@@ -4323,7 +5079,8 @@ function openUch(conn, onMsg) {
 }
 const uchOpen = ch => !!ch && ch.readyState === "open";
 const NET = { role: null, peer: null, conns: new Map(), hostConn: null, hostUch: null, myPid: 0, code: "", roster: [], nextPid: 1, hcfg: null, inMatch: false, tries: 0,
-  sendAcc: 0, inpAcc: 0, jumpSeq: 0, rin: new Map(), rjump: new Map(), snapT: 0, snapDt: 0.05, lastSnapAt: 0, spec: false, lobbySig: "", status: "" };
+  sendAcc: 0, inpAcc: 0, jumpSeq: 0, rin: new Map(), rjump: new Map(), snapT: 0, snapDt: 0.05, lastSnapAt: 0, spec: false, lobbySig: "", status: "",
+  scene: "wait", roul: null, roulSeq: 0 };   // 2026-12-05 ロビーの画面: wait（待合室）→ bike（バイクえらび）→ stage（ステージ決め）/ roul（おまかせルーレット）
 let cfgBackup = null;
 const OCFG_DEF = { rule: "time", cpu: 0, lv: 1, tod: 0, mins: 2, trail: 1, first: 3, zone: 1, stage: 0 };
 function loadOcfg() { let o = {}; try { o = JSON.parse(store.get("bike-ocfg") || "{}"); } catch (e) {} const c = Object.assign({}, OCFG_DEF, o); c.cpu = clamp(+c.cpu || 0, 0, MAX_ON - 1); c.tod = 0; return c; }
@@ -4342,7 +5099,7 @@ function netFail(msg) {
 function cleanupNet() {
   try { NET.peer && NET.peer.destroy(); } catch (e) {}
   NET.peer = null; NET.hostConn = null; NET.hostUch = null; NET.conns.clear(); NET.rin.clear(); NET.rjump.clear();
-  NET.role = null; NET.inMatch = false; NET.roster = []; NET.spec = false; NET.lobbySig = "";
+  NET.role = null; NET.inMatch = false; NET.roster = []; NET.spec = false; NET.lobbySig = ""; NET.scene = "wait"; NET.roul = null; olRA = null;
   removeLobby3D(); $("olobby").hidden = true;
 }
 function leaveOnline() { if (PARTY) { toGames(); return; } cleanupNet(); restoreCfg(); goHome(); }
@@ -4353,7 +5110,7 @@ function startHost(code) {
   try { NET.peer && NET.peer.destroy(); } catch (e) {}
   NET.role = "host"; NET.myPid = 0; NET.nextPid = 1; NET.code = code || (PARTY ? PARTY.code : randCode()); NET.inMatch = false;
   NET.hcfg = loadOcfg();
-  NET.roster = [{ pid: 0, name: myName, av: myAv(), bike: cfg.bike, ready: true }];
+  NET.roster = [{ pid: 0, name: myName, av: myAv(), bike: -1, look: cfg.bike, flag: -1 }]; NET.scene = "wait"; NET.roul = null;
   fillCpus(); enterLobby(); netToast("部屋をつくっています…");
   let peer; try { peer = NET.peer = new Peer(netId(NET.code)); } catch (e) { netFail("通信できません"); return; }
   peer.on("open", () => { NET.tries = 0; netToast(""); broadcastLobby(); });
@@ -4371,35 +5128,41 @@ function startHost(code) {
   });
 }
 const humans = () => NET.roster.filter(p => !p.cpu);
-const usedBikes = (except) => new Set(NET.roster.filter(p => p !== except).map(p => p.bike));
-function freeBike(pref, except) { const u = usedBikes(except); if (pref >= 0 && pref < 10 && !u.has(pref)) return pref; for (let i = 0; i < 10; i++) if (!u.has(i)) return i; return 0; }
-function fillCpus() {   // CPU の数をそろえる（人と合わせて 8 台まで。CPU はだれも選んでいないバイク）
+// 2026-12-05 早いもの勝ち: 決めたバイクは人だけがおさえる。CPU はバイクえらびが終わったとき、のこりのバイクに乗る
+const usedBikes = (except) => new Set(NET.roster.filter(p => p !== except && !p.cpu && p.bike >= 0).map(p => p.bike));
+function assignCpuBikes() {
+  const used = usedBikes(null), free = [...Array(10).keys()].filter(i => !used.has(i)).sort(() => Math.random() - 0.5);
+  NET.roster.filter(p => p.cpu).forEach((p, i) => { p.bike = free.length ? free[i % free.length] : i % 10; });
+}
+function fillCpus() {   // CPU の数をそろえる（人と合わせて 8 台まで）
   const hs = humans(); let n = clamp(NET.hcfg.cpu, 0, MAX_ON - hs.length);
   NET.roster = hs.concat(NET.roster.filter(p => p.cpu).slice(0, n));
-  let k = 0; while (NET.roster.filter(p => p.cpu).length < n) { k++; const pid = 100 + k; if (NET.roster.some(p => p.pid === pid)) continue; NET.roster.push({ pid, cpu: true, name: "CPU", bike: freeBike(-1), ready: true }); }
+  let k = 0; while (NET.roster.filter(p => p.cpu).length < n) { k++; const pid = 100 + k; if (NET.roster.some(p => p.pid === pid)) continue; NET.roster.push({ pid, cpu: true, name: "CPU", bike: -1, flag: -1 }); }
   NET.roster.filter(p => p.cpu).forEach((p, i) => { p.name = "CPU" + (i + 1); p.lv = NET.hcfg.lv; });
 }
+function promoteSpecs() {   // 見学の人を参加にする（待合室・バイクえらびにもどったとき・試合のあと）
+  for (const [pid, c] of NET.conns) if (c.spec && humans().length < MAX_ON) { c.spec = false; NET.roster.splice(humans().length, 0, { pid, name: c.pname || "ゲスト", av: c.pav || 0, bike: -1, look: 0, flag: -1 }); }
+}
+function relay(m, exceptPid) { for (const c of NET.conns.values()) if (c.pid !== exceptPid) try { c.send(m); } catch (e) {} }
 function hostData(conn, m) {
   if (!m || typeof m !== "object") return;
   if (m.t === "hello") {
     const name = String(m.name || "ゲスト").slice(0, 10), av = +m.av || 0;
     const full = humans().length >= MAX_ON;
     conn.pid = NET.nextPid++;
-    if (NET.inMatch || m.spec || full) {   // 試合中・観戦・満員 → いったん見学（ロビーにもどったら参加）
+    if (NET.inMatch || m.spec || full || !(NET.scene === "wait" || NET.scene === "bike")) {   // 試合中・観戦・満員・ステージ決めのあと → いったん見学（次の試合から参加）
       conn.spec = true; conn.pname = name; conn.pav = av; NET.conns.set(conn.pid, conn);
       conn.send({ t: "welcome", pid: conn.pid, spec: 1, code: NET.code }); sendLobby(conn); return;
     }
     NET.conns.set(conn.pid, conn);
-    NET.roster.splice(humans().length, 0, { pid: conn.pid, name, av, bike: freeBike(+m.bike), ready: false });
+    NET.roster.splice(humans().length, 0, { pid: conn.pid, name, av, bike: -1, look: clamp(+m.bike | 0, 0, 9), flag: -1 });
     fillCpus();
-    conn.send({ t: "welcome", pid: conn.pid, code: NET.code }); if (Sfx) Sfx.join();
+    conn.send({ t: "welcome", pid: conn.pid, code: NET.code });
     broadcastLobby(); return;
   }
-  if (m.t === "me" && conn.pid != null && !NET.inMatch) {
+  if (conn.pid != null && !NET.inMatch && /^(look|pick|flag|hop)$/.test(m.t)) {
     const p = NET.roster.find(q => q.pid === conn.pid); if (!p) return;
-    if (m.bike != null) p.bike = freeBike(+m.bike, p);
-    if (m.ready != null) p.ready = !!m.ready;
-    broadcastLobby(); return;
+    olApply(p, m); return;
   }
   if (m.t === "i" && conn.pid != null) NET.rin.set(conn.pid, m);
 }
@@ -4413,15 +5176,16 @@ function hostDrop(conn) {
   }
   if (!NET.inMatch) { fillCpus(); broadcastLobby(); }
 }
-function lobbyMsg(back) { return { t: "lobby", roster: NET.roster, cfg: NET.hcfg, code: NET.code, back: back ? 1 : 0 }; }
+function lobbyMsg(back) { return { t: "lobby", scene: NET.scene, roul: NET.roul, roster: NET.roster, cfg: NET.hcfg, code: NET.code, back: back ? 1 : 0 }; }
 function sendLobby(conn, back) { try { conn.send(lobbyMsg(back)); } catch (e) {} }
 function broadcastLobby(back) {
   for (const c of NET.conns.values()) sendLobby(c, back);
-  if (!$("olobby").hidden) { buildLobby3D(); renderLobbyUI(); }
+  if (!$("olobby").hidden) renderLobbyUI();
 }
 function hostStartMatch() {
   if (NET.role !== "host" || NET.inMatch) return;
-  if (humans().some(p => !p.ready)) return;
+  if (humans().some(p => p.bike < 0) || NET.roster.length < 2) return;
+  if (NET.roster.some(p => p.cpu && p.bike < 0)) assignCpuBikes();
   store.set("bike-ocfg", JSON.stringify(NET.hcfg));
   NET.inMatch = true;
   const R = NET.roster.map(p => ({ pid: p.pid, name: p.name, bike: p.bike, cpu: !!p.cpu, lv: p.lv || 1, av: p.cpu ? -1 : validAv(p.av) }));
@@ -4463,7 +5227,7 @@ const r2 = (v, k) => Math.round(v * k);
 function sendSnap() {
   const B = G.bikes.map(b => [b.alive ? 1 : 0, r2(b.x, 100), r2(b.z, 100), r2(b.y, 100), r2(b.h, 1000), r2(b.spd, 10), r2(b.steer, 100),
     (b.boosting ? 1 : 0) | (b.drift > 0.5 ? 2 : 0) | (b.inv > 0 ? 4 : 0), r2(b.boost, 100), r2(b.hp, 10), b.kills, b.deaths, b.wins, r2(b.jumpCd, 10), r2(b.outT, 10), b.killer, r2(b.deadT, 10),
-    r2(wrapA((b.fh ?? b.h) - b.h), 100), b.dr ? b.dr.dir : 0, b.dr ? b.dr.lv : 0, r2(Math.max(0, b.turbo || 0), 10)]);   // 後ろに足した: 車体の向きのずれ・ドリフトの向き・ためた段階・ターボ
+    r2(wrapA((b.fh ?? b.h) - b.h), 100), b.dr ? b.dr.dir : 0, b.dr ? b.dr.lv : 0, r2(Math.max(0, b.turbo || 0), 10), r2(b.tq || 0, 100)]);   // 後ろに足した: 車体の向きのずれ・ドリフトの向き・ためた段階・ターボ・空中技の角度
   const m = JSON.stringify({ t: "s", T: +G.t.toFixed(3), P: Math.max(0, PH.indexOf(G.phase)), PT: +G.phaseT.toFixed(2), L: +G.left.toFixed(1), R: G.round, Z: Math.round(G.zoneR), B });
   for (const c of NET.conns.values()) {
     if (uchOpen(c.uch)) { if (c.uch.bufferedAmount < 8192) c.uch.send(m); }   // つまっていたら今回は送らない（古い状態がたまらないように）
@@ -4471,7 +5235,7 @@ function sendSnap() {
   }
 }
 // ホストで起きたこと（爆発・ジャンプなど）をゲストへ
-const FWD = new Set(["kill", "jump", "land", "wall", "dmg", "bump", "spawn", "roundEnd", "go", "miniboost", "round", "drift", "dlv"]);
+const FWD = new Set(["kill", "jump", "land", "wall", "dmg", "bump", "spawn", "roundEnd", "go", "miniboost", "round", "drift", "dlv", "candy", "knock", "soda", "ring", "trick", "bail", "ice"]);
 function forwardEvents() {
   if (NET.role !== "host" || !NET.inMatch || !G.ev.length) return;
   const e = G.ev.filter(x => FWD.has(x.t)); if (!e.length) return;
@@ -4488,11 +5252,12 @@ function hostOver() {
       try { const a = JSON.parse(sessionStorage.getItem("ykg-results") || "[]"); a.push({ game: "bike", w, l }); sessionStorage.setItem("ykg-results", JSON.stringify(a)); } catch (e) {} }
   }
 }
-function backToLobby() {   // ホスト: 結果 → ロビーへ（見学の人も参加にする）
+function backToLobby() {   // ホスト: 結果 → バイクえらびへ（2026-12-05 もどるのは「バイクえらび」。見学の人も参加にする）
   if (NET.role !== "host") return;
   NET.inMatch = false; restoreCfg();
-  for (const [pid, c] of NET.conns) if (c.spec && humans().length < MAX_ON) { c.spec = false; NET.roster.splice(humans().length, 0, { pid, name: c.pname || "ゲスト", av: c.pav || 0, bike: freeBike(-1), ready: false }); }
-  for (const p of humans()) if (p.pid !== 0) p.ready = false;
+  promoteSpecs();
+  for (const p of NET.roster) { if (!p.cpu && p.bike >= 0) p.look = p.bike; p.bike = -1; p.flag = -1; }
+  NET.scene = "bike"; NET.roul = null;
   fillCpus(); enterLobby(); broadcastLobby(true);
 }
 
@@ -4519,13 +5284,17 @@ function guestMsg(m) {
   if (m.t === "welcome") { NET.myPid = m.pid; NET.spec = !!m.spec; NET.code = m.code || NET.code; netToast(""); return; }
   if (m.t === "reject") { netFail(m.why || "入れませんでした"); return; }
   if (m.t === "lobby") {
-    NET.roster = m.roster || []; NET.hcfg = m.cfg; NET.code = m.code || NET.code;
+    const my = olMe(), myLook = my && my.look;
+    NET.roster = m.roster || []; NET.hcfg = m.cfg; NET.code = m.code || NET.code; NET.scene = m.scene || "wait"; NET.roul = m.roul || null;
     if (!NET.roster.some(p => p.pid === NET.myPid) && !NET.spec && NET.myPid) NET.spec = true;
     if (NET.roster.some(p => p.pid === NET.myPid)) NET.spec = false;
+    const me2 = olMe(); if (me2 && myLook != null && olLookT > performance.now() - 600) me2.look = myLook;   // さっき自分で見たバイクは、ホストからの古い知らせで戻さない
     if (m.back || (!NET.inMatch && $("olobby").hidden)) { NET.inMatch = false; restoreCfg(); enterLobby(); }
-    else if (!$("olobby").hidden) { buildLobby3D(); renderLobbyUI(); }
+    else if (!$("olobby").hidden) renderLobbyUI();
     return;
   }
+  if (m.t === "lk") { const p = NET.roster.find(q => q.pid === m.pid); if (p && m.pid !== NET.myPid) { p.look = m.b; renderLobbyUI(); } return; }
+  if (m.t === "hp") { if (m.pid !== NET.myPid) olHop(m.pid); return; }
   if (m.t === "start") {
     if (!m.roster.some(p => p.pid === NET.myPid)) { NET.spec = true; netToast("試合中です。終わったら参加できます"); return; }
     NET.inMatch = true; NET.jumpSeq = 0; NET.lastSnapAt = 0;
@@ -4552,6 +5321,7 @@ function applySnap(m) {
     b.x = a[1] / 100; b.z = a[2] / 100; b.y = a[3] / 100; b.h = a[4] / 1000; b.spd = a[5] / 10; b.steer = a[6] / 100;
     b.boosting = !!(a[7] & 1); b.drift = a[7] & 2 ? 1 : 0; b.inv = a[7] & 4 ? 0.5 : 0; b.boost = a[8] / 100; b.hp = a[9] / 10;
     if (a.length > 20) { b.fh = wrapA(b.h + a[17] / 100); b.dr = { dir: a[18], ch: 0, lv: a[19] }; b.turbo = a[20] / 10; } else b.fh = b.h;
+    if (a.length > 21) { b.otq = b.tq || 0; b.tq = a[21] / 100; }
     b.kills = a[10]; b.deaths = a[11]; b.wins = a[12]; b.jumpCd = a[13] / 10; b.outT = a[14] / 10; b.killer = a[15]; b.deadT = a[16] / 10;
     b.gy = groundY(b.x, b.z);
     if (alive && !was) { resetTrail(b); b.ox = b.x; b.oz = b.z; b.oy = b.y; b.oh = b.h; }
@@ -4562,122 +5332,270 @@ function applySnap(m) {
   });
 }
 const guestAlpha = () => clamp((performance.now() - NET.snapT) / 1000 / NET.snapDt, 0, 1);
-function guestRound(r) { for (const b of G.bikes) { resetTrail(b); b.ox = b.x; b.oz = b.z; } G.round = r; camState.init = false; lastCount = -1; if (G.rule === "surv") showMsg(`<div class="mid pop">ROUND ${r}</div>`, 1.4); }
+function guestRound(r) { for (const b of G.bikes) { resetTrail(b); b.ox = b.x; b.oz = b.z; } gmRoundReset(); G.round = r; camState.init = false; lastCount = -1; if (G.rule === "surv") showMsg(`<div class="mid pop">ROUND ${r}</div>`, 1.4); }
 
-// ---------- ロビー（回転台ショールーム） ----------
-let lobbyGroup = null, lobbyRow = [], lobbyCam = null;
-// 回転台の列を置く場所。2026-12-04 まん中に巨大ジオラマができたので、ジオラマの外で、
-// 回転台にもカメラの視線にも遊具などがかからない向きをさがす（-z 向きから順に左右へ）。カメラはジオラマのそばから外向きに見る
-function lobbySpot(n) {
-  const far = Math.max(8.5, n * 1.75), gap = 3.6, half = (n - 1) / 2 * gap + 2, DR = dioR();
-  const hit = (x, z, r) => colliders.some(c => c.x0 !== undefined ? Math.hypot(x - clamp(x, c.x0, c.x1), z - clamp(z, c.z0, c.z1)) < r : Math.hypot(x - c.x, z - c.z) < r + c.r);
-  for (let k = 0; k < 4; k++) for (let j = 0; j < 48; j++) {
-    const a = -Math.PI / 2 + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * Math.PI / 24, d = DR + 3 + far + k * 6;
-    if (Math.hypot(d, half) > AR - 10) continue;
-    const ux = Math.cos(a), uz = Math.sin(a);
-    let ok = true;
-    for (let i = 0; i < n && ok; i++) { const o = (i - (n - 1) / 2) * gap; if (hit(ux * d - uz * o, uz * d + ux * o, 2)) ok = false; }
-    const cx = ux * (d - far), cz = uz * (d - far);   // カメラの位置。画面に入る扇形（左右 40°・列の 3 m 先まで）に物がないこと
-    for (let th = -0.7; th <= 0.71 && ok; th += 0.0875) { const ca = a + th, L = (far + 3) / Math.cos(th);
-      for (let t = 1; t <= L; t += 0.75) if (hit(cx + Math.cos(ca) * t, cz + Math.sin(ca) * t, 0.8)) { ok = false; break; } }
-    if (ok) return { a, d, far };
-  }
-  return { a: -Math.PI / 2, d: DR + 3 + far, far };
+// ---------- ロビー（2026-12-05: 案 1-C 待合室 → 2-C バイクえらび → 3-B ステージ決め・3-C おまかせルーレット） ----------
+// 画面は 844×390 の箱（デザインの大きさ）を画面に合わせて拡大する。3D は描かない（電池のため）
+let lobbyGroup = null, lobbyRow = [], olBuilt = "", olPrev = null, olToastT = 0, olRA = null, olLookT = 0, olHopped = false;
+function stageFxReset() {   // 2026-12-05 しかけの光・霧・知らせをもとにもどす（停電の映りこみは次のコマで gmLight がもどす）
+  GMV.flash = 0; GMV.bz = 0; GMV.note = ""; GMV.noteT = 0; GMV.hold = ""; GMV.wind.k = GMV.wind.x = GMV.wind.z = 0;
+  sun.intensity = TOD.sunI; hemi.intensity = TOD.hemiI; scene.fog.density = TOD.fogD; scene.fog.color.set(TOD.fog);
+  const el = $("gmk"); if (el) el.hidden = true;
+}
+function removeLobby3D() { if (lobbyGroup) { scene.remove(lobbyGroup); lobbyGroup = null; } lobbyRow = []; }
+const OL_W = 844, OL_H = 390, OL_LV = ["よわい", "ふつう", "つよい"], OL_TR = ["短い", "ふつう", "長い"];
+const stImg = i => `img/st${i}.jpg`, bkImg = i => `img/bike${i}.jpg`;
+const avSrc = p => `../avatars/a${String(Math.max(0, validAv(p.av) < 0 ? 15 : validAv(p.av))).padStart(2, "0")}.png`;
+const olFace = (p, cls = "") => `<img class="${cls}" src="${avSrc(p)}" alt="${esc(p.name)}">`;
+const olMe = () => NET.roster.find(p => p.pid === NET.myPid) || null;
+const olNm = p => p.pid === NET.myPid ? "あなた" : esc(p.name);
+const _safe = document.createElement("div"); _safe.style.cssText = "position:absolute;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"; $("app").appendChild(_safe);
+function olFit() {
+  const cs = getComputedStyle(_safe), px = k => parseFloat(cs[k]) || 0;
+  const side = rotOn ? Math.max(px("paddingTop"), px("paddingBottom")) : Math.max(px("paddingLeft"), px("paddingRight"));
+  const s = Math.min((W - side * 2 - 6) / OL_W, (H - 4) / OL_H);
+  $("olBox").style.setProperty("--olS", Math.max(0.3, s).toFixed(4));
 }
 function enterLobby() {
   for (const k of ["home", "setup", "hud", "result", "pause", "rules"]) $(k).hidden = true;
   $("olobby").hidden = false; paused = false; stickEnd();
   G.phase = "olobby"; G.attract = false; G.human = null;
-  setTod(0);
-  NET.lobbySig = ""; buildLobby3D(); renderLobbyUI(); updRotBtn();
+  stageFxReset(); setTod(0); updEngine(null, false);
+  olBuilt = ""; olPrev = null; olFit(); renderLobbyUI(); updRotBtn();
 }
-function removeLobby3D() { if (lobbyGroup) { scene.remove(lobbyGroup); lobbyGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); lobbyGroup = null; } lobbyRow = []; }
-function buildLobby3D() {
-  const R = NET.roster.length ? NET.roster : [{ pid: NET.myPid, name: myName, bike: cfg.bike }];
-  const sig = R.map(p => p.pid + ":" + p.bike + ":" + (p.cpu ? -1 : p.av)).join(",") + "|" + ((NET.hcfg && NET.hcfg.stage) || 0) + ":" + (0);
-  if (sig === NET.lobbySig && G.bikes.length === R.length) return;
-  NET.lobbySig = sig;
-  setArenaSize(Math.max(2, R.length), (NET.hcfg && NET.hcfg.stage) || 0, 0);
-  const L = R.map((p, i) => { const b = newBike(i, true, p.name, "", 1, p.bike); b.pid = p.pid; b.local = p.pid === NET.myPid; b.av = p.cpu ? -1 : validAv(p.pid === NET.myPid && p.av == null ? myAv() : p.av); return b; });
-  makeBikes(L); G.human = null;
-  removeLobby3D(); lobbyGroup = new THREE.Group(); scene.add(lobbyGroup);
-  const gap = 3.6, n = L.length, LS = lobbySpot(n), ux = Math.cos(LS.a), uz = Math.sin(LS.a);   // u: ジオラマから外への向き
-  lobbyCam = { x: ux * (LS.d - LS.far), z: uz * (LS.d - LS.far), tx: ux * LS.d, tz: uz * LS.d, ux, uz };
-  L.forEach((b, i) => {
-    const o = (i - (n - 1) / 2) * gap, x = ux * LS.d - uz * o, z = uz * LS.d + ux * o;
-    placeBike(b, { x, z, h: Math.PI / 2 + i * 0.7 }); b.spd = 0;
-    const tt = new THREE.Group(); tt.position.set(x, 0, z); tt.rotation.y = Math.atan2(-ux, -uz);   // ランプをカメラの方へ
-    const col = new THREE.Color(b.color);
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.6, 0.26, 40), popMaterial({ vertexColors: false, color: col })); disc.position.y = 0.13; disc.receiveShadow = true;
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.07, 10, 48), popMaterial({ vertexColors: false, color: 0xffffff })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.27;
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), new THREE.MeshBasicMaterial({ color: 0x55606a })); lamp.position.set(0, 0.32, 1.62);
-    tt.add(disc, rim, lamp); lobbyGroup.add(tt); b.y = b.oy = 0.26;
-    lobbyRow[i] = { x, z, lamp };
+function rulesRows(h) {
+  if (!h) return [];
+  return [["ルール", h.rule === "time" ? "タイムバトル" : "サバイバル"], h.rule === "time" ? ["時間", h.mins + " 分"] : ["先取", h.first + " 本"],
+    ["CPU", h.cpu ? `${h.cpu} 台（${OL_LV[h.lv]}）` : "なし"], h.rule === "time" ? ["軌跡の長さ", OL_TR[h.trail]] : ["エリア縮小", h.zone ? "あり" : "なし"]];
+}
+// ---- 1-C 待合室 ----
+function olBuildWait() { return `<div class="olTramp"></div><div id="olAvs"></div><div class="olSeats" id="olSeats"></div><div class="olHint" id="olHint" hidden>タップでジャンプ！</div><div class="olLv" id="olLv" hidden></div>`; }
+function olUpdWait(host) {
+  const R = NET.roster, n = Math.max(1, R.length), cont = $("olAvs"), have = new Map([...cont.children].map(el => [el.dataset.pid, el]));
+  let myX = -1;
+  R.forEach((p, i) => {
+    let el = have.get(String(p.pid));
+    if (!el) { el = document.createElement("div"); el.className = "olAvW"; el.dataset.pid = p.pid; el.style.setProperty("--d", (-((p.pid * 0.37) % 1.15)).toFixed(2) + "s"); el.innerHTML = `<div class="sh"></div><div class="bo"><span class="ic"></span><span class="nm"></span></div>`; cont.appendChild(el); }
+    have.delete(String(p.pid));
+    const x = 150 + (i + 0.5) * 540 / n; el.style.left = x + "px";
+    const me = p.pid === NET.myPid; if (me) myX = x;
+    el.classList.toggle("me", me); el.classList.toggle("cpu", !!p.cpu); el.classList.toggle("small", R.length > 6);
+    const key = [p.cpu ? "c" + p.lv : "a" + p.av, p.name, host ? 1 : 0, me ? 1 : 0].join("|");
+    if (el.dataset.k !== key) {
+      el.dataset.k = key;
+      el.querySelector(".ic").innerHTML = (p.cpu ? `<span><b>CPU</b><em>${OL_LV[p.lv ?? 1]}</em></span>` : olFace(p)) + (p.pid === 0 ? `<span class="hs">ホスト</span>` : "") + (host && p.cpu ? `<button class="x" data-rm="${p.pid}" aria-label="CPU をはずす">×</button>` : "");
+      el.querySelector(".nm").textContent = me ? "あなた" : p.name;
+    }
   });
-  camState.init = false;
+  for (const el of have.values()) el.remove();
+  const empty = MAX_ON - R.length;
+  $("olSeats").innerHTML = empty > 0 ? [...Array(Math.min(3, empty))].map(() => host ? `<button class="olSeat" data-add="1">＋<small>CPU</small></button>` : `<span class="olSeat">？</span>`).join("") + `<small>あと ${empty} 人</small>` : "";
+  const hint = $("olHint"); hint.hidden = myX < 0 || olHopped; if (myX >= 0) hint.style.left = (myX + 30) + "px";
+  const lv = $("olLv"); lv.hidden = !(host && R.some(p => p.cpu));
+  if (!lv.hidden) lv.innerHTML = `CPU の強さ ${OL_LV.map((t, i) => `<button data-lv="${i}" class="${NET.hcfg.lv === i ? "on" : ""}">${t}</button>`).join("")}`;
 }
-// 毎コマ: 回転台を回し、名前の札を 3D の位置に合わせる
-const _pv = new THREE.Vector3();
-function lobbyFrame(dt) {
-  const n = G.bikes.length, far = Math.max(8.5, n * 1.75);
-  const LC = lobbyCam || { x: 0, z: -15 + far, tx: 0, tz: -15, ux: 0, uz: -1 };
-  camera.position.set(LC.x, 2.7 + n * 0.12, LC.z); camera.lookAt(LC.tx, 0.9, LC.tz);
-  if (Math.abs(camera.fov - 50) > 0.01) { camera.fov = 50; camera.updateProjectionMatrix(); } camState.fov = 50;
-  G.bikes.forEach((b, i) => { b.h += dt * 0.55; b.oh = b.h; b.y = b.oy = 0.26; b.vis.wf.rotation.x += dt * 2; b.vis.wr.rotation.x += dt * 2; });
-  const plates = $("olPlates").children;
-  NET.roster.forEach((p, i) => {
-    const row = lobbyRow[i], el = plates[i]; if (!row || !el) return;
-    _pv.set(row.x + LC.ux * 1.7, 0, row.z + LC.uz * 1.7).project(camera);
-    el.style.left = (_pv.x * 0.5 + 0.5) * W + "px"; el.style.top = (-_pv.y * 0.5 + 0.5) * H + "px";
-    row.lamp.material.color.setHex(p.cpu ? 0x8a63ff : p.ready ? 0x47ff8e : 0xff5a4a);
+function olHop(pid) {
+  const el = $("olAvs") && $("olAvs").querySelector(`.olAvW[data-pid="${pid}"]`); if (!el) return;
+  el.classList.remove("hop"); void el.offsetWidth; el.classList.add("hop");
+  clearTimeout(el._hopT); el._hopT = setTimeout(() => el.classList.remove("hop"), 860);
+  thump(220, 520, 0.16, 0.18);
+}
+// ---- 2-C バイクえらび ----
+function olBuildBike() {
+  return `<span class="olSticker">早いもの勝ち！</span>
+  <div class="olGrid" id="olBikes" style="left:12px;top:50px;width:592px;height:326px;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))">${MODELS.map((M, i) => `<button class="olCard" data-bk="${i}"><img src="${bkImg(i)}" alt=""><span>${M.n}</span><div class="olPins"></div><div class="olStamp" hidden></div></button>`).join("")}</div>
+  <div class="olPanel olBkP" style="left:616px;top:50px;width:216px;height:254px"><b class="pn" id="olBkN"></b><p class="pd" id="olBkD"></p><div id="olBkS"></div><p class="pw" id="olBkW"></p><button class="olGet" id="olBkGet"></button></div>`;
+}
+function olUpdBike() {
+  const R = NET.roster, me = olMe(), look = me ? clamp(me.look | 0, 0, 9) : 0;
+  [...$("olBikes").children].forEach((card, i) => {
+    const owner = R.find(p => !p.cpu && p.bike === i), mine = !!(me && owner === me);
+    card.classList.toggle("taken", !!owner); card.classList.toggle("look", !!me && look === i && !mine);
+    const st = card.querySelector(".olStamp"); st.hidden = !owner;
+    if (owner) { st.className = "olStamp" + (mine ? " me" : ""); st.innerHTML = olFace(owner) + olNm(owner); }
+    const watch = R.filter(p => !p.cpu && p.bike < 0 && (p.look | 0) === i);
+    card.querySelector(".olPins").innerHTML = watch.slice(0, 3).map(p => olFace(p, p === me ? "me" : "")).join("");
   });
+  const M = MODELS[look], owner = R.find(p => !p.cpu && p.bike === look);
+  $("olBkN").textContent = M.n; $("olBkD").textContent = M.d;
+  $("olBkS").innerHTML = STAT_NAMES.map((n, k) => `<div class="olBar"><span>${n}</span><span>${[0, 1, 2, 3, 4].map(j => `<i class="${j < M.st[k] ? "on" : ""}"></i>`).join("")}</span></div>`).join("");
+  const others = R.filter(p => !p.cpu && p !== me && p.bike < 0 && (p.look | 0) === look);
+  $("olBkW").textContent = owner && owner !== me ? `${owner.name} が使っています` : others.length ? `${others.map(p => p.name).join("・")} も見ています` : "";
+  const gb = $("olBkGet"); gb.hidden = !me; gb.disabled = false; gb.className = "olGet";
+  if (!me) return;
+  if (me.bike === look) { gb.classList.add("undo"); gb.innerHTML = "<small>CANCEL</small><b>やめる</b>"; }
+  else if (owner) { gb.disabled = true; gb.innerHTML = "<small>TAKEN</small><b>使用中</b>"; }
+  else if (me.bike >= 0) gb.innerHTML = "<small>CHANGE</small><b>これにかえる</b>";
+  else gb.innerHTML = "<small>GET</small><b>これにする</b>";
 }
-const OL_LV = ["よわい", "ふつう", "つよい"], OL_TR = ["短い", "ふつう", "長い"];
-function rulesText(h) {
-  if (!h) return "ルールを待っています…";
-  const a = [h.rule === "time" ? "タイムバトル" : "サバイバル", h.rule === "time" ? h.mins + "分" : "先取 " + h.first + "本",
-    "ステージ: " + STAGES[h.stage || 0].n, h.cpu ? `CPU ${h.cpu}台（${OL_LV[h.lv]}）` : "CPU なし",
-    h.rule === "time" ? "軌跡: " + OL_TR[h.trail] : "エリア縮小: " + (h.zone ? "あり" : "なし")];
-  return a.join("　・　");
+// ---- 3-B ステージ決め ----
+function olBuildStage() {
+  return `<div class="olGrid" id="olStg" style="left:12px;top:48px;width:616px;height:330px;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))">${STAGES.map((st, i) => `<button class="olCard st" data-st="${i}"><img src="${stImg(i)}" alt=""><span>${st.n}</span><div class="olFlags"></div><span class="olTag2" hidden></span></button>`).join("")}<button class="olCard st omk" data-st="7"><b class="q">？</b><span>おまかせ</span><div class="olFlags"></div><span class="olTag2" hidden></span></button></div>
+  <div class="olPanel olRules"><b class="rh" id="olRuleH"></b><div id="olRuleL"></div><button class="olRuleB" id="olRuleB">ルールを変える</button></div><p class="olNote" id="olStNote"></p>`;
 }
+function olUpdStage(host) {
+  const R = NET.roster, me = olMe(), h = NET.hcfg || OCFG_DEF, hp = R.find(p => p.pid === 0);
+  [...$("olStg").children].forEach((card, i) => {
+    const sel = i === (h.stage | 0), flags = R.filter(p => !p.cpu && p.pid !== 0 && p.flag === i), myF = !!(me && !host && me.flag === i);
+    card.classList.toggle("sel", sel); card.classList.toggle("myflag", myF);
+    card.querySelector(".olFlags").innerHTML = flags.slice(0, 4).map(p => olFace(p, p === me ? "me" : "")).join("");
+    const tg = card.querySelector(".olTag2"); tg.hidden = !(sel || myF);
+    if (sel) { tg.className = "olTag2 h"; tg.innerHTML = (hp && !host ? olFace(hp) : "") + "ホスト"; } else if (myF) { tg.className = "olTag2 f"; tg.textContent = "行きたい！"; }
+  });
+  $("olRuleH").innerHTML = host ? "ルール" : `<svg aria-hidden="true" width="13" height="15" viewBox="0 0 13 15"><rect x="1" y="6.5" width="11" height="7.5" rx="2" fill="#2a2140"/><path d="M3.5 6.5V4.5a3 3 0 0 1 6 0v2" fill="none" stroke="#2a2140" stroke-width="2"/></svg>ルール（見るだけ）`;
+  $("olRuleL").innerHTML = rulesRows(h).map(([a, b]) => `<div class="rl"><span>${a}</span><b>${b}</b></div>`).join("");
+  $("olRuleB").hidden = !host;
+  const cnt = {}; for (const p of R) if (!p.cpu && p.pid !== 0 && p.flag >= 0 && p.flag < 7) cnt[p.flag] = (cnt[p.flag] || 0) + 1;
+  const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+  const note = $("olStNote");
+  note.style.top = host ? "238px" : "196px";
+  note.innerHTML = host ? `アイコンは「行きたい！」の旗。${top != null ? `<br>${STAGES[top].n}が人気です` : ""}` : NET.spec ? "試合中です。終わったら参加できます" : "行きたいステージをタップすると、あなたの旗が立ちます。決めるのはホスト。";
+}
+// ---- 3-C おまかせルーレット ----
+function olBuildRoul() {
+  return `<div class="olRStripe"></div><div id="olRCards">${[...Array(9)].map(() => `<div class="olRC" data-s="-1"><img alt=""><span></span></div>`).join("")}</div>
+  <svg class="olRPtr" aria-hidden="true" width="32" height="30" viewBox="0 0 32 30"><path d="M3 3h26L16 27z" fill="#ffc93a" stroke="#2a2140" stroke-width="3" stroke-linejoin="round"/></svg>
+  <div class="olRDrum" id="olRDrum"></div><div class="olRBtns" id="olRBtns"><button class="olRB" id="olRSelf">‹ › 自分でえらぶ</button><button class="olRB pk" id="olRAgain">もう一回</button></div><div class="olRInfo" id="olRInfo"></div>`;
+}
+function olUpdRoul(host) {
+  const r = NET.roul; if (!r) return;
+  if (!olRA || olRA.seq !== r.seq) olRA = { seq: r.seq, res: r.res, t0: performance.now(), last: -1e9, done: false };
+  const done = olRA.done;
+  $("olRDrum").textContent = done ? `${STAGES[olRA.res].n} に決定！` : "ドゥルルルル…";
+  $("olRBtns").hidden = !host; $("olRSelf").disabled = !done; $("olRAgain").disabled = !done;
+  const h = NET.hcfg || OCFG_DEF, rr = rulesRows(h);
+  $("olRInfo").innerHTML = `${rr[0][1]}・${rr[1][1]}・CPU ${h.cpu ? h.cpu + " 台" : "なし"}` + (host ? "" : `<br><span style="color:#4a4268;font-weight:700">ルールはホストが決めます</span>`);
+  lobbyFrame(0);
+}
+function lobbyFrame() {   // 毎コマ: おまかせルーレットを回す（3.4 秒でゆっくり止まる。全員が同じステージで止まる）
+  if (NET.scene !== "roul" || !olRA || $("olobby").hidden) return;
+  const T = 3.4, u = clamp((performance.now() - olRA.t0) / 1000 / T, 0, 1), S = 21 + olRA.res, p = S * (1 - Math.pow(1 - u, 3));
+  const els = $("olRCards").children, base = Math.round(p);
+  for (let j = 0; j < els.length; j++) {
+    const i = base - 4 + j, d = i - p, ad = Math.abs(d), el = els[j], st = ((i % 7) + 7) % 7;
+    if (+el.dataset.s !== st) { el.dataset.s = st; el.firstChild.src = stImg(st); el.lastChild.textContent = STAGES[st].n; }
+    const sc = ad < 1 ? lerp(1.3, 1, ad) : Math.max(0.8, 1 - (ad - 1) * 0.06);
+    el.style.transform = `translateX(${(d * 190).toFixed(1)}px) scale(${sc.toFixed(3)})`; el.style.opacity = clamp(1.2 - ad * 0.27, 0, 1).toFixed(2); el.style.zIndex = 20 - Math.round(ad * 2);
+    el.classList.toggle("ctr", ad < 0.5 && u >= 1);
+  }
+  if (base !== olRA.last) { if (olRA.last > -1e9 && u < 1) thump(1100, 800, 0.035, 0.07); olRA.last = base; }
+  if (u >= 1 && !olRA.done) { olRA.done = true; renderLobbyUI(); if (Sfx) Sfx.select(); }
+}
+const OL_SC = { wait: [olBuildWait, olUpdWait], bike: [olBuildBike, olUpdBike], stage: [olBuildStage, olUpdStage], roul: [olBuildRoul, olUpdRoul] };
 function renderLobbyUI() {
   if ($("olobby").hidden) return;
-  const host = NET.role === "host", me = NET.roster.find(p => p.pid === NET.myPid);
-  $("olTickerIn").textContent = rulesText(NET.hcfg) + "　　　" + rulesText(NET.hcfg);
-  $("olTickerTag").textContent = host ? "タップで設定" : "タップで見る";
-  $("olCode").innerHTML = PARTY ? `パーティ` : NET.code ? `部屋番号 <b>${NET.code}</b>` : "";
-  $("olStatus").textContent = NET.status || (NET.spec ? "試合中です。終わったら参加できます" : host ? (humans().some(p => !p.ready) ? "みんなの準備OKを待っています" : NET.roster.length < 2 ? "仲間を待っています（CPU を足してもOK）" : "") : (me && me.ready ? "ホストのスタートを待っています" : "バイクを選んで「準備OK」"));
-  $("olPlates").innerHTML = NET.roster.map(p => {
-    const M = MODELS[p.bike] || MODELS[0], mine = p.pid === NET.myPid;
-    const face = p.cpu ? `<span class="olAv cpu">CPU</span>` : `<span class="olAv">${avImg(p.av || 0)}</span>`;
-    const tag = p.pid === 0 ? `<span class="olTag host">ホスト</span>` : p.cpu ? `<span class="olTag cpu">${OL_LV[p.lv || 1]}</span>` : p.ready ? `<span class="olTag ok">準備OK</span>` : `<span class="olTag wait">じゅんび中</span>`;
-    return `<div class="olPlate${mine ? " me" : ""}"><div class="olName">${face}<b>${esc(p.name)}</b></div>${mine && !NET.inMatch ? `<div class="olBike"><button data-d="-1">‹</button><span>${M.n}</span><button data-d="1">›</button></div>` : `<div class="olBike"><span>${M.n}</span></div>`}${tag}</div>`;
-  }).join("");
-  const go = $("olGo");
-  if (host) { go.innerHTML = "<span><small>START</small>スタート</span>"; go.classList.toggle("off", humans().some(p => !p.ready) || NET.roster.length < 2); }
-  else { go.innerHTML = me && me.ready ? "<span><small>READY</small>準備OK ✓</span>" : "<span><small>READY?</small>準備OK</span>"; go.classList.toggle("ready", !!(me && me.ready)); go.classList.toggle("off", !me); }
+  const host = NET.role === "host", sc = OL_SC[NET.scene] ? NET.scene : "wait", me = olMe(), h = NET.hcfg || OCFG_DEF, R = NET.roster;
+  $("olobby").className = "scr pop sc-" + sc;
+  if (sc === "wait") { const src = stImg(h.stage | 0); if (!$("olBgImg").src.endsWith(src)) $("olBgImg").src = src; }
+  if (olBuilt !== sc) { olBuilt = sc; $("olScene").innerHTML = OL_SC[sc][0](); }
+  OL_SC[sc][1](host);
+  $("olBack").textContent = host && sc !== "wait" ? "‹ もどる" : "‹ 退出";
+  const tt = $("olTitle"); tt.textContent = { wait: "みんなを待っています", bike: "バイクをえらぶ", stage: "ステージを決める", roul: "ステージを決める" }[sc];
+  tt.style.left = sc === "bike" ? "150px" : sc === "stage" ? "120px" : "0px"; tt.style.width = sc === "bike" ? "300px" : sc === "stage" ? "400px" : "844px";
+  $("olCode").innerHTML = sc === "wait" ? (PARTY ? "パーティ" : NET.code ? `部屋番号 <b>${NET.code}</b>` : "") : "";
+  // 右下: ホストは「つぎへ / スタート」、ゲストは待っている文字
+  const go = $("olGo"), allBike = humans().every(p => p.bike >= 0);
+  go.hidden = !host; let off = false, note = "";
+  if (sc === "wait") { go.innerHTML = "<small>NEXT</small><b>つぎへ</b>"; off = R.length < 2; if (off) note = "仲間を待つか、CPU を入れてね"; }
+  else if (sc === "bike") { off = !allBike; go.innerHTML = off ? `<small class="jp">あと ${humans().filter(p => p.bike < 0).length} 人がえらび中</small><b>つぎへ</b>` : "<small>NEXT</small><b>つぎへ</b>"; }
+  else { go.innerHTML = "<small>START</small><b>スタート</b>"; off = sc === "roul" && !(olRA && olRA.done); }
+  go.classList.toggle("off", off); $("olGoNote").textContent = host ? (NET.status || note) : "";
+  let wm = "";
+  if (!host) {
+    if (NET.status) wm = esc(NET.status);
+    else if (NET.spec) wm = "試合中です。<br>終わったら参加できます";
+    else if (sc === "wait") wm = "ホストの「つぎへ」を<br>待っています";
+    else if (sc === "bike") wm = me && me.bike >= 0 ? "決定！ ホストの<br>「つぎへ」を待っています" : "バイクをえらんで<br>「これにする」";
+    else wm = "ホストの「スタート」を<br>待っています";
+  }
+  $("olWaitMsg").innerHTML = wm;
+  // 「〇〇 が来た！」
+  const cur = R.filter(p => !p.cpu).map(p => [p.pid, p.name]);
+  if (olPrev && olPrev.length) {
+    const was = new Set(olPrev.map(q => q[0])), now = new Set(cur.map(q => q[0]));
+    const came = cur.filter(q => !was.has(q[0]) && q[0] !== NET.myPid), left = olPrev.filter(q => !now.has(q[0]));
+    if (came.length) olToast(`${came.map(q => q[1]).join("・")} が来た！`, true); else if (left.length) olToast(`${left.map(q => q[1]).join("・")} が抜けました`, false);
+  }
+  olPrev = cur;
 }
-$("olPlates").addEventListener("click", e => {
-  const b = e.target.closest("button[data-d]"); if (!b) return;
-  const me = NET.roster.find(p => p.pid === NET.myPid); if (!me) return;
-  const used = new Set(NET.roster.filter(p => p !== me).map(p => p.bike));
-  let k = me.bike; for (let i = 0; i < 10; i++) { k = (k + +b.dataset.d + 10) % 10; if (!used.has(k)) break; }
-  cfg.bike = k; if (!NET.inMatch && !cfgBackup) saveCfg();
-  if (NET.role === "host") { me.bike = k; broadcastLobby(); } else { me.bike = k; NET.hostConn && NET.hostConn.send({ t: "me", bike: k }); buildLobby3D(); renderLobbyUI(); }
+function olToast(t, join) {
+  const el = $("olToast"); el.textContent = t; el.hidden = false; el.classList.remove("on"); void el.offsetWidth; el.classList.add("on");
+  clearTimeout(olToastT); olToastT = setTimeout(() => { el.hidden = true; }, 2600);
+  if (Sfx) (join ? Sfx.join() : Sfx.leave());
+}
+// ホストの画面切りかえ（ホストの「つぎへ」「もどる」で全員いっしょに進む）
+function olHostScene(sc) {
+  if (NET.role !== "host") return;
+  const from = NET.scene;
+  if (sc === "bike" && from === "wait" && NET.roster.length < 2) return;
+  if (sc === "stage" && from === "bike") { if (!humans().every(p => p.bike >= 0)) return; assignCpuBikes(); for (const p of NET.roster) p.flag = -1; }
+  if (sc === "bike" && (from === "stage" || from === "roul")) for (const p of NET.roster) if (p.cpu) p.bike = -1;
+  if (sc === "wait" || sc === "bike") { promoteSpecs(); fillCpus(); }
+  NET.scene = sc; if (sc !== "roul") NET.roul = null;
+  broadcastLobby();
+}
+function olSpin() {   // おまかせ: ホストが結果を決めて全員に送る（全員が同じステージで止まる）
+  if (NET.role !== "host") return;
+  const res = Math.floor(Math.random() * STAGES.length);
+  NET.roul = { res, seq: ++NET.roulSeq }; NET.hcfg.stage = res; store.set("bike-ocfg", JSON.stringify(NET.hcfg));
+  NET.scene = "roul"; broadcastLobby();
+}
+// ゲスト（またはホスト自身）の操作をホストで反映する
+function olApply(p, m) {
+  if (m.t === "look") { p.look = clamp(+m.b | 0, 0, 9); relay({ t: "lk", pid: p.pid, b: p.look }, p.pid); renderLobbyUI(); return; }
+  if (m.t === "hop") { relay({ t: "hp", pid: p.pid }, p.pid); if (p.pid !== NET.myPid) olHop(p.pid); return; }
+  if (m.t === "pick") {
+    if (NET.scene !== "bike") return;
+    const b = +m.b;
+    if (b < 0) p.bike = -1; else if (b < 10 && !usedBikes(p).has(b)) { p.bike = b; p.look = b; }
+    broadcastLobby(); return;
+  }
+  if (m.t === "flag") { if (NET.scene !== "stage") return; const st = clamp(+m.s | 0, 0, 7); p.flag = p.flag === st ? -1 : st; broadcastLobby(); }
+}
+function olAct(m) {   // 自分の操作: ホストはその場で、ゲストはホストへ送る
+  const me = olMe(); if (!me) return;
+  if (NET.role === "host") { olApply(me, m); return; }
+  if (m.t === "look") { me.look = m.b; olLookT = performance.now(); renderLobbyUI(); }
+  if (NET.hostConn && NET.hostConn.open) NET.hostConn.send(m);
+}
+$("olScene").addEventListener("pointerdown", e => {
+  const bo = e.target.closest(".olAvW.me .bo"); if (!bo || e.target.closest("button")) return;
+  initAudio(); olHopped = true; $("olHint").hidden = true; olHop(NET.myPid); olAct({ t: "hop" });
+});
+$("olScene").addEventListener("click", e => {
+  const t = e.target, host = NET.role === "host";
+  initAudio();
+  let b;
+  if ((b = t.closest("[data-add]")) && host) { NET.hcfg.cpu = clamp(NET.hcfg.cpu + 1, 0, MAX_ON - humans().length); store.set("bike-ocfg", JSON.stringify(NET.hcfg)); fillCpus(); broadcastLobby(); return; }
+  if ((b = t.closest("[data-rm]")) && host) { const pid = +b.dataset.rm; NET.roster = NET.roster.filter(p => p.pid !== pid); NET.hcfg.cpu = Math.max(0, NET.hcfg.cpu - 1); store.set("bike-ocfg", JSON.stringify(NET.hcfg)); fillCpus(); broadcastLobby(); return; }
+  if ((b = t.closest("[data-lv]")) && host) { NET.hcfg.lv = +b.dataset.lv; store.set("bike-ocfg", JSON.stringify(NET.hcfg)); fillCpus(); broadcastLobby(); return; }
+  if ((b = t.closest("[data-bk]"))) { const i = +b.dataset.bk; const me = olMe(); if (me && me.look !== i) olAct({ t: "look", b: i }); return; }
+  if (t.closest("#olBkGet")) { const me = olMe(); if (!me) return; const look = me.look | 0; olAct({ t: "pick", b: me.bike === look ? -1 : look }); if (me.bike !== look) { cfg.bike = look; if (!cfgBackup) saveCfg(); } if (Sfx) Sfx.select(); return; }
+  if ((b = t.closest("[data-st]"))) {
+    const i = +b.dataset.st;
+    if (host) { if (i === 7) olSpin(); else { NET.hcfg.stage = i; store.set("bike-ocfg", JSON.stringify(NET.hcfg)); broadcastLobby(); } }
+    else if (olMe()) olAct({ t: "flag", s: i });
+    return;
+  }
+  if (t.closest("#olRuleB") && host) { renderOlSet(); $("olSet").hidden = false; return; }
+  if (t.closest("#olRSelf") && host && olRA && olRA.done) { olHostScene("stage"); return; }
+  if (t.closest("#olRAgain") && host && olRA && olRA.done) { olSpin(); return; }
 });
 $("olGo").addEventListener("click", () => {
   initAudio();
-  if (NET.role === "host") { hostStartMatch(); return; }
-  const me = NET.roster.find(p => p.pid === NET.myPid); if (!me || !NET.hostConn) return;
-  me.ready = !me.ready; NET.hostConn.send({ t: "me", ready: me.ready }); renderLobbyUI();
+  if (NET.role !== "host") return;
+  const sc = NET.scene;
+  if (sc === "wait") olHostScene("bike");
+  else if (sc === "bike") olHostScene("stage");
+  else if (sc === "stage" || (sc === "roul" && olRA && olRA.done)) hostStartMatch();
 });
-$("olBack").addEventListener("click", leaveOnline);
-// けいじ板 → ルール（ホストは変えられる・ゲストは見るだけ）
+$("olBack").addEventListener("click", () => {
+  if (NET.role === "host" && NET.scene !== "wait") { olHostScene({ bike: "wait", stage: "bike", roul: "stage" }[NET.scene] || "wait"); return; }
+  leaveOnline();
+});
+// ルールを変える（ホストだけ。CPU は待合室、ステージはカードで決める）
 const OL_OPTS = [
   { k: "rule", lab: "ルール", opts: [["time", "タイムバトル"], ["surv", "サバイバル"]] },
-  { k: "stage", lab: "ステージ", opts: STAGES.map((st, i) => [i, st.s]) },
-  { k: "cpu", lab: "CPU を足す", step: 1 },
-  { k: "lv", lab: "CPU の強さ", opts: [[0, "よわい"], [1, "ふつう"], [2, "つよい"]] },
   { k: "mins", lab: "時間", opts: [[1, "1分"], [2, "2分"], [3, "3分"]], when: h => h.rule === "time" },
   { k: "trail", lab: "軌跡の長さ", opts: [[0, "短い"], [1, "ふつう"], [2, "長い"]], when: h => h.rule === "time" },
   { k: "first", lab: "先取", opts: [[1, "1本"], [2, "2本"], [3, "3本"], [5, "5本"]], when: h => h.rule === "surv" },
@@ -4688,23 +5606,19 @@ function renderOlSet() {
   let s = "";
   for (const o of OL_OPTS) {
     if (o.when && !o.when(h)) continue;
-    if (o.step) s += `<div class="row"><span class="lab">${o.lab}</span><div class="step"><button data-k="cpu" data-d="-1"${dis}>−</button><b>${h.cpu}</b><button data-k="cpu" data-d="1"${dis}>＋</button></div><span style="font-size:12px;color:#6a6288">台（人と合わせて ${MAX_ON} 台まで）</span></div>`;
-    else s += `<div class="row"><span class="lab">${o.lab}</span><div class="seg">${o.opts.map(([v, t]) => `<button data-k="${o.k}" data-v="${v}" class="${String(h[o.k]) === String(v) ? "on" : ""}"${dis}>${t}</button>`).join("")}</div></div>`;
+    s += `<div class="row"><span class="lab">${o.lab}</span><div class="seg">${o.opts.map(([v, t]) => `<button data-k="${o.k}" data-v="${v}" class="${String(h[o.k]) === String(v) ? "on" : ""}"${dis}>${t}</button>`).join("")}</div></div>`;
   }
   $("olOpts").innerHTML = s;
   $("olSetTtl").textContent = host ? "ルールを決める（ホスト）" : "ホストが決めたルール";
   $("olLock").hidden = host;
 }
-$("olTicker").addEventListener("click", () => { renderOlSet(); $("olSet").hidden = false; });
 $("olSetOk").addEventListener("click", () => { $("olSet").hidden = true; });
 $("olOpts").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || NET.role !== "host") return;
   const k = b.dataset.k, h = NET.hcfg;
-  if (b.dataset.d) h.cpu = clamp(h.cpu + +b.dataset.d, 0, MAX_ON - humans().length);
-  else h[k] = k === "rule" ? b.dataset.v : +b.dataset.v;
-  if (k === "stage") { NET.lobbySig = ""; buildLobby3D(); }
+  h[k] = k === "rule" ? b.dataset.v : +b.dataset.v;
   store.set("bike-ocfg", JSON.stringify(h));
-  fillCpus(); renderOlSet(); broadcastLobby();
+  renderOlSet(); broadcastLobby();
 });
 
 // 見た目くらべ用（?pose=1）: いつも同じ場面・同じカメラで止める
@@ -4889,13 +5803,13 @@ boot();
 
 // テスト用（?debug=1）: 画面が隠れていて rAF が止まっていても進められる
 if (DEBUG) window.__bike = {
-  get AR() { return AR; }, colliders, props, STAGES, moveBike,
+  get AR() { return AR; }, colliders, props, STAGES, moveBike, GM, GMV, gm: { candyList, candyCycle, ballAt, trainHead, spotTarget, iceStAt, hpY, litAt },
   G, cfg, step(sec, fast) { const n = Math.round(sec * 60); for (let i = 0; i < n; i++) { readInput(DT); simStep(); if (!fast && i % 4 === 0) handleEvents(); } render(1 / 60, 0); return this.state(); },
   state() { return { phase: G.phase, t: +G.t.toFixed(2), left: +G.left.toFixed(1), round: G.round, bikes: G.bikes.map(b => ({ n: b.name, alive: b.alive, x: +b.x.toFixed(1), z: +b.z.toFixed(1), y: +b.y.toFixed(2), spd: +b.spd.toFixed(1), k: b.kills, d: b.deaths, w: b.wins, pts: b.tr.n - b.tr.tail + 1 })) }; },
   start(o) { Object.assign(cfg, o || {}); startMatch(); return this.state(); },
   home: goHome, setTod, TX, IN, camState, slow, kill: (i = 0, k = 1) => killBike(G.bikes[i], G.bikes[k] || null, "trail"), camera, renderer, scene, NET, netHost: c => startHost(c), netJoin: c => joinRoom(c), netStart: () => hostStartMatch(), netTick, tick(n, ms = 1000 / 60) { for (let i = 0; i < n; i++) frame(lastT + ms); },
   show(row = 5, gap = 3.2) { makeBikes([...Array(10)].map((_, i) => newBike(i, true, MODELS[i].n, "", 1, i))); G.human = null; G.attract = false; G.bikes.forEach((b, i) => placeBike(b, { x: (i % row - (row - 1) / 2) * gap, z: -60 - Math.floor(i / row) * 5, h: -Math.PI / 2 })); G.phase = "count"; G.phaseT = -999; render(1 / 60, 1); },
-  lobbySpot, lobbyCam: () => lobbyCam, lobbyRefresh: () => { NET.lobbySig = ""; broadcastLobby(); },
+  lobbyRefresh: () => broadcastLobby(), ol: { scene: s => olHostScene(s), act: m => olAct(m), spin: () => olSpin(), render: () => renderLobbyUI(), ra: () => olRA },
   syncAll() { camera.updateMatrixWorld(); for (const b of G.bikes) syncBike(b, 0, 1); },
   showAv(ids, row = 5, gap = 3.2, h = -Math.PI / 2) { makeBikes(ids.map((a, i) => { const b = newBike(i, true, "", "", 1, i % 10); b.av = a; return b; })); G.human = null; G.attract = false; G.bikes.forEach((b, i) => placeBike(b, { x: (i % row - (row - 1) / 2) * gap, z: -60 - Math.floor(i / row) * 5, h })); G.phase = "count"; G.phaseT = -999; render(1 / 60, 1); },
   shot(px, py, pz, tx, ty, tz) { camera.position.set(px, py, pz); camera.lookAt(tx, ty, tz); renderer.render(scene, camera); },
