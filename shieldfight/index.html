@@ -335,6 +335,11 @@
   .ym-pad{left:578px;width:140px;background:#b45cf0;font-size:18px;color:#fff;text-shadow:2px 2px 0 #15171c}
   .port .ym-pad{left:506px;width:100px;font-size:14px}
   .ym-pad ~ .ym-code{left:710px}
+  /* オンラインの部屋でも、横画面・縦画面を切り替えられる（スマホだけ。2026-12-13）。横長: 部屋番号の右 / 縦長: 部屋番号の左 */
+  .ym-rot{left:902px;width:112px;background:#ff8f1f;font-size:17px;color:#fff;text-shadow:2px 2px 0 #15171c}
+  .ym-code.nr{width:200px}
+  .port .ym-rot{left:auto;right:126px;top:66px;width:124px;height:40px;z-index:3;font-size:15px}
+  .port .ym-code.nr{width:150px}
   /* キャラの一覧 */
   .ym-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(8,1fr);grid-auto-rows:1fr;gap:4px;padding:8px 22px 6px}
   .port .ym-grid{grid-template-columns:repeat(4,1fr);padding:8px 14px 6px}
@@ -6196,7 +6201,8 @@ function showOnlineSelect() {
       <div class="ym-seg ym-mode" data-a="mode"></div>
       <div class="ym-seg ym-rounds"><span data-a="r-">◀</span><b id="ymR"></b>本先取<span data-a="r+">▶</span></div>
       <div class="ym-seg ym-pad" data-a="pad">${isTouchUi() ? "ボタン配置" : "キー配置"}</div>
-      <div class="ym-seg ym-code" data-a="code">${PARTY ? "" : "部屋"}<b>${PARTY ? "パーティ" : esc(roomCode)}</b><small id="ymCopy">${role === "host" && !PARTY ? "タップでURLをコピー" : ""}</small></div></div>
+      <div class="ym-seg ym-code${isTouchUi() ? " nr" : ""}" data-a="code">${PARTY ? "" : "部屋"}<b>${PARTY ? "パーティ" : esc(roomCode)}</b><small id="ymCopy">${role === "host" && !PARTY ? "タップでURLをコピー" : ""}</small></div>
+      ${isTouchUi() ? `<div class="ym-seg ym-rot" data-a="rot">${ymPort() ? "横画面" : "縦画面"}</div>` : ""}</div>
     <div class="ym-grid">${ymCellsHtml()}<div class="ym-cell rand" data-ch="-1"><b>?</b><span>おまかせ</span></div></div>
     <div class="ym-band" id="ymBand"></div>
     <div class="ym-panels" id="ymPanels"></div>`);
@@ -6281,6 +6287,7 @@ function ymOnClick(e) {
   const a = e.target.closest("[data-a]"), A = a && a.dataset.a;
   if (A === "back") { goTitle(); return; }   // 確認なしで、一回で戻る
   if (A === "pad") { openPadEditor(); return; }
+  if (A === "rot") { rotBtn.click(); uiKey = ""; renderUI(); return; }   // ホームの「横画面にする」と同じ（縦のまま、画面を 90° 回す）
   if (A === "code") { if (host && !PARTY) { try { navigator.clipboard.writeText(shareUrl()); const c = st.querySelector("#ymCopy"); if (c) c.textContent = "コピーしました"; } catch (x) {} } return; }
   if (host && A === "mode") {                             // ホスト: 大乱闘 ⇄ チーム戦（チームは席ごとに赤・青を交互に）
     game.tmd = game.tmd ? 0 : 1;
