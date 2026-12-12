@@ -551,10 +551,10 @@ const PARTS = {
     { id: "bound", name: "バウンド", spd: 2.8, bnc: 3, max: 3, cd: .32, r: .13, lv: 2, desc: "遅いが、よく跳ね返る" },
     { id: "homing", name: "ホーミング", spd: 2.7, bnc: 0, max: 1, cd: .5, r: .13, lv: 2, home: 1.1, homeDelay: .5, life: 6, desc: "近くの相手を少しだけ追いかける。1発ずつ" },
     // 2026-12-13: 新しい弾 3 つ
-    { id: "bomb", name: "ボム", spd: 2.6, bnc: 0, max: 1, cd: .7, r: .15, lv: 2, boom: 1.0, life: 4, desc: "当たったところで爆発する。近いと自分も巻きこまれる" },
-    { id: "remote", name: "リモコン", spd: 2.4, bnc: 1, max: 1, cd: .6, r: .12, lv: 2, steer: 2.8, life: 6, desc: "撃ったあと、右スティックの向きへ曲がる。1発ずつ" },
+    { id: "bomb", name: "ボム", spd: 3.2, bnc: 0, max: 3, cd: .7, r: .15, lv: 2, boom: 1.0, life: 4, desc: "当たったところで爆発する。近いと自分も巻きこまれる" },
+    { id: "remote", name: "リモコン", spd: 2.4, bnc: 0, max: 1, cd: .6, r: .12, lv: 2, steer: 2.8, life: 6, desc: "撃ったあと、右スティックの向きへ曲がる。1発ずつ" },
     { id: "shot", name: "散弾", spd: 3.6, bnc: 0, max: 3, cd: .7, r: .08, lv: 3, pellets: 3, spread: .24, life: .85, desc: "3発を扇の形に撃つ。遠くまでは届かない" },
-    { id: "ghost", name: "ゴースト", spd: 3.2, bnc: 0, max: 2, cd: .4, r: .1, lv: 3, ghost: 1, life: 3.2, desc: "壁と木箱をすり抜ける。まわりの囲いで消える" },
+    { id: "ghost", name: "ゴースト", spd: 3.8, bnc: 0, max: 3, cd: .4, r: .1, lv: 3, ghost: 1, life: 3.2, desc: "壁と木箱をすり抜ける。まわりの囲いで消える" },
   ],
   // 2026-11-19: 機体・タイヤの差を大きく（合計 2〜10 のうち、はしの組み合わせでは体感がかなり変わる）
   b: [
@@ -1947,6 +1947,13 @@ const aimGeo = new THREE.BufferGeometry(); aimGeo.setAttribute("position", new T
 const aimLine = new THREE.Line(aimGeo, new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: .22, gapSize: .12, depthTest: false }));
 aimLine.renderOrder = 9;
 aimLine.visible = false; aimLine.frustumCulled = false; scene.add(aimLine);
+// リモコン弾の矢印（弾のまわりから、曲がっていく向きへ）
+const steerArrow = (() => {
+  const sh = new THREE.Shape(); sh.moveTo(.18, -.035); sh.lineTo(.48, -.035); sh.lineTo(.48, -.1); sh.lineTo(.68, 0); sh.lineTo(.48, .1); sh.lineTo(.48, .035); sh.lineTo(.18, .035); sh.closePath();
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, depthTest: false, side: THREE.DoubleSide }));
+  m.geometry.rotateX(-PI / 2); m.renderOrder = 10; m.frustumCulled = false;
+  const g = new THREE.Group(); g.add(m); g.scale.setScalar(1.35); g.visible = false; scene.add(g); return g;
+})();
 function updAimLine(t) {
   const gun = gunOf(t), a = IN.aimA, sx = t.x + Math.cos(a) * (TANK_R + .07), sz = t.z + Math.sin(a) * (TANK_R + .07);
   const r = trace(sx, sz, a, gun.bnc, gun.life ? Math.min(gun.spd * gun.life, 8) : 8, gun.r, gun.ghost);
@@ -2877,11 +2884,18 @@ function updateView(dt) {
     f.upd(f.obj, k, dt);
     if (k >= 1) { scene.remove(f.obj); fxList.splice(i, 1); }
   }
-  // ねらいの線
+  // ねらいの線（2026-12-13: リモコン弾が飛んでいるあいだは、戦車からの線のかわりに、弾から曲がる向きへ矢印）
   const me = S.tanks.get(myId);
+  let rb = null;
+  if (me && gunOf(me).steer) for (const b of [...S.bullets.values(), ...S.pred.values()]) if (b.ow === myId && b.mesh) { rb = b; break; }
+  steerArrow.visible = false;
   if (screen === "game" && me && me.alive && !spectating && S.phase !== "end" && S.phase !== "done") {
-    if (IN.mouse) { mouseAim(me); updAimLine(me); }
-    else if (IN.aiming) updAimLine(me);
+    if (IN.mouse) mouseAim(me);
+    if (rb) {
+      aimLine.visible = false;
+      const a = IN.aimA; steerArrow.visible = true;
+      steerArrow.position.set(rb.mesh.position.x, .33, rb.mesh.position.z); steerArrow.rotation.y = -a;
+    } else if (IN.mouse || IN.aiming) updAimLine(me);
     else aimLine.visible = false;
   } else aimLine.visible = false;
 }
