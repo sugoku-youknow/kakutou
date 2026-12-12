@@ -798,7 +798,8 @@ const STAGES = [
   { n: "アイスリンク", s: "アイス", pal: { b: [0x9fe0ff, 0xffffff, 0x5a8ad0, 0xff8fc6, 0x7fe3c8, 0xc9e8ff], road: "#e6f6ff", plaza: "#cdeeff", walk: "#ffffff", top: 0x6cc4ff, hor: 0xeefaff, fog: 0xeefaff, cLit: 0xffffff, cDark: 0xd6e6f2, sea: 0xf4fbff } },
 ];
 STAGES[0].pal = Object.assign({ sea: 0xf6f0ff }, POPS.P1); STAGES[2].pal = Object.assign({ sea: 0xeaf6ff }, POPS.P2);
-const dioR = () => Math.round((10 + 3 * AR / 125) * 2) / 2;   // まん中の巨大ジオラマの当たり判定の半径 (m)。2026-12-04
+const DIO_K = 2;   // 2026-12-13 まん中のジオラマを 2 倍に
+const dioR = () => Math.round((10 + 3 * AR / 125) * 2) / 2 * DIO_K;   // まん中の巨大ジオラマの当たり判定の半径 (m)。2026-12-04
 let curStage = 0, builtStage = -1;
 const BELTS = [], WATERS = [], ICES = [], RAMPS = [], LIGHTS = [];
 const inBelt = (x, z) => BELTS.find(q => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
@@ -1996,8 +1997,11 @@ function decoKit(list) {
   };
 }
 // ---------- まん中の巨大ジオラマ ----------
-function buildDiorama(scene, glow) {
-  const D = dioR(), st = curStage, PI = Math.PI, fx = ARENA_FX.dio, L = [], K = decoKit(L), { add, rod, lathe, flatRing, around, bands, face, flag } = K;
+function buildDiorama(scene0, glow0) {
+  // 作るときは元の大きさのまま。グループごと DIO_K 倍にする（光る部品も同じ倍率に）
+  const scene = new THREE.Group(); scene.scale.setScalar(DIO_K); scene0.add(scene);
+  const glow = { push: g => glow0.push(g.scale(DIO_K, DIO_K, DIO_K)) };
+  const D = dioR() / DIO_K, st = curStage, PI = Math.PI, fx = ARENA_FX.dio, L = [], K = decoKit(L), { add, rod, lathe, flatRing, around, bands, face, flag } = K;
   const addG = (g, c, x = 0, y = 0, z = 0, ry = 0) => { const p = paint(g, pc(c)); if (ry) p.rotateY(ry); p.translate(x, y, z); glow.push(p); };
   if (st === 0) {   // 遊具の会場: 大きな遊具の塔（らせんのすべり台・2 段のデッキ・ジャングルジム・ブランコ・てっぺんに風車）
     add(new THREE.CylinderGeometry(D, D + 0.4, 0.7, 72), 0xffe08a, 0, 0.35, 0);
@@ -4908,7 +4912,7 @@ function skidMark(b, V, on, rx, rz, lv) {
   L.x = rx; L.z = rz;
 }
 function skidTick() { if (!SKID) return; const u = SKID.mat.uniforms.uNow; if (G.t < u.value - 0.5) { SKID.iT.array.fill(-1e4); SKID.iT.needsUpdate = true; } u.value = G.t; }   // 時計がもどった（新しい試合）ら前の跡を消す
-// 8: ドリフトをはなした瞬間（自分）: 画面のふちが段階の色に光り、色つきの集中線、カメラが少し引く
+// 8: ドリフトをはなした瞬間（自分）: 色つきの集中線、カメラが少し引く（2026-12-13 画面のふちの光はやめた）
 const TKICK = { t: 0, lv: 1 };
 function syncBike(b, dt, alpha) {
   const V = b.vis, show = b.alive && !(b.inv > 0 && Math.floor(b.inv * 10) % 2 === 1);
@@ -5032,11 +5036,6 @@ function drawFx(dt) {
   fxg.clearRect(0, 0, W, H);
   const me = G.attract ? null : G.human;
   const tbo = me && me.alive && !me.boosting && me.turbo > 0, tcol = "#" + DRIFT_COL[TKICK.lv || 1].toString(16).padStart(6, "0");
-  if (me && me.alive && TKICK.t > 0 && !G.attract) {   // 画面のふちが段階の色に光る
-    const gr = fxg.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.hypot(W, H) / 2);
-    const a = Math.round(TKICK.t * TKICK.t * 0.75 * 255).toString(16).padStart(2, "0");
-    gr.addColorStop(0, tcol + "00"); gr.addColorStop(1, tcol + a); fxg.fillStyle = gr; fxg.fillRect(0, 0, W, H);
-  }
   if (me && me.alive && (me.boosting || tbo)) {
     const cx = W / 2, cy = H * 0.46, R = Math.hypot(W, H) / 2;
     fxg.strokeStyle = tbo ? tcol + "b0" : "rgba(255,255,255,.35)"; fxg.lineCap = "round";
