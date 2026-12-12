@@ -80,6 +80,18 @@
   body.editing #home, body.editing #stats, body.editing #skillhint{display:none}
   body.editing .tb{touch-action:none;cursor:grab}
   .tb.sel{outline:3px solid #facc15;outline-offset:3px}
+  /* PC のキー配置（2026-12-13） */
+  #keyEd{position:fixed;inset:0;z-index:2147483400;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}
+  #keyEd .panel{width:min(94%,520px);text-align:left}
+  #keyEd h1{font-size:20px;margin:0 0 4px;text-align:center}
+  #keyEd p{margin:2px 0 10px;font-size:12px;color:#9ca3af;text-align:center}
+  #keyEd .kr{display:flex;align-items:center;gap:6px;margin:6px 0}
+  #keyEd .kr b{flex:0 0 7.5em;font-size:14px}
+  #keyEd .ks{flex:1;margin:0;padding:8px 4px;min-width:0;background:#1f2937;border:1px solid #4b5563;font-size:14px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #keyEd .ks.empty{color:#6b7280;font-weight:normal}
+  #keyEd .ks.wait{background:#facc15;color:#111827;border-color:#facc15}
+  #keyEd .kb{display:flex;justify-content:center;gap:8px;margin-top:12px}
+  #keyEd .kb button{margin:0}
   .panel.layoutbar{position:absolute;top:calc(6px + var(--sat));left:50%;transform:translateX(-50%);z-index:6;width:min(92%,460px);padding:8px 12px;text-align:left}
   .panel.layoutbar h1{font-size:15px;margin:0 0 2px}
   .panel.layoutbar p{margin:2px 0;font-size:12px}
@@ -4653,8 +4665,35 @@ function applySnapshot(s) {
 }
 
 // ---------- 入力 ----------
-const keyMap = { ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r", ArrowUp: "u", KeyW: "u", ArrowDown: "d", KeyS: "d",
-                 Space: "a", KeyZ: "a", KeyJ: "a", KeyX: "k", KeyK: "k", KeyL: "k" };
+// PC のキー配置（2026-12-13）: 1 つの操作に 3 つまでキーを決められる。localStorage の shieldfight-keys に覚える
+const KEY_ACTS = ["l", "r", "u", "d", "a", "k"], KEY_SLOTS = 3;
+const KEY_ACT_NAMES = { l: "◀ 左へ", r: "▶ 右へ", u: "▲ ジャンプ", d: "▼ 下", a: "⚔ 攻撃", k: "★ スキル" };
+const KEY_DEF = { l: ["ArrowLeft", "KeyA"], r: ["ArrowRight", "KeyD"], u: ["ArrowUp", "KeyW"], d: ["ArrowDown", "KeyS"], a: ["Space", "KeyZ", "KeyJ"], k: ["KeyX", "KeyK", "KeyL"] };
+const keyDefCopy = () => JSON.parse(JSON.stringify(KEY_DEF));
+let keyBind = (() => {
+  try {
+    const o = JSON.parse(localStorage.getItem("shieldfight-keys") || "null"); if (!o || typeof o !== "object") return keyDefCopy();
+    const seen = new Set(), b = {};
+    for (const a of KEY_ACTS) b[a] = (Array.isArray(o[a]) ? o[a] : []).filter(c => typeof c === "string" && c && !seen.has(c) && seen.add(c)).slice(0, KEY_SLOTS);
+    return b;
+  } catch (e) { return keyDefCopy(); }
+})();
+let keyMap = {};
+function buildKeyMap() { keyMap = {}; for (const a of KEY_ACTS) for (const c of keyBind[a]) keyMap[c] = a; }
+buildKeyMap();
+function saveKeyBind() { try { localStorage.setItem("shieldfight-keys", JSON.stringify(keyBind)); } catch (e) {} }
+// キーの名前（画面に出す用）
+function keyName(c) {
+  if (!c) return "";
+  const A = { ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Space: "Space", Enter: "Enter", Tab: "Tab", Backquote: "`", Minus: "-", Equal: "=",
+    BracketLeft: "[", BracketRight: "]", Backslash: "\\", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", IntlRo: "＼", IntlYen: "￥",
+    ShiftLeft: "左Shift", ShiftRight: "右Shift", ControlLeft: "左Ctrl", ControlRight: "右Ctrl", AltLeft: "左Alt", AltRight: "右Alt", CapsLock: "CapsLock" };
+  if (A[c]) return A[c];
+  let m = c.match(/^Key([A-Z])$/); if (m) return m[1];
+  m = c.match(/^Digit(\d)$/); if (m) return m[1];
+  m = c.match(/^Numpad(.+)$/); if (m) return "テンキー" + m[1];
+  return c;
+}
 const down = new Set();                      // キーボードで押しているボタン
 // テレポーターのスキルボタンのスライド（2026-11-21）: slide = 押した指と場所 / aimBits = スライドの向き（方向キーとして送る。ためている間は動かないので、向きにだけ使われる）
 let slide = null, aimBits = 0, slideRel = -1;
@@ -4701,6 +4740,52 @@ addEventListener("keyup", e => {
   down.delete(k); recalcKeys();
 });
 addEventListener("blur", () => { down.clear(); touchDown.clear(); recalcKeys(); });
+// ---------- PC のキー配置の画面（2026-12-13）----------
+// 枠を押してから使いたいキーを押すと、その操作のキーになる（ほかの操作で使っていたら、そちらからは外す）。Esc でやめる、Delete / BackSpace で消す
+let keyWait = null;                          // { a: 操作, i: 何番目の枠 } キーを待っている枠
+function openKeyEditor() {
+  closeKeyEditor(); down.clear(); recalcKeys();
+  const bg = document.createElement("div"); bg.id = "keyEd";
+  bg.addEventListener("click", e => {
+    const t = e.target.closest("[data-ka]");
+    if (t) { keyWait = { a: t.dataset.ka, i: +t.dataset.ki }; paintKeyEditor(); return; }
+    if (e.target.closest("#kDone")) { closeKeyEditor(); return; }
+    if (e.target.closest("#kReset")) { keyBind = keyDefCopy(); buildKeyMap(); saveKeyBind(); keyWait = null; paintKeyEditor(); return; }
+    if (e.target === bg) closeKeyEditor();
+  });
+  document.body.appendChild(bg); keyWait = null; paintKeyEditor();
+}
+function paintKeyEditor() {
+  const bg = document.getElementById("keyEd"); if (!bg) return;
+  let rows = "";
+  for (const a of KEY_ACTS) {
+    rows += `<div class="kr"><b>${KEY_ACT_NAMES[a]}</b>`;
+    for (let i = 0; i < KEY_SLOTS; i++) {
+      const w = keyWait && keyWait.a === a && keyWait.i === i, c = keyBind[a][i];
+      rows += `<button type="button" class="ks${w ? " wait" : c ? "" : " empty"}" data-ka="${a}" data-ki="${i}">${w ? "キーを押す…" : c ? esc(keyName(c)) : "なし"}</button>`;
+    }
+    rows += `</div>`;
+  }
+  bg.innerHTML = `<div class="panel"><h1>キー配置</h1><p>変えたい枠を押してから、使いたいキーを押します（Esc でやめる・Delete で消す）</p>${rows}
+    <div class="kb"><button type="button" id="kDone">完了</button><button type="button" id="kReset" class="sub">標準に戻す</button></div></div>`;
+}
+function closeKeyEditor() { const bg = document.getElementById("keyEd"); if (bg) bg.remove(); keyWait = null; down.clear(); recalcKeys(); }
+addEventListener("keydown", e => {               // キー配置の画面が開いている間は、ゲームにキーを渡さない（先に受け取る）
+  if (!document.getElementById("keyEd")) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (!keyWait) { if (e.code === "Escape") closeKeyEditor(); return; }
+  if (e.code === "Escape") { keyWait = null; paintKeyEditor(); return; }
+  const { a, i } = keyWait, list = keyBind[a];
+  if (e.code === "Delete" || e.code === "Backspace") { list.splice(i, 1); }
+  else {
+    for (const b of KEY_ACTS) keyBind[b] = keyBind[b].filter(c => c !== e.code);   // ほかの操作（同じ操作のほかの枠も）から外す
+    const l2 = keyBind[a]; if (i < l2.length) l2[i] = e.code; else l2.push(e.code);
+  }
+  keyWait = null; buildKeyMap(); saveKeyBind(); paintKeyEditor();
+}, true);
+addEventListener("keyup", e => { if (document.getElementById("keyEd")) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+const isTouchUi = () => coarseMq.matches || landForce === "1";
+function openPadEditor() { if (isTouchUi()) openLayoutEditor(); else openKeyEditor(); }   // スマホ: ボタンの配置 / PC: キー配置
 // タブ・アプリが裏になったとき（document.hidden）: 自分の押しているボタンをすべて離す（キャラが走り続けたり、押しっぱなしになったりしない）。音も止める。
 // ホストは、hostLoop が計算を一切進めなくなるので、参加者へ「一時停止」を知らせる。戻ったら解除を送る。キーの状態は 0 から。裏にいた間の時間は追いつかない（hostLast / hostAcc を戻す）
 function onVisibility() {
@@ -5716,7 +5801,7 @@ const YM_DESC = {
   train: "動かない相手で、技やコンボをためせる",
   host: "部屋を作って、友だちを待つ（最大 4 人）",
   join: "友だちの部屋に、1 けたの番号で入る",
-  pad: "スマホの操作ボタンの位置と大きさを変える",
+  pad: matchMedia("(pointer:coarse)").matches ? "スマホの操作ボタンの位置と大きさを変える" : "パソコンで使うキーを自分で決める",
   rot: "画面を横向き・縦向きに切り替える（スマホは縦のまま、横に倒して遊べる）",
   flip: "横画面の上下を反対にする（スマホを反対側に倒して持つとき）",
   mute: "効果音のオン・オフを切り替える",
@@ -5761,7 +5846,7 @@ function ymHomeSvg() {
       + ymTile("brawl", ymShape(big, "#fff", 18) + `<clipPath id="ymCb"><path d="${big}"/></clipPath><g clip-path="url(#ymCb)"><path d="M0 0 H700 V140 L0 350Z" fill="${YM.red}"/><path d="M0 350 L700 140 V170 L0 380Z" fill="${YM.red2}"/></g>`
         + ymEmblem(330, 200, 0.92) + ymTxt(250, 392, 104, "大乱闘") + ymTxt(250, 440, 26, "CPUと戦う", { fill: YM.ink, out: false, cls: "ym-ui" }))
       + ymTile("train", `<circle cx="800" cy="138" r="104" fill="${YM.ink}"/><circle class="ym-face" cx="800" cy="138" r="94" fill="${YM.orange}"/><path d="M708.6 160 A94 94 0 0 0 891.4 160Z" fill="#ffd2a3"/>` + YMI.target(800, 112, 1.05) + ymTxt(800, 190, 21, "トレーニング"))
-      + (touch ? ymTile("pad", ymShape("M622 262 H962 Q992 262 984 290 L974 320 Q966 344 936 344 H562 Z", YM.violet, 16) + `<path d="M622 262 H962 Q992 262 984 290 L980 302 H600Z" fill="#dcb5f7"/>` + YMI.pad(662, 303, 1) + ymTxt(830, 322, 48, "ボタン配置")) : "")
+      + ymTile("pad", ymShape("M622 262 H962 Q992 262 984 290 L974 320 Q966 344 936 344 H562 Z", YM.violet, 16) + `<path d="M622 262 H962 Q992 262 984 290 L980 302 H600Z" fill="#dcb5f7"/>` + YMI.pad(662, 303, 1) + ymTxt(830, 322, 48, touch ? "ボタン配置" : "キー配置"))
       + ymTile("chars", ymShape("M592 362 H962 Q992 362 984 390 L974 420 Q966 444 936 444 H532 Z", YM.teal, 16) + `<path d="M592 362 H962 Q992 362 984 390 L980 402 H570Z" fill="#a8efe8"/>` + YMI.book(630, 403, 0.8) + ymTxt(800, 422, 48, "キャラ説明"))
       + (touch && rotOn ? ymTile("rot", ymShape("M556 462 H644 Q660 462 660 478 V520 Q660 536 644 536 H556 Q540 536 540 520 V478 Q540 462 556 462Z", YM.orange, 12) + ymTxt(600, 508, 22, "縦画面へ"))
           + ymTile("flip", ymShape("M686 462 H730 Q746 462 746 478 V520 Q746 536 730 536 H686 Q670 536 670 520 V478 Q670 462 686 462Z", YM.orange, 12) + ymTxt(708, 508, 22, "上下"))
@@ -5775,7 +5860,7 @@ function ymHomeSvg() {
       + ymTile("brawl", ymShape(big, "#fff", 18) + `<clipPath id="ymCbp"><path d="${big}"/></clipPath><g clip-path="url(#ymCbp)"><path d="M0 0 H520 V150 L0 300Z" fill="${YM.red}"/><path d="M0 300 L520 150 V178 L0 328Z" fill="${YM.red2}"/></g>`
         + ymEmblem(260, 200, 0.85) + ymTxt(260, 372, 96, "大乱闘") + ymTxt(260, 410, 24, "CPUと戦う", { fill: YM.ink, out: false, cls: "ym-ui" }))
       + ymTile("train", ymShape("M40 448 H480 Q500 448 498 468 L494 524 Q492 544 472 544 H48 Q28 544 26 524 L22 468 Q20 448 40 448Z", YM.orange, 14) + YMI.target(78, 496, 0.75) + ymTxt(290, 514, 42, "トレーニング"))
-      + (touch ? ymTile("pad", ymShape("M52 568 H498 L470 656 H24 Z", YM.violet, 16) + `<path d="M52 568 H498 L488 600 H42Z" fill="#dcb5f7"/>` + YMI.pad(92, 612, 0.9) + ymTxt(285, 632, 46, "ボタン配置")) : "")
+      + ymTile("pad", ymShape("M52 568 H498 L470 656 H24 Z", YM.violet, 16) + `<path d="M52 568 H498 L488 600 H42Z" fill="#dcb5f7"/>` + YMI.pad(92, 612, 0.9) + ymTxt(285, 632, 46, touch ? "ボタン配置" : "キー配置"))
       + ymTile("chars", ymShape("M52 678 H498 L470 766 H24 Z", YM.teal, 16) + `<path d="M52 678 H498 L488 710 H42Z" fill="#a8efe8"/>` + YMI.book(84, 722, 0.75) + ymTxt(285, 742, 46, "キャラ説明"))
       + (touch ? ymTile("rot", ymShape("M40 790 H236 Q252 790 252 806 V858 Q252 874 236 874 H40 Q24 874 24 858 V806 Q24 790 40 790Z", YM.orange, 12) + ymTxt(138, 842, 24, ymPort() ? "横画面にする" : "縦画面にする")) : "")
       + ymTile("mute", ymShape("M284 790 H480 Q496 790 496 806 V858 Q496 874 480 874 H284 Q268 874 268 858 V806 Q268 790 284 790Z", YM.blue, 12) + ymTxt(382, 842, 26, Sfx.muted ? "音声：オフ" : "音声：オン"))
@@ -5820,7 +5905,7 @@ function showHome() {
     else if (k === "mute") { const b = document.getElementById("mute"); if (b) b.click(); setTimeout(() => { uiKey = ""; renderUI(); }, 60); }   // 右上の音ボタンと同じ
     else if (k === "joinx") { ymJoin = false; uiKey = ""; renderUI(); }
     else if (/^d\d$/.test(k)) { ymJoin = false; autoFs(); startClient(k.slice(1)); }
-    else if (k === "pad") openLayoutEditor();
+    else if (k === "pad") openPadEditor();
     else if (k === "chars") { ymCharInfo = true; uiKey = ""; renderUI(); }
     else if (k === "back") { if (typeof ykgToGames === "function") ykgToGames(); else location.href = "../"; }
     else if (k === "install") { const e = installEvt; if (!e) return; e.prompt(); (e.userChoice || Promise.resolve()).then(() => { installEvt = null; uiKey = ""; renderUI(); }); }
@@ -6110,7 +6195,7 @@ function showOnlineSelect() {
       <div class="ym-seg ym-back" data-a="back">←</div>
       <div class="ym-seg ym-mode" data-a="mode"></div>
       <div class="ym-seg ym-rounds"><span data-a="r-">◀</span><b id="ymR"></b>本先取<span data-a="r+">▶</span></div>
-      ${coarseMq.matches || landForce === "1" ? `<div class="ym-seg ym-pad" data-a="pad">ボタン配置</div>` : ""}
+      <div class="ym-seg ym-pad" data-a="pad">${isTouchUi() ? "ボタン配置" : "キー配置"}</div>
       <div class="ym-seg ym-code" data-a="code">${PARTY ? "" : "部屋"}<b>${PARTY ? "パーティ" : esc(roomCode)}</b><small id="ymCopy">${role === "host" && !PARTY ? "タップでURLをコピー" : ""}</small></div></div>
     <div class="ym-grid">${ymCellsHtml()}<div class="ym-cell rand" data-ch="-1"><b>?</b><span>おまかせ</span></div></div>
     <div class="ym-band" id="ymBand"></div>
@@ -6195,7 +6280,7 @@ function ymOnClick(e) {
   st.querySelectorAll(".ym-pop").forEach(p => p.remove());
   const a = e.target.closest("[data-a]"), A = a && a.dataset.a;
   if (A === "back") { goTitle(); return; }   // 確認なしで、一回で戻る
-  if (A === "pad") { openLayoutEditor(); return; }
+  if (A === "pad") { openPadEditor(); return; }
   if (A === "code") { if (host && !PARTY) { try { navigator.clipboard.writeText(shareUrl()); const c = st.querySelector("#ymCopy"); if (c) c.textContent = "コピーしました"; } catch (x) {} } return; }
   if (host && A === "mode") {                             // ホスト: 大乱闘 ⇄ チーム戦（チームは席ごとに赤・青を交互に）
     game.tmd = game.tmd ? 0 : 1;
@@ -6348,7 +6433,7 @@ function updateSkillUI() {
   if (bg) skBtn.style.background = bg; else skBtn.style.removeProperty("background");
   skBtn.querySelector("b").textContent = label; skBtn.querySelector("i").textContent = sec;
   const wiz = sec && sec.startsWith("📖");                       // 魔法使い（数字は魔法書の耐久）
-  skHint.textContent = state === "none" ? "スキルなし" : "[X] " + label + (wiz ? (wizHint ? "  " + wizHint : "") + "  耐久 " + sec.slice(2) : sec && sec[0] === "×" ? (label === "ボム" ? "  あと " + sec.slice(1) + " 個" : "  矢 " + sec) : state === "ready" ? (sec ? "  円が消えるまで " + sec + " 秒" : "  準備OK") : state === "charge" ? "  ためて離す" : label === "矢なし" ? "  1本回復するまで待つ" : "  あと " + sec + " 秒");
+  skHint.textContent = state === "none" ? "スキルなし" : (keyBind.k[0] ? "[" + keyName(keyBind.k[0]) + "] " : "") + label + (wiz ? (wizHint ? "  " + wizHint : "") + "  耐久 " + sec.slice(2) : sec && sec[0] === "×" ? (label === "ボム" ? "  あと " + sec.slice(1) + " 個" : "  矢 " + sec) : state === "ready" ? (sec ? "  円が消えるまで " + sec + " 秒" : "  準備OK") : state === "charge" ? "  ためて離す" : label === "矢なし" ? "  1本回復するまで待つ" : "  あと " + sec + " 秒");
 
 }
 
