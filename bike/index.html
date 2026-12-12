@@ -912,6 +912,7 @@ function iceCell(x, z) {
 }
 const iceStAt = (x, z) => { const c = iceCell(x, z); return c < 0 ? 0 : GM.ice.st[c]; };
 function iceHit(c) {
+  if (PRED) return;   // 氷のひびはホストだけが決める
   const I = GM.ice; I.cnt[c] = Math.min(250, I.cnt[c] + 1);
   if (I.st[c] === 0 && I.cnt[c] >= 2) { I.st[c] = 1; I.dirty = true; ev({ t: "ice", c, s: 1 }); }
   else if (I.st[c] === 1 && I.cnt[c] >= 4) { I.st[c] = 2; I.bt[c] = G.t; I.brk.push(c); I.dirty = true; ev({ t: "ice", c, s: 2 }); }
@@ -922,7 +923,7 @@ const gmWet = (x, z) => (WATERS.length > 0 && inWater(x, z)) || (curStage === 3 
 // 見た目用の時間（ホストは 1 コマの間を、ゲストは最後の状態からの時間を足してなめらかに）
 function simT() {
   const run = G.phase === "play" || G.phase === "rend" || G.phase === "attract";
-  if (NET.role === "guest") return G.t + (run ? Math.min((performance.now() - NET.snapT) / 1000, 0.2) : 0);
+  if (NET.role === "guest") return run ? lerp(Math.min(NET.tPrev, G.t), G.t, NET.alpha) : G.t;   // 2026-12-12 ためて少し遅れて再生している時間
   return G.t + (run ? Math.min(acc, DT) : 0);
 }
 
@@ -1237,7 +1238,10 @@ function newBike(i, human, name, color, lv, model = i % 10) {
     alive: true, deadT: 0, inv: 0, stuckT: 0, side: 0, kills: 0, deaths: 0, wins: 0, outT: 0, killer: -1, deathX: 0, deathZ: 0,
     k: statsOf(model), ox: 0, oz: 0, oy: 0, oh: 0, inp: { steer: 0, boost: false, jumpT: 0, drift: false }, drift: 0, hp: 0, ai: { tt: Math.random() * 0.2, wantH: 0, boostT: 0, tgt: -1 }, tr: newTrail() };
 }
-const ev = e => G.ev.push(e);
+// 2026-12-12 ゲストの自分のバイクの先読み: PRED=1 は今のコマ（音・火花などのできごとは出す）、PRED=2 はやり直し（何も出さない）
+let PRED = 0;
+const PRED_EV = new Set(["jump", "land", "drift", "dlv", "miniboost", "trick", "bail", "wall", "scrape", "soda", "ring"]);
+const ev = e => { if (PRED === 2 || (PRED === 1 && !PRED_EV.has(e.t))) return; G.ev.push(e); };
 function resetTrail(b) { const T = b.tr; T.tail = T.n + 1; T.dead = false; T.gen++; }
 function addPt(b, x, z, y) {
   const T = b.tr, a = ++T.n, s = a % MAXP;
@@ -1453,6 +1457,7 @@ function bikeBumps() {
 }
 // 壁などに強く当たると耐久が減る（0 でアウト）。しばらく当たらなければ少しずつもどる
 function wallDamage(b, hit) {
+  if (PRED) return;   // 先読みではダメージを決めない（ホストが決める）
   if (!b.alive || b.inv > 0 || G.phase === "rend" || G.phase === "attract" && false) return;
   if (G.t - (b.lastHitT || -9) < 0.35) return;   // 同じ壁に続けて当たった分は 1 回
   b.lastHitT = G.t; b.hp -= hit > 17 ? 1.5 : 1; b.hpT = 0;   // hit = 壁に向かう速さ (m/s)
@@ -1641,6 +1646,7 @@ function simStep() {
   for (const b of G.bikes) { b.ox = b.x; b.oz = b.z; b.oy = b.y; b.oh = b.h; }
   for (const b of G.bikes) if (!b.human && b.alive) aiUpdate(b, dt);
   for (const b of G.bikes) moveBike(b, dt);
+  for (const b of G.bikes) if (b.ackQ != null) b.af++;   // 2026-12-12 いまの入力で何コマ進めたか（ゲストの先読みのやり直しに使う）
   bikeBumps();
   gmStep();   // 動くしかけ（汽車・ミニカー・雪玉・キャンディ・信号・氷）
   for (const b of G.bikes) if (b.alive) emitTrail(b);
@@ -4916,7 +4922,7 @@ function frame(now) {
   }
   // 2026-12-04: 画質はいつも高画質（重くても自動で下げない）
   if (G.phase === "olobby") { lobbyFrame(dt); return; }   // 2026-12-05 ロビーは 2D の画面だけ（3D は描かない）
-  if (NET.role === "guest") { readInput(dt); netTick(dt); render(dt, guestAlpha()); return; }
+  if (NET.role === "guest") { readInput(dt); netTick(dt); guestPlay(dt); render(dt, NET.alpha); return; }
   if (!paused || NET.role) {
     readInput(dt);
     acc += NET.role ? dt : dt * slowK(); let n = 0;
@@ -5080,7 +5086,8 @@ function openUch(conn, onMsg) {
 }
 const uchOpen = ch => !!ch && ch.readyState === "open";
 const NET = { role: null, peer: null, conns: new Map(), hostConn: null, hostUch: null, myPid: 0, code: "", roster: [], nextPid: 1, hcfg: null, inMatch: false, tries: 0,
-  sendAcc: 0, inpAcc: 0, jumpSeq: 0, rin: new Map(), rjump: new Map(), snapT: 0, snapDt: 0.05, lastSnapAt: 0, spec: false, lobbySig: "", status: "",
+  sendAcc: 0, inpAcc: 0, jumpSeq: 0, rin: new Map(), rjump: new Map(), snapT: 0, snapDt: 0.05, lastSnapAt: 0, spec: false, sq: 0,
+  buf: [], evq: [], off: null, jit: 0, delay: 0.1, curH: -1e12, prevH: -1e12, tPrev: 0, alpha: 1, lastQ: -1, inQ: 0, curInp: null, hist: [], pred: null, predT: 0, pacc: 0, pox: 0, poz: 0, poy: 0, poh: 0, lastS: null, lobbySig: "", status: "",
   scene: "wait", roul: null, roulSeq: 0 };   // 2026-12-05 ロビーの画面: wait（待合室）→ bike（バイクえらび）→ stage（ステージ決め）/ roul（おまかせルーレット）
 let cfgBackup = null;
 const OCFG_DEF = { rule: "time", cpu: 0, lv: 1, tod: 0, mins: 2, trail: 1, first: 3, zone: 1, stage: 0 };
@@ -5123,7 +5130,7 @@ function startHost(code) {
     netFail("接続エラー: " + e.type);
   });
   peer.on("connection", conn => {
-    conn.on("open", () => { conn.uch = openUch(conn, m => { if (conn.pid != null && m && m.t === "i") NET.rin.set(conn.pid, m); }); });
+    conn.on("open", () => { conn.uch = openUch(conn, m => { if (conn.pid != null && m && m.t === "i") setRin(conn.pid, m); }); });
     conn.on("data", m => hostData(conn, m));
     conn.on("close", () => hostDrop(conn));
   });
@@ -5165,8 +5172,9 @@ function hostData(conn, m) {
     const p = NET.roster.find(q => q.pid === conn.pid); if (!p) return;
     olApply(p, m); return;
   }
-  if (m.t === "i" && conn.pid != null) NET.rin.set(conn.pid, m);
+  if (m.t === "i" && conn.pid != null) setRin(conn.pid, m);
 }
+function setRin(pid, m) { const o = NET.rin.get(pid); if (o && o.q != null && m.q != null && m.q <= o.q) return; NET.rin.set(pid, m); }   // 2026-12-12 おくれて届いた古い入力は使わない
 function hostDrop(conn) {
   if (conn.pid == null || NET.role !== "host") return;
   NET.conns.delete(conn.pid);
@@ -5210,16 +5218,18 @@ function netTick(dt) {
       const m = NET.rin.get(b.pid); if (!m) continue;
       b.inp.steer = clamp(+m.s || 0, -1, 1); b.inp.boost = !!m.b; b.inp.drift = !!m.d;
       if (m.j !== NET.rjump.get(b.pid)) { if (NET.rjump.has(b.pid)) b.inp.jumpT = 0.18; NET.rjump.set(b.pid, m.j); }
+      if (m.q != null && m.q !== b.ackQ) { b.ackQ = m.q; b.af = 0; }
     }
     NET.sendAcc += dt;
-    if (NET.sendAcc >= 0.05) { NET.sendAcc = 0; sendSnap(); }
+    if (NET.sendAcc >= 1 / 61) { NET.sendAcc = Math.min(NET.sendAcc - 1 / 60, 1 / 60); sendSnap(); }   // 2026-12-12 1 秒に 60 回（毎コマ）
   } else if (NET.role === "guest" && NET.inMatch && G.human) {
     const h = G.human;
     if (h.inp.jumpT > 0) { NET.jumpSeq++; h.inp.jumpT = 0; }
     NET.inpAcc += dt;
-    if (NET.inpAcc >= 1 / 30) {
+    if (NET.inpAcc >= 1 / 64) {   // 2026-12-12 毎コマ送る（1 秒に 60 回まで）。番号つきで、先読みにも同じ入力を使う
       NET.inpAcc = 0;
-      const m = { t: "i", s: +h.inp.steer.toFixed(2), b: h.inp.boost ? 1 : 0, d: h.inp.drift ? 1 : 0, j: NET.jumpSeq };
+      const m = { t: "i", q: ++NET.inQ, s: +h.inp.steer.toFixed(2), b: h.inp.boost ? 1 : 0, d: h.inp.drift ? 1 : 0, j: NET.jumpSeq };
+      NET.curInp = { q: m.q, s: m.s, b: m.b, d: m.d, jn: !!(NET.lastJ != null && m.j !== NET.lastJ) }; NET.lastJ = m.j;
       if (uchOpen(NET.hostUch)) { if (NET.hostUch.bufferedAmount < 4096) NET.hostUch.send(JSON.stringify(m)); } else if (NET.hostConn && NET.hostConn.open) NET.hostConn.send(m);
     }
   }
@@ -5229,7 +5239,10 @@ function sendSnap() {
   const B = G.bikes.map(b => [b.alive ? 1 : 0, r2(b.x, 100), r2(b.z, 100), r2(b.y, 100), r2(b.h, 1000), r2(b.spd, 10), r2(b.steer, 100),
     (b.boosting ? 1 : 0) | (b.drift > 0.5 ? 2 : 0) | (b.inv > 0 ? 4 : 0), r2(b.boost, 100), r2(b.hp, 10), b.kills, b.deaths, b.wins, r2(b.jumpCd, 10), r2(b.outT, 10), b.killer, r2(b.deadT, 10),
     r2(wrapA((b.fh ?? b.h) - b.h), 100), b.dr ? b.dr.dir : 0, b.dr ? b.dr.lv : 0, r2(Math.max(0, b.turbo || 0), 10), r2(b.tq || 0, 100)]);   // 後ろに足した: 車体の向きのずれ・ドリフトの向き・ためた段階・ターボ・空中技の角度
-  const m = JSON.stringify({ t: "s", T: +G.t.toFixed(3), P: Math.max(0, PH.indexOf(G.phase)), PT: +G.phaseT.toFixed(2), L: +G.left.toFixed(1), R: G.round, Z: Math.round(G.zoneR), B });
+  // 2026-12-12 Q = 番号（古いものを捨てる）、H = ホストの時計（ためて再生する）、X = 人のゲストのバイクの先読み用（縦の速さ・すべり・はね返り・ため・入力の番号など）
+  const X = {};
+  G.bikes.forEach((b, i) => { if (b.human && b.pid != null && b.pid !== NET.myPid) X[i] = [r2(b.vy, 100), r2(b.slipT || 0, 100), r2(b.wallT || 0, 100), r2(b.kx || 0, 100), r2(b.kz || 0, 100), b.dr ? r2(b.dr.ch, 100) : 0, b.turboLv || 0, r2(b.airT || 0, 100), r2(Math.max(0, b.inp.jumpT || 0), 100), b.ackQ ?? -1, b.af || 0, b.hpJ ? 1 : 0, r2(Math.min(9, G.t - (b.rampT ?? -9)), 100), r2(Math.min(9, G.t - (b.ringT ?? -9)), 100), b.onG ? 1 : 0, b.iceC ?? -1]; });
+  const m = JSON.stringify({ t: "s", Q: ++NET.sq, H: Math.round(performance.now()), T: +G.t.toFixed(3), P: Math.max(0, PH.indexOf(G.phase)), PT: +G.phaseT.toFixed(2), L: +G.left.toFixed(1), R: G.round, Z: Math.round(G.zoneR), B, X });
   for (const c of NET.conns.values()) {
     if (uchOpen(c.uch)) { if (c.uch.bufferedAmount < 8192) c.uch.send(m); }   // つまっていたら今回は送らない（古い状態がたまらないように）
     else if (c.open && !c.spec) { try { c.send(JSON.parse(m)); } catch (e) {} }   // 落としてよい通り道がまだないときだけ
@@ -5240,7 +5253,7 @@ const FWD = new Set(["kill", "jump", "land", "wall", "dmg", "bump", "spawn", "ro
 function forwardEvents() {
   if (NET.role !== "host" || !NET.inMatch || !G.ev.length) return;
   const e = G.ev.filter(x => FWD.has(x.t)); if (!e.length) return;
-  for (const c of NET.conns.values()) try { c.send({ t: "ev", e }); } catch (x) {}
+  const H = Math.round(performance.now()); for (const c of NET.conns.values()) try { c.send({ t: "ev", e, H }); } catch (x) {}
 }
 function hostOver() {
   if (NET.role !== "host") return;
@@ -5298,11 +5311,11 @@ function guestMsg(m) {
   if (m.t === "hp") { if (m.pid !== NET.myPid) olHop(m.pid); return; }
   if (m.t === "start") {
     if (!m.roster.some(p => p.pid === NET.myPid)) { NET.spec = true; netToast("試合中です。終わったら参加できます"); return; }
-    NET.inMatch = true; NET.jumpSeq = 0; NET.lastSnapAt = 0;
+    NET.inMatch = true; NET.jumpSeq = 0; NET.lastSnapAt = 0; netBufReset();
     playOnline(m.roster, m.cfg); return;
   }
-  if (m.t === "s") { if (NET.inMatch) applySnap(m); return; }
-  if (m.t === "ev") { if (NET.inMatch) for (const e of m.e) if (e.t !== "kill" || G.bikes[e.v]) G.ev.push(e); return; }
+  if (m.t === "s") { if (NET.inMatch) guestSnap(m); return; }
+  if (m.t === "ev") { if (!NET.inMatch) return; if (m.H != null && NET.off != null) NET.evq.push(m); else guestEv(m.e); return; }
   if (m.t === "over") {
     if (!NET.inMatch) return;
     (m.fin || []).forEach((f, i) => { const b = G.bikes[i]; if (b) { b.kills = f[0]; b.deaths = f[1]; b.wins = f[2]; } });
@@ -5332,7 +5345,98 @@ function applySnap(m) {
     if (G.rule === "time") { const T = b.tr; while (T.tail <= T.n && G.t - T.t[T.tail % MAXP] > G.life) T.tail++; }
   });
 }
-const guestAlpha = () => clamp((performance.now() - NET.snapT) / 1000 / NET.snapDt, 0, 1);
+const guestAlpha = () => NET.alpha;
+// ---------- 2026-12-12 オンラインのなめらかさ ----------
+// B: 届いた状態をためて、ホストの時計で少し（NET.delay 秒）遅らせて再生する。届くのがばらついてもカクつかない。できごとも同じ時計で出す
+// C: 自分のバイクだけは自分の画面ですぐ動かし（先読み）、ホストの状態が届くたびに「ホストがまだ知らない入力」をやり直して合わせる
+function netBufReset() {
+  Object.assign(NET, { buf: [], evq: [], off: null, jit: 0, delay: 0.1, curH: -1e12, prevH: -1e12, tPrev: 0, alpha: 1, lastQ: -1, inQ: 0, curInp: null, lastJ: null, hist: [], pred: null, predT: 0, pacc: 0, pox: 0, poz: 0, poy: 0, poh: 0, lastS: null });
+}
+function guestEv(list) {
+  const me = G.human;
+  for (const e of list) {
+    if (e.t === "kill" && !G.bikes[e.v]) continue;
+    if (NET.pred && me && e.b === me.i && PRED_EV.has(e.t)) continue;   // 自分のバイクの音・火花は先読みで出している
+    G.ev.push(e);
+  }
+}
+function guestSnap(m) {
+  if (m.Q != null) { if (m.Q <= NET.lastQ) return; NET.lastQ = m.Q; }   // A: 順番がいれかわって届いた古い状態は捨てる
+  if (m.H == null) { NET.alpha = 0; applySnap(m); return; }
+  const now = performance.now(), s = now - m.H;   // s = 届くまでの時間 + 時計のずれ。いちばん早く届いたものを基準にする
+  if (NET.off == null || s < NET.off) NET.off = s; else NET.off += (s - NET.off) * 0.002;
+  NET.jit += (s - NET.off - NET.jit) * 0.05;
+  NET.buf.push(m); NET.lastS = m;
+  predSync(m);
+}
+function guestPlay(dt) {
+  if (NET.off != null) {
+    const want = clamp(0.045 + NET.jit * 2.2 / 1000, 0.06, 0.3); NET.delay += (want - NET.delay) * Math.min(1, dt * 0.6);
+    const rt = performance.now() - NET.off - NET.delay * 1000;   // いまホストの時計で何時を見せるか
+    while (NET.buf.length && rt >= NET.curH) {
+      const m = NET.buf.shift();
+      NET.prevH = NET.curH < -1e11 ? m.H - 17 : NET.curH; NET.curH = m.H;
+      NET.tPrev = NET.curH < -1e11 ? m.T : G.t; applySnap(m);
+      while (NET.evq.length && NET.evq[0].H <= NET.curH + 3) guestEv(NET.evq.shift().e);
+    }
+    if (NET.buf.length > 90) NET.off = null;   // 長く止まっていたとき（裏にまわったなど）は時計を取りなおす
+    NET.alpha = NET.curH > NET.prevH ? clamp((rt - NET.prevH) / (NET.curH - NET.prevH), 0, 1) : 1;
+  }
+  predStep(dt);
+}
+const PRED_COPY = ["x", "y", "z", "h", "fh", "spd", "steer", "drift", "turbo", "turboLv", "boosting", "boost", "tq", "gy", "vy", "onG", "wet", "choc", "lit", "slipT", "airT", "hpJ", "jumpCd"];
+function predFrom(m) {   // ホストの状態から先読み用のバイクをつくる
+  const me = G.human, a = m.B[me.i], X = m.X && m.X[me.i]; if (!a || !X) return null;
+  const P = Object.assign({}, me);
+  P.alive = true; P.local = true; P.human = true; P.stuckT = 0;
+  P.x = a[1] / 100; P.z = a[2] / 100; P.y = a[3] / 100; P.h = a[4] / 1000; P.spd = a[5] / 10; P.steer = a[6] / 100;
+  P.boosting = !!(a[7] & 1); P.drift = a[7] & 2 ? 1 : 0; P.inv = a[7] & 4 ? 0.5 : 0; P.boost = a[8] / 100; P.hp = a[9] / 10; P.jumpCd = a[13] / 10;
+  P.fh = wrapA(P.h + a[17] / 100); P.dr = { dir: a[18], ch: X[5] / 100, lv: a[19] }; P.turbo = a[20] / 10; P.tq = a[21] / 100;
+  P.vy = X[0] / 100; P.slipT = X[1] / 100; P.wallT = X[2] / 100; P.kx = X[3] / 100; P.kz = X[4] / 100; P.turboLv = X[6]; P.airT = X[7] / 100;
+  P.inp = { steer: P.steer, boost: P.boosting, drift: !!a[18], jumpT: X[8] / 100 };
+  P.hpJ = !!X[11]; P.rampT = m.T - X[12] / 100; P.ringT = m.T - X[13] / 100; P.onG = !!X[14]; P.iceC = X[15];
+  P.gy = groundY(P.x, P.z); P.ox = P.x; P.oz = P.z; P.oy = P.y; P.oh = P.h;
+  return P;
+}
+function predRun(P, e, t, mode) {
+  P.inp.steer = e.s; P.inp.boost = !!e.b; P.inp.drift = !!e.d; if (e.jn) P.inp.jumpT = 0.18;
+  P.ox = P.x; P.oz = P.z; P.oy = P.y; P.oh = P.h;
+  const gt = G.t; G.t = t; PRED = mode;
+  try { moveBike(P, DT); } finally { PRED = 0; G.t = gt; }
+}
+const predOn = m => { const me = G.human; if (!me || NET.spec || !m) return false; const a = m.B[me.i], ph = PH[m.P]; return !!(a && a[0] && (ph === "play" || ph === "rend") && m.X && m.X[me.i]); };
+function predSync(m) {   // 新しいホストの状態が届いた: そこから「ホストがまだ使っていない入力」をやり直す
+  if (!predOn(m)) { NET.pred = null; return; }
+  const P = predFrom(m); if (!P) return;
+  const X = m.X[G.human.i], A = X[9], af = X[10], old = NET.pred;
+  NET.hist = NET.hist.filter(e => e.q >= A);
+  let skip = af, n = 0;
+  for (const e of NET.hist) { if (e.q === A && skip > 0) { skip--; continue; } predRun(P, e, m.T + n * DT, 2); n++; }
+  NET.predT = m.T + n * DT;
+  if (old) {   // 見た目はとばさず、ずれを少しずつ消す
+    NET.pox += old.x - P.x; NET.poz += old.z - P.z; NET.poy += old.y - P.y; NET.poh += wrapA(old.h - P.h);
+    if (Math.hypot(NET.pox, NET.poz) > 6 || Math.abs(NET.poh) > 1) NET.pox = NET.poz = NET.poy = NET.poh = 0;
+  } else NET.pox = NET.poz = NET.poy = NET.poh = 0;
+  NET.pred = P;
+}
+function predStep(dt) {
+  const me = G.human, P = NET.pred;
+  if (!P || !me || !predOn(NET.lastS)) { NET.pred = null; NET.pacc = 0; return; }
+  NET.pacc += dt; let n = 0;
+  while (NET.pacc >= DT && n < 8) {
+    NET.pacc -= DT; n++;
+    const c = NET.curInp || { q: -1, s: 0, b: 0, d: 0, jn: false };
+    const e = { q: c.q, s: c.s, b: c.b, d: c.d, jn: c.jn }; c.jn = false;
+    NET.hist.push(e); if (NET.hist.length > 240) NET.hist.shift();
+    predRun(P, e, NET.predT, 1); NET.predT += DT;
+  }
+  if (n === 8) NET.pacc = 0;
+  const k = Math.exp(-dt * 9); NET.pox *= k; NET.poz *= k; NET.poy *= k; NET.poh *= k;
+  for (const f of PRED_COPY) me[f] = P[f];
+  me.dr = P.dr;
+  me.x = P.x + NET.pox; me.z = P.z + NET.poz; me.y = P.y + NET.poy; me.h = wrapA(P.h + NET.poh); me.fh = wrapA(P.fh + NET.poh);
+  me.ox = me.x; me.oz = me.z; me.oy = me.y; me.oh = me.h; me.otq = me.tq;
+}
 function guestRound(r) { for (const b of G.bikes) { resetTrail(b); b.ox = b.x; b.oz = b.z; } gmRoundReset(); G.round = r; camState.init = false; lastCount = -1; if (G.rule === "surv") showMsg(`<div class="mid pop">ROUND ${r}</div>`, 1.4); }
 
 // ---------- ロビー（2026-12-05: 案 1-C 待合室 → 2-C バイクえらび → 3-B ステージ決め・3-C おまかせルーレット） ----------
