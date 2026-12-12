@@ -675,7 +675,8 @@ try { const n = (store.get("ykg-name") || "").trim(); if (n) myName = n.slice(0,
 //  ルールの数字（シミュレーションは 60 回/秒。three.js とは分けて、数字だけで動く → あとでオンラインにしやすい）
 // ======================================================================
 const DT = 1 / 60;
-const SPD = 24, BOOST_SPD = 36;          // m/s（約 86 km/h・130 km/h）
+const SPD_K = 1.15;   // 2026-12-13 全体のスピード・加速を 15% アップ
+const SPD = 24 * SPD_K, BOOST_SPD = 36 * SPD_K;          // m/s（約 86 km/h・130 km/h）
 const TURN = 1.0;                         // スティックをいっぱいに倒したときの曲がる速さ（rad/s）。2026-12-04 全バイク共通・ゆったりに（小回りはドリフト）
 const GRAV = 24, JUMP_V = 10.5, JUMP_CD = 3.2;   // ジャンプ: 最高 約 2.3 m・約 0.9 秒
 const BOOST_USE = 0.42, BOOST_REGEN = 0.15;      // ゲージ（1 = 満タン）の減り・たまり（/秒）
@@ -3232,8 +3233,8 @@ const STAT_NAMES = ["加速", "最高速", "グリップ", "耐久度", "ジャ�
 // 1〜5 の数字 → 走りの数字
 function statsOf(m) {
   const [acc, top, hand, dur, jump, bst] = (MODELS[m] || MODELS[1]).st;
-  const spd = 21 + top * 1.5;
-  return { hpMax: 2 + dur, spd, acc: 8 + acc * 3, grip: hand, dur: 1.25 - dur * 0.1, mass: 0.7 + dur * 0.15,   // 3 番目の数字は 2026-12-04 から「グリップ」（すべりにくさ）
+  const spd = (21 + top * 1.5) * SPD_K;
+  return { hpMax: 2 + dur, spd, acc: (8 + acc * 3) * SPD_K, grip: hand, dur: 1.25 - dur * 0.1, mass: 0.7 + dur * 0.15,   // 3 番目の数字は 2026-12-04 から「グリップ」（すべりにくさ）
     jv: 9 + jump * 0.75, jcd: 4.1 - jump * 0.25, bspd: spd * 1.32 + bst * 1.0, buse: 0.52 - bst * 0.04, breg: 0.1 + bst * 0.02 };
 }
 // 2026-12-04 素材の質感: 塗装はつやつや（クリアコート）、メッキはまわりが映るぴかぴか、ゴムはつやなし。部品の色で自動で分ける
@@ -4854,7 +4855,11 @@ function updCamera(dt, alpha) {
   camState.ly += (y - camState.ly) * (1 - Math.exp(-dt * 6));
   const boostF = f.boosting || f.turbo > 0 ? 1 : 0;
   TKICK.t = Math.max(0, TKICK.t - dt * 1.6); const tk = attract ? 0 : TKICK.t * TKICK.t;
-  const dist = (attract ? 8.5 : 6.0) + boostF * 0.9 + tk * 1.4, hgt = attract ? 3.4 : 3.35;   // 2026-12-04 ライダーが大きくなったぶん少し高く
+  // 2026-12-13 スピード感: 速いほど視野が広く、カメラは少し低く近く。加速するとカメラが一瞬置いていかれて、あとから追いつく
+  const spF = attract ? 0 : clamp((f.spd - 12) / (26 * SPD_K - 12), 0, 1.4);
+  camState.sv = camState.sv == null ? f.spd : camState.sv + (f.spd - camState.sv) * (1 - Math.exp(-dt * 2.2));
+  const lag = attract ? 0 : clamp((f.spd - camState.sv) * 0.16, -0.4, 2.2);
+  const dist = (attract ? 8.5 : 6.0) + boostF * 0.9 + tk * 1.4 + lag - spF * 0.45, hgt = (attract ? 3.4 : 3.35) - spF * 0.3;   // 2026-12-04 ライダーが大きくなったぶん少し高く
   let tx = x - Math.sin(camState.yaw) * dist, tz = z - Math.cos(camState.yaw) * dist, ty = camState.ly + hgt;
   const k = camClip(x, y + 1.5, z, tx, ty, tz);
   if (k < 1) { tx = x + (tx - x) * k; tz = z + (tz - z) * k; ty = lerp(y + 1.5, ty, k) + (1 - k) * 0.8; }
@@ -4865,7 +4870,7 @@ function updCamera(dt, alpha) {
   camera.position.set(camState.x + (Math.random() - 0.5) * sh, camState.y + (Math.random() - 0.5) * sh, camState.z + (Math.random() - 0.5) * sh);
   camera.lookAt(x + Math.sin(camState.yaw) * 7, camState.ly + 0.9, z + Math.cos(camState.yaw) * 7);
   const baseFov = W / H > 1.6 ? 60 : 68;
-  camState.fov += (baseFov + boostF * 9 + tk * 7 - camState.fov) * (1 - Math.exp(-dt * 4));
+  camState.fov += (baseFov + boostF * 9 + tk * 7 + spF * 7 - camState.fov) * (1 - Math.exp(-dt * 4));
   if (Math.abs(camera.fov - camState.fov) > 0.01) { camera.fov = camState.fov; camera.updateProjectionMatrix(); }
 }
 
@@ -5036,10 +5041,11 @@ function drawFx(dt) {
   fxg.clearRect(0, 0, W, H);
   const me = G.attract ? null : G.human;
   const tbo = me && me.alive && !me.boosting && me.turbo > 0, tcol = "#" + DRIFT_COL[TKICK.lv || 1].toString(16).padStart(6, "0");
-  if (me && me.alive && (me.boosting || tbo)) {
-    const cx = W / 2, cy = H * 0.46, R = Math.hypot(W, H) / 2;
-    fxg.strokeStyle = tbo ? tcol + "b0" : "rgba(255,255,255,.35)"; fxg.lineCap = "round";
-    for (const l of lines) {
+  const spL = me && me.alive && !G.attract ? clamp((me.spd - 12) / (26 * SPD_K - 12), 0, 1) : 0;   // 2026-12-13 ふつうに走っていても、速さに応じてうすい集中線
+  if (me && me.alive && (me.boosting || tbo || spL > 0.05)) {
+    const cx = W / 2, cy = H * 0.46, R = Math.hypot(W, H) / 2, hot = me.boosting || tbo, nL = hot ? lines.length : Math.round(lines.length * (0.3 + 0.5 * spL));
+    fxg.strokeStyle = tbo ? tcol + "b0" : hot ? "rgba(255,255,255,.35)" : `rgba(255,255,255,${(0.07 + 0.15 * spL).toFixed(3)})`; fxg.lineCap = "round";
+    for (let li = 0; li < nL; li++) { const l = lines[li];
       l.r += dt * 2.2 * (0.6 + l.l); if (l.r > 1) { l.r = 0.35 + Math.random() * 0.2; l.a = Math.random() * 6.28; l.l = Math.random(); }
       const r0 = R * (0.45 + l.r * 0.6), r1 = r0 + R * (0.12 + l.l * 0.15);
       fxg.lineWidth = (1 + l.l * 2) * (tbo ? 1.8 : 1);
@@ -5089,7 +5095,7 @@ function updHud() {
   if (G.phase === "over" && msgT <= 0) showMsg(`<div class="big pop">FINISH</div>`, 2);
 }
 // 丸いメーター（画像と同じ並び: 目盛り・白い弧・赤いゾーン・まん中の数字）
-const METER_MAX = 170;
+const METER_MAX = 200;
 (function buildMeter() {
   const cx = 75, cy = 72, r = 56, a0 = 150, a1 = 390, P = (a, rr) => [cx + Math.cos(a * Math.PI / 180) * rr, cy + Math.sin(a * Math.PI / 180) * rr];
   const arc = (from, to, rr) => { const p0 = P(from, rr), p1 = P(to, rr); return `M${p0} A${rr} ${rr} 0 ${to - from > 180 ? 1 : 0} 1 ${p1}`; };
