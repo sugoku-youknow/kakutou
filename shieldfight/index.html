@@ -433,7 +433,7 @@
     <div id="ui"></div>
     <button id="mute" type="button" aria-label="効果音のオン・オフ">🔊</button>
     <button id="fs" type="button" aria-label="全画面の切り替え"></button>
-    <button id="rot" type="button" aria-label="縦画面と横画面の切り替え"></button>
+    <button id="rot" type="button" aria-label="画面の上下を反対にする"></button>
     <button id="home" type="button" aria-label="タイトルへ戻る"></button>
     <button id="quit" type="button" aria-label="CPU戦をやめる">やめる</button>
     <div id="skillhint"></div>
@@ -465,11 +465,13 @@ const isLineApp = /\bLine\//i.test(navigator.userAgent);
 const extUrl = () => { const u = new URL(location.href); u.searchParams.set("openExternalBrowser", "1"); return u.toString(); };
 if (isLineApp && !new URLSearchParams(location.search).has("openExternalBrowser")) location.replace(extUrl());
 // ---------- 縦画面のまま横画面を映す（2026-12-04、ゆび卓球と同じ方式）----------
-// ホームの「横画面にする」で rotPref をオンにすると、スマホが縦のまま（自動回転オフ・iPhone でも）body を 90° 回して横長に映す。
-// rotDir: 1 = 時計回り（スマホの上を左に倒して持つ）、-1 = 反時計回り（上を右に倒す）。どちらも localStorage に覚える。
+// 2026-12-13: ゆび卓球と同じく、スマホ・タブレットが縦のときは「いつも」body を 90° 回して横長に映す（前はホームの「横画面にする」を押したときだけ）。
+// iPhone の本当の横画面（自動回転オン）はボタンの判定がずれやすいので、縦のまま回すほうを基本にする。PC（マウス）は縦長の窓でも回さない。
+// rotDir: 1 = 時計回り（スマホの上を左に倒して持つ）、-1 = 反時計回り（上を右に倒す）。localStorage に覚え、「上下反対」で切り替える。
 // 本当に横画面（自動回転オン）のときは回さない。回している間、画面の座標・大きさは vpW/vpH/toLocal/localRect で「映している横長の画面」に直して使う
 const rotStore = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
-let rotPref = rotStore.get("shieldfight-rot") === "1", rotDir = rotStore.get("shieldfight-rotdir") === "-1" ? -1 : 1, rotOn = false;
+let rotDir = rotStore.get("shieldfight-rotdir") === "-1" ? -1 : 1, rotOn = false;
+const rotTouch = () => matchMedia("(pointer:coarse)").matches;   // 回すのはスマホ・タブレットだけ
 // 2026-12-13: iPhone はページが拡大される（2 本指・ダブルタップ）と、innerWidth/innerHeight が「見えている範囲」の大きさに縮む。
 // それをそのまま使うと、画面が小さく作り直されて下が黒くなり、ボタンの判定もずれた（バイクバトルの動画で確認）。拡大中は拡大前の大きさに直して使う
 const vvZoomed = () => { const v = window.visualViewport; return !!v && Math.abs(v.scale - 1) > 0.01; };
@@ -491,10 +493,10 @@ function localRect(el) {                       // getBoundingClientRect を、�
 let rotKey = "";
 function applyRot() {
   const sw = scrW(), sh = scrH(), de = document.documentElement, b = document.body;
-  const key = sw + "x" + sh + "|" + rotPref + "|" + rotDir;
+  const touch = rotTouch(), key = sw + "x" + sh + "|" + touch + "|" + rotDir;
   if (key === rotKey) return;
   rotKey = key; rotSW = sw; rotSH = sh;
-  rotOn = rotPref && sh > sw;
+  rotOn = touch && sh > sw;
   de.classList.toggle("rot90", rotOn); de.classList.toggle("rd1", rotDir === 1); de.classList.toggle("rdm1", rotDir === -1);
   if (rotOn) {
     b.style.width = sh + "px"; b.style.height = sw + "px";
@@ -5813,8 +5815,7 @@ const YM_DESC = {
   host: "部屋を作って、友だちを待つ（最大 4 人）",
   join: "友だちの部屋に、1 けたの番号で入る",
   pad: matchMedia("(pointer:coarse)").matches ? "スマホの操作ボタンの位置と大きさを変える" : "パソコンで使うキーを自分で決める",
-  rot: "画面を横向き・縦向きに切り替える（スマホは縦のまま、横に倒して遊べる）",
-  flip: "横画面の上下を反対にする（スマホを反対側に倒して持つとき）",
+  flip: "画面の上下を反対にする（スマホを反対側に倒して持つとき）",
   mute: "効果音のオン・オフを切り替える",
   chars: "キャラごとの技とスキルを見る",
   back: "ミニゲーム集（you know games）の一覧へ戻る",
@@ -5859,9 +5860,7 @@ function ymHomeSvg() {
       + ymTile("train", `<circle cx="800" cy="138" r="104" fill="${YM.ink}"/><circle class="ym-face" cx="800" cy="138" r="94" fill="${YM.orange}"/><path d="M708.6 160 A94 94 0 0 0 891.4 160Z" fill="#ffd2a3"/>` + YMI.target(800, 112, 1.05) + ymTxt(800, 190, 21, "トレーニング"))
       + ymTile("pad", ymShape("M622 262 H962 Q992 262 984 290 L974 320 Q966 344 936 344 H562 Z", YM.violet, 16) + `<path d="M622 262 H962 Q992 262 984 290 L980 302 H600Z" fill="#dcb5f7"/>` + YMI.pad(662, 303, 1) + ymTxt(830, 322, 48, touch ? "ボタン配置" : "キー配置"))
       + ymTile("chars", ymShape("M592 362 H962 Q992 362 984 390 L974 420 Q966 444 936 444 H532 Z", YM.teal, 16) + `<path d="M592 362 H962 Q992 362 984 390 L980 402 H570Z" fill="#a8efe8"/>` + YMI.book(630, 403, 0.8) + ymTxt(800, 422, 48, "キャラ説明"))
-      + (touch && rotOn ? ymTile("rot", ymShape("M556 462 H644 Q660 462 660 478 V520 Q660 536 644 536 H556 Q540 536 540 520 V478 Q540 462 556 462Z", YM.orange, 12) + ymTxt(600, 508, 22, "縦画面へ"))
-          + ymTile("flip", ymShape("M686 462 H730 Q746 462 746 478 V520 Q746 536 730 536 H686 Q670 536 670 520 V478 Q670 462 686 462Z", YM.orange, 12) + ymTxt(708, 508, 22, "上下"))
-        : touch ? ymTile("rot", ymShape("M556 462 H730 Q746 462 746 478 V520 Q746 536 730 536 H556 Q540 536 540 520 V478 Q540 462 556 462Z", YM.orange, 12) + ymTxt(643, 509, 24, ymPort() ? "横画面にする" : "縦画面にする")) : "")
+      + (touch && canFlip() ? ymTile("flip", ymShape("M556 462 H730 Q746 462 746 478 V520 Q746 536 730 536 H556 Q540 536 540 520 V478 Q540 462 556 462Z", YM.orange, 12) + ymTxt(643, 509, 24, "上下反対")) : "")   // 2026-12-13: 縦横の切り替えはなくなった（縦ならいつも回す）
       + ymTile("mute", ymShape("M780 462 H954 Q970 462 970 478 V520 Q970 536 954 536 H780 Q764 536 764 520 V478 Q764 462 780 462Z", YM.blue, 12) + ymTxt(867, 509, 26, Sfx.muted ? "音声：オフ" : "音声：オン"))
       ;
   } else {
@@ -5873,7 +5872,6 @@ function ymHomeSvg() {
       + ymTile("train", ymShape("M40 448 H480 Q500 448 498 468 L494 524 Q492 544 472 544 H48 Q28 544 26 524 L22 468 Q20 448 40 448Z", YM.orange, 14) + YMI.target(78, 496, 0.75) + ymTxt(290, 514, 42, "トレーニング"))
       + ymTile("pad", ymShape("M52 568 H498 L470 656 H24 Z", YM.violet, 16) + `<path d="M52 568 H498 L488 600 H42Z" fill="#dcb5f7"/>` + YMI.pad(92, 612, 0.9) + ymTxt(285, 632, 46, touch ? "ボタン配置" : "キー配置"))
       + ymTile("chars", ymShape("M52 678 H498 L470 766 H24 Z", YM.teal, 16) + `<path d="M52 678 H498 L488 710 H42Z" fill="#a8efe8"/>` + YMI.book(84, 722, 0.75) + ymTxt(285, 742, 46, "キャラ説明"))
-      + (touch ? ymTile("rot", ymShape("M40 790 H236 Q252 790 252 806 V858 Q252 874 236 874 H40 Q24 874 24 858 V806 Q24 790 40 790Z", YM.orange, 12) + ymTxt(138, 842, 24, ymPort() ? "横画面にする" : "縦画面にする")) : "")
       + ymTile("mute", ymShape("M284 790 H480 Q496 790 496 806 V858 Q496 874 480 874 H284 Q268 874 268 858 V806 Q268 790 284 790Z", YM.blue, 12) + ymTxt(382, 842, 26, Sfx.muted ? "音声：オフ" : "音声：オン"))
       ;   // 縦: オフラインの知らせは下の説明の帯に出す（タイルのすき間には入らないので）
   }
@@ -5911,8 +5909,7 @@ function showHome() {
   const act = k => {
     if (k === "brawl") { autoFs(); startSolo(); }
     else if (k === "train") { autoFs(); startTraining(); }
-    else if (k === "rot") { const b = document.getElementById("rot"); if (b) b.click(); setTimeout(() => { uiKey = ""; renderUI(); }, 120); }
-    else if (k === "flip") { flipRotDir(); uiKey = ""; renderUI(); }   // 右上の縦横ボタンと同じ
+    else if (k === "flip") { rotFlip(); setTimeout(() => { uiKey = ""; renderUI(); }, 120); }   // 右上の向きボタンと同じ
     else if (k === "mute") { const b = document.getElementById("mute"); if (b) b.click(); setTimeout(() => { uiKey = ""; renderUI(); }, 60); }   // 右上の音ボタンと同じ
     else if (k === "joinx") { ymJoin = false; uiKey = ""; renderUI(); }
     else if (/^d\d$/.test(k)) { ymJoin = false; autoFs(); startClient(k.slice(1)); }
@@ -6208,7 +6205,7 @@ function showOnlineSelect() {
       <div class="ym-seg ym-rounds"><span data-a="r-">◀</span><b id="ymR"></b>本先取<span data-a="r+">▶</span></div>
       <div class="ym-seg ym-pad" data-a="pad">${isTouchUi() ? "ボタン配置" : "キー配置"}</div>
       <div class="ym-seg ym-code${isTouchUi() ? " nr" : ""}" data-a="code">${PARTY ? "" : "部屋"}<b>${PARTY ? "パーティ" : esc(roomCode)}</b><small id="ymCopy">${role === "host" && !PARTY ? "タップでURLをコピー" : ""}</small></div>
-      ${isTouchUi() ? `<div class="ym-seg ym-rot" data-a="rot">${ymPort() ? "横画面" : "縦画面"}</div>` : ""}</div>
+      ${isTouchUi() && canFlip() ? `<div class="ym-seg ym-rot" data-a="rot">上下反対</div>` : ""}</div>
     <div class="ym-grid">${ymCellsHtml()}<div class="ym-cell rand" data-ch="-1"><b>?</b><span>おまかせ</span></div></div>
     <div class="ym-band" id="ymBand"></div>
     <div class="ym-panels" id="ymPanels"></div>`);
@@ -6293,7 +6290,7 @@ function ymOnClick(e) {
   const a = e.target.closest("[data-a]"), A = a && a.dataset.a;
   if (A === "back") { goTitle(); return; }   // 確認なしで、一回で戻る
   if (A === "pad") { openPadEditor(); return; }
-  if (A === "rot") { rotBtn.click(); uiKey = ""; renderUI(); return; }   // ホームの「横画面にする」と同じ（縦のまま、画面を 90° 回す）
+  if (A === "rot") { rotFlip(); setTimeout(() => { uiKey = ""; renderUI(); }, 120); return; }   // ホームの「上下反対」と同じ（パーティから入るとホームを通らないので、ここでも変えられるように）
   if (A === "code") { if (host && !PARTY) { try { navigator.clipboard.writeText(shareUrl()); const c = st.querySelector("#ymCopy"); if (c) c.textContent = "コピーしました"; } catch (x) {} } return; }
   if (host && A === "mode") {                             // ホスト: 大乱闘 ⇄ チーム戦（チームは席ごとに赤・青を交互に）
     game.tmd = game.tmd ? 0 : 1;
@@ -6648,31 +6645,28 @@ rotBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-wi
 function lockOrientation(land) {
   try { const r = screen.orientation.lock(land ? "landscape" : "portrait"); if (r && r.catch) r.catch(() => {}); } catch (e) {}
 }
-// 2026-12-04: 縦画面のまま横画面を映す方式（ゆび卓球と同じ）。スマホが縦のときは、向きの固定を使わずに画面を 90° 回す（iPhone でもできる）。
-// 回しているときに押すと、縦画面へ戻す。本当に横画面（自動回転オン）のときは、今までどおり縦に固定する（できる端末だけ）
-function setRotPref(on) {
-  rotPref = on; rotStore.set("shieldfight-rot", on ? "1" : "0");
-  touchDown.clear(); slide = null; recalcKeys();
-  applyRot(); cam.init = false; updateLand(); applyLayout();
-}
+// 2026-12-13: ゆび卓球と同じ方式。縦のときはいつも 90° 回すので、縦画面へ戻す切り替えはなくした。ボタンは「上下反対」だけ:
+//  - 回しているとき: 回す向きを反対にする（スマホの上を左に倒す ↔ 右に倒す）
+//  - 本当の横画面で、向きを固定できる端末（Android の全画面・インストールしたアプリ）: 横向きの左右を入れ替えて固定する（前は縦に固定していた）
+//  - 本当の横画面で、固定できない端末（iPhone など）: ボタンを出さない
+const canFlip = () => rotOn || (canLock && coarseMq.matches);
 function flipRotDir() {
   rotDir = -rotDir; rotStore.set("shieldfight-rotdir", String(rotDir));
   touchDown.clear(); slide = null; recalcKeys();
   applyRot();
 }
-rotBtn.onclick = () => {
-  rotBtn.blur(); fsAutoDone = true; landAutoDone = true;
-  if (rotOn) { setRotPref(false); return; }                  // 回している → 縦画面へ
-  if (scrH() > scrW()) { setRotPref(true); return; }   // 縦 → 回して横画面に
-  setRotPref(false);                                         // 本当に横画面 → 縦へ（固定できる端末だけ）
+function rotFlip() {
+  if (rotOn) { flipRotDir(); return; }
   if (!canLock) return;
-  const toLand = false;
-  if (fsNow() || standalone) { lockOrientation(toLand); return; }
+  const o = (window.screen.orientation.type || "").includes("secondary") ? "landscape-primary" : "landscape-secondary";
+  const lock = () => { try { const r = window.screen.orientation.lock(o); if (r && r.catch) r.catch(() => {}); } catch (e) {} };
+  if (fsNow() || standalone) { lock(); return; }
   try {
     const r = docEl.requestFullscreen ? docEl.requestFullscreen({ navigationUI: "hide" }) : docEl.webkitRequestFullscreen();
-    if (r && r.then) r.then(() => lockOrientation(toLand), () => {}); else setTimeout(() => lockOrientation(toLand), 300);
+    if (r && r.then) r.then(lock, () => {}); else setTimeout(lock, 300);
   } catch (e) {}
-};
+}
+rotBtn.onclick = () => { rotBtn.blur(); fsAutoDone = true; landAutoDone = true; rotFlip(); };
 // 開いたらすぐ横画面にする（2026-11-18）: インストールしたアプリ（Android）なら読み込んだ瞬間に横へ固定。ブラウザでは全画面のときしか固定できないので、
 // 最初に画面のどこかに触れたときに全画面にして横へ固定する。そのあとは縦横の切り替えボタンで変えられる。iPhone はこの機能がないので、スマホを横にしてもらう
 let landAutoDone = false;

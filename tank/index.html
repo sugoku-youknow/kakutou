@@ -431,7 +431,7 @@ html.vport .gstats{flex:1.2;align-self:flex-start}
   <div id="spec" class="hidden">観戦中</div>
 </div>
 <div id="screen"></div>
-<button id="rotB" class="rnd hidden" aria-label="縦画面と横画面の切り替え" data-nosfx><svg viewBox="0 0 24 24"><use href="#i-rot"/></svg><span id="rotL">横画面</span></button>
+<button id="rotB" class="rnd hidden" aria-label="画面の上下を反対にする" data-nosfx><svg viewBox="0 0 24 24"><use href="#i-rot"/></svg><span id="rotL">上下反対</span></button>
 <button id="layB" class="rnd hidden" aria-label="ボタンの配置を変える" data-nosfx><svg viewBox="0 0 32 24"><use href="#i-pad"/></svg><span>ボタン配置</span></button>
 <div id="ask" class="hidden"><div class="card"><h2 id="askT"></h2><div class="row"><button class="btn sub" id="askN">やめる</button><button class="btn red" id="askY">はい</button></div></div></div>
 <div id="garage" class="hidden">
@@ -458,10 +458,15 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 // ---------- 縦画面のまま横画面を映す（2026-12-04、ゆび卓球・シールドファイトと同じ方式）----------
-// メニューの「横画面」で rotPref をオンにすると、スマホが縦のまま（自動回転オフ・iPhone でも）body を 90° 回して横長に映す。
-// rotDir: 1 = 時計回り（スマホの上を左に倒して持つ）、-1 = 反時計回り（上を右に倒す）。どちらも localStorage に覚える。
+// 2026-12-13: ゆび卓球と同じく、スマホ・タブレットが縦のときは「いつも」body を 90° 回して横長に映す（前はメニューの「横画面」を押したときだけ）。
+// iPhone の本当の横画面（自動回転オン）はボタンの判定がずれやすいので、縦のまま回すほうを基本にする。PC（マウス）は縦長の窓でも回さない。
+// rotDir: 1 = 時計回り（スマホの上を左に倒して持つ）、-1 = 反時計回り（上を右に倒す）。localStorage に覚え、「上下反対」で切り替える。
 // 本当に横画面（自動回転オン）のときは回さない。回している間、画面の座標・大きさは vpW/vpH/toLocal で「映している横長の画面」に直して使う
-let rotPref = store.get("tank-rot") === "1", rotDir = store.get("tank-rotdir") === "-1" ? -1 : 1, rotOn = false, rotKey = "", rotSW = 0, rotSH = 0;
+let rotDir = store.get("tank-rotdir") === "-1" ? -1 : 1, rotOn = false, rotKey = "", rotSW = 0, rotSH = 0;
+const rotTouch = () => matchMedia("(pointer:coarse)").matches;   // 回すのはスマホ・タブレットだけ
+// 「上下反対」ボタンを出すか: 回しているとき、または本当の横画面で向きを固定できる端末（Android の全画面・インストールしたアプリ）のとき
+const canFlip = () => rotOn || (rotTouch() && !!(window.screen.orientation && window.screen.orientation.lock)
+  && (matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || !!navigator.standalone || !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)));
 // 2026-12-13: iPhone はページが拡大される（2 本指・ダブルタップ）と、innerWidth/innerHeight が「見えている範囲」の大きさに縮む。
 // それをそのまま使うと、画面が小さく作り直されて下が黒くなり、スティックの判定もずれた（バイクバトルの動画で確認）。拡大中は拡大前の大きさに直して使う
 const vvZoomed = () => { const v = window.visualViewport; return !!v && Math.abs(v.scale - 1) > 0.01; };
@@ -474,10 +479,10 @@ function toLocal(x, y) {                       // 本当の画面の座標（cli
 }
 function applyRot() {
   const sw = scrW(), sh = scrH(), de = document.documentElement, b = document.body;
-  const key = sw + "x" + sh + "|" + rotPref + "|" + rotDir;
+  const touch = rotTouch(), key = sw + "x" + sh + "|" + touch + "|" + rotDir;
   if (key === rotKey) return false;
   rotKey = key; rotSW = sw; rotSH = sh;
-  rotOn = rotPref && sh > sw;
+  rotOn = touch && sh > sw;
   de.classList.toggle("rot90", rotOn); de.classList.toggle("rd1", rotDir === 1); de.classList.toggle("rdm1", rotDir === -1);
   if (rotOn) {
     b.style.width = sh + "px"; b.style.height = sw + "px";
@@ -1923,8 +1928,7 @@ function resize() {
   fitCamera(); applyLayout();
   if (layEdit) renderUI();
   if (!$("garage").classList.contains("hidden")) { sizePreview(); updGarage(); }
-  const rb = $("rotBtn"); if (rb) rb.textContent = rotLabel();
-  if ($("rotL")) $("rotL").textContent = vpH() > vpW() ? "横画面" : "縦画面";
+  $("rotB").classList.toggle("hidden", !canFlip());   // スマホを回して、回す・回さないが変わったとき
   if (PARTY && window.ykgLobby && ykgLobby.active) ykgLobby.update({});
 }
 addEventListener("resize", resize);
@@ -1940,7 +1944,7 @@ function afterTurn() {
 for (const ev of ["orientationchange", "resize"]) addEventListener(ev, () => { afterTurn(); setTimeout(afterTurn, 150); setTimeout(afterTurn, 600); });
 if (window.visualViewport) visualViewport.addEventListener("resize", () => setTimeout(afterTurn, 50));
 // 回したお知らせが来ない・早すぎるときのための見張り（大きさか向きがずれていたら合わせ直す）
-setInterval(() => { if (VW !== vpW() || VH !== vpH() || rotKey !== scrW() + "x" + scrH() + "|" + rotPref + "|" + rotDir || (vpW() > vpH()) !== homeLand) afterTurn(); }, 700);
+setInterval(() => { if (VW !== vpW() || VH !== vpH() || rotKey !== scrW() + "x" + scrH() + "|" + rotTouch() + "|" + rotDir || (vpW() > vpH()) !== homeLand) afterTurn(); }, 700);
 const typing = () => { const a = document.activeElement; return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA"); };   // 文字入力中はキーボードのためのずれを直さない
 addEventListener("scroll", () => { if ((scrollX || scrollY) && !typing() && !vvZoomed()) scrollTo(0, 0); }, { passive: true });
 // 2026-12-13: iPhone の拡大を止める（2 本指のスティック操作がつまむ動きになったり、地雷ボタンの連打がダブルタップになったりして拡大していた）。
@@ -2161,10 +2165,9 @@ function prepButtons() {
 const docEl = document.documentElement;
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const canLock = () => matchMedia("(pointer:coarse)").matches && !!(window.screen.orientation && window.screen.orientation.lock) && (standalone || !!(docEl.requestFullscreen || docEl.webkitRequestFullscreen));
-// 2026-12-04: 向きの切り替えは、スマホが縦のときは画面を 90° 回す方式にしたので、iPhone でも出す（スマホ・タブレットならいつも）
 const canRot = () => matchMedia("(pointer:coarse)").matches;
-const rotLabel = () => vpH() > vpW() ? "📱 横画面にする" : "📱 縦画面にする";
 // 2026-11-19: えらんだ向きを覚えておき（ykg-orient。ゲーム一覧と共通）、全画面が外れたり、ページを開き直したりしても、次にさわったときに戻す
+// （2026-12-13 からは縦に固定はしない。縦のときはいつも回して横長に映すので、「port」が覚えてあっても使わない）
 const ORI_KEY = "ykg-orient";
 function applyOrient(land) {
   const lock = () => { try { const r = window.screen.orientation.lock(land ? "landscape" : "portrait"); if (r && r.catch) r.catch(() => {}); } catch (e) {} };
@@ -2174,26 +2177,28 @@ function applyOrient(land) {
     if (r && r.then) r.then(lock, () => {}); else setTimeout(lock, 300);
   } catch (e) {}
 }
-// 回しているとき → 縦画面へ戻す。スマホが縦 → 回して横画面に。本当に横画面（自動回転オン）→ 今までどおり縦に固定（できる端末だけ）
-function toggleRot() {
-  if (rotOn) { setRotPref(false); return; }
-  if (scrH() > scrW()) { setRotPref(true); return; }
-  setRotPref(false);
-  if (canLock()) { store.set(ORI_KEY, "port"); applyOrient(false); }
-}
-function setRotPref(on) {
-  rotPref = on; store.set("tank-rot", on ? "1" : "0");
-  try { localStorage.removeItem(ORI_KEY); } catch (e) {}   // 前に覚えた「向きの固定」は使わない（回す方式と取り合いにならないように）
-  IN.tl = null; IN.tr = null; knob("stL", null); knob("stR", null);
-  resize(); homeLand = vpW() > vpH(); renderUI();
-}
-function flipRot() {             // 横画面の上下を反対にする（スマホを反対側に倒して持つとき）
-  rotDir = -rotDir; store.set("tank-rotdir", String(rotDir));
-  IN.tl = null; IN.tr = null; knob("stL", null); knob("stR", null);
-  resize(); renderUI();
+// 2026-12-13: ゆび卓球と同じ方式。縦のときはいつも 90° 回すので、縦画面へ戻す切り替えはなくした。ボタンは「上下反対」だけ:
+//  - 回しているとき: 回す向きを反対にする（スマホの上を左に倒す ↔ 右に倒す）
+//  - 本当の横画面で、向きを固定できる端末: 横向きの左右を入れ替えて固定する（前は縦に固定していた）
+//  - 本当の横画面で、固定できない端末（iPhone など）: ボタンを出さない（canFlip）
+function rotFlip() {
+  if (rotOn) {
+    rotDir = -rotDir; store.set("tank-rotdir", String(rotDir));
+    IN.tl = null; IN.tr = null; knob("stL", null); knob("stR", null);
+    resize(); renderUI(); return;
+  }
+  if (!canLock()) return;
+  const o = (window.screen.orientation.type || "").includes("secondary") ? "landscape-primary" : "landscape-secondary";
+  const lock = () => { try { const r = window.screen.orientation.lock(o); if (r && r.catch) r.catch(() => {}); } catch (e) {} };
+  store.set(ORI_KEY, "land");
+  if (document.fullscreenElement || document.webkitFullscreenElement || standalone) { lock(); return; }
+  try {
+    const r = docEl.requestFullscreen ? docEl.requestFullscreen({ navigationUI: "hide" }) : docEl.webkitRequestFullscreen();
+    if (r && r.then) r.then(lock, () => {}); else setTimeout(lock, 300);
+  } catch (e) {}
 }
 function keepOrient() {
-  const pref = store.get(ORI_KEY); if (!pref || !canRot()) return;
+  const pref = store.get(ORI_KEY); if (pref !== "land" || !canRot()) return;
   const land = pref === "land", now = vpW() > vpH();
   if (land !== now || !(document.fullscreenElement || document.webkitFullscreenElement || standalone)) applyOrient(land);
 }
@@ -2201,7 +2206,7 @@ if (canLock()) {
   if (standalone) keepOrient();
   addEventListener("pointerdown", e => { if (!e.target.closest || !e.target.closest("#rotB")) keepOrient(); }, { capture: true });
 }
-$("rotB").addEventListener("click", e => { e.stopPropagation(); toggleRot(); });
+$("rotB").addEventListener("click", e => { e.stopPropagation(); rotFlip(); });
 
 // ================= メニュー・部屋 =================
 let meName = PARTY ? String(PARTY.name || "").slice(0, 12) : "";
@@ -2280,7 +2285,7 @@ function homeHTML() {
     ${deskCard("layout", "#2f4f7f", "ボタン配置", "スティックを動かす", `<path d="M0 170V110Q70 60 140 120T300 100V170z" fill="#2f4f7f" opacity=".9"/><g style="color:#2f4f7f"><use href="#i-pad" x="58" y="18" width="90" height="66"/></g>`, L.c4, true)}
     ${port ? `<div class="plogo">${logo}</div>` : `<div class="it photo" style="${deskPos(L.photo)}"><div class="in">${homeScene()}</div>${logo}<p>跳ね返る弾で撃ち合う戦車バトル</p></div>`}
     <button class="it dback" data-a="games" aria-label="ゲーム一覧へもどる"><svg viewBox="0 0 40 24" style="color:#c83b30"><use href="#i-back"/></svg>ゲーム一覧</button>
-    <div class="dock ${port ? "p" : "l"}${rotOn ? " r5" : ""}">${dk("online", "i-many", "0 0 32 28", "みんなで", "#3c7fd8", off)}${dk("rules", "i-book", "0 0 32 28", "あそびかた", "#d9822b")}${dk("snd", snd ? "i-mute" : "i-snd", "0 0 32 28", snd ? "音：オフ" : "音：オン", "#3f9a46")}${canRot() ? dk("rot", "i-rot", "0 0 24 24", port ? "横画面" : "縦画面", "#8a5a2b") : ""}${rotOn ? dk("flip", "i-rot", "0 0 24 24", "上下反対", "#6b4320") : ""}</div>
+    <div class="dock ${port ? "p" : "l"}">${dk("online", "i-many", "0 0 32 28", "みんなで", "#3c7fd8", off)}${dk("rules", "i-book", "0 0 32 28", "あそびかた", "#d9822b")}${dk("snd", snd ? "i-mute" : "i-snd", "0 0 32 28", snd ? "音：オフ" : "音：オン", "#3f9a46")}${canFlip() ? dk("flip", "i-rot", "0 0 24 24", "上下反対", "#8a5a2b") : ""}</div>
     ${errMsg && !onlineOpen ? `<div class="derr">${esc(errMsg)}</div>` : ""}
   </div>`;
 }
@@ -2343,7 +2348,7 @@ function lobbyHTML() {
   // 観戦席（木のベンチ）。押すと自分が座る／遊ぶ側へもどる
   const bench = `<div class="bench"><div class="bh">観戦席</div><div class="bs">${lobbySpecs.length ? lobbySpecs.map(n => `<span${spectating && n === myName() ? ' class="me"' : ""}>${esc(n)}</span>`).join("") : `<em>だれもいない</em>`}</div>
     ${spectating ? `<button class="bb" data-a="seat-play">遊ぶ側へもどる</button>` : `<button class="bb" data-a="seat-spec">観戦席にすわる</button>`}</div>`;
-  return `<div class="lob ${port ? "p" : "l"}"><div class="a-back">${back}${canRot() ? `<button class="clipb" data-a="rot" aria-label="画面の向きを変える"><i class="clip"></i><svg viewBox="0 0 24 24"><use href="#i-rot"/></svg>${port ? "横画面" : "縦画面"}</button>` : ""}</div><div class="a-tk">${ticket}${port ? "" : bench}</div><div class="a-ph">${photos}${port ? bench : ""}</div><div class="a-cd">${card}</div><div class="a-go">${go}</div></div>`;
+  return `<div class="lob ${port ? "p" : "l"}"><div class="a-back">${back}${canFlip() ? `<button class="clipb" data-a="flip" aria-label="画面の上下を反対にする"><i class="clip"></i><svg viewBox="0 0 24 24"><use href="#i-rot"/></svg>上下反対</button>` : ""}</div><div class="a-tk">${ticket}${port ? "" : bench}</div><div class="a-ph">${photos}${port ? bench : ""}</div><div class="a-cd">${card}</div><div class="a-go">${go}</div></div>`;
 }
 
 // ================= 2026-11-28: 試合の結果（案3: 優勝の写真 ＋ 成績表）=================
@@ -2497,8 +2502,7 @@ function renderUI() {
   const inGame = screen === "game", lay = layEdit;
   $("hud").classList.toggle("hidden", !inGame && !lay);
   $("hud").classList.toggle("editing", lay);
-  $("rotB").classList.toggle("hidden", !canRot());
-  $("rotL").textContent = vpH() > vpW() ? "横画面" : "縦画面";
+  $("rotB").classList.toggle("hidden", !canFlip());
   $("layB").classList.toggle("hidden", lay || spectating);
   s.classList.toggle("clear", inGame);
   s.classList.toggle("toolbar", lay);
@@ -2558,8 +2562,7 @@ $("screen").addEventListener("click", async e => {
   if (a === "host") { fixName(); startHost(); }
   else if (a === "join") { fixName(); joinRoom($("code").value); }
   else if (a === "practice") { fixName(); startPractice(false); }
-  else if (a === "rot") { fixName(); toggleRot(); }
-  else if (a === "flip") flipRot();
+  else if (a === "rot" || a === "flip") { fixName(); rotFlip(); }   // 2026-12-13: 縦横の切り替えはなくなり、どちらも「上下反対」
   else if (a === "layout") { if (screen === "menu") fixName(); enterLayout(); }
   else if (a === "laydone") exitLayout();
   else if (a === "layone") { const o = layOri(); if (LAY[o]) delete LAY[o][editSel]; store.set("tank-layout", JSON.stringify(LAY)); renderUI(); }
