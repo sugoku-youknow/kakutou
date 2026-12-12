@@ -550,6 +550,11 @@ const PARTS = {
     { id: "rifle", name: "ライフル", spd: 7.5, bnc: 0, max: 2, cd: .45, r: .09, lv: 5, desc: "とても速いが跳ね返らない" },
     { id: "bound", name: "バウンド", spd: 2.8, bnc: 3, max: 3, cd: .32, r: .13, lv: 2, desc: "遅いが、よく跳ね返る" },
     { id: "homing", name: "ホーミング", spd: 2.7, bnc: 0, max: 1, cd: .5, r: .13, lv: 2, home: 1.1, homeDelay: .5, life: 6, desc: "近くの相手を少しだけ追いかける。1発ずつ" },
+    // 2026-12-13: 新しい弾 3 つ
+    { id: "bomb", name: "ボム", spd: 2.6, bnc: 0, max: 1, cd: .7, r: .15, lv: 2, boom: 1.0, life: 4, desc: "当たったところで爆発する。近いと自分も巻きこまれる" },
+    { id: "remote", name: "リモコン", spd: 2.4, bnc: 1, max: 1, cd: .6, r: .12, lv: 2, steer: 2.8, life: 6, desc: "撃ったあと、右スティックの向きへ曲がる。1発ずつ" },
+    { id: "shot", name: "散弾", spd: 3.6, bnc: 0, max: 3, cd: .7, r: .08, lv: 3, pellets: 3, spread: .24, life: .85, desc: "3発を扇の形に撃つ。遠くまでは届かない" },
+    { id: "ghost", name: "ゴースト", spd: 3.2, bnc: 0, max: 2, cd: .4, r: .1, lv: 3, ghost: 1, life: 3.2, desc: "壁と木箱をすり抜ける。まわりの囲いで消える" },
   ],
   // 2026-11-19: 機体・タイヤの差を大きく（合計 2〜10 のうち、はしの組み合わせでは体感がかなり変わる）
   b: [
@@ -785,6 +790,11 @@ function sepTanks(t, list) {
 function moveBullet(b, dt, hooks) {
   const sp = Math.hypot(b.vx, b.vz), n = Math.max(1, Math.ceil(sp * dt / 0.04)), h = dt / n, pad = (b.r || 0) * .7;
   for (let k = 0; k < n; k++) {
+    if (b.gh) {   // ゴースト: 中の壁と木箱はすり抜け、まわりの囲いで消える
+      const gx = b.x + b.vx * h, gz = b.z + b.vz * h;
+      if (Math.abs(gx) > MW / 2 - .55 || Math.abs(gz) > MH / 2 - .55) return false;
+      b.x = gx; b.z = gz; continue;
+    }
     const nx = b.x + b.vx * h, nz = b.z + b.vz * h, w = rectAt(nx, nz, pad);
     if (!w) { b.x = nx; b.z = nz; continue; }
     if (w.kind === "c") { if (hooks && hooks.crate) hooks.crate(w.n); return false; }
@@ -801,10 +811,10 @@ function moveBullet(b, dt, hooks) {
   return true;
 }
 // 弾の通り道（ねらいの線・CPU 用）
-function trace(x, z, a, bnc, maxLen, r = 0) {
-  const b = { x, z, vx: Math.cos(a), vz: Math.sin(a), bnc, r }, pts = [[x, z]], step = 0.04;
+function trace(x, z, a, bnc, maxLen, r = 0, gh = 0) {
+  const b = { x, z, vx: Math.cos(a), vz: Math.sin(a), bnc, r, gh }, pts = [[x, z]], step = 0.04;
   let len = 0, end = "len";
-  if (solidAt(x, z)) return { pts: [[x, z], [x, z]], end: "wall", len: 0 };
+  if (!gh && solidAt(x, z)) return { pts: [[x, z], [x, z]], end: "wall", len: 0 };
   while (len < maxLen) {
     const vx0 = b.vx, vz0 = b.vz;
     const ok = moveBullet(b, step, { crate: () => { end = "crate"; } });
@@ -1022,11 +1032,15 @@ function hostFire(id, a, cid) {
   if (!t || !t.alive || !Number.isFinite(a)) return false;
   const gun = gunOf(t);
   if (G.time < t.cdUntil) return false;
-  if (G.bullets.filter(b => b.ow === id).length >= gun.max) return false;
+  if (G.bullets.filter(b => b.ow === id).length + (gun.pellets || 1) > gun.max) return false;
   const sx = t.x + Math.cos(a) * (TANK_R + 0.07), sz = t.z + Math.sin(a) * (TANK_R + 0.07);
-  if (solidAt(sx, sz)) return false;   // 砲身が壁にめりこんでいるときは撃てない
+  if (!gun.ghost && solidAt(sx, sz)) return false;   // 砲身が壁にめりこんでいるときは撃てない（ゴーストはよい）
   t.cdUntil = G.time + gun.cd; t.tu = a;
-  G.bullets.push({ id: G.nextB++, ow: id, tm: t.tm, cid: cid || 0, ty: t.load.g, x: sx, z: sz, vx: Math.cos(a) * gun.spd, vz: Math.sin(a) * gun.spd, bnc: gun.bnc, age: 0, r: gun.r, life: gun.life || 0, home: gun.home || 0, hd: gun.homeDelay || .25 });
+  const n = gun.pellets || 1, vol = n > 1 ? G.nextB : 0;   // 同じ 1 回で撃った散弾どうしは消し合わない
+  for (let k = 0; k < n; k++) {   // 散弾: 真ん中と左右（真ん中の 1 発だけが予測の弾と入れかわる）
+    const aa = a + (k - (n - 1) / 2) * (gun.spread || 0);
+    G.bullets.push({ id: G.nextB++, ow: id, tm: t.tm, cid: k === (n - 1) / 2 || n === 1 ? cid || 0 : 0, ty: t.load.g, x: sx, z: sz, vx: Math.cos(aa) * gun.spd, vz: Math.sin(aa) * gun.spd, bnc: gun.bnc, age: 0, r: gun.r, life: gun.life || 0, home: gun.home || 0, hd: gun.homeDelay || .25, boom: gun.boom || 0, steer: gun.steer || 0, gh: gun.ghost ? 1 : 0, vol });
+  }
   if (id === myId || mode === "local") sfx("shot");
   return true;
 }
@@ -1052,14 +1066,19 @@ function killTank(t, by) {
   broadcast({ t: "ev", e: "kill", id: t.id, by, x: r2(t.x), z: r2(t.z) });
   checkRoundEnd();
 }
+// まわりをふきとばす（地雷とボム弾）。戦車・木箱・弾をまきこむ
+function blast(x, z, R, ow, src) {
+  broadcast({ t: "ev", e: "boom", x: r2(x), z: r2(z), r: R });
+  killSrc = src;
+  for (const t of G.tanks.values()) if (t.alive && Math.hypot(t.x - x, t.z - z) < R + TANK_R * 0.4) killTank(t, ow);
+  killSrc = "";
+  for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) if (grid[j * MW + i] === 2 && Math.hypot(wx(i) - x, wz(j) - z) < R + 0.25) hitCrate(j * MW + i, 9);
+  G.bullets = G.bullets.filter(b => Math.hypot(b.x - x, b.z - z) > R);
+  for (const q of G.mines) if (Math.hypot(q.x - x, q.z - z) < R + 0.2) q.fuse = Math.min(q.fuse, G.time + 0.12);
+}
 function explode(m) {
   G.mines = G.mines.filter(q => q !== m);
-  broadcast({ t: "ev", e: "boom", x: r2(m.x), z: r2(m.z) });
-  killSrc = "mine";
-  for (const t of G.tanks.values()) if (t.alive && Math.hypot(t.x - m.x, t.z - m.z) < MINE_R + TANK_R * 0.4) killTank(t, m.ow);
-  killSrc = "";
-  for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) if (grid[j * MW + i] === 2 && Math.hypot(wx(i) - m.x, wz(j) - m.z) < MINE_R + 0.25) hitCrate(j * MW + i, 9);
-  G.bullets = G.bullets.filter(b => Math.hypot(b.x - m.x, b.z - m.z) > MINE_R);
+  blast(m.x, m.z, MINE_R, m.ow, "mine");
   for (const q of G.mines) if (Math.hypot(q.x - m.x, q.z - m.z) < MINE_R + 0.2) q.fuse = Math.min(q.fuse, G.time + 0.12);   // 近くの地雷もつられて爆発
 }
 function checkRoundEnd() {
@@ -1169,6 +1188,14 @@ function hostTick(dt) {
   for (const b of G.bullets) {
     b.age += dt;
     if (b.life && b.age > b.life) { dead.add(b); continue; }
+    if (b.steer) {   // リモコン: 撃った人の砲塔（右スティック）の向きへ曲がる
+      const o = G.tanks.get(b.ow);
+      if (o && o.alive) {
+        const sp = Math.hypot(b.vx, b.vz), cur = Math.atan2(b.vz, b.vx);
+        const na = cur + clamp(angDiff(o.tu, cur), -b.steer * dt, b.steer * dt);
+        b.vx = Math.cos(na) * sp; b.vz = Math.sin(na) * sp;
+      }
+    }
     if (b.home && b.age > b.hd) {
       let best = null, bd = 1e9;
       for (const t of all) { if (!t.alive || t.id === b.ow || (G.team && t.tm === b.tm)) continue; const d = Math.hypot(t.x - b.x, t.z - b.z); if (d < bd) { bd = d; best = t; } }
@@ -1197,11 +1224,14 @@ function hostTick(dt) {
   for (let i = 0; i < G.bullets.length; i++) {
     const a = G.bullets[i]; if (dead.has(a)) continue;
     for (let k = i + 1; k < G.bullets.length; k++) {
-      const b = G.bullets[k]; if (dead.has(b)) continue;
+      const b = G.bullets[k]; if (dead.has(b) || (a.vol && a.vol === b.vol)) continue;
       if (Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r + 0.04) { dead.add(a); dead.add(b); broadcast({ t: "ev", e: "clash", x: r2((a.x + b.x) / 2), z: r2((a.z + b.z) / 2) }); break; }
     }
   }
-  if (dead.size) G.bullets = G.bullets.filter(b => !dead.has(b));
+  if (dead.size) {
+    G.bullets = G.bullets.filter(b => !dead.has(b));
+    for (const b of dead) if (b.boom) blast(b.x, b.z, b.boom, b.ow, "bomb");   // ボム: 消えたところで爆発
+  }
   // 地雷
   for (const m of [...G.mines]) {
     if (!G.mines.includes(m)) continue;
@@ -1232,13 +1262,13 @@ function botUpdate(t, dt) {
   if (ai.fleeT > 0) return { mx: ai.flee[0], mz: ai.flee[1] };
   return { mx: ai.mv[0], mz: ai.mv[1] };
 }
-const canFire = t => G.time >= t.cdUntil && G.bullets.filter(b => b.ow === t.id).length < gunOf(t).max;
+const canFire = t => G.time >= t.cdUntil && G.bullets.filter(b => b.ow === t.id).length + (gunOf(t).pellets || 1) <= gunOf(t).max;
 // 当てられる撃ち方をさがす（まっすぐ → ホーミング → 跳ね返り）。見つからなければ null
 function findShot(t, foes, all, gun, L) {
   const reach = gun.life ? gun.spd * gun.life : 24;
   const test = (a, far) => {
     const sx = t.x + Math.cos(a) * (TANK_R + .07), sz = t.z + Math.sin(a) * (TANK_R + .07);
-    const r = trace(sx, sz, a, gun.bnc, far || reach, gun.r);
+    const r = trace(sx, sz, a, gun.bnc, far || reach, gun.r, gun.ghost);
     const h = pathHits(r.pts, all, t.id, TANK_R + gun.r + .03);
     if (!h || h.t.id === t.id || (G.team && h.t.tm === t.tm)) return null;
     return h.d;
@@ -1453,7 +1483,7 @@ function applyEv(m) {
     addFeed(m.by == null ? `${esc(who)} がいなくなった` : m.by === m.id ? `${esc(who)} が自爆` : `${esc(by ? by.name : "?")} → ${esc(who)}`);
     updScore();
   } else if (m.e === "boom") {
-    explosion(m.x, m.z, MINE_R * 1.05, 0xffa030); sfx("hit"); sfx("breakGuard"); vibrate(60);
+    explosion(m.x, m.z, (m.r || MINE_R) * 1.05, 0xffa030); sfx("hit"); sfx("breakGuard"); vibrate(60);
   } else if (m.e === "crate") {
     setCrateLocal(m.i, m.hp);
     const o = crateMeshes.get(m.i);
@@ -1779,6 +1809,23 @@ function buildTurret(id, g, C) {
     const d = part(geo("dish", () => new THREE.ConeGeometry(.09, .05, 16, 1, true)), mat(0xdfe3ea), g, -.05, .16, 0); d.rotation.z = .5;
     part(cyl(.008, .008, .22, 6), mat(0x333333), g, -.1, .2, .08);
     part(geo("tip", () => new THREE.SphereGeometry(.025, 8, 6)), mat(0xff3030, "b"), g, -.1, .31, .08);
+  } else if (id === "bomb") {   // 太くて短い砲身と、丸いタンク
+    part(cyl(.15, .17, .1), CM, g, 0, .05, 0);
+    barrel(g, .085, .2, .08, .07, 0, M);
+    part(geo("bball", () => new THREE.SphereGeometry(.07, 12, 8)), mat(0x333338), g, -.06, .16, 0);
+    part(cyl(.012, .012, .06, 6), mat(0xffa030, "b"), g, -.06, .24, 0);
+  } else if (id === "remote") {   // 細い砲身と、アンテナ 2 本
+    part(box(.22, .09, .22), CM, g, 0, .045, 0);
+    barrel(g, .035, .36, .08, .05, 0, M);
+    for (const z of [-.07, .07]) { part(cyl(.006, .006, .26, 6), mat(0x333333), g, -.07, .2, z); part(geo("rtip", () => new THREE.SphereGeometry(.022, 8, 6)), mat(0x3ad06a, "b"), g, -.07, .34, z); }
+  } else if (id === "shot") {   // 短い砲身を 3 本、扇の形に
+    part(box(.24, .1, .26), CM, g, 0, .05, 0);
+    for (const z of [-.06, 0, .06]) { const b = barrel(g, .026, .24, .1, .06, z, M); b.rotation.y = -z * 3.2; }
+  } else if (id === "ghost") {   // すきとおった砲身
+    part(cyl(.14, .16, .1), CM, g, 0, .05, 0);
+    const gm = new THREE.MeshLambertMaterial({ color: 0xbfe8ff, transparent: true, opacity: .55 });
+    barrel(g, .05, .4, .08, .06, 0, gm);
+    part(geo("gring", () => new THREE.TorusGeometry(.06, .015, 8, 16)), mat(0x9ad8ff, "b"), g, .3, .06, 0).rotation.y = PI / 2;
   } else if (id === "gat") {
     part(cyl(.14, .15, .11), CM, g, 0, .055, 0);
     for (const [y, z] of [[.09, 0], [.04, .035], [.04, -.035]]) barrel(g, .022, .34, .08, y, z, M);
@@ -1801,7 +1848,10 @@ function makeTank(load, color) {
 function makeBulletMesh(b) {
   const gun = PARTS.g[b.ty] || PARTS.g[0], t = S.tanks.get(b.ow), col = t ? lighten(t.color, .55) : 0xffffff;
   const g = new THREE.Group();
-  const s = part(geo("bs" + gun.r, () => new THREE.SphereGeometry(Math.max(.07, gun.r * 1.1), 12, 8)), mat(col, "b"), g, 0, .32, 0); s.castShadow = false;
+  const bm = gun.ghost ? new THREE.MeshBasicMaterial({ color: 0xcdeeff, transparent: true, opacity: .6 }) : gun.boom ? mat(0x2e2e33) : mat(col, "b");
+  const s = part(geo("bs" + gun.r, () => new THREE.SphereGeometry(Math.max(.07, gun.r * 1.1), 12, 8)), bm, g, 0, .32, 0); s.castShadow = false;
+  if (gun.boom) { const f = part(geo("bfuse", () => new THREE.SphereGeometry(.035, 8, 6)), mat(0xffa030, "b"), g, 0, .32 + gun.r * 1.1, 0); f.castShadow = false; }
+  if (gun.steer) { const ring = part(geo("rring", () => new THREE.TorusGeometry(gun.r * 1.5, .014, 6, 20)), mat(col, "b"), g, 0, .32, 0); ring.rotation.x = PI / 2; ring.castShadow = false; }
   const sh = new THREE.Mesh(geo("bsh" + gun.r, () => new THREE.CircleGeometry(Math.max(.07, gun.r * 1.1), 12)), MAT.shadow); sh.rotation.x = -PI / 2; sh.position.y = .015; g.add(sh);
   g.position.set(b.x, 0, b.z); scene.add(g);
   return g;
@@ -1899,7 +1949,7 @@ aimLine.renderOrder = 9;
 aimLine.visible = false; aimLine.frustumCulled = false; scene.add(aimLine);
 function updAimLine(t) {
   const gun = gunOf(t), a = IN.aimA, sx = t.x + Math.cos(a) * (TANK_R + .07), sz = t.z + Math.sin(a) * (TANK_R + .07);
-  const r = trace(sx, sz, a, gun.bnc, gun.life ? Math.min(gun.spd * gun.life, 8) : 8, gun.r);
+  const r = trace(sx, sz, a, gun.bnc, gun.life ? Math.min(gun.spd * gun.life, 8) : 8, gun.r, gun.ghost);
   const pos = aimGeo.attributes.position, n = Math.min(AIM_MAX, r.pts.length);
   for (let i = 0; i < n; i++) pos.setXYZ(i, r.pts[i][0], .32, r.pts[i][1]);
   pos.needsUpdate = true; aimGeo.setDrawRange(0, n); aimLine.computeLineDistances(); aimLine.visible = n >= 2;
@@ -1999,14 +2049,14 @@ function fireLocal() {
   if (mode !== "client") { hostFire(myId, a); return; }
   const gun = gunOf(t), now = performance.now() / 1000;
   const mine = [...S.bullets.values()].filter(b => b.ow === myId).length + S.pred.size;
-  if (now < localCd || mine >= gun.max) return;
+  if (now < localCd || mine + (gun.pellets || 1) > gun.max) return;
   const sx = t.x + Math.cos(a) * (TANK_R + .07), sz = t.z + Math.sin(a) * (TANK_R + .07);
-  if (solidAt(sx, sz)) return;
+  if (!gun.ghost && solidAt(sx, sz)) return;
   localCd = now + gun.cd;
   const c = predCid++;
   sendHost({ t: "f", a: r2(a), c });
   // 自分の弾はすぐ見えるように先に出しておく（ホストから届いたら入れかえる）
-  const b = { id: -c, ow: myId, ty: t.load.g, x: sx, z: sz, vx: Math.cos(a) * gun.spd, vz: Math.sin(a) * gun.spd, bnc: gun.bnc, r: gun.r, age: 0 };
+  const b = { id: -c, ow: myId, ty: t.load.g, x: sx, z: sz, vx: Math.cos(a) * gun.spd, vz: Math.sin(a) * gun.spd, bnc: gun.bnc, r: gun.r, age: 0, gh: gun.ghost ? 1 : 0 };
   b.mesh = makeBulletMesh(b); S.pred.set(c, b); sfx("shot");
 }
 function mineLocal() {
@@ -2227,6 +2277,7 @@ const RULES = `<div class="rules">
 ・弾どうしがぶつかると、威力に関係なく<b>両方消える</b><br>
 ・地雷（1人2個まで）: 10秒たつか、<b>相手の</b>戦車が近づくか弾が当たると爆発。まわりの戦車・木箱・弾をふきとばす。<b>自分とチームメイトの地雷には近づいても反応しない</b>。地雷は置いた人の戦車と同じ色<br>
 ・木箱は弾2発か地雷で壊れる<br>
+・弾の種類: <b>散弾</b>は3発を扇の形に撃つ（遠くまでは届かない）。<b>ボム</b>は当たったところで爆発（近いと自分も巻きこまれる）。<b>リモコン</b>は撃ったあと右スティック（PCはマウス）の向きへ曲がる。<b>ゴースト</b>は壁と木箱をすり抜ける<br>
 ・最後まで残った人（チーム）がラウンドの勝ち。<b>3本先取</b>。1ラウンド90秒（時間切れは引き分け）<br>
 ・バトルの前とラウンドの合間に、弾・機体・タイヤを変えられる（全員が準備OKを押すと次のバトルが始まる）<br>
 ・スティックと地雷ボタンの位置・大きさは「ボタンの配置を変える」で変えられる<br>
