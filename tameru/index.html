@@ -615,6 +615,10 @@
   var ROUND_START_LEAD_MS = 500; // stateが届く時間を確保してから全員同時に開始
   // 2026-11-06: ゲストの選択は通信のぶん遅れて届くので、締め切りのあと GUEST_GRACE_MS だけ待ってから結果を出す（ホストの選択は締め切りで止める）
   var GUEST_GRACE_MS = 150, REVEAL_MS = 900;   // REVEAL_MS: 両者の手を見せる時間（1400 → 900。テンポよく）
+  // 2026-12-13: ゲストとの往復時間（ゲストが測って知らせてくる）。片道が長い回線では、締め切りぎりぎりに選んだ手が待ち時間に間に合わずに捨てられていたので、
+  // 待つ時間を「片道 + 80ms」にのばす（150〜450ms）
+  var guestRtt = 0;
+  function graceMs(){ return Math.max(GUEST_GRACE_MS, Math.min(450, guestRtt / 2 + 80)); }
   var hostLocalClosed = false, graceTimer = null, resolveTimer = null;
   var oppLeft = false;   // 2026-11-12: 相手との接続が切れた（負けではない。再戦はしない）
 
@@ -668,7 +672,7 @@
         if(!hostPending.p1) hostPending.p1 = moveForAction('barrier');
         if(!hostPending.p2) hostPending.p2 = moveForAction('barrier');
         resolveAtDeadline();
-      }, GUEST_GRACE_MS);
+      }, graceMs());
       return;
     }
     roundClosed = true;
@@ -887,6 +891,7 @@
         clockSyncPending.bestOffset = offset;
       }
       if(clockSyncPending.count >= 5){
+        try { conn.send({ type:'rtt', rtt: Math.round(clockSyncPending.bestRtt) }); } catch(e){}   // 2026-12-13: ホストに往復時間を知らせる（締め切りのあと待つ長さに使う）
         hostClockOffset = clockSyncPending.bestOffset;
         clockSyncReady = true;
         clockSyncPending = null;
@@ -1006,6 +1011,7 @@
 
   function handleHostData(msg){
     if(msg.type === 'clock-sync') { handleClockSync(msg); return; }
+    if(msg.type === 'rtt'){ var r = +msg.rtt; if(r >= 0 && r < 3000) guestRtt = r; return; }
     if(msg.type === 'join'){
       if(PARTY){
         // パーティ: すぐには始めない。待ち合わせ画面の「スタート」で始める。つなぎ直しのときは今の対戦をそのまま送る

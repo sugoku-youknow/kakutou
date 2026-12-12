@@ -549,6 +549,13 @@
   let board, hands, selected, dropSelection, gameOver, winnerColor=null, cells=[];
   let netRoom=null, netSend=null, myColor=null, colorAssigned=false, netActive=false, isHost=false, roomCreator=false;
   let syncSeq=0, lastAppliedSeq=-1;
+  // 2026-12-13 ラグ対策:
+  //  - ゲストの手は、ホストの返事を待たずに自分の盤にすぐ出す（先に指す）。ホストの盤（sync）が届いたら、それを正として、
+  //    まだホストが受け取っていない自分の手（番号 rq がホストの acks より大きい）だけを、その上に指し直す
+  //  - 往復時間（netRtt）を測って、駒の待ち時間を片道ぶん早く終わらせる（ホストで待ち時間が終わる時刻にそろえる）
+  let predicting=false, predQ=0, preds=[], predSave=null, predSyncN=0, syncN=0, predTimer=0, lastSyncState=null;
+  let predSfxN=0, predSfxUntil=0, netRtt=0, netRtts=[];
+  const reqAck = {};   // ホスト: ゲスト（peer id）ごとに、最後に受け取った手の番号
   let matchStarted = true;
   const lostSeats = [];   // 対局中に抜けた人の席（つなぎ直してきた人に返す）
   let readyState = {sente:false, gote:false};
@@ -824,6 +831,7 @@
   function myBy(){ return (netActive && colorAssigned) ? (isHost ? 'host' : myId()) : 'local'; }
 
   function checkKingCapture(){
+    if(predicting) return;   // 先に指した手（ゲストの盤だけ）では決着を決めない
     let senteKing=false, goteKing=false;
     for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
       const p=board[r][c];
@@ -834,6 +842,7 @@
   }
 
   function endGame(winner){
+    if(predicting) return;
     if(!gameOver && isHost && netActive && PARTY){   // 先手 = ホスト、後手 = ゲスト
       // 2026-11-09: チーム戦になったので、その側に座っている人の名前を全部入れる。CPU は成績に入れない
       const side = col => (col==='sente' ? [PARTY.name] : []).concat(allRemotes().filter(c=>c.__seat===col).map(remoteName));
@@ -915,10 +924,17 @@
     for(let r=0;r<ROWS;r++){
       for(let c=0;c<COLS;c++){
         const cellEl = cells[r][c];
-        cellEl.classList.remove('legal','legal-capture');
-        cellEl.innerHTML='';
         const p = board[r][c];
         const lm = legalSet.find(m=>m.r===r&&m.c===c);
+        // 2026-12-13: 中身が変わっていないマスは作り直さない（相手が指すたびに 81 マスぜんぶ作り直すと、その瞬間のタップが届かなかった）
+        const sig = (p ? p.type+p.owner+(p.promoted?1:0)+(selected && selected.r===r && selected.c===c ? 's' : '')+(isCooling(p)?'c':'') : '') + '|' + (lm ? (lm.capture?'x':'l') : '');
+        if(cellEl.__sig===sig && cellEl.isConnected){
+          if(p && isCooling(p)){ const ring = cellEl.querySelector('.cooldown-ring'); if(ring){ const pct = Math.max(0,Math.min(100, ((p.cooldownUntil-now())/cooldownFor(p.type))*100)); ring.style.setProperty('--pct',pct+'%'); } }
+          continue;
+        }
+        cellEl.__sig = sig;
+        cellEl.classList.remove('legal','legal-capture');
+        cellEl.innerHTML='';
         if(lm){ cellEl.classList.add(lm.capture?'legal-capture':'legal'); }
         if(p){
           const pieceEl=document.createElement('div');
@@ -1183,6 +1199,7 @@
     }
   }
   setInterval(cpuLoop, 120);   // requestAnimationFrame は画面が隠れると止まるので、タイマーで動かす
+  setInterval(()=>{ if(!isHost && netActive && netSend){ try { netSend({kind:'ping', t: now()}); } catch(e){} } }, 2000);   // 2026-12-13: ゲストは 2 秒ごとにホストとの往復時間を測る（駒の待ち時間を合わせる）
 
   function localRestart(){
     if(netActive && !gameOver){ setBattleStatus('対局中は「最初から」はできません（決着がついてから）'); return; }   // 2026-11-06: 押し間違いで対局が消えないように
@@ -1499,8 +1516,37 @@
       const applied = applyActionAsHost(action);
       if(applied) broadcastSync();
     } else {
-      netSend({kind:'request', action});
+      const rq = ++predQ;
+      netSend({kind:'request', action, rq});
+      predictAction(action, rq);
     }
+  }
+  // ---- ゲストの先に指す手（2026-12-13）----
+  function copyLocal(){ return { board: board.map(row=>row.map(p=>p?Object.assign({},p):null)), hands: JSON.parse(JSON.stringify(hands)), promoOffers: promoOffers.slice() }; }
+  function runPredicted(action, quiet){
+    if(action.kind!=='move' && action.kind!=='drop' && action.kind!=='promote') return false;
+    const sfx = window.YkgSfx;
+    predicting = true; if(quiet) window.YkgSfx = null;   // 指し直すときは音を出さない
+    try { return !!applyActionAsHost(action, myColor, myBy()); } catch(e){ return false; }
+    finally { predicting = false; if(quiet) window.YkgSfx = sfx; }
+  }
+  function predictAction(action, rq){
+    if(spectating || !myColor) return;
+    const save = preds.length ? null : copyLocal();
+    if(!runPredicted(action, false)) return;   // 自分の盤でもできない手は、ホストの返事を待つ（ホストもはねる）
+    if(save){ predSave = save; predSyncN = syncN; }
+    preds.push({rq, action, t: now()});
+    predSfxN++; predSfxUntil = now()+2000;   // この手の音はもう鳴らした（ホストの盤が届いたとき、もう一度鳴らさない）
+    clearTimeout(predTimer);
+    predTimer = setTimeout(predGiveUp, 2500);
+  }
+  // ホストから 2.5 秒たっても返事がない: 先に指した手を取り消して、ホストの盤（なければ指す前の盤）にもどす
+  function predGiveUp(){
+    if(!preds.length) return;
+    preds = [];
+    if(syncN===predSyncN && predSave){ board = predSave.board; hands = predSave.hands; promoOffers = predSave.promoOffers; selected = null; renderAll(); }
+    else if(lastSyncState){ applySyncState(lastSyncState, true); }
+    predSave = null;
   }
 
   function now2ms(remain){ return remain>0 ? now()+remain : 0; }
@@ -1521,21 +1567,28 @@
       readyIds: [...readyIds],
       countdownRemain: countdownUntil>0 ? Math.max(0, countdownUntil-now()) : 0,
       sfxNo, sfxKind,   // 2026-11-13: 最後の手の音（ゲストは番号が増えたときだけ鳴らす）
+      acks: isHost ? Object.assign({}, reqAck) : undefined,   // 2026-12-13: ゲストごとに、受け取った手の番号（先に指した手の答え合わせ）
       lobby: PARTY && isHost ? lobbyMembers() : null
     };
   }
 
-  function applySyncState(state){
+  function applySyncState(state, again){
     const wasMatchStarted = matchStarted, wasOver = gameOver, firstSync = sfxHeard<0;
+    if(!again){ lastSyncState = state; syncN++; }
     // 新しい手のときだけ音を出す（入ったばかりのときは数えるだけ。番号が減ったら「最初から」なので合わせ直す）
     if(typeof state.sfxNo==='number'){
-      if(sfxHeard>=0 && state.sfxNo>sfxHeard) playMoveSfx(state.sfxKind);
+      if(sfxHeard>=0 && state.sfxNo>sfxHeard){
+        const n = state.sfxNo - sfxHeard;
+        if(predSfxN>0 && now()<predSfxUntil){ const k = Math.min(n, predSfxN); predSfxN -= k; if(n>k) playMoveSfx(state.sfxKind); }   // 自分が先に指して鳴らしたぶんは鳴らさない
+        else { predSfxN = 0; playMoveSfx(state.sfxKind); }
+      }
       sfxHeard = state.sfxNo;
     }
+    const owd = isHost ? 0 : netRtt/2;   // 2026-12-13: 片道ぶん早く終わらせる（ホストで待ち時間が終わる時刻にそろえる）
     const prevSel = selected && board[selected.r] && board[selected.r][selected.c];
     board = state.board.map(row=>row.map(p=>{
       if(!p) return null;
-      return {type:p.type, owner:p.owner, promoted:p.promoted, cooldownUntil: now2ms(p.remain)};
+      return {type:p.type, owner:p.owner, promoted:p.promoted, cooldownUntil: now2ms(p.remain - owd)};
     }));
     hands = state.hands;
     gameOver = state.gameOver;
@@ -1558,6 +1611,13 @@
     
     if(!wasMatchStarted && matchStarted){
       buildBoardDom();
+    }
+    // 2026-12-13: 先に指した手の答え合わせ。ホストがまだ受け取っていない手だけ、ホストの盤の上に指し直す（指せなくなった手は消す）
+    if(preds.length){
+      const ack = state.acks && myId() ? (state.acks[myId()] || 0) : null;
+      if(ack===null || gameOver) preds = [];   // 古い版のホスト（番号を返さない）: ホストの盤をそのまま使う
+      else preds = preds.filter(p => p.rq > ack && runPredicted(p.action, true));
+      if(!preds.length){ clearTimeout(predTimer); predSave = null; }
     }
     
     updateReadyUI();
@@ -1586,12 +1646,18 @@
     if(!data || !data.kind) return;
     if(data.kind==='party-name'){ if(isHost && (!from || from === conn)) guestName = String(data.name || 'ゲスト').slice(0, 12); return; }
     if(data.kind==='spectate') return;
+    if(data.kind==='ping'){ if(isHost && from){ try { from.send({kind:'pong', t:data.t}); } catch(e){} } return; }   // 2026-12-13: 往復時間を測る合図
+    if(data.kind==='pong'){
+      if(!isHost){ const r = now()-data.t; if(r>=0 && r<3000){ netRtts.push(r); if(netRtts.length>7) netRtts.shift(); const a = netRtts.slice().sort((x,y)=>x-y); netRtt = a[a.length>>1]; } }
+      return;
+    }
     if(data.kind==='request'){
       if(isHost){
         const seat = from ? from.__seat : 'gote';
         if(!seat) return;   // 観戦の人は動かせない
         const applied = applyActionAsHost(data.action, seat, from ? from.peer : undefined);
-        if(applied) broadcastSync();
+        if(from && typeof data.rq==='number') reqAck[from.peer] = data.rq;
+        if(applied || typeof data.rq==='number') broadcastSync();   // 2026-12-13: はねた手にも盤を返す（先に指したゲストの盤をもどすため）
       }
       return;
     }

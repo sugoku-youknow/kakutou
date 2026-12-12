@@ -675,7 +675,7 @@ function sendTo(id, m) {
 }
 function sendHost(m) {
   if (mode === "client") {
-    try { if (m.t === "pos" && uchOpen(hostUch)) { m.q = ++posQ; hostUch.send(JSON.stringify(m)); } else hostConn?.send(m); } catch (e) {}
+    try { if (m.t === "pos" && uchOpen(hostUch)) { if (hostUch.bufferedAmount < 4096) { m.q = ++posQ; hostUch.send(JSON.stringify(m)); } } else hostConn?.send(m); } catch (e) {}   // 2026-12-13: 送り待ちがたまっているときは、その回の位置は送らない（次の新しい位置で足りる）
   }
   else hostHandle(myId, m);
 }
@@ -1112,7 +1112,7 @@ function applyEv(m) {
     if (t.id !== myId) floatText(t, m.dead ? "撃破！" : "命中", m.dead ? "#ffd400" : "#ff6060");
     hitFx(t, m.dead ? "kill" : "hit");
     // 共通の音: 自分が当てた → 撃つ音＋命中、自分がやられた → ダメージ（撃破されたら崩れる音）、ほかの人の撃破 → 小さく「カツッ」
-    if (window.YkgSfx) { if (a.id === myId) { YkgSfx.shot(); YkgSfx.hit(); } else if (t.id === myId) { if (m.dead) YkgSfx.crash(); else YkgSfx.damage(); } else if (m.dead) YkgSfx.knock(); }
+    if (window.YkgSfx) { if (a.id === myId) { if (mode !== "client") YkgSfx.shot(); YkgSfx.hit(); } else if (t.id === myId) { if (m.dead) YkgSfx.crash(); else YkgSfx.damage(); } else if (m.dead) YkgSfx.knock(); }
     if (t.id === myId) { flash(); vibrate(m.dead ? 300 : 80); if (m.dead) toast(`${a.name} にやられた…`); }
     const hs = m.heal && m.heal.length ? m.heal.join("×") : "";
     if (a.id === myId) toast(m.dead ? (hs ? `撃破！ 回復 ×${hs} → ${prod(m.fa)}` : "撃破！") : "命中！");
@@ -1599,6 +1599,7 @@ function submit() {
   const now = performance.now() / 1000;
   if (now < lastAtk + COOLDOWN) { if (window.YkgSfx) YkgSfx.error(); return; }   // 共通の音: 待ち時間中は打ち込めない
   lastAtk = now;
+  if (window.YkgSfx && mode === "client") YkgSfx.shot();   // 2026-12-13: 撃つ音はすぐ鳴らす（ホストの返事を待つと、往復ぶん遅れて聞こえた）。当たった音は返事が来てから
   sendHost({ t: "atk", to: selId, p: inp.slice() });
   inp = []; updPad(true);
 }
@@ -2099,7 +2100,7 @@ function frame(nowMs) {
     const fov = zoomed ? 22 : 70;
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 12); camera.updateProjectionMatrix(); }
     for (const g of itemObjs.values()) { const u = g.userData; u.ph += dt * 2.5; u.sp.position.y = 0.75 + Math.sin(u.ph) * 0.12; }
-    const k = Math.min(1, dt * 18);   // ほかの人の位置に追いつく速さ（2026-11-07 に 12 → 18）
+    const k = Math.min(1, dt * 28);   // ほかの人の位置に追いつく速さ（2026-11-07 に 12 → 18、2026-12-13 に 18 → 28: 遅れて見える時間を 0.055 秒 → 0.035 秒に）
     outlineMat.color.setRGB(0.75 + 0.25 * Math.sin(nowMs / 110), 0.05, 0.05);   // 赤い輪郭を点滅させる
     for (const [id, av] of avatars) {
       const v = view.get(id);

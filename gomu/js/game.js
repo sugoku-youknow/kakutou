@@ -207,7 +207,7 @@ export class Game {
         const zone = this.config.zoneOfPoint(body.position.x, body.position.y);
         counts[zone] += 1;
         const x = Math.round(body.position.x * 10) / 10, y = Math.round(body.position.y * 10) / 10;
-        ballStates.push([body.gameId, x, y]);
+        ballStates.push([body.gameId, x, y, Math.round(body.velocity.x * 100) / 100, Math.round(body.velocity.y * 100) / 100]);   // 4・5 番目: 速さ（1 コマあたり。2026-12-13。ゲストが次の位置が届くまでを先読みする）
         if (body.speed > 0.05) moving = true;
         this.targetPositions.set(body.gameId, { x: body.position.x, y: body.position.y });
       }
@@ -234,7 +234,8 @@ export class Game {
         else if (now - suddenAt >= SUDDEN_MS) { this._declareWinners(leaders, counts); return; }
       }
 
-      if (now - lastSend >= (moving ? STATE_INTERVAL_MS : IDLE_INTERVAL_MS)) {
+      // 2026-12-13: 動いている間は 1 コマごとに必ず送る（前は「16ms 以上たったら」で、タイマーが 16.67ms より少し早く来ると 1 回飛ばしになり、33ms あいてカクついた）
+      if (now - lastSend >= (moving ? STATE_INTERVAL_MS - 6 : IDLE_INTERVAL_MS)) {
         lastSend = now;
         this.network.send('state', { b: ballStates, c: counts, t: Math.ceil(this.timeLeftMs / 1000), s: this.sudden ? 1 : 0 });
       }
@@ -264,7 +265,8 @@ export class Game {
 
   _handleState({ b, c, t, s }) {
     if (this.network.isHost) return; // ホストは自分のシミュレーションが正なので無視
-    b.forEach(([id, x, y]) => this.targetPositions.set(id, { x, y }));
+    const at = performance.now();
+    b.forEach(([id, x, y, vx, vy]) => this.targetPositions.set(id, { x, y, vx: +vx || 0, vy: +vy || 0, at }));   // 速さは古い版のホストだと無い（0 として扱う）
     this.counts = c;
     this.timeLeftMs = t * 1000;
     this.sudden = !!s;
@@ -351,7 +353,10 @@ export class Game {
     const now = performance.now();
     const k = 1 - Math.exp(-(now - this._lastRender) / 28);   // 追いつく速さ（2026-11-07 に 45 → 28ms）
     this._lastRender = now;
-    for (const [id, target] of this.targetPositions) {
+    for (const [id, t0] of this.targetPositions) {
+      // 2026-12-13: 届いた位置から、次の位置が届くまでの間も、届いた速さで進めておく（0.04 秒まで。止まって見える・遅れて見えるのを減らす）
+      const ahead = t0.at ? Math.min(40, now - t0.at) / STEP_MS : 0;
+      const target = ahead > 0 && (t0.vx || t0.vy) ? { x: t0.x + t0.vx * ahead, y: t0.y + t0.vy * ahead } : t0;
       const cur = this.renderPositions.get(id) || target;
       const far = Math.hypot(target.x - cur.x, target.y - cur.y) > 120;   // 大きくずれたらすぐ合わせる
       this.renderPositions.set(id, far ? { ...target } : { x: cur.x + (target.x - cur.x) * k, y: cur.y + (target.y - cur.y) * k });

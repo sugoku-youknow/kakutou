@@ -232,7 +232,7 @@ export class Network {
         if (target && id !== target) continue;
         if (!conn.open) continue;
         try {
-          if (str && uchOpen(uch) && str.length < 16000) { if (uch.bufferedAmount < 32000) uch.send(str); }
+          if (str && uchOpen(uch) && str.length < 16000) { if (uch.bufferedAmount < 2 * str.length + 1000) uch.send(str); }   // 2026-12-13: 送り待ちは 2 回ぶんまで（前は 32KB。混むと古い位置が遅れて届いた）
           else conn.send(msg);
         } catch (e) {}
       }

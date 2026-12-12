@@ -1065,6 +1065,7 @@ const uchOpen = ch => !!ch && ch.readyState === "open";
 // 参加者側の見せ方（補間）: 届いたスナップショットを、ホストの計算の番号（tk）ごとにためておき、少し前（interpD フレーム前）の時点の位置を、前後のスナップショットから割り出して描く。
 // 届く間隔がばらついても（まとめて届いても）、止まって・飛んで見えない。遅らせる長さは、届き方のばらつきに合わせて 2〜15 フレームで自動で変わる
 let netOffs = [], renderTk = -1, interpD = 3, curTk;
+let ownTk = -1, ownD = 1.5;                    // 自分のキャラを描く時点（ほかの人より新しい。2026-12-13）
 // 通信の往復時間（参加者側。ふつうの接続で 2 秒ごとに測る）
 let pingMs = 0, pingT = 0;
 // 短いタップの取りこぼし対策（落としてよい通り道で送るので）: 押した瞬間から 34ms の間は、離していても「押した」として送る
@@ -4428,7 +4429,7 @@ function goTitle() {
   sessionId++;
   for (const u of uchs) { try { if (u) u.close(); } catch (e) {} }
   try { if (uch) uch.close(); } catch (e) {}
-  uchs = []; uch = null; netOffs = []; renderTk = -1; interpD = 3; pingMs = 0; pingT = 0;
+  uchs = []; uch = null; netOffs = []; renderTk = -1; interpD = 3; ownTk = -1; ownD = 1.5; pingMs = 0; pingT = 0;
   clearInterval(hostTimer); hostTimer = null;
   const quiet = o => { try { if (o) { if (o.removeAllListeners) o.removeAllListeners(); if (o.close) o.close(); } } catch (e) {} };   // 切れたときの処理（エラー表示など）を先に外してから切る
   conns.forEach(quiet); quiet(hostConn); fastConns.forEach(quiet); quiet(fastConn);
@@ -8083,18 +8084,26 @@ function netInterp(dt, now) {
   const target = (now - base) / STEP_MS - interpD;                              // いま描くホストの計算の番号
   if (renderTk < 0 || Math.abs(target - renderTk) > 20) renderTk = target;
   else renderTk += dt + (target - renderTk) * 0.05;
-  const place = p => {
+  // 2026-12-13: 自分のキャラだけは、ほかの人より新しい時点で描く（ボタンを押してから動いて見えるまでを短くする）。
+  // ほかの人は届き方のばらつきの 9 割をのみ込む遅らせ方（interpD）、自分は半分（中央値）だけ遅らせる。届くのが遅れた回は、いちばん新しい位置で少し待つ
+  const p50 = jit[Math.floor(jit.length * 0.5)];
+  const ownWant = Math.max(1, Math.min(interpD, p50 / STEP_MS + 1));
+  ownD += (ownWant - ownD) * (ownWant > ownD ? 0.2 : 0.02);
+  const ownT = (now - base) / STEP_MS - ownD;
+  if (ownTk < 0 || Math.abs(ownT - ownTk) > 20) ownTk = ownT;
+  else ownTk += dt + (ownT - ownTk) * 0.08;
+  const place = (p, tk) => {
     const b = p && p.ib; if (!b || !b.length) return;
     let i = b.length - 1;
-    if (renderTk >= b[i][0]) { p.x = b[i][1]; p.y = b[i][2]; return; }          // 新しいものがまだ届いていない: いちばん新しい位置で待つ
-    while (i > 0 && b[i - 1][0] > renderTk) i--;
+    if (tk >= b[i][0]) { p.x = b[i][1]; p.y = b[i][2]; return; }                // 新しいものがまだ届いていない: いちばん新しい位置で待つ
+    while (i > 0 && b[i - 1][0] > tk) i--;
     if (i === 0) { p.x = b[0][1]; p.y = b[0][2]; return; }
     const a = b[i - 1], c = b[i];
     if (Math.abs(c[1] - a[1]) > 120 || Math.abs(c[2] - a[2]) > 120) { p.x = a[1]; p.y = a[2]; return; }   // 瞬間移動・復活: 間を埋めない
-    const k = (renderTk - a[0]) / (c[0] - a[0]);
+    const k = (tk - a[0]) / (c[0] - a[0]);
     p.x = a[1] + (c[1] - a[1]) * k; p.y = a[2] + (c[2] - a[2]) * k;
   };
-  game.p.forEach(place); game.cl.forEach(place);
+  game.p.forEach((p, i) => place(p, i === myId && !spectating ? ownTk : renderTk)); game.cl.forEach(p => place(p, renderTk));
   return true;
 }
 let interpOn = false;

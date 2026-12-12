@@ -342,8 +342,10 @@ function syncMeshesFromBodies(alsoTarget) {
     if (alsoTarget) { tgtPos[i].copy(meshes[i].position); tgtQuat[i].copy(meshes[i].quaternion); }
   }
 }
-function lerpMeshes() {
-  for (let i = 0; i < N; i++) { meshes[i].position.lerp(tgtPos[i], 0.3); meshes[i].quaternion.slerp(tgtQuat[i], 0.3); }
+// 2026-12-13: 追いつく速さを時間で決める（前は 1 フレームに 0.3 で、画面が 30 回/秒の端末だと倍遅れて見えた）。0.03 秒ほどで追いつく
+function lerpMeshes(dt) {
+  const k = 1 - Math.exp(-(dt > 0 ? dt : 1 / 60) / 0.03);
+  for (let i = 0; i < N; i++) { meshes[i].position.lerp(tgtPos[i], k); meshes[i].quaternion.slerp(tgtQuat[i], k); }
 }
 const r4 = v => Math.round(v * 10000) / 10000;
 function snapshot() {
@@ -892,14 +894,17 @@ const freshSnap = (from, m) => { if (!m.q) return true; if (m.q <= (snapQs.get(f
 function send(m) {
   if (m.t === "snap") m.q = ++snapSeq;
   if (mode === "client") {
-    try { if (m.t === "snap" && uchOpen(hostUch)) hostUch.send(JSON.stringify(m)); else hostConn.send(m); } catch (e) {}
+    try {
+      if (m.t === "snap" && uchOpen(hostUch)) { const str = JSON.stringify(m); if (hostUch.bufferedAmount < 2 * str.length + 1000) hostUch.send(str); }   // 2026-12-13: 送り待ちが 2 回ぶんを超えたら、その回は送らない（たまると古い動きが遅れて届く。最後の形は "end" で確実に届く）
+      else hostConn.send(m);
+    } catch (e) {}
   }
   else hostHandle(mode === "local" || (cpuTurn() && m.t !== "look") ? curId : 0, m);   // CPU の番の動きは、その CPU から来たことにする
 }
 function bcast(m, except) {
   const str = m.t === "snap" ? JSON.stringify(m) : null;
   for (const [id, c] of host.conns) if (id !== except && c.open) {
-    try { if (str && uchOpen(c.uch)) c.uch.send(str); else c.send(m); } catch (e) {}
+    try { if (str && uchOpen(c.uch)) { if (c.uch.bufferedAmount < 2 * str.length + 1000) c.uch.send(str); } else c.send(m); } catch (e) {}   // 2026-12-13: 送り待ちは 2 回ぶんまで
   }
   if (except !== 0) onMsg(m);
 }
@@ -1604,7 +1609,7 @@ function frame(now) {
     while (acc >= DT && k < 8) { physStep(); acc -= DT; k++; }
     if (k === 8) acc = 0;
     syncMeshesFromBodies(true);
-  } else if (screen === "game") { acc = 0; if (!simHere() || phase === "over") lerpMeshes(); }
+  } else if (screen === "game") { acc = 0; if (!simHere() || phase === "over") lerpMeshes(dt); }
   updateCamera(); updateXray();
   if (screen === "game") { updateAvatars(); sendLook(now); }
   renderer.render(scene, camera);

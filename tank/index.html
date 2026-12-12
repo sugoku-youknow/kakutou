@@ -840,6 +840,7 @@ function lineClear(ax, az, bx, bz) {
 let mode = "none";        // local / host / client
 let screen = "menu";      // menu / connecting / lobby / game
 let peer = null, hostConn = null, hostUch = null, posQ = 0;
+let snapQ = 0, lastSnapQ = -1, snapAt = 0;   // 2026-12-13: スナップショットの番号（ホストが付ける / 参加者が最後に使った番号）と、届いた時刻
 const host = { code: "", conns: new Map(), specs: new Map(), nextId: 1, playing: false, bots: 1, stage: "random", team: false, tm: new Map(), cpuLv: 1, loads: new Map(), match: null };
 let myId = 0, errMsg = "", lobbyPs = [], lobbySpecs = [], spectating = false, partyTries = 0;
 let G = null;             // ホストだけが持つ正式な状態
@@ -864,14 +865,14 @@ const r2 = v => Math.round(v * 100) / 100;
 function sendSnap() {
   if (!G) return;
   const m = {
-    t: "s", tl: Math.max(0, Math.ceil(G.tleft)),
-    k: [...G.tanks.values()].map(t => [t.id, r2(t.x), r2(t.z), r2(t.h), r2(t.tu), t.alive ? 1 : 0]),
+    t: "s", q: ++snapQ, tl: Math.max(0, Math.ceil(G.tleft)),
+    k: [...G.tanks.values()].map(t => [t.id, r2(t.x), r2(t.z), r2(t.h), r2(t.tu), t.alive ? 1 : 0, r2(t.vx || 0), r2(t.vz || 0)]),   // 7・8 番目: 速さ（2026-12-13。参加者が次のスナップショットまでの位置を先読みする）
     b: G.bullets.map(b => [b.id, b.ow, b.cid, b.ty, r2(b.x), r2(b.z), r2(b.vx), r2(b.vz)]),
     m: G.mines.map(n => [n.id, n.ow, r2(n.x), r2(n.z), n.fuse - G.time < 2 ? 1 : 0]),
   };
   const s = JSON.stringify(m);
   for (const c of [...host.conns.values(), ...host.specs.values()]) {
-    try { if (uchOpen(c.uch)) { if (c.uch.bufferedAmount < 32000) c.uch.send(s); } else c.send(m); } catch (e) {}
+    try { if (uchOpen(c.uch)) { if (c.uch.bufferedAmount < 2 * s.length + 1000) c.uch.send(s); } else c.send(m); } catch (e) {}   // 2026-12-13: 送り待ちは 2 回ぶんまで（前は 32KB。回線が混むと古い位置が遅れて届いた）
   }
 }
 
@@ -1112,7 +1113,7 @@ function hostHandle(id, m) {
   if (m.t === "p") {
     if (m.q) { if (m.q <= t.posQ) return; t.posQ = m.q; }
     if (!t.alive || G.phase === "count" || ![m.x, m.z, m.h, m.tu].every(Number.isFinite)) return;
-    t.x = clamp(m.x, -MW / 2, MW / 2); t.z = clamp(m.z, -MH / 2, MH / 2); t.h = m.h; t.tu = m.tu;
+    t.x = clamp(m.x, -MW / 2, MW / 2); t.z = clamp(m.z, -MH / 2, MH / 2); t.h = m.h; t.tu = m.tu; t.pAge = 0;
     t.vx = Number.isFinite(m.vx) ? m.vx : 0; t.vz = Number.isFinite(m.vz) ? m.vz : 0;
   } else if (m.t === "f") hostFire(id, +m.a, m.c | 0);
   else if (m.t === "mn") hostMine(id);
@@ -1157,6 +1158,8 @@ function hostTick(dt) {
       const inp = play ? localMove() : { mx: 0, mz: 0 };
       driveTank(t, inp.mx, inp.mz, dt); sepTanks(t, all);
       t.tu = IN.aimA;
+    } else if (play && t.pAge !== undefined && t.pAge < 0.05) {   // 2026-12-13: 参加者の戦車。次の位置が届くまで、届いた速さで進めておく（当たり判定が止まった位置で行われないように）
+      t.pAge += dt; t.x += (t.vx || 0) * dt; t.z += (t.vz || 0) * dt; collideWalls(t, TANK_R);
     }
   }
   if (!play) return;
@@ -1413,11 +1416,14 @@ function beginRoundView(m) {
   updScore(); renderUI();
 }
 function applySnap(m) {
+  // 2026-12-13: 順番が入れ替わって届いた古いスナップショットは捨てる（戦車が巻き戻ったり、弾が消えて出直したりしないように。番号のない古い版のホストはそのまま使う）
+  if (m.q != null) { if (m.q <= lastSnapQ && lastSnapQ - m.q < 120) return; lastSnapQ = m.q; }
+  snapAt = performance.now();
   S.tleft = m.tl;
-  for (const [id, x, z, h, tu, al] of m.k) {
+  for (const [id, x, z, h, tu, al, vx, vz] of m.k) {
     const t = S.tanks.get(id); if (!t) continue;
     if (id === myId && !spectating) continue;
-    t.tx = x; t.tz = z; t.th = h; t.ttu = tu; t.alive = !!al;
+    t.tx = x; t.tz = z; t.th = h; t.ttu = tu; t.alive = !!al; t.tvx = +vx || 0; t.tvz = +vz || 0;
   }
   const seen = new Set();
   for (const [id, ow, cid, ty, x, z, vx, vz] of m.b) {
@@ -2779,12 +2785,15 @@ function clientTick(dt) {
     driveTank(me, inp.mx, inp.mz, dt); sepTanks(me, others);
     me.tu = IN.aimA;
     sendAcc += dt;
-    if (sendAcc >= 1 / 30 && S.phase === "play") { sendAcc = 0; sendHost({ t: "p", x: r2(me.x), z: r2(me.z), h: r2(me.h), tu: r2(me.tu), vx: r2(me.vx), vz: r2(me.vz) }); }
+    if (sendAcc >= 1 / 60 - 0.002 && S.phase === "play") { sendAcc = 0; sendHost({ t: "p", x: r2(me.x), z: r2(me.z), h: r2(me.h), tu: r2(me.tu), vx: r2(me.vx), vz: r2(me.vz) }); }   // 2026-12-13: 1 秒に 60 回（前は 30 回）
   }
-  const k = 1 - Math.exp(-16 * dt);
+  const k = 1 - Math.exp(-24 * dt);   // 2026-12-13: 0.04 秒ほどで追いつく（前は 0.06 秒）
+  const ahead = Math.min(0.1, (performance.now() - snapAt) / 1000);   // 最後のスナップショットからの時間（その間に進んだぶんを足す）
   for (const t of others) {
     if (t.id === myId && !spectating) continue;
-    t.x += (t.tx - t.x) * k; t.z += (t.tz - t.z) * k;
+    if (t.tx === undefined) continue;
+    const gx = t.tx + (t.tvx || 0) * ahead, gz = t.tz + (t.tvz || 0) * ahead;
+    t.x += (gx - t.x) * k; t.z += (gz - t.z) * k;
     t.h += angDiff(t.th, t.h) * k; t.tu += angDiff(t.ttu, t.tu) * k;
   }
   // 弾は次のスナップショットまで先に進めておく（壁で止まる）
@@ -2831,7 +2840,8 @@ function frame(now) {
   if ((mode === "host" || mode === "local") && G) {
     if (layEdit && mode === "local") { syncFromG(); renderer.render(scene, camera); return; }   // ひとりで遊んでいるときは、配置を変えているあいだ試合も止める
     acc += dt; let n = 0;
-    while (acc >= 1 / 60 && n < 5) { hostTick(1 / 60); acc -= 1 / 60; n++; if (G && mode === "host" && ++G.snapK % 2 === 0) sendSnap(); }
+    while (acc >= 1 / 60 && n < 5) { hostTick(1 / 60); acc -= 1 / 60; n++; }
+    if (n > 0 && G && mode === "host") sendSnap();   // 2026-12-13: 進めたら毎回送る（1 秒に 60 回。前は 30 回）。何コマか進めても 1 回だけ
     if (n >= 5) acc = 0;
     syncFromG();
   } else if (mode === "client" && screen === "game") clientTick(dt);
