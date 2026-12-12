@@ -3962,7 +3962,7 @@ const puffVS = `attribute vec3 iPos; attribute float iT; attribute float iS; att
     float grow = .35 + .65 * smoothstep(0., .4, age);                       // 出てすぐは小さく、ふくらむ
     float tail = uLife > 0. ? smoothstep(0., .9, uLife - age) : 1.;          // 古いところはしぼんで消える
     float bill = 1. + .07 * sin(uNow * 3.3 + iT * 17.) + .05 * sin(uNow * 5.1 + iT * 7.);   // もくもく動く
-    float sz = iS * grow * tail * uFade * bill;
+    float sz = iS * grow * tail * uFade * bill * smoothstep(.03, .14, age);   // 2026-12-13 バイクの少しうしろから出る
     vec4 mv = modelViewMatrix * vec4(iPos + vec3(0., .25 * smoothstep(0., 2.5, age), 0.), 1.);
     sz *= smoothstep(2.2, 8., -mv.z);                                          // カメラのすぐ前の煙は小さく（前が見えるように）
     float ang = (iCol.y - .5) * uRot + uSpin * age * (iCol.y > .5 ? 1. : -1.) + uWob * sin(uNow * 2.1 + iT * 9.);
@@ -3977,7 +3977,7 @@ const puffFS = `uniform sampler2D uMap; uniform float uGlow, uTr; varying vec2 v
     vec4 t = texture2D(uMap, vUv);
     if (t.a < (uTr > .5 ? .03 : .5)) discard;
     vec3 c = pow(t.rgb / max(t.a, .001), vec3(2.2)) * uGlow;               // 絵は sRGB・アルファがけ → もどして明るさをそろえる
-    gl_FragColor = vec4(c, uTr > .5 ? min(1., t.a * 1.08) : 1.);
+    gl_FragColor = vec4(c, (uTr > .5 ? min(1., t.a * 1.08) : 1.) * .78);   // 2026-12-13 少し半透明に
     #include <colorspace_fragment>
   }`;
 function makeTrailVis(b) {
@@ -3991,7 +3991,7 @@ function makeTrailVis(b) {
   geo.setAttribute("iPos", iPos); geo.setAttribute("iT", iT); geo.setAttribute("iS", iS); geo.setAttribute("iCol", iCol);
   geo.instanceCount = 0; geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 5000);
   const style = MODELS[b.model || 0].style, S = SMK_ST[style - 1];
-  const mat = new THREE.ShaderMaterial({ vertexShader: puffVS, fragmentShader: puffFS, transparent: !!S.tr, depthWrite: !S.tr,
+  const mat = new THREE.ShaderMaterial({ vertexShader: puffVS, fragmentShader: puffFS, transparent: true, depthWrite: false,
     uniforms: { uNow: { value: 0 }, uLife: { value: 0 }, uFade: { value: 1 }, uGlow: { value: 1 }, uMap: { value: TX.smkAtlas }, uRot: { value: S.rot }, uSpin: { value: S.spin }, uWob: { value: S.wob || 0 }, uTr: { value: S.tr ? 1 : 0 } } });
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; scene.add(mesh);
   return { geo, mat, mesh, iPos, iT, iS, iCol, cap, lastN: -1, gen: -1, dmin: 1e9, dmax: -1, used: 0, oldTail: 0, oldN: -1, style, ssz: S.sz };
@@ -4697,7 +4697,7 @@ function handleEvents() {
       for (let k = 0; k < (e.t === "wall" ? 7 : 2); k++) spawnPart(TX.glow, 0xffc46a, true, e.x, e.y, e.z, (Math.random() - 0.5) * 8, Math.random() * 5, (Math.random() - 0.5) * 8, 0.3 + Math.random() * 0.2, 0.25, 0.05, 20);
       if (me && e.b === me.i) { if (e.t === "wall") { noiseHit(0.2, 0.4, "bandpass", 1800, 600); camState.shake = Math.max(camState.shake, 0.25 * e.s); } else if (Math.random() < 0.3) noiseHit(0.08, 0.12, "highpass", 3000, 5000); }
     } else if (e.t === "dmg") { if (me && e.b === me.i) { camState.shake = Math.max(camState.shake, 0.45); if (Sfx) Sfx.hit(); hpFlash = 0.4; } }
-    else if (e.t === "miniboost") { const b = G.bikes[e.b], lv = e.lv || 1, col = DRIFT_COL[lv];
+    else if (e.t === "miniboost") { const b = G.bikes[e.b], lv = e.lv || 1, col = DRIFT_COL[lv]; if (me && e.b === me.i) { TKICK.t = 1; TKICK.lv = lv; }
       for (let k = 0; k < 4 + lv * 3; k++) spawnPart(TX.glow, col, true, b.x, b.y + 0.4, b.z, (Math.random() - 0.5) * 5, Math.random() * 2.5, (Math.random() - 0.5) * 5, 0.35, 0.6 + lv * 0.2, 0.2, 0, 1);
       if (me && e.b === me.i) { noiseHit(0.25 + lv * 0.1, 0.22 + lv * 0.06, "bandpass", 500, 2600 + lv * 600); thump(200, 520 + lv * 120, 0.2, 0.25); camState.shake = Math.max(camState.shake, 0.08 * lv); } }
     else if (e.t === "drift") { const b = G.bikes[e.b]; if (b && b.vis && (b.vis.hopY || 0) < 0.02) b.vis.hopV = 3.2; /* 2026-12-10 連打で重ねて上がらないよう、地面にいるときだけ */ if (me && e.b === me.i) noiseHit(0.16, 0.16, "bandpass", 2400, 1600); }
@@ -4847,7 +4847,8 @@ function updCamera(dt, alpha) {
   camState.yaw += wrapA(h + (attract ? Math.sin(G.camT * 0.3) * 0.8 : 0) - camState.yaw) * (1 - Math.exp(-dt * (attract ? 2.5 : 5.5)));
   camState.ly += (y - camState.ly) * (1 - Math.exp(-dt * 6));
   const boostF = f.boosting || f.turbo > 0 ? 1 : 0;
-  const dist = (attract ? 8.5 : 6.0) + boostF * 0.9, hgt = attract ? 3.4 : 3.35;   // 2026-12-04 ライダーが大きくなったぶん少し高く
+  TKICK.t = Math.max(0, TKICK.t - dt * 1.6); const tk = attract ? 0 : TKICK.t * TKICK.t;
+  const dist = (attract ? 8.5 : 6.0) + boostF * 0.9 + tk * 1.4, hgt = attract ? 3.4 : 3.35;   // 2026-12-04 ライダーが大きくなったぶん少し高く
   let tx = x - Math.sin(camState.yaw) * dist, tz = z - Math.cos(camState.yaw) * dist, ty = camState.ly + hgt;
   const k = camClip(x, y + 1.5, z, tx, ty, tz);
   if (k < 1) { tx = x + (tx - x) * k; tz = z + (tz - z) * k; ty = lerp(y + 1.5, ty, k) + (1 - k) * 0.8; }
@@ -4858,7 +4859,7 @@ function updCamera(dt, alpha) {
   camera.position.set(camState.x + (Math.random() - 0.5) * sh, camState.y + (Math.random() - 0.5) * sh, camState.z + (Math.random() - 0.5) * sh);
   camera.lookAt(x + Math.sin(camState.yaw) * 7, camState.ly + 0.9, z + Math.cos(camState.yaw) * 7);
   const baseFov = W / H > 1.6 ? 60 : 68;
-  camState.fov += (baseFov + boostF * 9 - camState.fov) * (1 - Math.exp(-dt * 4));
+  camState.fov += (baseFov + boostF * 9 + tk * 7 - camState.fov) * (1 - Math.exp(-dt * 4));
   if (Math.abs(camera.fov - camState.fov) > 0.01) { camera.fov = camState.fov; camera.updateProjectionMatrix(); }
 }
 
@@ -4866,13 +4867,54 @@ function updCamera(dt, alpha) {
 //  毎フレーム
 // ======================================================================
 const DRIFT_COL = [0xfff3c8, 0x3fa8ff, 0xff8a1f, 0xd05bff];
+// 2026-12-13 タイヤ痕: ドリフト中に後輪の下へ帯を描く（段階の色）。数秒でうすれて消える
+const SKID_COL = [0x4a4560, 0x3fa8ff, 0xff8a1f, 0xd05bff], SKID_N = 1600;
+let SKID = null;
+function skidInit() {
+  const base = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), geo = new THREE.InstancedBufferGeometry();
+  geo.index = base.index; geo.setAttribute("position", base.attributes.position);
+  const mk = n => new THREE.InstancedBufferAttribute(new Float32Array(SKID_N * n), n).setUsage(THREE.DynamicDrawUsage);
+  const iP = mk(3), iA = mk(2), iT = mk(1), iC = mk(3); iT.array.fill(-1e4);
+  geo.setAttribute("iP", iP); geo.setAttribute("iA", iA); geo.setAttribute("iT", iT); geo.setAttribute("iC", iC);
+  geo.instanceCount = SKID_N; geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 5000);
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    uniforms: { uNow: { value: 0 } },
+    vertexShader: `attribute vec3 iP; attribute vec2 iA; attribute float iT; attribute vec3 iC; uniform float uNow; varying vec3 vC; varying float vA; varying float vX;
+      void main(){ float age = uNow - iT; vA = age < 0. ? 0. : .8 * (1. - smoothstep(2.2, 4., age)); vC = iC; vX = position.x * 2.;
+        float c = cos(iA.x), s = sin(iA.x); vec3 p = vec3(position.x * .5, 0., position.z * iA.y);
+        p = vec3(p.x * c + p.z * s, 0., -p.x * s + p.z * c);
+        gl_Position = vA > 0. ? projectionMatrix * modelViewMatrix * vec4(iP + p, 1.) : vec4(2., 2., 2., 1.); }`,
+    fragmentShader: `varying vec3 vC; varying float vA; varying float vX;
+      void main(){ gl_FragColor = vec4(vC, vA * (1. - vX * vX * .55));
+      #include <colorspace_fragment>
+      }` });
+  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 1; scene.add(mesh);
+  SKID = { mesh, mat, iP, iA, iT, iC, k: 0 };
+}
+const _skc = new THREE.Color();
+function skidMark(b, V, on, rx, rz, lv) {
+  if (!on || b.y > b.gy + 0.2) { V.skL = null; return; }
+  if (!SKID) skidInit();
+  const L = V.skL; if (!L) { V.skL = { x: rx, z: rz }; return; }
+  const dx = rx - L.x, dz = rz - L.z, d = Math.hypot(dx, dz);
+  if (d < 0.35) return; if (d > 6) { V.skL = { x: rx, z: rz }; return; }
+  const S = SKID, i = S.k; S.k = (S.k + 1) % SKID_N;
+  S.iP.array[i * 3] = (rx + L.x) / 2; S.iP.array[i * 3 + 1] = b.gy + 0.09; S.iP.array[i * 3 + 2] = (rz + L.z) / 2;
+  S.iA.array[i * 2] = Math.atan2(dx, dz); S.iA.array[i * 2 + 1] = d + 0.08; S.iT.array[i] = G.t;
+  _skc.setHex(SKID_COL[lv]); S.iC.array[i * 3] = _skc.r; S.iC.array[i * 3 + 1] = _skc.g; S.iC.array[i * 3 + 2] = _skc.b;
+  for (const a of [S.iP, S.iA, S.iT, S.iC]) a.needsUpdate = true;
+  L.x = rx; L.z = rz;
+}
+function skidTick() { if (!SKID) return; const u = SKID.mat.uniforms.uNow; if (G.t < u.value - 0.5) { SKID.iT.array.fill(-1e4); SKID.iT.needsUpdate = true; } u.value = G.t; }   // 時計がもどった（新しい試合）ら前の跡を消す
+// 8: ドリフトをはなした瞬間（自分）: 画面のふちが段階の色に光り、色つきの集中線、カメラが少し引く
+const TKICK = { t: 0, lv: 1 };
 function syncBike(b, dt, alpha) {
   const V = b.vis, show = b.alive && !(b.inv > 0 && Math.floor(b.inv * 10) % 2 === 1);
   V.root.visible = b.alive;
   if (!b.alive) { b.tv && syncTrail(b, 0, 0, 0); return; }
   const x = lerp(b.ox, b.x, alpha), y = lerp(b.oy, b.y, alpha), z = lerp(b.oz, b.z, alpha), h = b.oh + wrapA(b.h - b.oh) * alpha;
   // 車体の向き = 進む向き + すべっている角度（ドリフト中は内側へもう少し向ける）
-  const D = b.dr, sv = wrapA((b.fh ?? b.h) - b.h) - (D && D.dir ? D.dir * 0.28 : 0) * b.drift;
+  const D = b.dr, sv = wrapA((b.fh ?? b.h) - b.h) - (D && D.dir ? D.dir * 0.55 : 0) * b.drift;   // 2026-12-13 横向きを大きく（0.28 → 0.55）
   V.slip = (V.slip || 0) + (sv - (V.slip || 0)) * Math.min(1, dt * 14);
   const hb = h + V.slip;
   V.root.position.set(x, y, z);
@@ -4887,7 +4929,7 @@ function syncBike(b, dt, alpha) {
   V.hopV = (V.hopV || 0) - 26 * dt; V.hopY = Math.max(0, (V.hopY || 0) + V.hopV * dt); if (V.hopY <= 0) V.hopV = Math.max(0, V.hopV); V.pitch.position.y = V.hopY;   // ドリフトを始めたときの小さなジャンプ（見た目だけ）
   V.lean.visible = show;
   const air = b.y > b.gy + 0.2;
-  const leanT = D && D.dir && !air ? (D.dir * 0.85 + b.steer * 0.2) * 0.55 : clamp(b.steer * Math.min(1, b.spd / SPD), -1, 1) * (air ? 0.25 : 0.5);
+  const leanT = D && D.dir && !air ? (D.dir * 0.85 + b.steer * 0.2) * 0.78 : clamp(b.steer * Math.min(1, b.spd / SPD), -1, 1) * (air ? 0.25 : 0.5);
   V.lv += (leanT - V.lv) * Math.min(1, dt * 9); V.lean.rotation.z = V.lv; V.lean.rotation.y = 0;
   if (V.avSp) { const c = Math.cos(hb - camState.yaw); for (const sp of V.avSp.userData.parts) sp.material.rotation = ((sp.userData.rot0 || 0) - V.lv) * c;
     const e = camera.matrixWorld.elements, d = Math.sin(hb) * e[0] + Math.cos(hb) * e[2];   // 進む向きとカメラの右向きの内積（ほぼ正面・真うしろのときは変えない）
@@ -4900,6 +4942,8 @@ function syncBike(b, dt, alpha) {
     for (const s of V.dsp) { s.material.map = TX.dbst[lv]; const f = base * (0.78 + Math.random() * 0.44); s.scale.set(f, f * 1.15, 1); s.material.rotation = (Math.random() - 0.5) * 0.7; }
     for (let k = 0; k < (lv >= 2 ? 2 : 1); k++) { const sd = (Math.random() < 0.5 ? -1 : 1) * 0.3, out = sd * 5; spawnPart(TX.dspk[lv], 0xffffff, false, rx + Math.cos(hb) * sd, y + 0.15, rz - Math.sin(hb) * sd, (Math.random() - 0.5) * 2 - Math.sin(hb) * 5 + Math.cos(hb) * out, 1.5 + Math.random() * 3, (Math.random() - 0.5) * 2 - Math.cos(hb) * 5 - Math.sin(hb) * out, 0.24 + Math.random() * 0.14, 0.42 + lv * 0.14, 0.12, 12); }
   }
+  { const od = D && D.dir ? -D.dir * 0.6 : 0;   // 後輪は外側にふくらむので、煙のよこに跡が見えるよう少し外へ
+    skidMark(b, V, dOn, x - Math.sin(hb) * 0.8 + Math.cos(hb) * od, z - Math.cos(hb) * 0.8 - Math.sin(hb) * od, (D && D.lv) || 0); }
   if (b.drift > 0.5 && Math.random() < 0.6) spawnPart(TX.puff, 0xffffff, false, x - Math.sin(hb) * 0.8, y + 0.2, z - Math.cos(hb) * 0.8, (Math.random() - 0.5) * 2, 0.6, (Math.random() - 0.5) * 2, 0.4, 0.4, 1.1, -0.5, 1);
   V.pitch.rotation.x = -clamp(b.vy * 0.03, -0.22, 0.3);
   const S = V.sus;   // サスペンション: 着地・段差でぐっと縮んで、ばねでもどる（跳んだ瞬間は少しのびる）
@@ -4914,7 +4958,7 @@ function syncBike(b, dt, alpha) {
   V.blob.material.opacity = 0.6 * clamp(1 - (b.y - b.gy) / 3, 0.15, 1); V.blob.position.y = b.gy - y + 0.02;
   V.pool.position.y = b.gy - y + 0.06;
   if (V.label) V.label.visible = !G.attract;
-  syncTrail(b, x - Math.sin(hb) * 0.75, z - Math.cos(hb) * 0.75, y);
+  syncTrail(b, x - Math.sin(hb) * 1.2, z - Math.cos(hb) * 1.2, y);
   if (!SHOW) exhaust(b, x, y, z, hb, dt);
   if ((NET.role === "guest" ? gmWet(b.x, b.z) && y < b.gy + 0.3 : b.wet) && b.spd > 5 && Math.random() < 0.5) spawnPart(TX.puff, 0xbfefff, false, x + (Math.random() - 0.5), y + 0.2, z + (Math.random() - 0.5), (Math.random() - 0.5) * 4, 2 + Math.random() * 2, (Math.random() - 0.5) * 4, 0.45, 0.5, 1.1, 10, 1);   // 水しぶき
 }
@@ -4972,6 +5016,7 @@ function render(dt, alpha) {
   gmRender(dt);   // ステージのしかけの見た目・音・知らせ
   if (zoneMesh) { zoneMesh.visible = G.zoneOn && G.zoneR < HALF * 1.45; if (zoneMesh.visible) { zoneMesh.scale.set(G.zoneR, 1, G.zoneR); zoneMesh.material.map.offset.y = -skyUni.uTime.value * 0.15; } }
   draw();
+  skidTick();
   drawFx(dt);
   uiT -= dt; if (!$("hud").hidden && uiT <= 0) { uiT = 0.1; updHud(); }
   if (!$("hud").hidden && G.human) { updHp(G.human, dt); updMeter(G.human); }
@@ -4984,13 +5029,19 @@ const lines = Array.from({ length: 30 }, () => ({ a: Math.random() * 6.28, r: Ma
 function drawFx(dt) {
   fxg.clearRect(0, 0, W, H);
   const me = G.attract ? null : G.human;
-  if (me && me.alive && me.boosting) {
+  const tbo = me && me.alive && !me.boosting && me.turbo > 0, tcol = "#" + DRIFT_COL[TKICK.lv || 1].toString(16).padStart(6, "0");
+  if (me && me.alive && TKICK.t > 0 && !G.attract) {   // 画面のふちが段階の色に光る
+    const gr = fxg.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.hypot(W, H) / 2);
+    const a = Math.round(TKICK.t * TKICK.t * 0.75 * 255).toString(16).padStart(2, "0");
+    gr.addColorStop(0, tcol + "00"); gr.addColorStop(1, tcol + a); fxg.fillStyle = gr; fxg.fillRect(0, 0, W, H);
+  }
+  if (me && me.alive && (me.boosting || tbo)) {
     const cx = W / 2, cy = H * 0.46, R = Math.hypot(W, H) / 2;
-    fxg.strokeStyle = "rgba(255,255,255,.35)"; fxg.lineCap = "round";
+    fxg.strokeStyle = tbo ? tcol + "b0" : "rgba(255,255,255,.35)"; fxg.lineCap = "round";
     for (const l of lines) {
       l.r += dt * 2.2 * (0.6 + l.l); if (l.r > 1) { l.r = 0.35 + Math.random() * 0.2; l.a = Math.random() * 6.28; l.l = Math.random(); }
       const r0 = R * (0.45 + l.r * 0.6), r1 = r0 + R * (0.12 + l.l * 0.15);
-      fxg.lineWidth = 1 + l.l * 2;
+      fxg.lineWidth = (1 + l.l * 2) * (tbo ? 1.8 : 1);
       fxg.beginPath(); fxg.moveTo(cx + Math.cos(l.a) * r0, cy + Math.sin(l.a) * r0); fxg.lineTo(cx + Math.cos(l.a) * r1, cy + Math.sin(l.a) * r1); fxg.stroke();
     }
   }
