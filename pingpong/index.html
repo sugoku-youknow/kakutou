@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#10131b">
 <!-- ミニゲーム集「you know games」の中の 1 本。アプリの設定・アイコンは 1 つ上のフォルダにある -->
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -889,8 +889,13 @@ let W = 1, H = 1;
 // rotDir: 1 = 時計回りに回す（スマホの上を左に倒して持つ）、-1 = 反時計回り（上を右に倒す）。
 // どちら向きかは、右上の切り替えボタン（シールドファイトと同じ）で決める。
 let rotDir = +(store.get("pp-rotdir") || 1) === -1 ? -1 : 1, rotOn = false;
+// 2026-12-13: iPhone はページが拡大される（2 本指・ダブルタップ）と、innerWidth/innerHeight が「見えている範囲」の大きさに縮む。
+// それをそのまま使うと、ゲームが小さく作り直されて下が黒くなり、指の判定もずれた（バイクバトルの動画で確認）。拡大中は拡大前の大きさに直して使う
+const vvZoomed = () => { const v = window.visualViewport; return !!v && Math.abs(v.scale - 1) > 0.01; };
+const scrW = () => vvZoomed() ? Math.round(visualViewport.width * visualViewport.scale) : innerWidth;
+const scrH = () => vvZoomed() ? Math.round(visualViewport.height * visualViewport.scale) : innerHeight;
 function applyRot() {
-  const app = $("app"), sw = innerWidth, sh = innerHeight;
+  const app = $("app"), sw = scrW(), sh = scrH();
   rotOn = sh > sw;
   $("rot").hidden = !(rotOn || (canLock && coarse));
   if (!rotOn) { app.style.width = sw + "px"; app.style.height = sh + "px"; app.style.transform = ""; W = sw; H = sh; return; }
@@ -901,7 +906,7 @@ function applyRot() {
 // 画面の座標（clientX/Y）→ ゲームの横長の座標
 function toLocal(e) {
   if (!rotOn) return { x: e.clientX, y: e.clientY };
-  return rotDir === 1 ? { x: e.clientY, y: innerWidth - e.clientX } : { x: innerHeight - e.clientY, y: e.clientX };
+  return rotDir === 1 ? { x: e.clientY, y: H - e.clientX } : { x: W - e.clientY, y: e.clientX };   // #app を作ったときの大きさで直す（その場の innerWidth は拡大中に変わる）
 }
 function setRotDir(d) {
   if (d === rotDir) return;
@@ -939,16 +944,31 @@ addEventListener("resize", resize); resize();
 // 2026-11-29: iPhone で回したとき、resize の瞬間の innerWidth/innerHeight が回す前のままのことがあり、
 // 横画面なのに 90° 回ったまま（ボタンが別の場所）になることがあった（タンクファイトと同じ直し方）。
 // 少しあとにもう一度読み直し、ページのずれ（scroll）も 0 に戻す。0.7 秒ごとの見張りでも、ずれていたら合わせ直す。
-let ppSW = innerWidth, ppSH = innerHeight;
+let ppSW = scrW(), ppSH = scrH();
 const ppTyping = () => { const a = document.activeElement; return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA"); };
 function afterTurn() {
-  try { if (!ppTyping()) { if (scrollX || scrollY) scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } } catch (e) {}
-  if (ppSW !== innerWidth || ppSH !== innerHeight || rotOn !== (innerHeight > innerWidth)) { ppSW = innerWidth; ppSH = innerHeight; moveP.id = null; swP.id = null; resize(); }
+  try { if (!ppTyping() && !vvZoomed()) { if (scrollX || scrollY) scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } } catch (e) {}   // 拡大中は、指で縮めてもどせるようにスクロールを戻さない
+  const sw = scrW(), sh = scrH();
+  if (ppSW !== sw || ppSH !== sh || rotOn !== (sh > sw)) { ppSW = sw; ppSH = sh; moveP.id = null; swP.id = null; resize(); }
 }
 for (const ev of ["orientationchange", "resize"]) addEventListener(ev, () => { afterTurn(); setTimeout(afterTurn, 150); setTimeout(afterTurn, 600); });
 if (window.visualViewport) visualViewport.addEventListener("resize", () => setTimeout(afterTurn, 50));
 setInterval(afterTurn, 700);
-addEventListener("scroll", () => { if ((scrollX || scrollY) && !ppTyping()) scrollTo(0, 0); }, { passive: true });
+addEventListener("scroll", () => { if ((scrollX || scrollY) && !ppTyping() && !vvZoomed()) scrollTo(0, 0); }, { passive: true });
+// 2026-12-13: iPhone の拡大を止める（2 本指でつまむ・ゲーム画面の上でのダブルタップ）。iPhone の Safari は user-scalable=no を無視し、
+// touch-action も回している #app の上では効かないことがある。ラケットとスティックは pointer のイベントで動くので、touch を止めても動く。
+// もし拡大されてしまったら、指で縮めてもどせるように止めない
+(() => {
+  const stop = e => { if (e.cancelable && !(window.visualViewport && visualViewport.scale > 1.01)) e.preventDefault(); };
+  for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, stop, { passive: false });
+  document.addEventListener("touchmove", e => { if (e.touches.length > 1 && e.scale !== 1) stop(e); }, { passive: false });   // 2 本指でつまむ動き（touchstart は止めない: メニューのボタンが押せなくならないように）
+  let lastEnd = 0;
+  document.addEventListener("touchend", e => {
+    const now = performance.now(), t = e.target;
+    if (now - lastEnd < 350 && t && t.closest && t.closest("#ov, #c")) stop(e);   // ゲーム画面の上だけ（メニューのボタンは click で動くので止めない）
+    lastEnd = now;
+  }, { passive: false });
+})();
 
 // ===== 試合の状態 =====
 const ball = { p: V(0, 1, HL + 0.3), v: V(), w: V() };

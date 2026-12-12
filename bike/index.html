@@ -4237,8 +4237,13 @@ let rotDir = +(store.get("bike-rotdir") || 1) === -1 ? -1 : 1, rotOn = false;
 const standalone = matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || navigator.standalone;
 const canLock = !!(screen.orientation && screen.orientation.lock) && (!!document.documentElement.requestFullscreen || standalone);
 let aeOn = false;   // ライダー調整画面のあいだは縦画面でも回さない（縦用のならびにする）
+// 2026-12-13: iPhone はページが拡大される（2 本指・ダブルタップ）と、innerWidth/innerHeight が「見えている範囲」の大きさに縮む。
+// それをそのまま使うと、ゲームが小さく作り直されて下が黒くなり、スティックの判定もずれた（動画で確認）。拡大中は拡大前の大きさに直して使う
+const vvZoomed = () => { const v = window.visualViewport; return !!v && Math.abs(v.scale - 1) > 0.01; };
+const scrW = () => vvZoomed() ? Math.round(visualViewport.width * visualViewport.scale) : innerWidth;
+const scrH = () => vvZoomed() ? Math.round(visualViewport.height * visualViewport.scale) : innerHeight;
 function applyRot() {
-  const app = $("app"), sw = innerWidth, sh = innerHeight;
+  const app = $("app"), sw = scrW(), sh = scrH();
   rotOn = sh > sw && !aeOn;
   if (!rotOn) { app.style.width = sw + "px"; app.style.height = sh + "px"; app.style.transform = ""; W = sw; H = sh; return; }
   W = sh; H = sw;
@@ -4247,7 +4252,7 @@ function applyRot() {
 }
 function toLocal(e) {
   if (!rotOn) return { x: e.clientX, y: e.clientY };
-  return rotDir === 1 ? { x: e.clientY, y: innerWidth - e.clientX } : { x: innerHeight - e.clientY, y: e.clientX };
+  return rotDir === 1 ? { x: e.clientY, y: H - e.clientX } : { x: W - e.clientY, y: e.clientX };   // #app を作ったときの大きさで直す（その場の innerWidth は拡大中に変わる）
 }
 $("rot").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 9a9 9 0 0 1 4-5M21 15a9 9 0 0 1-4 5"/><path d="M3 4v5h5M21 20v-5h-5"/></svg>';
 function lockTo(o) {
@@ -4286,15 +4291,30 @@ function resize() {
   if (typeof olFit === "function" && !$("olobby").hidden) olFit();
 }
 function updRotBtn() { $("rot").hidden = !(rotOn || (canLock && coarse)) || ($("home").hidden && $("olobby").hidden); }   // 画面の向きはメニューでだけ変える
-let lastSW = innerWidth, lastSH = innerHeight;
+let lastSW = scrW(), lastSH = scrH();
 const typing = () => { const a = document.activeElement; return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA"); };
 function afterTurn() {
-  try { if (!typing()) { if (scrollX || scrollY) scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } } catch (e) {}
-  if (lastSW !== innerWidth || lastSH !== innerHeight || rotOn !== (innerHeight > innerWidth)) { lastSW = innerWidth; lastSH = innerHeight; stickEnd(); resize(); }
+  try { if (!typing() && !vvZoomed()) { if (scrollX || scrollY) scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } } catch (e) {}   // 拡大中は、指で縮めてもどせるようにスクロールを戻さない
+  const sw = scrW(), sh = scrH();
+  if (lastSW !== sw || lastSH !== sh || rotOn !== (sh > sw && !aeOn)) { lastSW = sw; lastSH = sh; stickEnd(); resize(); }
 }
 for (const evn of ["orientationchange", "resize"]) addEventListener(evn, () => { afterTurn(); setTimeout(afterTurn, 150); setTimeout(afterTurn, 600); });
 if (window.visualViewport) visualViewport.addEventListener("resize", () => setTimeout(afterTurn, 50));
 setInterval(afterTurn, 700);
+// 2026-12-13: iPhone の拡大を止める（レース中、スティックとボタンを 2 本指で触ったときや、ボタンの連打がダブルタップになったときに拡大していた）。
+// iPhone の Safari は user-scalable=no を無視し、touch-action も回している #app の上では効かないことがある。
+// 操作ボタンは pointer のイベントで動くので、touch を止めても押せる。もし拡大されてしまったら、指で縮めてもどせるように止めない
+(() => {
+  const stop = e => { if (e.cancelable && !(window.visualViewport && visualViewport.scale > 1.01)) e.preventDefault(); };
+  for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, stop, { passive: false });
+  document.addEventListener("touchmove", e => { if (e.touches.length > 1 && e.scale !== 1) stop(e); }, { passive: false });   // 2 本指でつまむ動き（touchstart は止めない: 片手でスティック中にもう片方でメニューを押せるように）
+  let lastEnd = 0;
+  document.addEventListener("touchend", e => {
+    const now = performance.now(), t = e.target;
+    if (now - lastEnd < 350 && t && t.closest && t.closest("#touch, .act, #c")) stop(e);   // ゲームの操作のところだけ（メニューのボタンは click で動くので止めない）
+    lastEnd = now;
+  }, { passive: false });
+})();
 
 // ======================================================================
 //  操作（左半分 = スティック、右下 = ブースト・ジャンプ、キーボード）

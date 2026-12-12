@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <!-- ホーム画面に追加して開くと、アドレスバーなしで起動する（iPhone は全画面の機能がないので、これが画面を広く使う唯一の方法） -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -470,10 +470,16 @@ if (isLineApp && !new URLSearchParams(location.search).has("openExternalBrowser"
 // 本当に横画面（自動回転オン）のときは回さない。回している間、画面の座標・大きさは vpW/vpH/toLocal/localRect で「映している横長の画面」に直して使う
 const rotStore = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 let rotPref = rotStore.get("shieldfight-rot") === "1", rotDir = rotStore.get("shieldfight-rotdir") === "-1" ? -1 : 1, rotOn = false;
-const vpW = () => rotOn ? innerHeight : innerWidth, vpH = () => rotOn ? innerWidth : innerHeight;
+// 2026-12-13: iPhone はページが拡大される（2 本指・ダブルタップ）と、innerWidth/innerHeight が「見えている範囲」の大きさに縮む。
+// それをそのまま使うと、画面が小さく作り直されて下が黒くなり、ボタンの判定もずれた（バイクバトルの動画で確認）。拡大中は拡大前の大きさに直して使う
+const vvZoomed = () => { const v = window.visualViewport; return !!v && Math.abs(v.scale - 1) > 0.01; };
+const scrW = () => vvZoomed() ? Math.round(visualViewport.width * visualViewport.scale) : innerWidth;
+const scrH = () => vvZoomed() ? Math.round(visualViewport.height * visualViewport.scale) : innerHeight;
+let rotSW = 0, rotSH = 0;                      // body を回したときの画面の大きさ
+const vpW = () => rotOn ? scrH() : scrW(), vpH = () => rotOn ? scrW() : scrH();
 function toLocal(x, y) {                       // 本当の画面の座標（clientX/Y）→ 映している画面の座標
   if (!rotOn) return { x, y };
-  return rotDir === 1 ? { x: y, y: innerWidth - x } : { x: innerHeight - y, y: x };
+  return rotDir === 1 ? { x: y, y: rotSW - x } : { x: rotSH - y, y: x };   // body を回したときの大きさで直す（その場の innerWidth は拡大中に変わる）
 }
 function localRect(el) {                       // getBoundingClientRect を、映している画面の座標にしたもの
   const r = el.getBoundingClientRect();
@@ -484,10 +490,10 @@ function localRect(el) {                       // getBoundingClientRect を、�
 }
 let rotKey = "";
 function applyRot() {
-  const sw = innerWidth, sh = innerHeight, de = document.documentElement, b = document.body;
+  const sw = scrW(), sh = scrH(), de = document.documentElement, b = document.body;
   const key = sw + "x" + sh + "|" + rotPref + "|" + rotDir;
   if (key === rotKey) return;
-  rotKey = key;
+  rotKey = key; rotSW = sw; rotSH = sh;
   rotOn = rotPref && sh > sw;
   de.classList.toggle("rot90", rotOn); de.classList.toggle("rd1", rotDir === 1); de.classList.toggle("rdm1", rotDir === -1);
   if (rotOn) {
@@ -5789,7 +5795,7 @@ addEventListener("resize", () => {
 // 少しあとにもう一度、向きが並びと合っているかを見て、合っていなければ並べ直す。ページのずれ（scroll）も 0 に戻す。
 function ymAfterTurn() {
   const a = document.activeElement, typing = !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA");
-  try { if (!typing) { if (scrollX || scrollY) scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } } catch (e) {}
+  try { if (!typing && !vvZoomed()) { if (scrollX || scrollY) scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } } catch (e) {}   // 拡大中は、指で縮めてもどせるようにスクロールを戻さない
   if (!(uiKey === "title" || uiKey === "stage" || uiKey === "chars" || uiKey === "solo" || uiKey === "online")) return;
   const st = document.getElementById("ymSt"); if (!st) return;
   if (st.dataset.o && st.dataset.o !== (ymPort() ? "p" : "l") && !typing) { uiKey = ""; renderUI(); }
@@ -5798,7 +5804,7 @@ function ymAfterTurn() {
 for (const ev of ["orientationchange", "resize"]) addEventListener(ev, () => { setTimeout(ymAfterTurn, 150); setTimeout(ymAfterTurn, 600); });
 if (window.visualViewport) visualViewport.addEventListener("resize", () => setTimeout(ymAfterTurn, 50));
 setInterval(() => { const st = document.getElementById("ymSt"); if (st && st.dataset.o && st.dataset.o !== (ymPort() ? "p" : "l")) ymAfterTurn(); }, 700);
-addEventListener("scroll", () => { const a = document.activeElement; if ((scrollX || scrollY) && !(a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA"))) scrollTo(0, 0); }, { passive: true });
+addEventListener("scroll", () => { const a = document.activeElement; if ((scrollX || scrollY) && !vvZoomed() && !(a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA"))) scrollTo(0, 0); }, { passive: true });
 
 // ---------- ホーム ----------
 const YM_DESC = {
@@ -6587,11 +6593,14 @@ paintMute();
 ["pointerdown", "touchend", "click", "keydown"].forEach(ev => addEventListener(ev, () => Sfx.init(), { passive: true }));
 // iPhone の拡大を止める（CSS の touch-action が効かない古い iOS の分も）: 2 本指でつまむ拡大と、操作ボタン・ゲーム画面の上でのダブルタップ。
 // 操作ボタンは pointer のイベントで動くので、touchend を止めても押せる（メニューのボタンは click で動くので、ここでは止めない）
-["gesturestart", "gesturechange"].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+// 2026-12-13: 2 本指で動かしたとき（つまむ動き）も止める。もし拡大されてしまったら、指で縮めてもどせるように止めない
+const zoomStop = e => { if (e.cancelable && !(window.visualViewport && visualViewport.scale > 1.01)) e.preventDefault(); };
+["gesturestart", "gesturechange"].forEach(ev => document.addEventListener(ev, zoomStop, { passive: false }));
+document.addEventListener("touchmove", e => { if (e.touches.length > 1 && e.scale !== 1) zoomStop(e); }, { passive: false });   // touchstart は止めない: 戦闘中に片手で操作しながら、もう片方でボタンを押せるように
 let lastTouchEnd = 0;
 document.addEventListener("touchend", e => {
   const now = performance.now();
-  if (now - lastTouchEnd < 350 && e.target.closest && e.target.closest(".tb, #cv")) e.preventDefault();
+  if (now - lastTouchEnd < 350 && e.target.closest && e.target.closest(".tb, #cv")) zoomStop(e);
   lastTouchEnd = now;
 }, { passive: false });
 
@@ -6654,7 +6663,7 @@ function flipRotDir() {
 rotBtn.onclick = () => {
   rotBtn.blur(); fsAutoDone = true; landAutoDone = true;
   if (rotOn) { setRotPref(false); return; }                  // 回している → 縦画面へ
-  if (window.innerHeight > window.innerWidth) { setRotPref(true); return; }   // 縦 → 回して横画面に
+  if (scrH() > scrW()) { setRotPref(true); return; }   // 縦 → 回して横画面に
   setRotPref(false);                                         // 本当に横画面 → 縦へ（固定できる端末だけ）
   if (!canLock) return;
   const toLand = false;

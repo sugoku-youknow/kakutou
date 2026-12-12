@@ -461,17 +461,22 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { ret
 // メニューの「横画面」で rotPref をオンにすると、スマホが縦のまま（自動回転オフ・iPhone でも）body を 90° 回して横長に映す。
 // rotDir: 1 = 時計回り（スマホの上を左に倒して持つ）、-1 = 反時計回り（上を右に倒す）。どちらも localStorage に覚える。
 // 本当に横画面（自動回転オン）のときは回さない。回している間、画面の座標・大きさは vpW/vpH/toLocal で「映している横長の画面」に直して使う
-let rotPref = store.get("tank-rot") === "1", rotDir = store.get("tank-rotdir") === "-1" ? -1 : 1, rotOn = false, rotKey = "";
-const vpW = () => rotOn ? innerHeight : innerWidth, vpH = () => rotOn ? innerWidth : innerHeight;
+let rotPref = store.get("tank-rot") === "1", rotDir = store.get("tank-rotdir") === "-1" ? -1 : 1, rotOn = false, rotKey = "", rotSW = 0, rotSH = 0;
+// 2026-12-13: iPhone はページが拡大される（2 本指・ダブルタップ）と、innerWidth/innerHeight が「見えている範囲」の大きさに縮む。
+// それをそのまま使うと、画面が小さく作り直されて下が黒くなり、スティックの判定もずれた（バイクバトルの動画で確認）。拡大中は拡大前の大きさに直して使う
+const vvZoomed = () => { const v = window.visualViewport; return !!v && Math.abs(v.scale - 1) > 0.01; };
+const scrW = () => vvZoomed() ? Math.round(visualViewport.width * visualViewport.scale) : innerWidth;
+const scrH = () => vvZoomed() ? Math.round(visualViewport.height * visualViewport.scale) : innerHeight;
+const vpW = () => rotOn ? scrH() : scrW(), vpH = () => rotOn ? scrW() : scrH();
 function toLocal(x, y) {                       // 本当の画面の座標（clientX/Y）→ 映している画面の座標
   if (!rotOn) return { x, y };
-  return rotDir === 1 ? { x: y, y: innerWidth - x } : { x: innerHeight - y, y: x };
+  return rotDir === 1 ? { x: y, y: rotSW - x } : { x: rotSH - y, y: x };   // body を回したときの大きさで直す（その場の innerWidth は拡大中に変わる）
 }
 function applyRot() {
-  const sw = innerWidth, sh = innerHeight, de = document.documentElement, b = document.body;
+  const sw = scrW(), sh = scrH(), de = document.documentElement, b = document.body;
   const key = sw + "x" + sh + "|" + rotPref + "|" + rotDir;
   if (key === rotKey) return false;
-  rotKey = key;
+  rotKey = key; rotSW = sw; rotSH = sh;
   rotOn = rotPref && sh > sw;
   de.classList.toggle("rot90", rotOn); de.classList.toggle("rd1", rotDir === 1); de.classList.toggle("rdm1", rotDir === -1);
   if (rotOn) {
@@ -1926,7 +1931,7 @@ addEventListener("resize", resize);
 // 2026-11-29: iPhone で回したとき、(1) ページが少しずれたままになり、押した場所とボタンの場所が合わなくなる
 // (2) 画面の大きさが遅れて変わる ことがあるので、少しあとにもう一度合わせ直す
 function afterTurn() {
-  try { if (!typing()) { if (scrollX || scrollY) scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } } catch (e) {}
+  try { if (!typing() && !vvZoomed()) { if (scrollX || scrollY) scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } } catch (e) {}   // 拡大中は、指で縮めてもどせるようにスクロールを戻さない
   applyRot();
   if (VW !== vpW() || VH !== vpH()) resize();
   const l = vpW() > vpH();
@@ -1935,9 +1940,23 @@ function afterTurn() {
 for (const ev of ["orientationchange", "resize"]) addEventListener(ev, () => { afterTurn(); setTimeout(afterTurn, 150); setTimeout(afterTurn, 600); });
 if (window.visualViewport) visualViewport.addEventListener("resize", () => setTimeout(afterTurn, 50));
 // 回したお知らせが来ない・早すぎるときのための見張り（大きさか向きがずれていたら合わせ直す）
-setInterval(() => { if (VW !== vpW() || VH !== vpH() || rotKey !== innerWidth + "x" + innerHeight + "|" + rotPref + "|" + rotDir || (vpW() > vpH()) !== homeLand) afterTurn(); }, 700);
+setInterval(() => { if (VW !== vpW() || VH !== vpH() || rotKey !== scrW() + "x" + scrH() + "|" + rotPref + "|" + rotDir || (vpW() > vpH()) !== homeLand) afterTurn(); }, 700);
 const typing = () => { const a = document.activeElement; return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA"); };   // 文字入力中はキーボードのためのずれを直さない
-addEventListener("scroll", () => { if ((scrollX || scrollY) && !typing()) scrollTo(0, 0); }, { passive: true });
+addEventListener("scroll", () => { if ((scrollX || scrollY) && !typing() && !vvZoomed()) scrollTo(0, 0); }, { passive: true });
+// 2026-12-13: iPhone の拡大を止める（2 本指のスティック操作がつまむ動きになったり、地雷ボタンの連打がダブルタップになったりして拡大していた）。
+// iPhone の Safari は user-scalable=no を無視し、touch-action も回している body の上では効かないことがある。
+// スティックと地雷ボタンは pointer のイベントで動くので、touch を止めても動く。もし拡大されてしまったら、指で縮めてもどせるように止めない
+(() => {
+  const stop = e => { if (e.cancelable && !(window.visualViewport && visualViewport.scale > 1.01)) e.preventDefault(); };
+  for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, stop, { passive: false });
+  document.addEventListener("touchmove", e => { if (e.touches.length > 1 && e.scale !== 1) stop(e); }, { passive: false });   // 2 本指でつまむ動き（touchstart は止めない: スティック中に退出などを押せるように）
+  let lastEnd = 0;
+  document.addEventListener("touchend", e => {
+    const now = performance.now(), t = e.target;
+    if (now - lastEnd < 350 && t && t.closest && t.closest("#c, .stick, #mineBtn")) stop(e);   // ゲームの操作のところだけ（メニューのボタンは click で動くので止めない）
+    lastEnd = now;
+  }, { passive: false });
+})();
 addEventListener("orientationchange", () => { for (const ms of [100, 400, 900]) setTimeout(resize, ms); });
 
 // ================= 入力 =================
@@ -2158,7 +2177,7 @@ function applyOrient(land) {
 // 回しているとき → 縦画面へ戻す。スマホが縦 → 回して横画面に。本当に横画面（自動回転オン）→ 今までどおり縦に固定（できる端末だけ）
 function toggleRot() {
   if (rotOn) { setRotPref(false); return; }
-  if (innerHeight > innerWidth) { setRotPref(true); return; }
+  if (scrH() > scrW()) { setRotPref(true); return; }
   setRotPref(false);
   if (canLock()) { store.set(ORI_KEY, "port"); applyOrient(false); }
 }
