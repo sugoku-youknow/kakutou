@@ -54,6 +54,23 @@
   .order { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
   .order span { font-size:11px; padding:2px 8px; border-radius:99px; background:#2a3142; color:var(--sub); }
   .order span.on { background:var(--accent); color:#2a1a05; font-weight:700; }
+  /* ふーっ（じゃま）2026-12-13 */
+  .blowb { position:absolute; right:14px; bottom:calc(env(safe-area-inset-bottom) + 18px); width:86px; height:86px; margin:0; padding:0; border-radius:50%; border:4px solid #fff;
+    background:radial-gradient(circle at 35% 30%,#bfe8ff,#4fb2ea); color:#fff; font-size:19px; font-weight:900; text-shadow:0 2px 0 #1f6fa3; box-shadow:0 5px 0 #1f6fa3,0 8px 18px rgba(0,0,0,.35); overflow:hidden; touch-action:manipulation; }
+  .blowb small { display:block; font-size:11px; font-weight:800; margin-top:-2px; }
+  .blowb:active { transform:translateY(3px); box-shadow:0 2px 0 #1f6fa3; }
+  .blowb.cd { filter:saturate(.35) brightness(.85); }
+  .blowb .cdf { position:absolute; left:0; right:0; bottom:0; height:100%; background:rgba(20,40,60,.55); transform-origin:bottom; animation:blowcd linear forwards; pointer-events:none; }
+  @keyframes blowcd { from { transform:scaleY(1) } to { transform:scaleY(0) } }
+  #blowfx { position:fixed; inset:0; pointer-events:none; z-index:30; overflow:hidden; }
+  #blowfx .bw { position:absolute; height:6px; border-radius:6px; background:linear-gradient(90deg,rgba(255,255,255,0),#fff 40%,rgba(190,230,255,.9)); box-shadow:0 0 0 2px rgba(124,196,234,.55); opacity:0; animation:bwgo .9s ease-out forwards; }
+  #blowfx.rev .bw { animation-name:bwback; }
+  @keyframes bwgo { 0% { transform:translateX(-40vw) scaleX(.4); opacity:0 } 20% { opacity:1 } 100% { transform:translateX(120vw) scaleX(1); opacity:0 } }
+  @keyframes bwback { 0% { transform:translateX(120vw) scaleX(.4) rotate(180deg); opacity:0 } 20% { opacity:1 } 100% { transform:translateX(-40vw) scaleX(1) rotate(180deg); opacity:0 } }
+  #blowfx .bb { position:absolute; left:50%; top:10%; display:flex; align-items:center; gap:4px; padding:4px 18px 4px 4px; background:#fff; border:4px solid #4a2e14; border-radius:999px; box-shadow:0 5px 0 #4a2e14;
+    color:#4a2e14; font:900 22px "M PLUS Rounded 1c",system-ui,sans-serif; white-space:nowrap; animation:bbpop 1.6s ease-out forwards; }
+  #blowfx .bb .im { width:64px; height:64px; border-radius:50%; background:#cfeeff center 18%/190% no-repeat; border:3px solid #4fb2ea; }
+  @keyframes bbpop { 0% { transform:translate(-50%,0) scale(.3); opacity:0 } 12% { transform:translate(-50%,0) scale(1.12); opacity:1 } 22% { transform:translate(-50%,0) scale(1) } 80% { opacity:1 } 100% { transform:translate(-50%,-14px) scale(1); opacity:0 } }
   .toast { position:absolute; left:50%; top:42%; transform:translate(-50%,-50%); background:rgba(10,12,18,.9); padding:12px 18px; border-radius:12px; font-size:15px; white-space:nowrap; pointer-events:none; }
   .big { font-size:30px; font-weight:900; text-align:center; margin:4px 0 10px; }
   .seg { display:flex; gap:6px; }
@@ -247,7 +264,10 @@ function applyDiff(k) {
   const d = DIFFS[k] || DIFFS[DIFF_DEFAULT]; diff = DIFFS[k] ? k : DIFF_DEFAULT;
   HVAR = d.HVAR; JITTER = d.JITTER; FRICTION = d.FRICTION; LIFT_MAX = d.LIFT;
 }
-const ACTIVE = ["pull", "carry", "place", "settle", "fallen"];   // 自分が物理を動かしている間
+const ACTIVE = ["pull", "carry", "place", "settle", "fallen"];
+// ふーっ（じゃま。2026-12-13）: 自分の番でない人が、何度でも（待ち時間あり）タワーに息を吹きかけられる。風は番の人の端末で物理にかける
+const BLOW_CD = 8000, GUST_T = 0.8, GUST_A = 7;   // 待ち時間(ms)・風の長さ(秒)・いちばん上での風の強さ
+let blowReadyAt = 0, gust = null;   // 自分が物理を動かしている間
 
 // ================= 3D 表示 =================
 const canvas = document.getElementById("c");
@@ -552,6 +572,7 @@ function physStep() {
       b.setRotation({ x: r.x, y: r.y, z: r.z, w: r.w }, true);
     }
   }
+  if (gust) stepGust();
   world.step();
   phaseT += DT;
 
@@ -914,6 +935,66 @@ function tapBlock(i) {
   if (!canPick(i)) { toast("上の段からは抜けません"); sfx("error"); return; }
   selectBlock(i); renderUI();
 }
+// ===== ふーっ（じゃま）=====
+// 自分が今ふーっできるか: 遊んでいる人で、自分（チーム戦は自分のチーム）の番ではないとき。1台で交代・ひとりで練習・観戦ではできない
+function canBlow() {
+  if (screen !== "game" || spectating || players.length < 2 || phase === "over" || crashed) return false;
+  if (mode === "local" && !players.some(p => p.cpu)) return false;
+  if (!players.some(p => p.id === myId) || curId === myId || isMine()) return false;
+  if (teamMode && teamOf(curId) != null && teamOf(curId) === teamOf(myId)) return false;
+  return true;
+}
+function doBlow() {
+  const now = performance.now();
+  if (!canBlow() || now < blowReadyAt) return;
+  blowReadyAt = now + BLOW_CD; setTimeout(renderUI, BLOW_CD + 30);
+  send({ t: "blow", yaw: +cam.yaw.toFixed(3) });
+  renderUI();
+}
+// 風: 吹いた人の立っている所（yaw の向き）からタワーの中心へ。上の段ほど強く、ふわっと強まって弱まる
+function startGust(yaw) {
+  let top = 0; for (const b of bodies) top = Math.max(top, b.translation().y);
+  const sd = (Math.random() - 0.5) * 0.5;   // 毎回すこし向きがぶれる
+  gust = { t: 0, top, dx: -Math.sin(yaw + sd), dz: -Math.cos(yaw + sd) };
+}
+function stepGust() {
+  const g = gust; g.t += DT;
+  if (g.t > GUST_T) { gust = null; return; }
+  const env = Math.sin(Math.PI * g.t / GUST_T), lo = g.top * 0.3;
+  for (let i = 0; i < N; i++) {
+    if (i === sel || i === held) continue;
+    const b = bodies[i], y = b.translation().y;
+    if (y <= lo) continue;
+    const hf = Math.min(1, (y - lo) / (g.top - lo + 0.01)), dv = GUST_A * env * hf * hf * DT * b.mass();
+    b.applyImpulse({ x: g.dx * dv, y: 0, z: g.dz * dv }, true);
+  }
+}
+// 見た目: 吹いた人の顔（息を吹く絵）と「〇〇がふーっ！」、画面を横切る風
+const blowEl = document.createElement("div"); blowEl.id = "blowfx"; document.body.appendChild(blowEl);
+let blowAc = null;
+function blowFx(m) {
+  const i = Math.max(0, players.findIndex(p => p.id === m.id)), p = players[i] || { name: "?" };
+  const who = m.id === myId ? "あなた" : esc(p.name);
+  const sx = Math.sin(cam.yaw - m.yaw);   // 画面の上で風が右へ流れるか左へ流れるか
+  blowEl.className = sx < -0.15 ? "rev" : "";
+  let h = `<div class="bb"><div class="im" style="background-image:url(../avatars/e${sceneAv(p, i)}_b.png)"></div>${who}がふーっ！</div>`;
+  for (let k = 0; k < 7; k++) h += `<div class="bw" style="top:${22 + Math.random() * 56}%;width:${22 + Math.random() * 26}vw;animation-delay:${(k * 0.07 + Math.random() * 0.08).toFixed(2)}s"></div>`;
+  blowEl.innerHTML = h;
+  clearTimeout(blowFx.t); blowFx.t = setTimeout(() => { blowEl.innerHTML = ""; }, 1700);
+  // 音: 「ふーっ」という息の音（ノイズ）。音を消しているときは鳴らさない
+  try {
+    if (window.YkgSfx?.muted) return;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    blowAc = blowAc || new AC(); const ac = blowAc; if (ac.state === "suspended") ac.resume();
+    const len = 1.0, buf = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = buf.getChannelData(0);
+    for (let j = 0; j < d.length; j++) d[j] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t0 = ac.currentTime;
+    src.buffer = buf; f.type = "bandpass"; f.Q.value = 0.8;
+    f.frequency.setValueAtTime(700, t0); f.frequency.linearRampToValueAtTime(1500, t0 + 0.25); f.frequency.linearRampToValueAtTime(900, t0 + len);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+    src.connect(f); f.connect(g); g.connect(ac.destination); src.start(t0); src.stop(t0 + len);
+  } catch (e) {}
+}
 function toast(t) { toastMsg = t; toastT = performance.now() + 1500; renderUI(); setTimeout(renderUI, 1600); }
 
 // ================= 通信 =================
@@ -945,7 +1026,7 @@ function send(m) {
       else hostConn.send(m);
     } catch (e) {}
   }
-  else hostHandle(mode === "local" || (cpuTurn() && m.t !== "look") ? curId : 0, m);   // CPU の番の動きは、その CPU から来たことにする
+  else hostHandle(m.t === "blow" ? myId : mode === "local" || (cpuTurn() && m.t !== "look") ? curId : 0, m);   // ふーっ は CPU の番でも自分から   // CPU の番の動きは、その CPU から来たことにする
 }
 function bcast(m, except) {
   const str = m.t === "snap" ? JSON.stringify(m) : null;
@@ -955,7 +1036,7 @@ function bcast(m, except) {
   if (except !== 0) onMsg(m);
 }
 // ホストが部屋に入れた CPU（2026-11-09）。ID は 100 から（人の ID とかぶらないように）
-host.cpus = []; host.nextCpu = 100; host.team = new Map();
+host.cpus = []; host.nextCpu = 100; host.team = new Map(); host.blowAt = new Map();
 let cpuLv = "normal";   // これから入れる CPU の強さ
 function hostAddCpu() {
   if (lobby.length >= MAX_PLAYERS || host.playing) return;
@@ -1002,6 +1083,14 @@ function hostHandle(from, m) {
   if (!host.playing) return;
   if (m.t === "look") { bcast({ t: "look", id: from, yaw: m.yaw }, from); return; }
   const cur = order[host.turnI % order.length];
+  if (m.t === "blow") {   // ふーっ: 遊んでいる人（CPU 以外）で、番の人でも番の人のチームでもない人から。待ち時間はホストでも確かめる
+    const now = performance.now();
+    if (!order.includes(from) || from === cur || cpuOf(from) || (teamMode && teamOf(from) === teamOf(cur))) return;
+    if (now - (host.blowAt.get(from) || -1e9) < BLOW_CD - 600) return;
+    host.blowAt.set(from, now);
+    bcast({ t: "blow", id: from, yaw: +(+m.yaw || 0).toFixed(3) });
+    return;
+  }
   if (from !== cur) return;
   if (m.t === "snap") { if (!freshSnap(from, m)) return; host.last = m.d; bcast(m, from); }
   else if (m.t === "end") {
@@ -1064,11 +1153,18 @@ function onMsg(m) {
       if (viewSel >= 0) setHighlight(viewSel, false); viewSel = -1;
       curId = m.cur; moves = m.n; activeInfo = null;
       if (m.d) applySnapshot(m.d);
-      cpu = null; crashed = false;
+      cpu = null; crashed = false; gust = null;
       if (simHere()) { beginMyTurn(); if (cpuTurn()) cpuBegin(); } else phase = "watch";
       if (isMine() && !spectating && players.length > 1) sfx("turn");   // 自分の番になった（ひとりで練習は毎回なので鳴らさない。turn は番ごとに 1 回だけ届く）
       break;
     case "look": { const a = avatars.get(m.id); if (a) a.tyaw = m.yaw; return; }
+    case "blow": {
+      if (screen !== "game") return;
+      const a = avatars.get(m.id); if (a) { a.blowUntil = performance.now() + 1500; a.tyaw = m.yaw; }
+      blowFx(m);
+      if (simHere() && ACTIVE.includes(phase) && phase !== "fallen") startGust(m.yaw);   // 風は物理を動かしている端末だけでかける（ほかの人には snap で届く）
+      return;
+    }
     case "snap": {
       if (simHere() || screen !== "game") return;
       if (m.q && !freshSnap("cur" + curId, m)) return;   // 遅れて届いた古い位置は使わない
@@ -1405,6 +1501,10 @@ function renderUI() {
         <div class="hint">${(cpuTurn() ? cpuHints[phase] : hints[phase]) || ""}</div>
         ${order.length > 1 ? `<div class="order">${order.map(id => `<span class="${id === curId && phase !== "over" ? "on" : ""}" style="${chip(id)}">${esc(nameOf(id))}</span>`).join("")}</div>` : ""}</div>
       <div class="cnt">ターン<b>${moves}</b>倒れやすさ ${DIFFS[diff].label}<div class="snd-slot"></div></div><button class="x" data-a="quit">✕</button></div>`;
+    if (canBlow()) {   // ふーっ のボタン（待ち時間のあいだは下から減っていく影）
+      const left = blowReadyAt - performance.now();
+      h += `<button class="blowb${left > 0 ? " cd" : ""}" data-a="blow" ${left > 0 ? "disabled" : ""}>ふーっ<small>じゃまする</small>${left > 0 ? `<span class="cdf" style="animation-duration:${BLOW_CD}ms;animation-delay:${-(BLOW_CD - left).toFixed(0)}ms"></span>` : ""}</button>`;
+    }
     if (mine && phase === "place") {
       h += `<div class="bottom p" style="flex-direction:column">
         <div class="row"><button data-a="left">◀ 置き場</button><button data-a="right">置き場 ▶</button></div>
@@ -1519,6 +1619,7 @@ function onUiClick(e) {
   else if (a === "left") moveSlot(-1);
   else if (a === "right") moveSlot(1);
   else if (a === "drop") dropHeld();
+  else if (a === "blow") doBlow();
   else if (a === "quit") { if (confirm("ゲームをやめてメニューに戻りますか？")) backToMenu(); }
   else if (a === "back") backToMenu();
   else if (a === "rules") { rulesOpen = !rulesOpen; renderUI(); }
@@ -1599,7 +1700,7 @@ function makeDrawnAvatar(p, idx) {
   const skin = new THREE.MeshStandardMaterial({ color: 0xf3d9b4, roughness: 0.7, transparent: true }); mats.push(skin);
   // 表情: e00_n（ふつう）/ e00_p（あせり）/ e00_h（よろこび）/ e00_c（泣き）。どれも同じ大きさの絵（まわりに 44px の余白つき）
   const PADN = 44, HH = 10.5, WMAX = 7.5, nn = String(clampAv(p.av)).padStart(2, "0"), tl = new THREE.TextureLoader(), tex = {};
-  for (const k of ["n", "p", "h", "c"]) {
+  for (const k of ["n", "p", "h", "c", "b"]) {   // b: 息を吹く（ふーっ）
     tex[k] = tl.load("../avatars/e" + nn + "_" + k + ".png", t => {
       if (k !== "n") return;
       const w = t.image.width, h = t.image.height, s = Math.min(HH / (h - 2 * PADN), WMAX / (w - 2 * PADN));
@@ -1680,6 +1781,7 @@ function updateAvatars() {
         const lt = teamMode && teamOf(overInfo.loser) != null ? teamOf(a.id) === teamOf(overInfo.loser) : a.id === overInfo.loser;
         ex = lt ? "c" : "h";
       } else if (crashed || phase === "fallen") ex = a.id === curId ? "c" : "p";   // 崩れた瞬間から、崩した人は泣き顔のまま（結果が届くまでのあいだも）。ほかの人はあせり
+      else if (performance.now() < (a.blowUntil || 0)) ex = "b";   // ふーっ と吹いている
       else if (on && info && info.s >= 0 && info.ph === "pull") ex = "p";   // ブロックを引き抜いている最中はあせり（抜いたあと運んでいるあいだはふつう）
       else if (on && info && info.ph === "settle") ex = "h";   // 上に置けたあとはよろこぶ（揺れてくずれたら fallen / over であせりに変わる）
       else if (performance.now() < a.hapUntil) ex = "h";
