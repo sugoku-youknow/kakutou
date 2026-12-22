@@ -10,7 +10,7 @@ const CDN_HOSTS = ["cdn.jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com", "www
 // 入れたときに先に保存しておくもの（取れなかったものは飛ばす。あとで開いたときにも保存される）
 const PRE = [
   "./", "index.html", "manifest.json", "party-beacon.js?v=12", "ykg-sfx.js?v=1", "icon-192.png?v=3", "apple-touch-icon.png?v=3",
-  "shieldfight/", "shieldfight/icon.png", "jenga/", "jenga/chars3d.js", "tameru/", "shougi/", "soinsu/", "kaitaku/", "pingpong/", "tank/", "bike/",
+  "shieldfight/", "shieldfight/icon.png", "jenga/", "jenga/chars3d.js", "tameru/", "shougi/", "soinsu/", "kaitaku/", "pingpong/", "pingpong/chars3d.js?v=1", "tank/", "bike/",
   "shogibattle/", "shogibattle/config.js", "shogibattle/rules.js", "shogibattle/store.js",
   "gomu/", "gomu/style.css", "gomu/js/main.js", "gomu/js/game.js", "gomu/js/board.js", "gomu/js/network.js", "gomu/js/physics.js", "gomu/js/cpu.js",
   "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
