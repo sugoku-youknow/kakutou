@@ -2016,6 +2016,7 @@ function partyUi(retry) {
 function lobbyUi() { if (PARTY) partyUi(); else netUi(); }
 function netUi() {
   if (PARTY || !ON) return;
+  if (st.phase !== "title") return;   // 試合中・結果の画面では出さない（だれかが抜けた・観戦に入ったとき、ホストの画面がかくれていた。2026-12-22）
   $("title").hidden = true;
   const ok = ON.ready && (ON.host || ON.pid >= 0);
   if (!ok) { netScreen(ON.host ? "部屋をつくっています" : "部屋に入っています", ON.code, "つないでいます…", "やめる"); return; }
@@ -2339,7 +2340,7 @@ function toTitle() {
   resetPositions();
 }
 $("start").onclick = () => { if (homeTab === "on" && !isOffline()) netStartHost(String(Math.floor(1000 + Math.random() * 9000)), false); else startMatch(); };
-$("again").onclick = startMatch;
+$("again").onclick = () => { if (ON && ON.host && !lineupOk()) stopForLeft(); else startMatch(); };   // 相手のチームがいなくなっていたら、待ち合わせにもどって枠を選び直す
 const leaveOnline = () => { if (PARTY) { toGames(); return; } closeNet(); toTitle(); };
 $("toTitle").onclick = () => (ON || PARTY) ? leaveOnline() : toTitle();
 $("quit").onclick = () => (ON || PARTY) ? leaveOnline() : toTitle();
