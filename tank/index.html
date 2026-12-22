@@ -447,7 +447,7 @@ html.vport .gstats{flex:1.2;align-self:flex-start}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=13"></script>
+<script src="../party-beacon.js?v=15"></script>
 <script src="../ykg-sfx.js?v=1"></script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
 <script type="module">
@@ -850,8 +850,11 @@ function lineClear(ax, az, bx, bz) {
 let mode = "none";        // local / host / client
 let screen = "menu";      // menu / connecting / lobby / game
 let peer = null, hostConn = null, hostUch = null, posQ = 0;
+// 2026-12-22 弾のずれをなくす: 行って帰ってくる時間（rtt）と、ホストの時計を見て、弾を「ホストで当たりを決めるとき」の場所に出す
+const LAGC = { rtt: 0, off: null, pingT: 0, ver: 0 };   // rtt = 往復の時間（ms）/ off = ホストの時計とのずれ（いちばん早く届いたもの）/ ver = ホストの版
+const minTrack = (v, s, k) => v == null || s < v ? s : v + (s - v) * k;   // いちばん小さい値を覚える（少しずつ忘れる）
 let snapQ = 0, lastSnapQ = -1, snapAt = 0;   // 2026-12-13: スナップショットの番号（ホストが付ける / 参加者が最後に使った番号）と、届いた時刻
-const host = { code: "", conns: new Map(), specs: new Map(), nextId: 1, playing: false, bots: 1, stage: "random", team: false, tm: new Map(), cpuLv: 1, loads: new Map(), match: null };
+const host = { code: "", conns: new Map(), specs: new Map(), nextId: 1, playing: false, bots: 1, stage: "random", team: false, tm: new Map(), cpuLv: 1, loads: new Map(), match: null, left: [] };
 let myId = 0, errMsg = "", lobbyPs = [], lobbySpecs = [], spectating = false, partyTries = 0;
 let G = null;             // ホストだけが持つ正式な状態
 let overInfo = null, roundInfo = null;
@@ -869,15 +872,19 @@ function broadcast(m, local = true) {
 }
 function sendHost(m) {
   if (mode !== "client") return;
-  try { if (m.t === "p" && uchOpen(hostUch)) { m.q = ++posQ; hostUch.send(JSON.stringify(m)); } else hostConn && hostConn.send(m); } catch (e) {}
+  try {
+    if (m.t === "p" && uchOpen(hostUch)) { m.q = ++posQ; hostUch.send(JSON.stringify(m)); return; }
+    if (m.t === "f" && uchOpen(hostUch)) hostUch.send(JSON.stringify(m));   // 撃つ合図は両方の通り道で送る（早く届いたほうを使う。c の番号で 2 回目は無視される）
+    hostConn && hostConn.send(m);
+  } catch (e) {}
 }
 const r2 = v => Math.round(v * 100) / 100;
 function sendSnap() {
   if (!G) return;
   const m = {
-    t: "s", q: ++snapQ, tl: Math.max(0, Math.ceil(G.tleft)),
+    t: "s", q: ++snapQ, h: Math.round(performance.now()), tl: Math.max(0, Math.ceil(G.tleft)),
     k: [...G.tanks.values()].map(t => [t.id, r2(t.x), r2(t.z), r2(t.h), r2(t.tu), t.alive ? 1 : 0, r2(t.vx || 0), r2(t.vz || 0)]),   // 7・8 番目: 速さ（2026-12-13。参加者が次のスナップショットまでの位置を先読みする）
-    b: G.bullets.map(b => [b.id, b.ow, b.cid, b.ty, r2(b.x), r2(b.z), r2(b.vx), r2(b.vz)]),
+    b: G.bullets.map(b => [b.id, b.ow, b.cid, b.ty, r2(b.x), r2(b.z), r2(b.vx), r2(b.vz), b.bnc | 0, r2(b.age)]),   // 9・10 番目: のこりの跳ね返りと、撃ってからの時間（2026-12-22。先に進めて見せるため）
     m: G.mines.map(n => [n.id, n.ow, r2(n.x), r2(n.z), n.fuse - G.time < 2 ? 1 : 0]),
   };
   const s = JSON.stringify(m);
@@ -935,7 +942,7 @@ function assignTeams(list) {
     p.tm = host.tm.get(p.id);
   }
 }
-function goLobby() { clearGame(); host.playing = false; host.match = null; screen = "lobby"; hostLobby(); }
+function goLobby() { clearLeft(); clearGame(); host.playing = false; host.match = null; screen = "lobby"; hostLobby(); }
 // to: 0=赤 1=青（省略すると反対側へ）。試合が終わった画面からでも変えられる（部屋にもどる）
 function swapTeam(id, to) {
   if (!host.tm.has(id)) return;
@@ -983,7 +990,7 @@ function hostReady(id, load, on) {
   checkReady();
 }
 function checkReady(force) {
-  const M = host.match; if (!M || !M.waiting) return;
+  const M = host.match; if (!M || !M.waiting || shortOf(M)) return;
   const humans = M.players.filter(p => !p.bot && !p.gone);
   if (force || humans.every(p => M.ready.has(p.id))) { M.waiting = false; startRound(); }
 }
@@ -1022,24 +1029,27 @@ function roundMsg() {
   return {
     t: "round", n: M.round, stage: G.stage, team: M.team, phase: G.phase, tl: Math.ceil(G.tleft),
     cr: [...G.crDiff],
-    ps: M.players.filter(p => !p.gone).map(p => { const t = G.tanks.get(p.id); return { id: p.id, name: p.name, bot: p.bot, tm: p.tm, color: p.color, load: p.load, x: r2(t.x), z: r2(t.z), h: r2(t.h), alive: t.alive ? 1 : 0 }; }),
+    ps: M.players.filter(p => !p.gone).map(p => { const t = G.tanks.get(p.id) || { x: 0, z: 0, h: 0, alive: false }; return { id: p.id, name: p.name, bot: p.bot, tm: p.tm, color: p.color, load: p.load, x: r2(t.x), z: r2(t.z), h: r2(t.h), alive: t.alive ? 1 : 0 }; }),
     score: [...M.score], ts: M.teamScore,
   };
 }
-function hostFire(id, a, cid) {
+// late = 撃ってからここに届くまでの時間（秒）。そのぶん弾を先に進めて、撃った人の画面の弾と同じ場所にする
+function hostFire(id, a, cid, late = 0, from = null) {
   if (!G || G.phase !== "play") return false;
   const t = G.tanks.get(id);
   if (!t || !t.alive || !Number.isFinite(a)) return false;
-  const gun = gunOf(t);
-  if (G.time < t.cdUntil) return false;
+  const gun = gunOf(t), ft = G.time - late;   // ft = 撃った人が撃った時刻。間隔はこの時刻どうしで見る（届くのがばらついても不発にしない）
+  if (ft < t.cdUntil - (late ? 0.05 : 0)) return false;
   if (G.bullets.filter(b => b.ow === id).length + (gun.pellets || 1) > gun.max) return false;
-  const sx = t.x + Math.cos(a) * (TANK_R + 0.07), sz = t.z + Math.sin(a) * (TANK_R + 0.07);
+  const at = from && Math.hypot(from.x - t.x, from.z - t.z) < 0.8 ? from : t;   // 撃った人の画面での場所から出す（大きくちがうときは使わない）
+  const sx = at.x + Math.cos(a) * (TANK_R + 0.07), sz = at.z + Math.sin(a) * (TANK_R + 0.07);
   if (!gun.ghost && solidAt(sx, sz)) return false;   // 砲身が壁にめりこんでいるときは撃てない（ゴーストはよい）
-  t.cdUntil = G.time + gun.cd; t.tu = a;
+  t.cdUntil = Math.max(ft, t.cdUntil) + gun.cd; t.tu = a;
+  const ff = Math.round(clamp(late, 0, 0.18) * 60);
   const n = gun.pellets || 1, vol = n > 1 ? G.nextB : 0;   // 同じ 1 回で撃った散弾どうしは消し合わない
   for (let k = 0; k < n; k++) {   // 散弾: 真ん中と左右（真ん中の 1 発だけが予測の弾と入れかわる）
     const aa = a + (k - (n - 1) / 2) * (gun.spread || 0);
-    G.bullets.push({ id: G.nextB++, ow: id, tm: t.tm, cid: k === (n - 1) / 2 || n === 1 ? cid || 0 : 0, ty: t.load.g, x: sx, z: sz, vx: Math.cos(aa) * gun.spd, vz: Math.sin(aa) * gun.spd, bnc: gun.bnc, age: 0, r: gun.r, life: gun.life || 0, home: gun.home || 0, hd: gun.homeDelay || .25, boom: gun.boom || 0, steer: gun.steer || 0, gh: gun.ghost ? 1 : 0, vol });
+    G.bullets.push({ id: G.nextB++, ow: id, tm: t.tm, cid: k === (n - 1) / 2 || n === 1 ? cid || 0 : 0, ty: t.load.g, x: sx, z: sz, vx: Math.cos(aa) * gun.spd, vz: Math.sin(aa) * gun.spd, bnc: gun.bnc, age: 0, r: gun.r, life: gun.life || 0, home: gun.home || 0, hd: gun.homeDelay || .25, boom: gun.boom || 0, steer: gun.steer || 0, gh: gun.ghost ? 1 : 0, vol, ff, mx: sx, mz: sz });
   }
   if (id === myId || mode === "local") sfx("shot");
   return true;
@@ -1105,7 +1115,8 @@ function finishRound(timeUp) {
 }
 function finishMatch(forced) {
   const M = host.match; if (!M) return;
-  G && (G.phase = "done");
+  clearLeft();
+  if (!G) G = { phase: "done", tanks: new Map(), bullets: [], mines: [], tleft: 0, t: 0, time: 0 }; else G.phase = "done";
   const human = p => !p.bot;
   let wteam, winners;
   const active = M.players.filter(p => !p.gone);
@@ -1129,26 +1140,65 @@ function hostHandle(id, m) {
   if (m.t === "unready") { hostReady(id, null, false); return; }
   if (!G) return;
   const t = G.tanks.get(id); if (!t) return;
+  let late = 0;
+  if (m.ts != null) { const s = performance.now() - m.ts; t.off = minTrack(t.off, s, 0.002); late = clamp((s - t.off + (+m.l || 0)) / 1000, 0, 0.6); }   // ふだんの片道の時間 + 今回だけのおくれ
   if (m.t === "p") {
     if (m.q) { if (m.q <= t.posQ) return; t.posQ = m.q; }
     if (!t.alive || G.phase === "count" || ![m.x, m.z, m.h, m.tu].every(Number.isFinite)) return;
     t.x = clamp(m.x, -MW / 2, MW / 2); t.z = clamp(m.z, -MH / 2, MH / 2); t.h = m.h; t.tu = m.tu; t.pAge = 0;
     t.vx = Number.isFinite(m.vx) ? m.vx : 0; t.vz = Number.isFinite(m.vz) ? m.vz : 0;
-  } else if (m.t === "f") hostFire(id, +m.a, m.c | 0);
+  } else if (m.t === "f") {
+    const c = m.c | 0; if (c && m.ts != null) { const F = t.fids || (t.fids = new Set()); if (F.has(c)) return; F.add(c); }
+    if (!hostFire(id, +m.a, c, late, Number.isFinite(m.x) && Number.isFinite(m.z) ? { x: m.x, z: m.z } : null) && m.ts != null) { try { host.conns.get(id).send({ t: "nf", c }); } catch (e) {} }   // 撃てなかったことを知らせる
+  }
   else if (m.t === "mn") hostMine(id);
 }
+// ---------- 2026-12-22: 席の復帰 ----------
+// 試合中に切れた人は、入り直したら（同じタブか同じ端末）勝ち数はそのままで次のラウンドから遊べる。
+// 1 人になって続けられないときは、30 秒待つ（戻ったら、途中だったラウンドをやり直す）。戻らなければ試合を終わりにする
+const SEAT_WAIT = 30000;
+const shortOf = M => { const a = M.players.filter(p => !p.gone); return a.length < 2 || (M.team && new Set(a.map(p => p.tm)).size < 2); };
+function showWait(names) { try { ykgNet.notice(names ? `${names} が切れました。戻るのを待っています` : "", names ? "30秒もどらなければ、試合を終わります" : ""); } catch (e) {} }
+function clearLeft() { clearTimeout(host.waitT); host.waitT = null; if (host.left.length || host.hold) broadcast({ t: "wait", n: "" }); host.left = []; host.hold = false; }
 function hostDrop(id) {
   if (host.specs.has(id)) { host.specs.delete(id); if (!host.playing) hostLobby(); return; }
-  host.conns.delete(id); host.loads.delete(id);
+  const c = host.conns.get(id); host.conns.delete(id);
   const M = host.match;
-  if (host.playing && M) {
+  if (host.playing && M && !(G && G.phase === "done")) {
     const p = M.players.find(q => q.id === id); if (p) p.gone = true;
-    if (G && G.tanks.has(id)) { const t = G.tanks.get(id); killTank(t, null); }
+    host.left.push({ pid: id, tab: c && c.tab, dev: c && c.dev, name: c && c.pname });
     broadcast({ t: "ev", e: "gone", id });
     M.ready.delete(id);
-    if (M.players.filter(q => !q.gone).length < 2 && !(G && G.phase === "done")) finishMatch(true);
-    else checkReady();
-  } else hostLobby();
+    if (shortOf(M)) {
+      if (!host.hold) { host.hold = true; clearTimeout(host.waitT); host.waitT = setTimeout(() => { clearLeft(); finishMatch(true); }, SEAT_WAIT); if (G && G.phase !== "end") G.phase = "hold"; }
+      broadcast({ t: "wait", n: M.players.filter(q => q.gone).map(q => q.name).join("・") });
+    } else {
+      if (G && G.tanks.has(id)) killTank(G.tanks.get(id), null);
+      checkReady();
+    }
+  } else { host.loads.delete(id); hostLobby(); }
+}
+function hostReturn(conn, m) {   // 戻ってきた人なら、席を返して true
+  if (m.spec) return false;
+  const M = host.match, live = host.playing && M && !(G && G.phase === "done");
+  const old = m.tab ? [...host.conns.values()].find(c => c.tab === m.tab) : null;   // 前のつながりが、まだ切れたことになっていない
+  const rec = old || !live || !window.ykgFindSeat ? null : ykgFindSeat(host.left, m);
+  if (!old && !rec) return false;
+  const id = old ? old.pid : rec.pid;
+  if (old) { host.conns.delete(id); old.pid = 0; setTimeout(() => { try { old.close(); } catch (e) {} }, 100); } else host.left = host.left.filter(r => r !== rec);
+  conn.pid = id; conn.pname = old ? old.pname : rec.name; conn.spec = false; host.conns.set(id, conn); host.loads.set(id, fixLoad(m.load));
+  conn.send({ t: "welcome", you: id }); sfx("join");
+  if (!live) { hostLobby(); return true; }
+  const p = M.players.find(q => q.id === id); if (p) p.gone = false;
+  broadcast({ t: "ev", e: "back", id });
+  const t = G && G.tanks.get(id); if (t) { t.posQ = 0; t.fids = null; t.off = null; }
+  if (host.hold && !shortOf(M)) {   // 待っていた: 途中だったラウンドは数えずに、準備からやり直す
+    clearLeft(); if (G && G.phase === "hold") M.round--;
+    G = null; openPrep(true); return true;
+  }
+  if (host.hold) broadcast({ t: "wait", n: M.players.filter(q => q.gone).map(q => q.name).join("・") });
+  if (M.waiting) conn.send(prepMsg(true)); else if (G) conn.send(roundMsg());   // ラウンドの途中: 見て待つ（次のラウンドから）
+  return true;
 }
 
 // ---------- ホスト: 1 コマ ----------
@@ -1185,8 +1235,8 @@ function hostTick(dt) {
   // 弾
   const hooks = { crate: n => hitCrate(n, 1), bounce: bb => { bb.bd = true; bounceSfx(); } };
   const dead = new Set();
-  for (const b of G.bullets) {
-    b.age += dt;
+  for (const b of G.bullets) for (let ns = 1 + (b.ff || 0); ns > 0 && !dead.has(b); ns--) {   // ff: おくれて届いた弾は、そのぶんの回数を最初にまとめて進める（当たりも同じように見る）
+    b.ff = 0; b.age += dt;
     if (b.life && b.age > b.life) { dead.add(b); continue; }
     if (b.steer) {   // リモコン: 撃った人の砲塔（右スティック）の向きへ曲がる
       const o = G.tanks.get(b.ow);
@@ -1392,6 +1442,9 @@ function onMsg(m) {
   switch (m.t) {
     case "welcome": myId = m.you; spectating = !!m.spec; screen = "lobby"; renderUI(); break;
     case "toast": toast(m.s || ""); break;
+    case "wait": showWait(m.n); break;
+    case "po": { const r = performance.now() - m.c; if (r >= 0 && r < 3000) LAGC.rtt = minTrack(LAGC.rtt || null, r, 0.08); break; }
+    case "nf": { const b = S.pred.get(m.c); if (b) { puff(b.x, b.z, 0xfff1c0); removeBulletMesh(b); S.pred.delete(m.c); localCd = 0; } break; }
     case "reject": errMsg = m.why || "入れませんでした"; cleanupNet(); mode = "none"; screen = "menu"; renderUI(); break;
     case "lobby":
       lobbyPs = m.ps || []; lobbySpecs = m.specs || []; host.code = m.code; host.stage = m.stage; host.team = !!m.team; host.cpuLv = m.lv | 0;
@@ -1445,6 +1498,30 @@ function beginRoundView(m) {
   $("feed").innerHTML = "";
   updScore(); renderUI();
 }
+// 弾をいまどこに見せるか。届いた場所から、（届くまでの時間 + 相手の弾なら自分の動きがホストに届くまでの時間）だけ先へ進める。
+// こうすると、画面でよけた弾はホストの判定でもよけている。自分の弾は、撃ったときの先出しの弾とぴったりつながる
+const aimHist = [];   // 自分のねらいの向き [時刻, 向き]（リモコン弾を先に曲げて見せるため）
+const aimAtT = t => { let a = IN.aimA; for (let i = aimHist.length - 1; i >= 0; i--) { a = aimHist[i][1]; if (aimHist[i][0] <= t) break; } return a; };
+function leadBullet(b) {
+  const now = performance.now(), mine = b.ow === myId && !spectating, half = LAGC.rtt / 2000, gun = PARTS.g[b.ty] || PARTS.g[0];
+  const back = LAGC.off == null ? 0 : clamp((now - LAGC.off - b.sh) / 1000, 0, 0.25);   // 届いてから（ホストの時計で）たった時間
+  const L = clamp(back + half + (mine || spectating ? 0 : half), 0, 0.36);
+  const p = { x: b.sx, z: b.sz, vx: b.svx, vz: b.svz, bnc: b.sb, r: gun.r, gh: gun.ghost ? 1 : 0, ok: true };
+  let left = L, age = b.sage;
+  while (left > 1e-4) {
+    const h = Math.min(1 / 60, left); left -= h; age += h;
+    const sp = Math.hypot(p.vx, p.vz), cur = Math.atan2(p.vz, p.vx); let na = cur;
+    if (gun.steer && mine) na = cur + clamp(angDiff(aimAtT(now - (left + half) * 1000), cur), -gun.steer * h, gun.steer * h);
+    else if (gun.home && age > (gun.homeDelay || .25)) {
+      let q = null, bd = 1e9; const o = S.tanks.get(b.ow);
+      for (const t of S.tanks.values()) { if (!t.alive || t.id === b.ow || (S.team && o && t.tm === o.tm)) continue; const d = Math.hypot(t.x - p.x, t.z - p.z); if (d < bd) { bd = d; q = t; } }
+      if (q) na = cur + clamp(angDiff(Math.atan2(q.z - p.z, q.x - p.x), cur), -gun.home * h, gun.home * h);
+    }
+    if (na !== cur) { p.vx = Math.cos(na) * sp; p.vz = Math.sin(na) * sp; }
+    if (!moveBullet(p, h)) { p.ok = false; break; }
+  }
+  return p;
+}
 function applySnap(m) {
   // 2026-12-13: 順番が入れ替わって届いた古いスナップショットは捨てる（戦車が巻き戻ったり、弾が消えて出直したりしないように。番号のない古い版のホストはそのまま使う）
   if (m.q != null) { if (m.q <= lastSnapQ && lastSnapQ - m.q < 120) return; lastSnapQ = m.q; }
@@ -1456,19 +1533,23 @@ function applySnap(m) {
     t.tx = x; t.tz = z; t.th = h; t.ttu = tu; t.alive = !!al; t.tvx = +vx || 0; t.tvz = +vz || 0;
   }
   const seen = new Set();
-  for (const [id, ow, cid, ty, x, z, vx, vz] of m.b) {
+  if (m.h != null) LAGC.off = minTrack(LAGC.off, snapAt - m.h, 0.002);
+  for (const [id, ow, cid, ty, x, z, vx, vz, bnc, age] of m.b) {
     seen.add(id);
     let b = S.bullets.get(id);
-    if (!b) {
-      if (ow === myId && cid && S.pred.has(cid)) { const p = S.pred.get(cid); S.pred.delete(cid); removeBulletMesh(p); }
+    const isNew = !b;
+    if (isNew) {
+      let fx = x, fz = z;
+      if (ow === myId && cid && S.pred.has(cid)) { const p = S.pred.get(cid); S.pred.delete(cid); removeBulletMesh(p); fx = p.x; fz = p.z; }
       else if (ow !== myId) sfx("shot");
-      b = { id, ow, ty, x, z, vx, vz }; b.mesh = makeBulletMesh(b); S.bullets.set(id, b);
-    } else {
-      if (Math.sign(vx) !== Math.sign(b.vx) || Math.sign(vz) !== Math.sign(b.vz)) { if (!PARTS.g[ty].home) bounceSfx(); }
-      b.x = x; b.z = z; b.vx = vx; b.vz = vz;
-    }
+      b = { id, ow, ty, x: fx, z: fz, vx, vz, ex: 0, ez: 0 }; b.mesh = makeBulletMesh(b); S.bullets.set(id, b);
+    } else if (bnc == null && (Math.sign(vx) !== Math.sign(b.vx) || Math.sign(vz) !== Math.sign(b.vz))) { if (!PARTS.g[ty].home) bounceSfx(); }
+    if (bnc == null) { b.x = x; b.z = z; b.vx = vx; b.vz = vz; continue; }   // 前の版のホスト
+    Object.assign(b, { sn: 1, sx: x, sz: z, svx: vx, svz: vz, sb: bnc, sage: age || 0, sh: m.h });
+    const p = leadBullet(b);   // 見えている場所は変えずに、ずれとして持っておき、少しずつなくす
+    b.ex = b.x - p.x; b.ez = b.z - p.z; if (Math.hypot(b.ex, b.ez) > 4) b.ex = b.ez = 0;
   }
-  for (const [id, b] of S.bullets) if (!seen.has(id)) { puff(b.x, b.z, 0xfff1c0); removeBulletMesh(b); S.bullets.delete(id); }
+  for (const [id, b] of S.bullets) if (!seen.has(id)) { if (!b.gone) puff(b.x, b.z, 0xfff1c0); removeBulletMesh(b); S.bullets.delete(id); }
   syncMines((m.m || []).map(([id, ow, x, z, bl]) => ({ id, ow, x, z, bl })));
 }
 function applyEv(m) {
@@ -1493,6 +1574,7 @@ function applyEv(m) {
       else { o.material = MAT.crateHit; sfx("knock"); }
     }
   } else if (m.e === "clash") { spark(m.x, m.z); sfx("guard"); }
+  else if (m.e === "back") { const p = S.players.find(q => q.id === m.id); if (p) p.gone = false; updScore(); renderUI(); }
   else if (m.e === "gone") { const p = S.players.find(q => q.id === m.id); if (p) p.gone = true; updScore(); }
 }
 function onRoundEnd(m) {
@@ -1514,7 +1596,7 @@ function onMatchOver(m) {
 // ---------- 接続 ----------
 function peerOk() { if (typeof Peer !== "undefined" && !isOffline()) return true; netFail(); return false; }
 function netFail() { errMsg = "オフラインのため通信できません。CPUと対戦で遊べます"; cleanupNet(); mode = "none"; screen = "menu"; renderUI(); }
-function cleanupNet() { try { peer && peer.destroy(); } catch (e) {} peer = null; hostConn = null; hostUch = null; host.conns.clear(); host.specs.clear(); host.playing = false; host.match = null; G = null; }
+function cleanupNet() { try { peer && peer.destroy(); } catch (e) {} peer = null; hostConn = null; hostUch = null; host.conns.clear(); host.specs.clear(); host.playing = false; host.match = null; G = null; clearTimeout(host.waitT); host.left = []; host.hold = false; showWait(""); LAGC.rtt = 0; LAGC.off = null; }
 const randCode = () => String(Math.floor(1000 + Math.random() * 9000));
 let hostTries = 0;
 function startHost() {
@@ -1530,10 +1612,15 @@ function startHost() {
     errMsg = "接続エラー: " + e.type; screen = "menu"; cleanupNet(); mode = "none"; renderUI();
   });
   peer.on("connection", conn => {
-    conn.on("open", () => { conn.uch = openUch(conn, m => { if (conn.pid && !conn.spec) hostHandle(conn.pid, m); }); });
+    conn.on("open", () => { conn.uch = openUch(conn, m => {
+      if (m && m.t === "pg") { try { if (uchOpen(conn.uch)) conn.uch.send(JSON.stringify({ t: "po", c: m.c })); } catch (e) {} return; }
+      if (conn.pid && !conn.spec) hostHandle(conn.pid, m);
+    }); });
     conn.on("data", m => {
       if (m && m.t === "hello") {
         const nm = String(m.name || "ゲスト").slice(0, 12);
+        conn.tab = String(m.tab || "").slice(0, 16); conn.dev = String(m.dev || "").slice(0, 16);
+        if (hostReturn(conn, m)) return;
         if (m.spec || host.playing || lobbyPs.length >= MAX_PLAYERS) {
           const id = host.nextId++; conn.pid = id; conn.pname = nm; conn.spec = true; conn.wantSpec = !!m.spec;
           host.specs.set(id, conn); conn.send({ t: "welcome", you: id, spec: 1 });
@@ -1568,10 +1655,11 @@ function joinRoom(code) {
     hc.on("open", () => {
       hc.opened = true;
       hostUch = openUch(hc, onMsg);
-      hc.send({ t: "hello", name: myName(), spec: !!(PARTY && PARTY.spec), load: LOAD });
+      hc.send({ t: "hello", name: myName(), spec: !!(PARTY && PARTY.spec), load: LOAD, ...(window.ykgId || {}) });
     });
     hc.on("data", onMsg);
     hc.on("close", () => {
+      showWait("");
       if (PARTY) { if (hc.opened) toGames(); return; }
       if (screen !== "menu") { errMsg = "ホストとの接続が切れました"; clearGame(); cleanupNet(); mode = "none"; screen = "menu"; renderUI(); }
     });
@@ -2061,7 +2149,7 @@ function fireLocal() {
   if (!gun.ghost && solidAt(sx, sz)) return;
   localCd = now + gun.cd;
   const c = predCid++;
-  sendHost({ t: "f", a: r2(a), c });
+  sendHost({ t: "f", a: Math.round(a * 1000) / 1000, c, x: r2(t.x), z: r2(t.z), ts: Math.round(performance.now()), l: Math.round(LAGC.rtt / 2) });
   // 自分の弾はすぐ見えるように先に出しておく（ホストから届いたら入れかえる）
   const b = { id: -c, ow: myId, ty: t.load.g, x: sx, z: sz, vx: Math.cos(a) * gun.spd, vz: Math.sin(a) * gun.spd, bnc: gun.bnc, r: gun.r, age: 0, gh: gun.ghost ? 1 : 0 };
   b.mesh = makeBulletMesh(b); S.pred.set(c, b); sfx("shot");
@@ -2828,22 +2916,24 @@ function syncFromG() {
   for (const b of G.bullets) {
     seen.add(b.id);
     let v = S.bullets.get(b.id);
-    if (!v) { v = { id: b.id, ow: b.ow, ty: b.ty }; v.x = b.x; v.z = b.z; v.mesh = makeBulletMesh(v); S.bullets.set(b.id, v); if (b.ow !== myId && mode === "host") sfx("shot"); }
-    v.x = b.x; v.z = b.z; v.vx = b.vx; v.vz = b.vz;
+    if (!v) { v = { id: b.id, ow: b.ow, ty: b.ty, ex: (b.mx ?? b.x) - b.x, ez: (b.mz ?? b.z) - b.z }; v.x = b.x; v.z = b.z; v.mesh = makeBulletMesh(v); S.bullets.set(b.id, v); if (b.ow !== myId && mode === "host") sfx("shot"); }
+    v.ex *= .8; v.ez *= .8; v.x = b.x + v.ex; v.z = b.z + v.ez; v.vx = b.vx; v.vz = b.vz;
   }
   for (const [id, v] of S.bullets) if (!seen.has(id)) { puff(v.x, v.z, 0xfff1c0); removeBulletMesh(v); S.bullets.delete(id); }
   syncMines(G.mines.map(m => ({ id: m.id, ow: m.ow, x: m.x, z: m.z, bl: m.fuse - G.time < 2 ? 1 : 0 })));
   S.tleft = Math.max(0, Math.ceil(G.tleft));
 }
 function clientTick(dt) {
-  const me = S.tanks.get(myId);
+  const me = S.tanks.get(myId), nowT = performance.now();
+  if (nowT > LAGC.pingT && uchOpen(hostUch)) { LAGC.pingT = nowT + (LAGC.rtt ? 400 : 100); try { hostUch.send(JSON.stringify({ t: "pg", c: nowT })); } catch (e) {} }
+  aimHist.push([nowT, IN.aimA]); while (aimHist.length > 2 && aimHist[1][0] < nowT - 700) aimHist.shift();
   const others = [...S.tanks.values()];
   if (me && !spectating && me.alive) {
     const inp = S.phase === "play" ? localMove() : { mx: 0, mz: 0 };
     driveTank(me, inp.mx, inp.mz, dt); sepTanks(me, others);
     me.tu = IN.aimA;
     sendAcc += dt;
-    if (sendAcc >= 1 / 60 - 0.002 && S.phase === "play") { sendAcc = 0; sendHost({ t: "p", x: r2(me.x), z: r2(me.z), h: r2(me.h), tu: r2(me.tu), vx: r2(me.vx), vz: r2(me.vz) }); }   // 2026-12-13: 1 秒に 60 回（前は 30 回）
+    if (sendAcc >= 1 / 60 - 0.002 && S.phase === "play") { sendAcc = 0; sendHost({ t: "p", x: r2(me.x), z: r2(me.z), h: r2(me.h), tu: r2(me.tu), vx: r2(me.vx), vz: r2(me.vz), ts: Math.round(performance.now()) }); }   // 2026-12-13: 1 秒に 60 回（前は 30 回）
   }
   const k = 1 - Math.exp(-24 * dt);   // 2026-12-13: 0.04 秒ほどで追いつく（前は 0.06 秒）
   const ahead = Math.min(0.1, (performance.now() - snapAt) / 1000);   // 最後のスナップショットからの時間（その間に進んだぶんを足す）
@@ -2854,11 +2944,26 @@ function clientTick(dt) {
     t.x += (gx - t.x) * k; t.z += (gz - t.z) * k;
     t.h += angDiff(t.th, t.h) * k; t.tu += angDiff(t.ttu, t.tu) * k;
   }
-  // 弾は次のスナップショットまで先に進めておく（壁で止まる）
-  for (const b of S.bullets.values()) { const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt; if (!solidAt(nx, nz)) { b.x = nx; b.z = nz; } }
+  const ek = Math.exp(-14 * dt);
+  for (const b of S.bullets.values()) if (b.sn) {
+    const p = leadBullet(b), gun = PARTS.g[b.ty];
+    if ((Math.sign(p.vx) !== Math.sign(b.vx) || Math.sign(p.vz) !== Math.sign(b.vz)) && !gun.home && !gun.steer) bounceSfx();
+    b.vx = p.vx; b.vz = p.vz; b.ex *= ek; b.ez *= ek;
+    let x = p.x + b.ex, z = p.z + b.ez;
+    // 自分に当たったところで止めて、ホストの知らせを待つ（通りぬけてから爆発しないように）
+    if (b.ow !== myId && me && me.alive && !spectating && !(b.hold && nowT - b.hold >= 300)) {
+      const dx = x - b.x, dz = z - b.z, l2 = dx * dx + dz * dz, u = l2 > 1e-9 ? clamp(((me.x - b.x) * dx + (me.z - b.z) * dz) / l2, 0, 1) : 0, cx = b.x + dx * u, cz = b.z + dz * u;   // 速い弾が 1 コマで通りぬけないように、動いた線で見る
+      if (Math.hypot(cx - me.x, cz - me.z) < TANK_R + gun.r * .6) { if (!b.hold) b.hold = nowT; b.x = cx; b.z = cz; continue; }
+      b.hold = 0;
+    }
+    b.x = x; b.z = z;
+    if (!p.ok && !b.gone && Math.hypot(b.ex, b.ez) < 0.15) { b.gone = true; puff(b.x, b.z, 0xfff1c0); }   // 壁で消えた: ホストの知らせより先に消しておく
+  }
+  // 弾は次のスナップショットまで先に進めておく（壁で止まる）: 前の版のホスト
+  for (const b of S.bullets.values()) if (!b.sn) { const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt; if (!solidAt(nx, nz)) { b.x = nx; b.z = nz; } }
   for (const [c, b] of S.pred) {
     b.age += dt;
-    if (b.age > .6 || !moveBullet(b, dt)) { puff(b.x, b.z, 0xfff1c0); removeBulletMesh(b); S.pred.delete(c); }
+    if (b.age > .8 || !moveBullet(b, dt)) { puff(b.x, b.z, 0xfff1c0); removeBulletMesh(b); S.pred.delete(c); }
   }
 }
 function updateView(dt) {
@@ -2872,7 +2977,7 @@ function updateView(dt) {
     m.root.position.set(t.x, 0, t.z); m.root.rotation.y = -t.h; m.tur.rotation.y = -angDiff(t.tu, t.h);
     if (Math.abs(mv) < 1) for (const w of m.wheels) w.g.rotation.z -= mv / w.r;
   }
-  for (const b of S.bullets.values()) if (b.mesh) b.mesh.position.set(b.x, 0, b.z);
+  for (const b of S.bullets.values()) if (b.mesh) { b.mesh.position.set(b.x, 0, b.z); b.mesh.visible = !b.gone; }
   for (const b of S.pred.values()) if (b.mesh) b.mesh.position.set(b.x, 0, b.z);
   const blink = Math.floor(performance.now() / 120) % 2 === 0;
   for (const m of S.mines.values()) {

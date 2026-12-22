@@ -456,7 +456,8 @@
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=13"></script>
+<script>window.ykgAwayOff = true;</script>
+<script src="../party-beacon.js?v=15"></script>
 <script>
 "use strict";
 // LINE の中のブラウザ（アプリ内ブラウザ）は、全画面にも横画面にもできない。LINE は URL に openExternalBrowser=1 が付いていると、
@@ -1047,6 +1048,7 @@ let hostConn = null, hostTimer = null;
 // 速い通り道（fast）: スナップショットと入力だけを、順番待ちをしない接続で送る。順番どおりの接続だと、1 つ届き直すのを待つ間、後ろの新しいスナップショットまで止まってカクつくため。
 // 順番が入れ替わって届くことがあるので、番号（q）を付けて古いものは捨てる。開けなかったときは、ふつうの接続（conns / hostConn）で送る
 let fastConns = [], fastConn = null;
+let predicting = 0;                            // 参加者側: 自分のキャラの先読みを計算している間だけ 1（計算し直し）/ 2（新しい 1 コマ）。効果音・当たり判定・スキルは動かさない（2026-12-22）
 let snapQ = 0, lastSnapQ = 0, pauseQ = 0, inQ = 0;
 // 落としてよい通り道（2026-10-18）: ふつうの接続と同じ RTCPeerConnection の上に、届き直しを一切しない（maxRetransmits: 0）データチャンネルを両側で同じ番号で作る（negotiated）。
 // 速い通り道（PeerJS の reliable: false）は「順番は待たないが、なくなったものは送り直す」ので、回線が不安定だと送り直しの間にまとめて届いてカクつく。こちらは、なくなったスナップショットは捨てて次を使う
@@ -1097,7 +1099,8 @@ let entSeq = 0;          // クロスボウの番号（ホストだけ。その�
 // st: ステージ（game.st）/ stT: ラウンドの始めからのフレーム（動く足場の位置）。参加者の画面では、人を少し前の時点で描く（補間）ので、足場も同じ時点に合わせる
 // 同じ状態なら作り直さない（1 フレームに何十回も呼ばれるため）
 // （補間の時点は、届いた最新の時計から 20 フレーム前までに収める。カウントダウン中・ヒットストップ中は時計が止まっているので、ずれても大きく飛ばない）
-const stageTime = () => role === "client" && interpOn && renderTk >= 0 && game.stO !== undefined ? Math.max(0, Math.min(game.stT, Math.max(game.stT - 20, renderTk + game.stO))) : game.stT | 0;
+let prStT = -1;                              // 先読みの計算の間だけ、足場の時計をその時点に合わせる（-1 = ふつう）
+const stageTime = () => prStT >= 0 ? prStT : role === "client" && interpOn && renderTk >= 0 && game.stO !== undefined ? Math.max(0, Math.min(game.stT, Math.max(game.stT - 20, renderTk + game.stO))) : game.stT | 0;
 let platKey = "", platVal = null;
 function platforms() {
   const st = game.st | 0, t = st === 1 ? stageTime() : 0, sd = game.sd | 0, key = st + "|" + (game.nf | 0) + "|" + t + "|" + sd;
@@ -1287,6 +1290,7 @@ const evHist = [];
 let evTotal = 0, lastEv = 0;
 function emit(...e) {
   if (game.ph === "lobby") return;
+  if (predicting) { if (predicting === 2) prOwnFx(e); return; }
   evq.push(e.map(v => typeof v === "number" ? Math.round(v * 10) / 10 : v));
   fxEvent(e);
 }
@@ -1365,6 +1369,7 @@ function startRound() {
 function hostStartMatch() {
   if (role !== "host" || game.ph !== "lobby" || readySlots().length < 2) return;
   if (sidesOf(readySlots()) < 2) return;                   // 全員が同じチーム: 始められない（画面に理由を出す）
+  clearSeats();
   readySlots().forEach(s => game.p[s].w = 0);
   if (!solo) readySlots().forEach(s => rollCpuCh(game.p[s]));   // 部屋の CPU: ランダムのキャラは、試合を始めるたびに決める
   game.wr = winRounds; game.ss = stageSel;                                     // 何本先取か（この試合の間は変わらない）
@@ -1373,6 +1378,7 @@ function hostStartMatch() {
 }
 
 function toLobby() {
+  clearSeats();
   const slots = connectedSlots();
   slots.forEach((s, idx) => { const p = game.p[s]; p.w = 0; p.lk = false; p.lv = 0; spawn(p, idx, slots.length); p.al = true; });
   game.ph = "lobby"; game.win = -1; game.wt = 0; game.nf = 0; game.st = 0; game.stT = 0;   // ロビーはいつものステージ
@@ -1938,6 +1944,7 @@ const umBox = p => { const front = p.f > 0 ? p.x + pwOf(p) : p.x, sz = szOf(p); 
 // 開いている間（毎フレーム）: 押している長さを数え、触れた敵に UMB_TICK ごとに弱く当てる。UMB_LAUNCH で傘を飛ばす
 function umbrellaStep(p) {
   p.um++;
+  if (predicting) return;
   const b = umBox(p);
   p.umh = p.umh.filter(h => --h[1] > 0);
   for (const e of ents()) {
@@ -2421,7 +2428,7 @@ function physics(p, inp, neutral) {
   if (p.spW > 0 && --p.spW === 0 && !p.spC) p.spN = 0; // 1 回目のあと、2 回目を出さないまま時間がたった
   if ((p.sp > 0 || p.srT > 0 || p.um > 0) && (p.s > 0 || p.fz > 0 || p.hd > 0 || p.yk > 0 || p.mb > 0 || p.wb > 0)) { p.sp = 0; p.srT = 0; p.um = 0; }   // … / 傘も閉じる
   if (p.umR > 0 && --p.umR === 0) { p.umHp = UMB_HP; emit("umn", ecx(p), p.y + 10); }   // キャンピングシェルター: 新しい傘が生えた   // 吹っ飛ばされた・動けなくなった: ステップもサメライドも（爆発せずに）終わる
-  if (chd.id === "yani" && !p.isClone && !neutral && game.ph === "play") {   // ヤニ猫: タバコを拾わない時間を数え、3 秒を超えたら禁断症状（ダメージ）
+  if (chd.id === "yani" && !p.isClone && !neutral && game.ph === "play" && !predicting) {   // ヤニ猫: タバコを拾わない時間を数え、3 秒を超えたら禁断症状（ダメージ）
     p.cw = Math.min(CIG_WD + 600, (p.cw | 0) + 1);
     if (p.cw >= CIG_WD && (p.cs | 0) > 0) { p.cs--; p.cw = 0; emit("cgl", ecx(p) + p.f * 26, p.y + 28); }   // 吸い切った: 持っているタバコに火をつける
     if (p.cw > CIG_WD && (p.cw - CIG_WD) % CIG_WD_TICK === 0) addDmg(p, 1);
@@ -2451,7 +2458,7 @@ function physics(p, inp, neutral) {
   // 盾の回復
   if (p.sbk > 0) { if (--p.sbk === 0) { p.sh = 1; p.shi = 0; } }
   else if (p.sh < 1 && ++p.shi >= SHIELD_STEP_FRAMES) { p.sh = p.sh + 1 / SHIELD_HITS > 0.999 ? 1 : p.sh + 1 / SHIELD_HITS; p.shi = 0; }   // 1 段階だけ回復して、また 5 秒数える
-  if (!neutral && !p.isClone) mashStep(p, inp); else p.mi = inp;
+  if (!neutral && !p.isClone && !predicting) mashStep(p, inp); else p.mi = inp;
   if (p.fz <= 0) p.bnd = 0;
   if (p.sl > 0) p.sl--;
   if (p.hd > 0) {                                // レスラーにつかまれている: 何もできない（位置はレスラーが決める）
@@ -2474,6 +2481,7 @@ function physics(p, inp, neutral) {
   // 先行入力: ボタンを押した瞬間を INPUT_BUF フレームだけ覚えておき、攻撃の戻りや着地の直前に押しても、動けるようになった瞬間に出す
   const jrise = u && !p.jp;                      // ジャンプボタンを押した瞬間
   if (kin && !p.kp) p.bk = INPUT_BUF;
+  if (predicting) p.bk = 0;                      // 先読みでは、スキルは出さない（ホストが決める）
   if (a && !p.ap) p.ba = INPUT_BUF;
   if (jrise) p.bu = INPUT_BUF;
   p.kp = kin ? 1 : 0; p.ap = a ? 1 : 0; p.jp = u ? 1 : 0;
@@ -2496,7 +2504,7 @@ function physics(p, inp, neutral) {
     else if (p.hw < HW_MAX && (p.hw += late() ? 2 : 1) >= HW_MAX) { p.hw = HW_MAX; const o = hwPos(p); emit("hwu", o.x, o.y, o.r); }
   }
   if (chd.id === "killua" && !p.isClone && !neutral) {   // キルア: カンムル中は減り続ける（なくなると切れる）。オフで地上に止まっている間はたまる
-    klTrail(p);
+    if (!predicting) klTrail(p);
     if (p.kr) { if ((p.kz -= KL_DRAIN) <= 0) { p.kz = 0; p.kr = 0; emit("klt", ecx(p), ecy(p), -1); } }
     else if (p.ground && p.kz < KL_MAX) {                    // 2026-11-28: 地上にいる間は、歩いていても攻撃していても常にたまる（カンムル中は減るほうなのでたまらない）
       p.kz = Math.min(KL_MAX, p.kz + KL_CHG);
@@ -2512,7 +2520,7 @@ function physics(p, inp, neutral) {
   if (tpAim) p.bu = 0;
   const mnAim = chd.id === "monado" && !p.isClone && !neutral && !!kin;   // モナドアーツ: スキルを押している間（漢字を選んでいる）
   if (!u) p.mnUp = 0;                              // キーボードで↑（ジャンプ）を押して漢字を選んだら、離すまで跳ばない
-  if (chd.id === "monado" && !p.isClone) monadoStep(p, inp, kin, dir, u, d, neutral);
+  if (chd.id === "monado" && !p.isClone && !predicting) monadoStep(p, inp, kin, dir, u, d, neutral);
   if (mnAim) p.bu = 0;
   if (p.bk > 0) p.bk--;
   if (p.ba > 0) p.ba--;
@@ -2526,7 +2534,7 @@ function physics(p, inp, neutral) {
     else if (kpress && p.kc === 0 && p.fz === 0 && p.a === 0 && useSkill(p)) { p.bk = 0; rewindStep(p); return; }
   }
   if (p.wb > 0) { webStep(p); return; }         // 蜘蛛: 糸で崖へ引き上げられている・急降下している間は、糸のとおりに動くだけ
-  if (p.mc > 0 && --p.mc === 0) fireMagic(p);   // 魔法使い: 詠唱が終わったら撃つ
+  if (p.mc > 0 && --p.mc === 0 && !predicting) fireMagic(p);   // 魔法使い: 詠唱が終わったら撃つ
   const wm = neutral ? { mv: 1, jp: 1 } : windMul(p);   // 天狗の風の場
   const zone = (chd.id === "swapper" && !neutral && !p.isClone) ? zoneOf(p) : null;   // スワッパー: 張っている ゾーン
   let canSkill = false;                          // スキルを使える状態か（ふつうのとき・吹っ飛ばされている最中）
@@ -2614,13 +2622,13 @@ function physics(p, inp, neutral) {
       p.ba = 0;
       const bair = !p.ground && (!chd.atk || chd.atk === 2) && dir === -p.f;   // 空中後ろ攻撃（剣の人と槍兵。振り向かない）
       if (!p.ground && dir && !bair) p.f = dir;                 // 空中では、移動ボタンを押しながら攻撃すると、その方向へ振り向いて攻撃する（剣の人は、後ろを押すと空中後ろ攻撃）
-      if (zone && inZone(zone, p)) zoneWarp(p, zone);           // 円の中なら、敵の背後へ回り込んでから攻撃する
+      if (zone && !predicting && inZone(zone, p)) zoneWarp(p, zone);           // 円の中なら、敵の背後へ回り込んでから攻撃する
       if (chd.id === "wizard" && !p.isClone) { p.msA = p.msw > 0 ? 1 : 0; if (p.msw > 0 && --p.msw === 0) p.mswT = MSW_REGEN; }   // 魔法の剣で振る（1 回減る）
       p.a = 1; p.ak = chd.atk === 2 ? (p.ground ? 2 : bair ? LANCE_BAIR_AK : LANCE_AIR_AK) : chd.atk || (p.ground ? 0 : bair ? BAIR_AK : AIR_AK); p.hit = [];   // 通常攻撃（槍兵は長い槍）。剣は空中なら空中攻撃
       emit("s", ecx(p), ecy(p));
     }
   }
-  if (canSkill && sk && !neutral && !p.isClone && chd.id !== "clock" && skillInput(p, chd, kin, kpress, dir, zone)) p.bk = 0;   // スキル（時計師は上で処理する）
+  if (canSkill && sk && !neutral && !predicting && !p.isClone && chd.id !== "clock" && skillInput(p, chd, kin, kpress, dir, zone)) p.bk = 0;   // スキル（時計師は上で処理する）
   const ak = ATKS[p.ak] || ATKS[0];
   if (p.a > 0) {
     if (!p.ach && p.a === ACH_START && a && p.ak === 0 && p.ground && !p.isClone && !neutral && (chd.id === "samurai" || chd.id === "knight")) p.ach = 1;   // 押したまま: ために変わる
@@ -2653,7 +2661,7 @@ function physics(p, inp, neutral) {
     }
   }
   treeCollide(p, prevBottom);                     // 村人の大木（すり抜けられない。上には乗れる）
-  if (!neutral && chd.id === "clock" && !p.isClone) {          // 時計師: 5 秒ぶんの通り道を覚えておく（巻き戻しで戻る道）
+  if (!neutral && !predicting && chd.id === "clock" && !p.isClone) {          // 時計師: 5 秒ぶんの通り道を覚えておく（巻き戻しで戻る道）
     p.tl.push([p.x, p.y, p.f, p.dj, p.ground]);
     if (p.tl.length > RW_SPAN) p.tl.shift();
   }
@@ -4109,6 +4117,11 @@ function enterLate() {
 }
 
 function hostTick() {
+  if (game.hold > 0) {                         // 切れた人が戻るのを待っている間は、すべて止める（2026-12-22）
+    if (--game.hold > 0) return;
+    for (const r of seatLeft) if (!r.p.c) r.p.al = false;
+    tellWait("");
+  }
   const slots = connectedSlots();
   if (game.ph !== "play") for (const i of slots) if (game.p[i].cpu) inputs[i] = 0;      // CPU は戦闘中だけ動く
   if (game.ph === "lobby") {
@@ -4256,7 +4269,7 @@ function snapshot() {
   const inGame = game.ph !== "lobby";         // キャラは試合が始まるまで他のプレイヤーに送らない
   const cn = conns.filter(c => c && c.open).length + specConns.length;
   if (cn !== metaConnN) { metaConnN = cn; metaLeft.fill(8); }
-  const s = { t: "s", tmd: game.tmd ? 1 : 0, sp: soloStage && !solo ? 1 : 0, ph: game.ph, tm: game.tm, win: game.win, wt: game.wt | 0, nf: game.nf, rt: game.rt, sd: game.sd, hs: game.hs > 0 ? 1 : 0, wr: game.wr, st: game.st | 0, stT: game.stT | 0, ss: game.ss,
+  const s = { t: "s", tmd: game.tmd ? 1 : 0, sp: soloStage && !solo ? 1 : 0, ph: game.ph, tm: game.tm, win: game.win, wt: game.wt | 0, nf: game.nf, rt: game.rt, sd: game.sd, hs: game.hs > 0 || game.hold > 0 ? 1 : 0, wr: game.wr, st: game.st | 0, stT: game.stT | 0, ss: game.ss,
     p: game.p.map((p, i) => p ? Object.assign(serEnt(p),
       metaOf(p, i, inGame), p.kc ? { kc: p.kc } : null, chOf(p).id === "archer" ? { am: p.am, amT: p.amT } : null,
       inGame && chOf(p).id === "spider" ? { wk: p.wk.slice(), wkm: p.wkm.slice(), wm: webMode(p) } : null) : null),   // 蜘蛛: 効果ごとのクールタイムと、今の居場所で使う効果
@@ -4281,6 +4294,19 @@ function snapshot() {
   return s;
 }
 
+// 2026-12-22: 参加者が自分のキャラを先に動かす（先読み）ための、本人にだけ送る状態。
+// [使った入力の番号, その入力で何コマ計算したか, ヒットストップの残り, 速さ x, 速さ y, 旗, …]。後ろの 0 は省く。serEnt にあるものは入れない
+const ackQ = [0, 0, 0, 0], ackAge = [0, 0, 0, 0];
+const r2 = v => Math.round(v * 100) / 100;
+function meState(slot) {
+  const p = game.p[slot]; if (!p || !p.al || !ackQ[slot]) return "";
+  const hard = p.hd > 0 || p.yk > 0 || p.mb > 0 || p.gr > 0 || p.rw > 0 || p.vbT > 0 || p.wb > 0 || p.ws > 0 || p.srT > 0;   // 自分の入力だけでは動きが決まらない間
+  const fl = (p.ground ? 1 : 0) | (p.dj ? 2 : 0) | (p.jp ? 4 : 0) | (p.ap ? 8 : 0) | (p.kp ? 16 : 0) | (p.nsh ? 32 : 0) | (p.spU ? 64 : 0) | (p.mnUp ? 128 : 0) | (p.rk ? 256 : 0) | (hard ? 512 : 0);
+  const a = [ackQ[slot], ackAge[slot], game.hold ? 99 : game.hs | 0, r2(p.vx), r2(p.vy), fl, p.jg, p.jh, p.jh ? r1(p.jy0) : 0, p.ba, p.bu, p.cd, p.pdir, p.dtT, p.dtT ? p.dtD : 0, p.dtT ? p.dtF : 0, p.dsC, p.wpc, p.spc, p.sl, p.bsl, p.bm,
+    p.sp > 0 ? p.spD : 0, p.sp > 0 ? r2(p.spV) : 0, p.sp > 0 ? p.spK : 0, p.spN, p.spW, p.spC].map(v => +v || 0);
+  while (a.length && !a[a.length - 1]) a.pop();
+  return JSON.stringify(a);
+}
 let tickCount = 0, lastPh = "", lastSig = "";
 const nameOf = i => (game.p[i] && game.p[i].n) || "プレイヤー" + (i + 1);
 // 入力: held = いま押されているボタン（ホスト自身は myKeys、参加者は届いた最新の状態）/ latch = 前の計算から今までに一度でも押されたボタン。
@@ -4299,7 +4325,7 @@ function hostLoop() {
   while (hostAcc >= STEP_MS - 0.5 && n < 4) {
     hostAcc -= STEP_MS; n++;
     held[0] = myKeys;
-    for (let i = 0; i < MAX_PLAYERS; i++) { inputs[i] = held[i] | (latch[i] & 63); latch[i] = 0; }   // latch はボタンだけ（テレポーターの向きのビットを混ぜない）
+    for (let i = 0; i < MAX_PLAYERS; i++) { inputs[i] = held[i] | (latch[i] & 63); latch[i] = 0; if (ackQ[i] !== inQs[i]) { ackQ[i] = inQs[i]; ackAge[i] = 0; } ackAge[i]++; }   // latch はボタンだけ（テレポーターの向きのビットを混ぜない）
     hostTick(); tickCount++;
   }
   // スナップショットは、計算を進めたら毎回送る（1 秒に最大 60 回。2026-10-17 までは計算 2 回に 1 回 = 30 回）。まとめて計算したときも 1 回だけ
@@ -4316,7 +4342,8 @@ function hostLoop() {
       for (let i = 0; i < MAX_PLAYERS; i++) {
         const c = conns[i], f = fastConns[i], u = uchs[i];
         if (!c || !c.open) continue;
-        if (uchOpen(u) && str.length < 16000) { if (u.bufferedAmount < qMax) { try { u.send(str); } catch (e) {} } }   // 落としてよい通り道（詰まっている間は、その回を送らない）
+        const mine = c.ymPv ? meState(i) : "";                 // 先読みができる版の参加者にだけ、本人の状態を足す
+        if (uchOpen(u) && str.length < 16000) { if (u.bufferedAmount < qMax) { try { u.send(mine ? str.slice(0, -1) + ',"me":' + mine + "}" : str); } catch (e) {} } }   // 落としてよい通り道（詰まっている間は、その回を送らない）
         else if (f && f.open && str.length < 60000) {
           // 送り切れずにたまっている（回線が詰まっている）参加者には、今回は送らない。次の新しいものが届けば足りるので、たまったぶんの遅れを増やさない
           if ((f.dataChannel && f.dataChannel.bufferedAmount > qMax) || f.bufferSize > 0) continue;
@@ -4436,6 +4463,7 @@ function goTitle() {
   try { if (peer) { if (peer.removeAllListeners) peer.removeAllListeners(); peer.destroy(); } } catch (e) {}
   peer = null; conns = []; hostConn = null; fastConns = []; fastConn = null; hostTries = 0;
   lastSnapQ = 0; pauseQ = 0; lastEv = 0; evHist.length = 0;
+  prReset(); prCur = null; seatLeft = []; game.hold = 0; sfNotice("");
   role = null; myId = -1; net = "idle"; netMsg = ""; roomCode = ""; solo = false; training = false; soloStage = false; ymCharInfo = false; ymJoin = false;
   game.tmd = 0; game.sp = 0; ymTeamCh = {}; ymMyRand = false; ymPicked = false; ymTmLast.length = 0;
   document.body.classList.remove("solo");
@@ -4450,6 +4478,32 @@ const FORCE_OFFLINE = new URLSearchParams(location.search).get("offline") === "1
 const isOffline = () => FORCE_OFFLINE || navigator.onLine === false;
 const peerOk = () => typeof Peer === "function";                     // PeerJS が読み込めなかった（オフラインで開いた等）ときは、部屋を作らない
 function noPeer() { net = "error"; netMsg = "通信の準備ができません（オフラインかもしれません）。CPU戦とトレーニングは遊べます"; renderUI(); }
+// ---------- 2026-12-22: 席の復帰 ----------
+// 試合中に切れた人が入り直したら（同じタブか同じ端末）、同じ席・同じキャラ・同じ勝ち数でもどす。3 人以上なら次のラウンドから。
+// 相手がだれもいなくなったときは、30 秒止めて待つ（戻ったら、途中だったラウンドをやり直す）。戻らなければ、今までどおり試合を終わる
+const SEAT_HOLD = 30 * 60;
+let seatLeft = [];                           // 切れた人 { tab, dev, slot, p }
+const sfNotice = n => { try { ykgNet.notice(n ? `${n} が切れました。戻るのを待っています` : "", n ? "30秒もどらなければ、試合を終わります" : ""); } catch (e) {} };
+const seatNames = () => seatLeft.map(r => nameOf(r.slot)).join("・");
+function tellWait(n) { sfNotice(n); for (const c of [...conns, ...specConns.map(x => x.c)]) if (c && c.open) { try { c.send({ t: "wait", n }); } catch (e) {} } }
+function clearSeats() { const h = game.hold; seatLeft = []; game.hold = 0; if (h) tellWait(""); }
+function seatDrop(slot, conn) {              // 切れた席を覚える。続けられないなら止めて待つ
+  const p = game.p[slot]; if (!p || solo || game.ph === "lobby" || !p.lk) return;
+  seatLeft = seatLeft.filter(r => r.slot !== slot); seatLeft.push({ tab: conn.ymTab, dev: conn.ymDev, slot, p });
+  if (game.ph !== "match" && sidesOf(readySlots()) < 2) { game.hold = SEAT_HOLD; tellWait(seatNames()); }
+}
+function seatFind(conn) {                    // 戻ってきた人の席（なければ null）
+  const m = { tab: conn.ymTab, dev: conn.ymDev };
+  if (m.tab) for (let i = 1; i < MAX_PLAYERS; i++) if (conns[i] && conns[i].ymTab === m.tab && game.p[i] && game.p[i].c) return { slot: i, p: game.p[i], old: conns[i] };   // 前のつながりが、まだ切れたことになっていない
+  const r = game.ph !== "lobby" && window.ykgFindSeat ? ykgFindSeat(seatLeft, m) : null;
+  return r && game.p[r.slot] === r.p && !r.p.c ? r : null;
+}
+function seatBack(r) {
+  seatLeft = seatLeft.filter(x => x !== r); r.p.c = true;
+  if (r.old || !game.hold) return;
+  if (sidesOf(readySlots()) < 2) { tellWait(seatNames()); return; }
+  game.hold = 0; tellWait(""); if (game.ph === "play" || game.ph === "count") startRound();
+}
 function startHost() {
   if (!peerOk() || isOffline()) { role = "host"; noPeer(); return; }
   role = "host"; net = "connecting"; netMsg = ""; renderUI();
@@ -4484,15 +4538,20 @@ function startHost() {
     }
     conn.on("open", () => {
       if (PARTY && conn.metadata && conn.metadata.spec) { addSpectator(conn); return; }   // 観戦を選んだ人
-      let slot = -1;
-      for (let i = 1; i < MAX_PLAYERS; i++) if (!game.p[i] || !game.p[i].c) { slot = i; break; }
+      const md = conn.metadata || {}; conn.ymTab = String(md.tab || "").slice(0, 16); conn.ymDev = String(md.dev || "").slice(0, 16); conn.ymPv = md.pv | 0;
+      const back = seatFind(conn);
+      let slot = back ? back.slot : -1;
+      if (!back) for (let i = 1; i < MAX_PLAYERS; i++) if ((!game.p[i] || !game.p[i].c) && !(game.ph !== "lobby" && seatLeft.some(r => r.slot === i))) { slot = i; break; }   // 切れた人の席は、試合が終わるまで空けておく
       if (slot < 0 && PARTY) { addSpectator(conn); return; }   // パーティで満員: 観戦にする
       if (slot < 0) { conn.send({ t: "full" }); setTimeout(() => conn.close(), 300); return; }
       conns[slot] = conn;
-      const p = newPlayer(); p.own = slot; game.p[slot] = p;
-      spawn(p, slot, connectedSlots().length);
-      p.al = game.ph === "lobby";            // 試合中の参加は、キャラを選んで次のラウンドから
-      inputs[slot] = held[slot] = latch[slot] = inQs[slot] = 0;
+      if (back && back.old) { const o = back.old; setTimeout(() => { try { o.close(); } catch (e) {} }, 100); }
+      const p = back ? back.p : newPlayer(); p.own = slot; game.p[slot] = p;
+      if (!back) {
+        spawn(p, slot, connectedSlots().length);
+        p.al = game.ph === "lobby";            // 試合中の参加は、キャラを選んで次のラウンドから
+      }
+      inputs[slot] = held[slot] = latch[slot] = inQs[slot] = ackQ[slot] = ackAge[slot] = 0; metaLeft.fill(8);
       if (fastConns[slot]) { try { fastConns[slot].close(); } catch (e) {} fastConns[slot] = null; }
       if (uchs[slot]) { try { uchs[slot].close(); } catch (e) {} }
       uchs[slot] = openUch(conn, str => {                        // 落としてよい通り道で届く入力
@@ -4500,7 +4559,8 @@ function startHost() {
         let d; try { d = JSON.parse(str); } catch (e) { return; }
         if (d && d.t === "in") takeInput(slot, d);
       });
-      conn.send({ t: "hello", id: slot });
+      conn.send({ t: "hello", id: slot, back: back && p.rd ? 1 : 0, ch: back && p.rd ? p.ch : undefined });
+      if (back) seatBack(back); else if (game.hold) conn.send({ t: "wait", n: seatNames() });
       if (document.hidden) conn.send({ t: "pause", v: 1, q: snapQ });
       renderUI();
       conn.on("data", d => {
@@ -4513,7 +4573,8 @@ function startHost() {
       });
       conn.on("close", () => {
         if (conns[slot] !== conn) return;
-        game.p[slot].c = false; game.p[slot].al = false; conns[slot] = null;
+        game.p[slot].c = false; conns[slot] = null; seatDrop(slot, conn);
+        if (!game.hold) game.p[slot].al = false;
         if (fastConns[slot]) { try { fastConns[slot].close(); } catch (e) {} fastConns[slot] = null; }
         if (uchs[slot]) { try { uchs[slot].close(); } catch (e) {} uchs[slot] = null; }
         renderUI();
@@ -4533,7 +4594,7 @@ function startClient(code) {
   const sid = sessionId;
   peer = new Peer();
   peer.on("open", () => {
-    const hc = hostConn = peer.connect(netId(code), { reliable: true, metadata: { spec: !!(PARTY && PARTY.spec) } });
+    const hc = hostConn = peer.connect(netId(code), { reliable: true, metadata: { spec: !!(PARTY && PARTY.spec), pv: 1, ...(window.ykgId || {}) } });
     // パーティ: PeerJS は「相手が見つからない」を知らせないまま止まることがあるので、2.5 秒でつながらなければ peer から作り直す
     if (PARTY) setTimeout(() => {
       if (sid !== sessionId || hostConn !== hc || hc.open || net !== "connecting") return;
@@ -4551,7 +4612,7 @@ function startClient(code) {
         });
       }
       else if (d.t === "hello") {
-        myId = d.id; net = "ready"; renderUI(); openFast(code, sid);
+        myId = d.id; net = "ready"; if (d.back) { ymPicked = true; if (d.ch != null) draft = sanitizeProfile(Object.assign({}, draft, { c: d.ch })); } renderUI(); openFast(code, sid);
         if (PARTY) hostConn.send({ t: "pname", n: PARTY.name });   // 成績に使うパーティの名前
         uch = openUch(hostConn, str => {                       // 落としてよい通り道で届くスナップショット
           if (sid !== sessionId) return;
@@ -4561,6 +4622,7 @@ function startClient(code) {
       }
       else if (d.t === "po") { const r = performance.now() - d.c; if (r >= 0 && r < 10000) pingMs = pingMs ? pingMs * 0.7 + r * 0.3 : r; }
       else if (d.t === "tmc") ymTakeTeamInfo(d.m);
+      else if (d.t === "wait") sfNotice(String(d.n || ""));
       else if (d.t === "full") { net = "error"; netMsg = "この部屋は満員です（最大4人）"; renderUI(); }
       else if (d.t === "s") applySnapshot(d);
       else if (d.t === "pause") { hostPause = !!d.v; if (d.v) pauseQ = d.q | 0; }   // ホストが画面を離れた / 戻った
@@ -4616,6 +4678,115 @@ function readEnt(p, n) {                                     // スナップシ�
   p.mg = n.mg | 0; p.mgr = n.mr | 0; p.mc = n.mc | 0; p.ml = n.ml | 0; p.bd = n.bd === undefined ? BOOK_MAX : n.bd | 0; p.bdT = n.bdT | 0; p.mb = n.mb | 0;
   if (n.ch !== undefined) p.ch = n.ch;
 }
+// ---------- 2026-12-22: 自分のキャラを先に動かす（先読み。参加者だけ）----------
+// ボタンを押したら、ホストの返事を待たずに、自分の画面の自分のキャラだけを同じ計算（physics）で動かす。攻撃が当たったか・吹っ飛び・スキルは、今までどおりホストが決める。
+// スナップショットが届くたびに「ホストの計算した状態」＋「ホストがまだ受け取っていない自分の入力」で計算し直し、ずれたぶんは、見た目だけ少しずつ戻す
+const prKeys = new Int32Array(256), prSent = new Int32Array(512);   // コマごとの入力 / 送った番号 → コマ
+let prTick = 0, prAcc = 0, prLast = 0, prBase = null, prNew = false, prAt = 0, prMe = null, prPx = 0, prPy = 0, prEx = 0, prEy = 0, prX = NaN, prY = NaN, prOn = false, prDk = 0.87, prSx = 0, prSy = 0, prN = 0;
+const prFx = [];                             // 自分の画面で先に鳴らした音（ホストから同じものが届いたら、2 回目は鳴らさない）
+const PR_FX = new Set(["j", "dj", "dsh", "stp", "s", "sl", "spg"]);
+function prReset() { prBase = null; prNew = false; prMe = null; prOn = false; prX = prY = NaN; prEx = prEy = 0; prSx = prSy = 0; prAcc = 0; prLast = 0; prFx.length = 0; }
+function prOwnFx(e) { if (!PR_FX.has(e[0])) return; const v = e.map(x => typeof x === "number" ? Math.round(x * 10) / 10 : x); fxEvent(v); prFx.push([v[0], v[1], v[2], performance.now()]); if (prFx.length > 12) prFx.shift(); }
+function prHeard(e) {                        // 届いた出来事が、もう自分で鳴らしたものなら true
+  if (!prFx.length || !PR_FX.has(e[0])) return false;
+  const now = performance.now(), i = prFx.findIndex(f => f[0] === e[0] && now - f[3] < 1200 && Math.abs(f[1] - e[1]) < 110 && Math.abs(f[2] - e[2]) < 110);
+  if (i < 0) return false;
+  prFx.splice(i, 1); return true;
+}
+// スナップショットの自分（n）と、本人にだけ届く状態（me）から、計算の始まりの状態を作る
+function prMake(p, n, me) {
+  const g = i => me[i] || 0, F = g(5), c = Object.assign({}, p);
+  c.ib = null; c.hist = null; c.hit = []; c.wk = (p.wk || [0, 0, 0]).slice(); c.mnC = (p.mnC || [0, 0, 0, 0, 0]).slice(); c.yb = []; c.tl = []; c.cpu = false; c.isClone = false;
+  c.x = n.x; c.y = n.y; c.vx = g(3); c.vy = g(4); c.ground = !!(F & 1); if (c.ground) c.y -= 0.06;   // 送るときに丸めたぶんで、足場をすり抜けないように
+  c.dj = F & 2 ? 1 : 0; c.jp = F & 4 ? 1 : 0; c.ap = F & 8 ? 1 : 0; c.kp = F & 16 ? 1 : 0; c.nsh = F & 32 ? 1 : 0; c.spU = F & 64 ? 1 : 0; c.mnUp = F & 128 ? 1 : 0; c.rk = F & 256 ? 1 : 0;
+  c.jg = g(6); c.jh = g(7); c.jy0 = g(8); c.bk = 0; c.ba = g(9); c.bu = g(10); c.cd = g(11); c.pdir = g(12); c.dtT = g(13); c.dtD = g(14); c.dtF = g(15) || 1; c.dsC = g(16); c.wpc = g(17); c.spc = g(18); c.sl = g(19); c.bsl = g(20); c.bm = g(21);
+  c.spD = g(22) || 1; c.spV = g(23); c.spK = g(24); c.spN = g(25); c.spW = g(26); c.spC = g(27);
+  c.yk = 0; c.wb = 0; c.gr = 0; c.ws = 0; c.srT = 0; c.mb = 0; c.cnHit = false;
+  c.pH = g(2); c.pT = game.stT;
+  return c;
+}
+// 1 コマ進める。順番はホストの計算（hostTick）と同じ: 浮島で運ぶ → 動き → 体の押し合い → ゲート・ばね
+function prStep(c, inp, live) {
+  if (c.pH > 0) { c.pH--; return; }          // ヒットストップ中は止まっている
+  predicting = live ? 2 : 1; prStT = c.pT;
+  try {
+    const play = game.ph === "play", mv = play && (game.st | 0) === 1 ? platformUnder(c) : null;
+    if (play) prStT = ++c.pT;
+    if (mv && mv.mv) { const m = platforms().find(o => o.id === mv.id); if (m) { c.x += m.x - mv.x; c.y += m.y - mv.y; } }
+    physics(c, inp, !play);
+    if (play) { prPush(c); stageGimmicks([c]); }
+  } finally { predicting = 0; prStT = -1; }
+}
+function prPush(c) {                         // softPush の自分のぶんだけ
+  if (c.s > 0 || c.gh > 0 || c.iv > 0) return;
+  for (const o of ents()) {
+    if (o.own === c.own && !o.isClone) continue;
+    if (o.s > 0 || o.gh > 0 || o.iv > 0 || o.rw > 0 || o.hd > 0) continue;
+    const ox = o.tx === undefined ? o.x : o.tx, oy = o.ty === undefined ? o.y : o.ty;
+    if (Math.min(c.y + phOf(c), oy + phOf(o)) - Math.max(c.y, oy) < 6) continue;
+    const dx = ox + pwOf(o) / 2 - ecx(c), ov = (pwOf(c) + pwOf(o)) / 2 * PUSH_W - Math.abs(dx);
+    if (ov <= 0) continue;
+    let mv = -(dx !== 0 ? Math.sign(dx) : c.own <= o.own ? 1 : -1) * Math.min(PUSH_MAX, ov * PUSH_K);
+    if (c.ground) { const x = ecx(c), pl = platforms().find(k => Math.abs(c.y + phOf(c) - k.y) < 2 && x >= k.x && x <= k.x + k.w); if (pl) mv = Math.max(Math.min(0, pl.x + 4 - x), Math.min(Math.max(0, pl.x + pl.w - 4 - x), mv)); }
+    c.x += mv;
+  }
+}
+// いまの prBase から、ホストがまだ使っていない入力で計算し直した状態を返す（先読みしないときは null）
+function prReplay(newN) {
+  const me = prMe; if (!me) return null;
+  const c = Object.assign({}, prBase, { wk: prBase.wk.slice(), mnC: prBase.mnC.slice(), hit: [] }), t0 = prSent[me[0] & 511];
+  let from = t0 + (me[1] || 1);
+  for (let t = t0 + 1; t < from && t <= prTick; t++) if (prKeys[t & 255] !== prKeys[t0 & 255]) { from = t; break; }   // まだ届いていない押し・離しは、必ず計算に入れる
+  const n = Math.max(0, prTick - from + 1);
+  prN = n;
+  if (n > 45 || (me[5] & 512) || c.s > 0) return null;   // 遅れが大きすぎる / 自分の入力だけでは決まらない動き / 吹っ飛んでいる間（ホストの位置をそのまま見せる）
+  for (let t = from; t <= prTick; t++) { if (t === prTick) { prPx = c.x; prPy = c.y; } prStep(c, prKeys[t & 255], t > prTick - newN); }
+  if (n <= 0) { prPx = c.x; prPy = c.y; }
+  return c;
+}
+let prCur = null;                            // いまの先読みの状態
+// 毎フレーム: 入力を送り、先読みを進めて、自分のキャラの描く位置を決める（netInterp のあとに呼ぶ）
+function prFrame(now) {
+  if (!prLast) prLast = now;
+  prAcc += (now - prLast) / STEP_MS; prLast = now;
+  let n = 0; while (prAcc >= 0.5) { prAcc--; n++; }
+  if (n > 8) n = 1;                          // 裏から戻ったときなど
+  if (uchOpen(uch) && n > 0) pushKeys(true); // 落としてよい通り道では、1 コマごとに今のボタンの状態を送る
+  const inp = myKeys | (tapBits() & 63);
+  for (let i = 0; i < n; i++) prKeys[++prTick & 255] = inp;
+  const me = game.p[myId];
+  const can = !!me && !spectating && !hostPause && (game.ph === "play" || game.ph === "lobby") && me.al && !!prMe && !!prBase && now - prAt < 400;
+  const x0 = me ? me.x : 0, y0 = me ? me.y : 0;   // 補間した位置（先読みしないときに描く位置）
+  let c = null;
+  if (can) {
+    if (prOn && prCur) for (let i = 0; i < n; i++) { prPx = prCur.x; prPy = prCur.y; prStep(prCur, inp, true); }
+    if (prNew || !prOn || !prCur) {
+      const old = prOn ? prCur : null; c = prReplay(prOn ? 0 : n);
+      if (c && old) { prEx += old.x - c.x; prEy += old.y - c.y; }
+    } else c = prCur;
+  }
+  prNew = false;
+  if (!me || !me.al) { prOn = false; prCur = null; prX = prY = NaN; prEx = prEy = 0; return; }
+  let tx = x0, ty = y0;
+  if (c) {
+    const k = prAcc, dx = c.x - prPx, dy = c.y - prPy;
+    tx = c.x + (Math.abs(dx) < 60 ? dx * k : 0); ty = c.y + (Math.abs(dy) < 60 && !c.ground ? dy * k : 0);
+    let sx = 0, sy = 0;                      // 浮島の上: 足場は少し前の時点で描いているので、足もとをその絵に合わせる
+    if ((game.st | 0) === 1 && game.ph === "play" && c.ground) { prStT = c.pT; const a = platformUnder(c); prStT = -1; if (a && a.mv) { const b = platforms().find(o => o.id === a.id); if (b) { sx = b.x - a.x; sy = b.y - a.y; } } }
+    const q = 1 - Math.pow(0.6, Math.max(1, n)); prSx += (sx - prSx) * q; prSy += (sy - prSy) * q; tx += prSx; ty += prSy;
+  } else prSx = prSy = 0;
+  if (!!c !== prOn && prX === prX) { prEx = prX - tx; prEy = prY - ty; prDk = c ? 0.92 : 0.8; }   // 先読み ⇔ 補間の切りかえ: 今の見た目からつなぐ（吹っ飛びが終わったときはゆっくり、殴られたときは早く）
+  const er = Math.hypot(prEx, prEy);
+  if (er < 3) prDk = 0.87;
+  if (er > (prDk === 0.87 ? 150 : 320) || (prDk !== 0.87 && me.iv > 0)) { prEx = prEy = 0; prDk = 0.87; }   // 瞬間移動・復活など: すぐ移す
+  const d = Math.pow(prDk, n); prEx *= d; prEy *= d;
+  me.x = prX = tx + prEx; me.y = prY = ty + prEy;
+  prOn = !!c; prCur = c;
+  if (c) {
+    if (c.a > 0 && !me.a) me.sg = 0;         // 振り始めたら、盾はすぐ外す
+    me.f = c.f; me.a = c.a; me.ak = c.ak; me.ach = c.ach; me.sp = c.sp;
+  }
+}
 function applySnapshot(s) {
   if (s.tk !== undefined) {                                            // 届いた時刻とホストの計算の番号の差（ずれ）を、直近 2 秒ぶんためる（ばらつきの大きさで、補間の遅らせ方を決める。捨てる古いものも数える）
     netOffs.push(performance.now() - s.tk * STEP_MS);
@@ -4635,7 +4806,7 @@ function applySnapshot(s) {
   game.wr = sanitizeRounds(s.wr);
   if (s.ev && !document.hidden) {                                      // 自分が裏にいる間は、効果音や演出をためない
     const first = s.e1 === undefined ? -Infinity : s.e1 - s.ev.length;   // s.ev[0] の番号（古い版のホストは番号がないので、全部鳴らす）
-    s.ev.forEach((e, j) => { if (first + j >= lastEv) fxEvent(e); });
+    s.ev.forEach((e, j) => { if (first + j >= lastEv && !prHeard(e)) fxEvent(e); });
   }
   if (s.e1 !== undefined) lastEv = Math.max(lastEv, s.e1);
   for (let i = 0; i < MAX_PLAYERS; i++) {
@@ -4647,6 +4818,7 @@ function applySnapshot(s) {
     if (n.c !== undefined) { p.pc = n.pc == null ? undefined : n.pc | 0; p.ymCpu = n.cp | 0; p.w = n.w; p.c = !!n.c; p.n = n.n || ""; p.tg = n.tg | 0; p.rd = !!n.rd; p.lk = !!n.lk; p.km = n.km | 0; p.lv = n.lv | 0; }   // 名前など: 届いたときだけ（ふだんは送らない）
     p.kc = n.kc | 0; p.am = n.am === undefined ? arrowMax() : n.am | 0; p.amT = n.amT | 0; p.own = i;
     p.wk = n.wk || [0, 0, 0]; p.wkm = n.wkm || [0, 0, 0]; p.wm = n.wm | 0;
+    if (i === myId && !spectating) { prMe = Array.isArray(s.me) ? s.me : null; if (prMe) { prBase = prMake(p, n, prMe); prNew = true; prAt = performance.now(); } }
     const cn = s.cl[i];
     if (!cn) game.cl[i] = null;
     else {
@@ -4735,7 +4907,7 @@ function pushKeys(force) {
   if (spectating || role !== "client" || !hostConn || !hostConn.open) return;
   if (uchOpen(uch)) {
     if (!force && sentKeys === myKeys) return;
-    try { uch.send(JSON.stringify({ t: "in", k: myKeys, l: tapBits(), q: ++inQ })); sentKeys = myKeys; return; } catch (e) {}
+    try { prSent[++inQ & 511] = prTick + 1; uch.send(JSON.stringify({ t: "in", k: myKeys, l: tapBits(), q: inQ })); sentKeys = myKeys; return; } catch (e) {}
   }
   if (sentKeys !== myKeys) {
     const m = { t: "in", k: myKeys, q: ++inQ };
@@ -4816,6 +4988,12 @@ document.querySelectorAll(".tb").forEach(el => {
     if (k === "k" && slideRel >= 0) { if (touchDown.get(slideRel) === "k") touchDown.delete(slideRel); slideRel = -1; aimBits = 0; }   // 前のスライドの離しを待っている間にまた押した
     if (k === "k" && (myTeleporter() || myMonado())) { try { el.setPointerCapture(e.pointerId); } catch (er) {} const q = toLocal(e.clientX, e.clientY); slide = { id: e.pointerId, x: q.x, y: q.y }; aimBits = 0; }
     recalcKeys(); });
+  // 2026-12-22: ◀ と ▶ は、指をはなさずにとなりへすべらせても切りかわる（間のすきまでは、今の向きのまま）
+  if (k === "l" || k === "r") el.addEventListener("pointermove", e => {
+    const cur = touchDown.get(e.pointerId); if (editing || (cur !== "l" && cur !== "r")) return;
+    const t = document.elementFromPoint(e.clientX, e.clientY), b = t && t.closest && t.closest(".tb"), nk = b && b.dataset.k;
+    if ((nk === "l" || nk === "r") && nk !== cur) { touchDown.set(e.pointerId, nk); recalcKeys(); }
+  });
   if (k === "k") el.addEventListener("pointermove", e => {
     if (!slide || e.pointerId !== slide.id) return;
     const q = toLocal(e.clientX, e.clientY), dx = q.x - slide.x, dy = q.y - slide.y, m = Math.hypot(dx, dy);
@@ -4829,7 +5007,8 @@ document.querySelectorAll(".tb").forEach(el => {
     if (k === "k" && slide && e.pointerId === slide.id && ev === "pointerleave") return;   // スライド中は、ボタンの外へ出ても離したことにしない
     if (k === "k" && slide && e.pointerId === slide.id) { releaseSlide(e.pointerId); return; }
     if (e.pointerId === slideRel) return;
-    if (touchDown.get(e.pointerId) === k) { touchDown.delete(e.pointerId); recalcKeys(); }
+    const dn = touchDown.get(e.pointerId);
+    if (dn === k || ((k === "l" || k === "r") && (dn === "l" || dn === "r"))) { touchDown.delete(e.pointerId); recalcKeys(); }   // すべらせて反対になっていても、はなしたら止まる
   }));
 });
 // モナドアーツ: スキルを押している間、スキルボタンの周りに 5 つの漢字を出す（今向いている漢字は大きく、クールタイム中は灰色と残り秒）
@@ -8307,7 +8486,7 @@ function render() {
   if (role === "client") {
     interpOn = netInterp(dt, now);
     game.p.forEach(smoothClient); game.cl.forEach(smoothClient);
-    if (uchOpen(uch)) pushKeys(true);                                   // 落としてよい通り道では、毎フレーム今のボタンの状態を送る
+    prFrame(now);                                                        // 入力を送り、自分のキャラだけ先に動かす（2026-12-22）
     if (hostConn && hostConn.open && now - pingT > 2000) { pingT = now; try { hostConn.send({ t: "pg", c: now }); } catch (e) {} }
   }
   drawStageBg(cx, cw, ch, game.st | 0, now);                        // 背景の絵（ステージごと。2026-11-27）

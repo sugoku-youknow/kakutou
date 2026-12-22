@@ -343,6 +343,8 @@ html,body{background-color:#4a2a14}
 #acts .sq.on{background:linear-gradient(#ffe08a,#e8a930);color:#2a1505}#acts .sq.on small{color:#2a1505}
 #acts .go.main,#acts .main.go{background:linear-gradient(#ffe27a 0,#f5c23c 45%,#d99a1c 100%);color:#2a1505;border:3px solid #fff1b8;border-bottom:3px solid #a66d0c;box-shadow:0 0 0 2px #3a2408,0 5px 10px #000b,inset 0 2px 0 #fff8;font-weight:900;letter-spacing:1px}
 #acts button:disabled{opacity:.45;filter:saturate(.4)}
+#acts button:not(:disabled):active,#acts button.tapd{transform:scale(.94);filter:brightness(1.18)}
+#game.sending #acts button{opacity:.55;transition:opacity .15s .25s}   /* 2026-12-22: ホストの返事を待っているあいだ（0.25 秒より長いときだけ薄くなる） */
 /* サイコロ: 赤い角のまるいサイコロに白い目 */
 /* 2026-11-28: サイコロは ふった人の色（--dc）。黄色のように明るい色は目を黒っぽく（--dp） */
 .die{background:radial-gradient(circle at 30% 25%,color-mix(in srgb,var(--dc,#c8281f) 55%,#fff),var(--dc,#c8281f) 55%,color-mix(in srgb,var(--dc,#c8281f) 60%,#000));border-radius:22%;box-shadow:inset -2px -3px 3px #0005,inset 2px 2px 2px #fff5,0 4px 7px #000a}
@@ -599,7 +601,7 @@ button.rc:disabled{opacity:.35;filter:saturate(.3)}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=12"></script>
+<script src="../party-beacon.js?v=15"></script>
 <script src="../ykg-sfx.js?v=1"></script>
 <script>
 "use strict";
@@ -1374,7 +1376,7 @@ const isOffline = () => FORCE_OFF || !navigator.onLine || typeof Peer === "undef
 let mode = "none";      // none / local（CPU対戦）/ host / client
 let screen = "menu";    // menu / connecting / lobby / game
 let peer = null, hostConn = null, myPid = 0, spectating = false, errMsg = "", hostTries = 0, partyTries = 0;
-const host = { code: "", conns: new Map(), specs: new Map(), nextId: 1, seats: [], playing: false, diff: "norm" };
+const host = { code: "", conns: new Map(), specs: new Map(), nextId: 1, seats: [], playing: false, diff: "norm", left: [] };
 let lobbyInfo = { seats: [], specs: [], code: "", diff: "norm", cfg: CFG_DEF };
 let cpuN = 2, cpuDiff = "norm";
 let cfg = CFG_DEF;
@@ -1437,9 +1439,16 @@ function schedule() {
   }, delay);
 }
 // 自分の行動（ゲストはホストへ送る）
+// 2026-12-22: ゲストは、ホストの返事（新しい盤面かエラー）が来るまで次の行動を送らない（連打で 2 回買う・2 回置くのを防ぐ）。返事が来ないときは 1.5 秒で解く
+let sendingT = null;
+function setSending(on) { clearTimeout(sendingT); sendingT = on ? setTimeout(() => setSending(false), 1500) : null; $("game").classList.toggle("sending", !!on); }
 function act(a) {
   if (!G) return;
-  if (mode === "client") { if (hostConn && hostConn.open) hostConn.send({ t: "act", a }); return; }
+  if (mode === "client") {
+    if (!hostConn || !hostConn.open) return;
+    if (a.k !== "respond" && a.k !== "discard") { if (sendingT) return; setSending(true); }
+    hostConn.send({ t: "act", a }); return;
+  }
   const err = doAct(mySeat(), a);
   if (err) { toast(err); if (window.YkgSfx) YkgSfx.error(); }
 }
@@ -1462,14 +1471,14 @@ function startGame(seats, c = cfg) {
 const randCode = () => String(Math.floor(1000 + Math.random() * 9000));
 function sendAll(m) { for (const c of [...host.conns.values(), ...host.specs.values()]) { try { if (c.open) c.send(m); } catch (e) {} } }
 function netFail() { errMsg = "オフラインのため通信できません。CPUと対戦で遊べます"; cleanupNet(); mode = "none"; screen = "menu"; renderUI(); }
-function cleanupNet() { try { peer && peer.destroy(); } catch (e) {} peer = null; hostConn = null; host.conns.clear(); host.specs.clear(); host.playing = false; }
+function cleanupNet() { try { peer && peer.destroy(); } catch (e) {} peer = null; hostConn = null; host.conns.clear(); host.specs.clear(); host.playing = false; clearLeft(); setSending(false); }
 function peerOk() { if (typeof Peer !== "undefined" && !isOffline()) return true; netFail(); return false; }
 function lobbyMsg() { return { t: "lobby", code: host.code, seats: host.seats.map(s => ({ av: s.av, name: s.name, bot: !!s.bot, pid: s.pid, diff: s.diff || "norm" })), specs: [...host.specs.values()].map(c => c.pname), diff: host.diff, cfg }; }
 function hostLobby() { lobbyInfo = lobbyMsg(); sendAll(lobbyInfo); renderUI(); }
 function startHost() {
   if (!peerOk()) return;
   mode = "host"; screen = "connecting"; errMsg = ""; myPid = 0; spectating = false; G = null;
-  host.seats = [{ pid: 0, name: myName(), av: myAv() }]; host.conns.clear(); host.specs.clear(); host.nextId = 1; host.playing = false;
+  host.seats = [{ pid: 0, name: myName(), av: myAv() }]; host.conns.clear(); host.specs.clear(); host.nextId = 1; host.playing = false; clearLeft();
   renderUI();
   const code = PARTY ? PARTY.code : randCode();
   try { peer = new Peer(netId(code)); } catch (e) { netFail(); return; }
@@ -1484,9 +1493,40 @@ function startHost() {
     conn.on("close", () => hostDrop(conn));
   });
 }
+// ---------------- 2026-12-22: 席の復帰 ----------------
+// 試合中に切れた人の席は 20 秒そのまま待ち、戻らなければ CPU が続ける。同じ人（同じタブか同じ端末）が入り直したら、いつでもその席を返す
+const SEAT_WAIT = 20000;
+function showWait(names) { try { ykgNet.notice(names ? `${names} が切れました。戻るのを待っています` : "", names ? "20秒もどらなければ、CPU が代わりに続けます" : ""); } catch (e) {} }
+function hostWaitMsg() { const n = host.left.filter(r => r.timer).map(r => r.name).join("・"); sendAll({ t: "wait", n }); showWait(n); }
+function clearLeft() { for (const r of host.left) clearTimeout(r.timer); host.left = []; showWait(""); }
+function seatToCpu(rec) {
+  rec.timer = null; hostWaitMsg();
+  const s = G ? G.ps.findIndex(p => !p.bot && p.pid === rec.pid) : -1;
+  if (s < 0 || !host.playing) return;
+  G.ps[s].bot = true; G.ps[s].diff = "norm"; if (G.offer && G.offer.resp[s] === null) G.offer.resp[s] = cpuRespond(s, G.offer) ? "ok" : "no";
+  if (G.phase === "discard" && G.disc[s] > 0) { discard(s, cpuDiscard(s, G.disc[s])); if (!G.disc.some(x => x)) G.phase = "crow"; }
+  addLog(`${G.ps[s].name} がぬけたので CPU が代わります`); G.ver++; afterChange();
+}
+function hostReturn(conn, m) {   // 戻ってきた人なら、席を返して true
+  if (m.spec) return false;
+  const old = m.tab ? [...host.conns.values()].find(c => c.tab === m.tab) : null;   // 前のつながりが、まだ切れたことになっていない
+  const rec = old ? { pid: old.pid, name: old.pname, av: old.pav } : host.playing && G ? (window.ykgFindSeat ? ykgFindSeat(host.left, m) : null) : null;
+  if (!rec) return false;
+  if (old) { host.conns.delete(old.pid); old.pid = 0; setTimeout(() => { try { old.close(); } catch (e) {} }, 100); }
+  else { clearTimeout(rec.timer); host.left = host.left.filter(r => r !== rec); hostWaitMsg(); }
+  conn.pid = rec.pid; conn.pname = rec.name; conn.pav = rec.av; conn.wantSpec = false;
+  host.conns.set(rec.pid, conn); conn.send({ t: "welcome", you: rec.pid });
+  if (!host.playing || !G) { hostLobby(); return true; }
+  conn.send(lobbyMsg());
+  const s = G.ps.findIndex(p => p.pid === rec.pid);
+  if (s >= 0) { G.ps[s].bot = false; addLog(`${G.ps[s].name} がもどりました`); }
+  G.ver++; afterChange(); return true;
+}
 function hostMsg(conn, m) {
   if (!m) return;
   if (m.t === "hello") {
+    conn.tab = String(m.tab || "").slice(0, 16); conn.dev = String(m.dev || "").slice(0, 16);
+    if (hostReturn(conn, m)) return;
     const id = host.nextId++; conn.pid = id; conn.pname = String(m.name || "ゲスト").slice(0, 12); conn.wantSpec = !!m.spec; conn.pav = clampAv(m.av);
     // 観戦: 観戦をえらんだ人・始まったあとに来た人・4人いっぱいのとき
     if (m.spec || host.playing || host.seats.length >= 4) {
@@ -1510,11 +1550,12 @@ function hostDrop(conn) {
   if (host.conns.get(conn.pid) !== conn) return;
   host.conns.delete(conn.pid);
   if (host.playing && G) {
-    // 試合中にぬけた人の席は、CPU（ふつう）が代わりに続ける
+    // 試合中にぬけた人の席は、20 秒待ってから CPU（ふつう）が代わりに続ける（2026-12-22。前はすぐ CPU になり、戻っても観戦だった）
     const s = G.ps.findIndex(p => !p.bot && p.pid === conn.pid);
-    if (s >= 0) { G.ps[s].bot = true; G.ps[s].diff = "norm"; if (G.offer && G.offer.resp[s] === null) G.offer.resp[s] = cpuRespond(s, G.offer) ? "ok" : "no";
-      if (G.phase === "discard" && G.disc[s] > 0) { discard(s, cpuDiscard(s, G.disc[s])); if (!G.disc.some(x => x)) G.phase = "crow"; }
-      addLog(`${G.ps[s].name} がぬけたので CPU が代わります`); G.ver++; afterChange(); }
+    if (s >= 0) {
+      const rec = { pid: conn.pid, tab: conn.tab, dev: conn.dev, name: conn.pname, av: conn.pav, timer: null };
+      host.left.push(rec); rec.timer = setTimeout(() => seatToCpu(rec), SEAT_WAIT); hostWaitMsg();
+    }
   } else { host.seats = host.seats.filter(x => x.pid !== conn.pid); hostLobby(); }
 }
 function hostAddCpu() { if (host.playing || host.seats.length >= 4) return; const n = host.seats.filter(s => s.bot).length; host.seats.push({ pid: null, name: "CPU-" + "ABC"[n], bot: true, diff: host.diff || "norm" }); hostLobby(); }
@@ -1529,7 +1570,7 @@ function hostStart() {
   startGame(seats);
 }
 function hostBackToLobby() {
-  clearTimeout(cpuTimer); host.playing = false; G = null; screen = "lobby"; ui.modal = null;
+  clearTimeout(cpuTimer); host.playing = false; G = null; screen = "lobby"; ui.modal = null; clearLeft(); sendAll({ t: "wait", n: "" });
   // 試合中にぬけた人の席（CPU になったもの）は、部屋からはずす
   host.seats = host.seats.filter(s => s.bot || s.pid === 0 || host.conns.has(s.pid));
   // 観戦していた人も、席があいていれば遊ぶ人にもどす
@@ -1546,9 +1587,10 @@ function joinRoom(code) {
     const hc = hostConn = peer.connect(netId(code), { reliable: true });
     // パーティ: 相手が見つからないまま止まることがあるので、2.5 秒でつながらなければ作り直す
     if (PARTY) setTimeout(() => { if (hostConn === hc && !hc.open && screen === "connecting" && ++partyTries < 60) { cleanupNet(); joinRoom(code); } }, 2500);
-    hc.on("open", () => { hc.opened = true; hc.send({ t: "hello", av: myAv(), name: myName(), spec: !!(PARTY && PARTY.spec) }); });
+    hc.on("open", () => { hc.opened = true; hc.send({ t: "hello", av: myAv(), name: myName(), spec: !!(PARTY && PARTY.spec), ...(window.ykgId || {}) }); });
     hc.on("data", onMsg);
     hc.on("close", () => {
+      showWait(""); setSending(false);
       if (PARTY) { if (hc.opened) toGames(); return; }   // パーティ: ホストがいなくなったらゲーム一覧へ
       if (screen !== "menu") { errMsg = "ホストとの接続が切れました"; G = null; cleanupNet(); mode = "none"; screen = "menu"; ui.modal = null; renderUI(); }
     });
@@ -1562,6 +1604,8 @@ function joinRoom(code) {
 }
 function onMsg(m) {
   if (!m) return;
+  if (m.t === "wait") { showWait(m.n); return; }
+  if (m.t === "st" || m.t === "err") setSending(false);
   if (m.t === "welcome") { myPid = m.you; spectating = !!m.spec; return; }
   if (m.t === "lobby") {
     lobbyInfo = m;
@@ -2323,6 +2367,8 @@ $("tradeBox").addEventListener("click", e => {
 $("game").addEventListener("click", e => {
   const b = e.target.closest("[data-g]"); if (!b || b.disabled || !G) return;
   const g = b.dataset.g;
+  if (g === "b-card") { const now = Date.now(); if (now - (ui.cardAt || 0) < 700) return; ui.cardAt = now; }   // 2026-12-22: カードは確認なしで買えるので、すぐ続けて押したぶんは無視する（ホストも）
+  if (mode === "client" && /^(roll|end|undo|setupok|nofree|b-)/.test(g)) b.classList.add("tapd");
   if ((g === "roll" || g === "end" || g === "nofree" || g === "setupok") && Date.now() - ui.goAt < 450) return;   // ふる → おわり の 2 度タップ よけ
   if (g === "roll") act({ k: "roll" });
   else if (g === "setupok") act({ k: "setupok" });

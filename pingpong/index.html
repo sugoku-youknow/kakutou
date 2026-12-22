@@ -361,7 +361,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=12"></script>
+<script src="../party-beacon.js?v=15"></script>
 <script src="../ykg-sfx.js?v=1"></script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
 <script type="module">
@@ -726,6 +726,7 @@ for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0
 // ボール（見やすいように少し大きく描く）と影
 const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(R * 1.5, 16, 12), new THREE.MeshStandardMaterial({ color: 0xfff4e0, emissive: 0x332a10, roughness: 0.4 }));
 scene.add(ballMesh);
+const ballOff = new THREE.Vector3();   // ボールの見た目だけのずれ（すぐ 0 にもどる）
 const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false });
 const ballShadow = new THREE.Mesh(new THREE.CircleGeometry(R * 1.6, 16), shadowMat);
 ballShadow.rotation.x = -Math.PI / 2; scene.add(ballShadow);
@@ -1148,6 +1149,8 @@ function missLater(winner) { if (!st.missWait) { st.missWait = MISS_GRACE; st.mi
 function launch(hitter, p0, v, w, serve, kind, remote) {
   // n: この点の中での打球の通し番号。自分が打ったときは 1 つ進め、通信で届いたときは、相手の番号にそろえる（同時に 2 人が打ったときも全員が同じ番号になる）
   const n = remote && remote.n != null ? remote.n : st.hits + 1;
+  // 返球が届いた: 自分の画面ではボールがもう後ろまで飛んでいるので、見た目だけ、そこからすばやくつなげる（とんで見えないように）
+  if (remote && st.phase === "rally") { ballOff.copy(ball.p).add(ballOff).sub(p0); if (ballOff.length() > 3) ballOff.set(0, 0, 0); } else ballOff.set(0, 0, 0);
   ball.p.copy(p0); ball.v.copy(v); ball.w.copy(w); st.hold = false; st.tossed = false; st.missWait = 0; st.swingT0 = 0;
   if (ON && !ON.spec && !remote) sendShot(p0, v, w, serve, kind, n);
   st.lob = kind === "lob"; st.smash = kind === "smash";   // ひょろひょろの山なり球 / スマッシュ
@@ -1676,7 +1679,8 @@ function render(rdt) {
   C.g.visible = !ON; P.g.visible = !(ON && ON.spec);   // 通信対戦では、CPU は出ない。観戦のときは自分のキャラも出ない
   poseChar(P, rdt); poseChar(C, rdt);
   if (ON) for (const a of ON.av.values()) poseChar(a, rdt);
-  ballMesh.position.copy(ball.p);
+  if (st.phase !== "rally") ballOff.set(0, 0, 0); else ballOff.multiplyScalar(Math.exp(-rdt / 0.045));
+  ballMesh.position.copy(ball.p).add(ballOff);
   const tnow = performance.now() * 0.001, wob = st.lob && (st.phase === "rally" || st.phase === "dead");
   if (wob) { ballMesh.position.x += Math.sin(tnow * 22) * 0.035; ballMesh.position.y += Math.sin(tnow * 17 + 1) * 0.03; }   // ひょろひょろ
   ballMesh.scale.setScalar(wob ? 1 + Math.sin(tnow * 14) * 0.12 : 1);
@@ -1987,11 +1991,11 @@ function netFailed(why) {
   if (PARTY) { try { peer && peer.destroy(); } catch (e) {} peer = null; clearAvatars(); ON = null; netScreen("つながりません", "", why, "ゲーム一覧へ"); return; }
   closeNet(); toTitle(); netScreen("つながりません", "", why, "もどる");
 }
-function closeNet() { clearAvatars(); try { peer && peer.destroy(); } catch (e) {} peer = null; ON = null; $("net").hidden = true; $("vsScr").hidden = true; }
+function closeNet() { clearLeft(); clearAvatars(); try { peer && peer.destroy(); } catch (e) {} peer = null; ON = null; $("net").hidden = true; $("vsScr").hidden = true; }
 
 // ---------- ホスト ----------
 function newOn(host, party, code) {
-  return { host, spec: false, side: 0, pid: host ? 0 : -1, party, code, conns: new Set(), hc: null, players: new Map(), nextPid: 1, phase: "slots", need: cfg.games === "3" ? 2 : 1, auto: false, ready: false, lastPos: 0, posQ: 0, rtt: 0, rtts: [], lastPing: 0, claimed: -1, pending: -1, av: new Map(), serveIdx: [0, 0], playing: false, wantSpec: false };
+  return { host, left: [], waitT: null, spec: false, side: 0, pid: host ? 0 : -1, party, code, conns: new Set(), hc: null, players: new Map(), nextPid: 1, phase: "slots", need: cfg.games === "3" ? 2 : 1, auto: false, ready: false, lastPos: 0, posQ: 0, rtt: 0, rtts: [], lastPing: 0, claimed: -1, pending: -1, av: new Map(), serveIdx: [0, 0], playing: false, wantSpec: false };
 }
 function netStartHost(code, party) {
   if (isOffline()) { netFailed("オフラインです。CPUと対戦できます"); return; }
@@ -2017,13 +2021,39 @@ function netStartHost(code, party) {
   open();
   lobbyUi();
 }
+// ---------- 2026-12-22: 席の復帰 ----------
+// 試合中に切れた人が入り直したら（同じタブか同じ端末）、同じ枠にもどす。
+// どちらかのチームがだれもいなくなったときは 30 秒待つ（点はそのまま。戻ったら、途中だった点をやり直す）。戻らなければ待ち合わせにもどる
+const SEAT_WAIT = 30000;
+function showWait(names) { try { ykgNet.notice(names ? `${names} が切れました。戻るのを待っています` : "", names ? "30秒もどらなければ、待ち合わせにもどります" : ""); } catch (e) {} }
+function applyHold(names) { if (st.phase === "title" || st.phase === "over") return; st.phase = "dead"; st.deadT = -1e9; st.hold = true; showWait(names); }
+function clearLeft() { if (!ON) return; clearTimeout(ON.waitT); ON.waitT = null; ON.left = []; showWait(""); }
+function hostReturn(m, c) {
+  if (m.spec) return false;
+  const old = m.tab ? [...ON.conns].find(k => k.tab === m.tab && k.pid != null) : null, live = ON.phase === "playing" && ON.playing;   // old: 前のつながりが、まだ切れたことになっていない
+  const rec = old || !live || !window.ykgFindSeat ? null : ykgFindSeat(ON.left, m);
+  if (!old && !(rec && ![...ON.players.values()].some(p => p.slot === rec.pl.slot))) return false;
+  const pid = old ? old.pid : rec.pl.pid;
+  if (old) { ON.conns.delete(old); old.pid = null; setTimeout(() => { try { old.close(); } catch (e) {} }, 100); }
+  else { ON.left = ON.left.filter(r => r !== rec); ON.players.set(pid, rec.pl); }
+  c.pid = pid; ON.conns.add(c);
+  sendTo(c, { t: "welcome", pid, players: playersList(), phase: ON.phase, need: ON.need });
+  if (live) {
+    syncAvatars(); sendTo(c, startMsg(true));
+    if (ON.waitT && lineupOk()) { clearTimeout(ON.waitT); ON.waitT = null; showWait(""); bcast({ t: "wait", n: "" }); st.hold = false; st.phase = "dead"; st.deadT = 0; }   // 少しおいて、途中だった点から
+    bcastLobby();
+  } else lobbyChanged(false);
+  return true;
+}
 function onHello(m, c) {
   if (c.pid != null) return;
+  c.tab = String(m.tab || "").slice(0, 16); c.dev = String(m.dev || "").slice(0, 16);
+  if (hostReturn(m, c)) return;
   const pid = ON.nextPid++; c.pid = pid;
   let nm = String(m.name || "ゲスト").slice(0, 12); if ([...ON.players.values()].some(p => p.name === nm)) nm = nm.slice(0, 10) + pid;
   ON.players.set(pid, { pid, name: nm, slot: -1, wantSpec: !!m.spec, av: clampAv(m.av) }); ON.conns.add(c);
   sendTo(c, { t: "welcome", pid, players: playersList(), phase: ON.phase, need: ON.need });
-  if (ON.phase === "playing" && ON.playing) sendTo(c, startMsg(true));   // 途中から来た人は観戦
+  if (ON.phase === "playing" && ON.playing) { sendTo(c, startMsg(true)); if (ON.waitT) sendTo(c, { t: "wait", n: ON.left.map(r => r.pl.name).join("・") }); }   // 途中から来た人は観戦
   lobbyChanged(true);
 }
 function startMsg(mid) { return { t: "start", mid: mid ? 1 : 0, need: st.need, sv: wid(st.server), svp: st.serverPid, players: playersList(), s: swapIf(st.score), g: swapIf(st.games), bg: VENUE }; }
@@ -2037,11 +2067,18 @@ function dropConn(c) {
   const pid = c.pid, was = ON.players.get(pid); ON.players.delete(pid);
   const av = ON.av.get(pid); if (av) { scene.remove(av.g); ON.av.delete(pid); }
   if (ON.phase === "playing" && ON.playing && was && was.slot >= 0) {
-    if (!lineupOk()) { ON.playing = false; ON.phase = "slots"; ON.auto = false; bcast({ t: "stop" }); matchStop("相手がいなくなりました"); lobbyChanged(false); return; }
+    ON.left.push({ tab: c.tab, dev: c.dev, pl: was });
+    if (!lineupOk() && !(st.phase === "dead" && st.over)) {   // 待つ
+      const nm = ON.left.map(r => r.pl.name).join("・"); applyHold(nm); bcast({ t: "wait", n: nm });
+      clearTimeout(ON.waitT); ON.waitT = setTimeout(() => { if (ON && ON.host && ON.playing && !lineupOk()) stopForLeft(); }, SEAT_WAIT);
+      bcastLobby(); return;
+    }
+    if (!lineupOk()) return;   // もう勝負がついている: そのまま結果へ
     if (st.serverPid === pid) { st.serverPid = hostPickServer(st.server); bcast({ t: "svp", pid: st.serverPid }); }   // サーブする人が抜けたら、同じチームの別の人に
   }
   lobbyChanged(true);
 }
+function stopForLeft() { clearLeft(); ON.playing = false; ON.phase = "slots"; ON.auto = false; bcast({ t: "wait", n: "" }); bcast({ t: "stop" }); matchStop("相手がいなくなりました"); lobbyChanged(false); }
 // 試合をやめて、待ち合わせに戻る
 function matchStop(why) {
   st.phase = "title"; st.hold = false; $("pause").hidden = true; $("menu").hidden = true; $("result").hidden = true; hint("");
@@ -2052,6 +2089,7 @@ function matchStop(why) {
 }
 function hostStartMatch() {
   if (!ON || !ON.host || ON.phase === "slots" || !lineupOk()) return;
+  clearLeft();
   ON.phase = "playing"; ON.playing = true; ON.need = cfg.games === "3" ? 2 : 1; ON.serveIdx = [0, 0]; ON.pending = -1;
   recomputeMe(); syncAvatars();
   st.firstServer = Math.random() < 0.5 ? 0 : 1;
@@ -2093,12 +2131,13 @@ function netJoin(code, party, spec) {
       if (party) setTimeout(() => { if (ON && ON.hc === hc && !hc.open && ++tries < 60) go(); }, 2500);
       hc.on("open", () => {
         hc.opened = true; ON.ready = true; hc.uch = openUch(hc);
-        hc.send({ t: "hello", name: myName(), spec: !!spec, av: ME_AV });
+        hc.send({ t: "hello", name: myName(), spec: !!spec, av: ME_AV, ...(window.ykgId || {}) });
         lobbyUi();
       });
       hc.on("data", m => onNet(m, hc));
       hc.on("close", () => {
         if (!ON || ON.hc !== hc) return;
+        showWait("");
         if (PARTY) { if (hc.opened) toGames(); return; }
         if (hc.opened) { closeNet(); toTitle(); netScreen("つながりが切れました", "", "ホストとの接続が切れました", "もどる"); }
       });
@@ -2130,6 +2169,7 @@ function onNet(m, c) {
     case "welcome": ON.pid = m.pid; applyLobby(m); return;
     case "lobby": applyLobby(m); return;
     case "start": applyStart(m); return;
+    case "wait": if (m.n) applyHold(m.n); else showWait(""); return;
     case "np": applyNp(m); return;
     case "pt": applyPt(m); return;
     case "svp": st.serverPid = m.pid; return;
@@ -2215,14 +2255,16 @@ function updateRemote(dt, rdt) {
     ch.swingT += dt;
   }
 }
-// 打った側（と観戦）の画面: ボールが受ける側のラケットまで行ったら、返球か点の知らせが届くまで止める
+// 打った側（と観戦）の画面: ボールは、受ける側がまだ打てるあいだ（ラケットの面から 1.1 m ほど後ろまで）そのまま飛びつづける。
+// そこまで行っても返球か点の知らせが届かないときだけ、届くまで止める（2026-12-22。前はラケットの面で止めていたので、毎回 0.1〜0.4 秒止まって見えた）
 function checkHold() {
   if (!ON || st.phase !== "rally" || st.hold) return;
   if (!ON.spec && st.hitter === 1) return;   // 自分のチームが受ける側
   if (!st.bounced) return;                    // 受ける側の台ではねたあとだけ
   const recvSide = st.hitter === 0 ? 1 : 0, list = sideAvatars(recvSide); if (!list.length) return;
-  if (recvSide === 1) { if (ball.v.z < 0 && ball.p.z <= Math.max(...list.map(a => a.pos.z + 0.3))) st.hold = true; }
-  else if (ball.v.z > 0 && ball.p.z >= Math.min(...list.map(a => a.pos.z - 0.34))) st.hold = true;
+  const reach = 1.1 + Math.max(1, Math.abs(ball.v.z)) * 0.06;   // checkPlayerHit の「通りすぎた」と同じ
+  if (recvSide === 1) { if (ball.v.z < 0 && ball.p.z <= Math.min(...list.map(a => a.pos.z + 0.34)) - reach) st.hold = true; }
+  else if (ball.v.z > 0 && ball.p.z >= Math.max(...list.map(a => a.pos.z - 0.34)) + reach) st.hold = true;
 }
 
 // ===== 画面のボタン =====

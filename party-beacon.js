@@ -35,7 +35,12 @@
       // （前は「接続エラー: network」でホストの部屋が止まり、ゲストが「ホストを探しています」のままになっていた）
       p.once("open", () => { p._ykgOpened = true; });
       const on = p.on.bind(p);
-      p.on = (ev, fn) => on(ev, ev === "error" ? (e => { if (p._ykgOpened && e && SIGNAL.has(e.type)) return; fn(e); }) : fn);
+      // 2026-12-22: 中継につなぎ直すたびに PeerJS は open をもう一度出す。部屋を開いたあとのホストと、相手につながったあとのゲストには、2 回目からは伝えない
+      // （前は、アプリを切り替えて中継の線だけが切れると、ホストは部屋を作り直して試合がロビーに戻り、ゲストは二重に入り直していた）。
+      // まだ相手を探しているゲストには今までどおり伝える（探し直しのきっかけになる）
+      let linked = id !== undefined;
+      const once1 = fn => { let done = false; return function () { if (done && linked) return; done = true; return fn.apply(this, arguments); }; };
+      p.on = (ev, fn) => on(ev, ev === "error" ? (e => { if (p._ykgOpened && e && SIGNAL.has(e.type)) return; fn(e); }) : ev === "open" ? once1(fn) : fn);
       let wait = 1000;
       on("disconnected", () => {
         const again = () => {
@@ -46,11 +51,19 @@
         };
         setTimeout(again, 500);
       });
-      on("open", () => { wait = 1000; });
+      // 2026-12-22: 電波の切り替わりなどで、中継への接続が「つながらないまま・エラーも出ないまま」止まることがある。9 秒たっても開かなければ、いったん切ってつなぎ直す（上の disconnected へ）
+      let dog = 0;
+      const watch = () => { clearTimeout(dog); dog = setTimeout(() => {
+        if (p.destroyed || p.open) return;
+        if (!p.disconnected && p.id) { try { p.disconnect(); } catch (e) {} }
+        watch();
+      }, 9000); };
+      watch(); on("disconnected", watch); on("close", () => clearTimeout(dog));
+      on("open", () => { wait = 1000; clearTimeout(dog); });
       on("error", () => {});   // 上で拾ったエラーで止まらないように
       // 2026-11-13: 相手とのつながりを見守る（下の 1b）。自分からつないだ道 = 相手がホスト
       const conn0 = p.connect.bind(p);
-      p.connect = function () { const c = conn0.apply(null, arguments); try { watchConn(c, true); } catch (e) {} return c; };
+      p.connect = function () { const c = conn0.apply(null, arguments); try { watchConn(c, true); c.on("open", () => { linked = true; }); } catch (e) {} return c; };
       on("connection", c => { try { watchConn(c, false); } catch (e) {} });
       return p;
     };
@@ -72,14 +85,18 @@
     c.emit = function (ev, d) {
       if (ev === "data") {
         w.seen = Date.now();
-        if (d && typeof d === "object" && d.__ykg === "ping") return true;   // 見守りの合図はゲームに渡さない
+        if (d && typeof d === "object" && d.__ykg) {   // 見守りの合図はゲームに渡さない
+          if (d.__ykg === "away") { w.away = !!d.v; showBanner(); }
+          return true;
+        }
       } else if (ev === "open") {
-        w.seen = Date.now(); watched.add(w);
+        w.seen = Date.now(); watched.add(w); wakeOn();
+        if (!out && document.hidden) sendAway(w, 1);   // ホストが画面を離れているあいだに入ってきた人にも知らせる
         if (c.serialization !== "raw" && c.serialization !== "none")
           w.timer = setInterval(() => { if (c.open) { try { c.send({ __ykg: "ping" }); } catch (e) {} } }, 2000);
         if (!watchTimer) watchTimer = setInterval(checkNet, 1000);
       } else if (ev === "close" || ev === "error") {
-        clearInterval(w.timer); watched.delete(w); checkNet();
+        clearInterval(w.timer); watched.delete(w); checkNet(); showBanner(); wakeOn();
       }
       return emit.apply(this, arguments);
     };
@@ -96,7 +113,32 @@
     if (s !== lostSec) { const was = lostSec; lostSec = s; showBanner(); if (!was !== !s) netFns.forEach(fn => { try { fn(s); } catch (e) {} }); }
   }
   // 自分のアプリが裏にいるあいだは数えない（表に戻ったら数え直す）
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { const t = Date.now(); watched.forEach(w => { w.seen = t; }); } checkNet(); });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) { const t = Date.now(); watched.forEach(w => { w.seen = t; }); wakeOn(); }
+    watched.forEach(w => { if (!w.out) sendAway(w, document.hidden ? 1 : 0); });
+    checkNet();
+  });
+  // 2026-12-22: ホストが別のアプリを見ている・画面を消したとき、つながっている人に知らせる（ゲームが止まって見える理由がわかるように）
+  function sendAway(w, v) {
+    if (!w.c.open || w.c.serialization === "raw" || w.c.serialization === "none") return;
+    try { w.c.send({ __ykg: "away", v }); } catch (e) {}
+  }
+  // 2026-12-22: だれかとつながっているあいだは、画面が自動で消えないようにする（自分の番を待っているあいだに消えて、接続が切れるのを防ぐ）。
+  // 使えない端末では何もしない。画面を離れると端末が自動で解除するので、戻ったとき・さわったときに取り直す
+  let wake = null, wakeBusy = false;
+  function wakeOn() {
+    const want = watched.size > 0;
+    if (!want) { if (wake) { try { wake.release(); } catch (e) {} wake = null; } return; }
+    if (wake || wakeBusy || document.hidden || !navigator.wakeLock) return;
+    wakeBusy = true;
+    navigator.wakeLock.request("screen").then(l => {
+      wakeBusy = false; wake = l; l.addEventListener("release", () => { if (wake === l) wake = null; });
+      if (!watched.size) wakeOn();
+    }).catch(() => { wakeBusy = false; });
+  }
+  addEventListener("pointerdown", wakeOn, { capture: true, passive: true });
+  let notice = null;
+  const escT = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   function showBanner() {
     if (!document.body) return;
     if (!banner) {
@@ -106,11 +148,15 @@
         + "font:700 14px/1.45 system-ui,-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;text-align:center;pointer-events:none;box-shadow:0 4px 14px #0008";
       document.body.appendChild(banner);
     }
-    banner.style.display = lostSec ? "block" : "none";
-    if (lostSec) banner.innerHTML = `📡 ホストの応答がありません（${lostSec}秒）<br><span style="font-weight:400;font-size:12px;color:#e5e7eb">`
+    // 出す順: 応答なし → ホストが離れている → ゲームからの知らせ（「〇〇が戻るのを待っています」など）
+    const away = !window.ykgAwayOff && [...watched].some(w => w.out && w.away), sub = t => `<br><span style="font-weight:400;font-size:12px;color:#e5e7eb">${t}</span>`;
+    banner.style.display = lostSec || away || notice ? "block" : "none";
+    if (!lostSec) { banner.innerHTML = away ? "⏸ ホストが画面を離れています" + sub("戻るのを待っています…") : notice ? "⏳ " + escT(notice.t) + (notice.sub ? sub(escT(notice.sub)) : "") : ""; return; }
+    banner.innerHTML = `📡 ホストの応答がありません（${lostSec}秒）<br><span style="font-weight:400;font-size:12px;color:#e5e7eb">`
       + (lostSec < 20 ? "電波がもどるのを待っています…" : "ホストがアプリを閉じたか、電波が切れたかもしれません") + "</span>";
   }
-  window.ykgNet = { get lost() { return lostSec; }, onChange(fn) { netFns.add(fn); return () => netFns.delete(fn); } };
+  // notice(文, 小さい文): 画面の上に知らせを出す（"" で消す）。ゲームの中の「切れた人を待っている」などに使う
+  window.ykgNet = { get lost() { return lostSec; }, onChange(fn) { netFns.add(fn); return () => netFns.delete(fn); }, notice(t, sub) { notice = t ? { t, sub } : null; showBanner(); } };
 
   // このタブの決まった ID（つなぎ直しても同じ人だとわかるように。2 人用のゲームで、つなぎ直した人が観戦にされないように）
   try {
@@ -118,6 +164,13 @@
     if (!t) { t = Math.random().toString(36).slice(2, 10); sessionStorage.setItem("ykg-tab", t); }
     window.ykgTabId = t;
   } catch (e) { window.ykgTabId = Math.random().toString(36).slice(2, 10); }
+  // 2026-12-22: 席の復帰。試合中に切れた人が入り直したとき、同じ人だとわかるようにする印（でたらめな文字だけ。名前などは入れない）
+  //   tab = このタブ（ページを開き直しても同じ） / dev = この端末（アプリが終了させられて、タブの印が消えたとき用）
+  let dev = "";
+  try { dev = localStorage.getItem("ykg-dev") || ""; if (!dev) { dev = Math.random().toString(36).slice(2, 12); localStorage.setItem("ykg-dev", dev); } } catch (e) {}
+  window.ykgId = { tab: window.ykgTabId, dev };
+  // list: 抜けた人の記録 [{ tab, dev, ... }] から、来た人 m（hello に入っている tab・dev）と同じ人の記録を返す（いなければ null）
+  window.ykgFindSeat = (list, m) => (m && ((m.tab && list.find(x => x.tab === m.tab)) || (m.dev && list.find(x => x.dev === m.dev)))) || null;
 
   let party = null;
   try { party = JSON.parse(sessionStorage.getItem("ykg-party") || "null"); } catch (e) {}
@@ -352,6 +405,7 @@
   };
   function connect() {
     if (leaving || !peer || peer.destroyed) return;
+    if (peer.disconnected) { const was = conn; setTimeout(() => { if (conn === was) connect(); }, 1000); return; }   // 中継とつなぎ直しているあいだは待つ（先に open からつなぎ直していたら、なにもしない）
     const c = conn = peer.connect(ID, { reliable: true });
     setTimeout(() => {
       if (conn !== c || c.open || leaving) return;

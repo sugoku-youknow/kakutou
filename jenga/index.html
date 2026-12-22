@@ -186,7 +186,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=12"></script>
+<script src="../party-beacon.js?v=15"></script>
 <script src="../ykg-sfx.js?v=1"></script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
 </head>
@@ -421,6 +421,33 @@ function snapshot() {
   }
   return d;
 }
+// 2026-12-22: 動いているあいだの位置は、いま動いているブロックだけを送る（前は毎回 54 本ぶんで 1 回 約 3KB）。
+// c = [番号, 位置 x y z, 向き x y z（どれも 1000 倍の整数。向きの w は残りから出す）, 番号, …]。どれも「いまの場所」なので、届かない回があってもずれがたまらない。
+// 動いたブロックは止まってからも数回くり返し送り、止まっているブロックも 2 本ずつ順番に送り直す（取りこぼしは 0.5 秒ほどで直る）
+let turnBase = null, sentQ = null, keepN = new Int8Array(N), rrI = 0;
+function quant(i) {
+  const p = bodies[i].translation(), q = bodies[i].rotation(), s = q.w < 0 ? -1000 : 1000;
+  return [Math.round(p.x * 1000), Math.round(p.y * 1000), Math.round(p.z * 1000), Math.round(q.x * s), Math.round(q.y * s), Math.round(q.z * s)];
+}
+function snapDelta() {
+  const c = [], first = !sentQ; if (first) { sentQ = []; keepN.fill(0); }
+  for (let i = 0; i < N; i++) {
+    const v = quant(i), o = sentQ[i];
+    if (first) sentQ[i] = v;
+    else if (v.some((x, k) => Math.abs(x - o[k]) > (k < 3 ? 4 : 1))) keepN[i] = 4;   // 0.004 = ブロックの長さの 1/750（見ても分からない）
+    if (keepN[i] > 0 || i === rrI || i === (rrI + 1) % N) { if (keepN[i] > 0) keepN[i]--; c.push(i, ...v); sentQ[i] = v; }
+  }
+  rrI = (rrI + 2) % N;
+  return c;
+}
+function putDelta(d, c) {   // 届いた分を、全部のブロックの形 d に書き入れる
+  for (let j = 0; j < c.length; j += 7) {
+    const o = c[j] * 7, x = c[j + 4] / 1000, y = c[j + 5] / 1000, z = c[j + 6] / 1000;
+    d[o] = c[j + 1] / 1000; d[o + 1] = c[j + 2] / 1000; d[o + 2] = c[j + 3] / 1000;
+    d[o + 3] = x; d[o + 4] = y; d[o + 5] = z; d[o + 6] = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z));
+  }
+  return d;
+}
 function setTargets(d) {
   for (let i = 0; i < N; i++) { const o = i * 7; tgtPos[i].set(d[o], d[o + 1], d[o + 2]); tgtQuat[i].set(d[o + 3], d[o + 4], d[o + 5], d[o + 6]); }
 }
@@ -601,7 +628,7 @@ function physStep() {
   const now = performance.now();   // 見ている人へ今の位置を送る
   if (mode !== "local" && now - lastSend > SNAP_MS && ACTIVE.includes(phase)) {
     const yaw = cpuTurn() ? (avatars.get(curId)?.tyaw ?? cam.yaw) : cam.yaw;   // CPU の番は CPU の立っている向き
-    lastSend = now; send({ t: "snap", d: snapshot(), s: sel >= 0 ? sel : held, ph: phase, yaw: +yaw.toFixed(3) });
+    lastSend = now; send({ t: "snap", ...(turnBase && (mode === "host" || hostV >= 2) ? { c: snapDelta(), n: moves } : { d: snapshot() }), s: sel >= 0 ? sel : held, ph: phase, yaw: +yaw.toFixed(3) });
   }
 }
 let lastFall = null;
@@ -999,7 +1026,8 @@ function toast(t) { toastMsg = t; toastT = performance.now() + 1500; renderUI();
 
 // ================= 通信 =================
 // ホストがまとめ役。参加者 → ホスト → みんな。動かしている人だけが物理を計算し、ほかの人は送られてきた位置を表示する
-const host = { conns: new Map(), nextId: 1, playing: false, turnI: 0, n: 0, last: null };
+const host = { conns: new Map(), nextId: 1, playing: false, turnI: 0, n: 0, last: null, left: [], ph: "" };
+let hostV = 0;   // ホストの版（2 = 動いたブロックだけの位置がわかる）
 
 // 落としてよい通り道（シールドファイトと同じ）: ふつうの接続と同じ RTCPeerConnection の上に、届き直しをしない・順番を待たない
 // データチャンネルを両側で同じ番号で作る。動いているあいだの位置（snap）だけこちらで送り、なくなったものは捨てて次の新しいものを使う。
@@ -1015,7 +1043,7 @@ function openUch(conn, onMsg) {
   } catch (e) { return null; }
 }
 const uchOpen = ch => !!ch && ch.readyState === "open";
-let hostUch = null, snapSeq = 0;
+let hostUch = null, snapSeq = Date.now() - 1.76e12;   // 時刻から始める（入り直して最初からになっても、前より大きい番号になる）
 const snapQs = new Map();   // 送った人ごとに、最後に使った snap の番号
 const freshSnap = (from, m) => { if (!m.q) return true; if (m.q <= (snapQs.get(from) || 0)) return false; snapQs.set(from, m.q); return true; };
 function send(m) {
@@ -1029,9 +1057,11 @@ function send(m) {
   else hostHandle(m.t === "blow" ? myId : mode === "local" || (cpuTurn() && m.t !== "look") ? curId : 0, m);   // ふーっ は CPU の番でも自分から   // CPU の番の動きは、その CPU から来たことにする
 }
 function bcast(m, except) {
-  const str = m.t === "snap" ? JSON.stringify(m) : null;
+  const str0 = m.t === "snap" ? JSON.stringify(m) : null; let full = null;
   for (const [id, c] of host.conns) if (id !== except && c.open) {
-    try { if (str && uchOpen(c.uch)) { if (c.uch.bufferedAmount < 2 * str.length + 1000) c.uch.send(str); } else c.send(m); } catch (e) {}   // 2026-12-13: 送り待ちは 2 回ぶんまで
+    let str = str0;
+    if (str0 && m.c && !(c.v >= 2)) str = full = full || JSON.stringify({ ...m, c: undefined, d: host.last });   // 前の版の人には、全部のブロックの位置で送る
+    try { if (str && uchOpen(c.uch)) { if (c.uch.bufferedAmount < 2 * str.length + 1000) c.uch.send(str); } else c.send(str && str !== str0 ? JSON.parse(str) : m); } catch (e) {}   // 2026-12-13: 送り待ちは 2 回ぶんまで
   }
   if (except !== 0) onMsg(m);
 }
@@ -1062,11 +1092,13 @@ function hostLobby() {
 const teamsOk = ps => [0, 1].every(t => ps.filter(p => p.team === t).length === 2);
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function hostStart() {
+  if (mode === "host") hostLobby();   // 切れたままの人を外す
   const ps = mode === "local" ? players : lobby.slice();
   if (mode !== "local" && teamMode && ps.length !== 4) teamMode = false;
+  clearLeft();
   const tm = teamMode && ps.length === 4 && teamsOk(ps);
   if (mode !== "local" && teamMode && !tm) { toast("チームを 2人ずつにしてください"); sfx("error"); return; }
-  host.playing = true; host.turnI = 0; host.n = 0; host.last = null;
+  host.playing = true; host.turnI = 0; host.n = 0; host.last = null; host.ph = "";
   let ord = shuffle(ps.map(p => p.id));
   if (tm) {   // チーム戦: 赤・青が交互の順番（どちらが先かと、チームの中の順番はランダム）
     const ft = Math.random() < 0.5 ? 0 : 1, A = shuffle(ps.filter(p => p.team === ft).map(p => p.id)), B = shuffle(ps.filter(p => p.team !== ft).map(p => p.id));
@@ -1075,7 +1107,7 @@ function hostStart() {
   host.seed = (Math.random() * 2 ** 31) | 0; host.ps = ps;   // 途中から入る観戦の人にも同じタワーを作ってもらう
   bcast({ t: "start", seed: host.seed, players: ps, order: ord, diff, teams: tm });
   host.turnD = snapshot();   // 番の始めのタワー（番の人が途中で抜けたら、ここへ戻して次の人へ）
-  bcast({ t: "turn", cur: ord[0], d: null, n: 0 });
+  bcast({ t: "turn", cur: ord[0], d: mode === "local" ? null : host.turnD, n: 0 });   // 2026-12-22: 最初の番も形を送る（動いた分だけ送るときの元になる）
 }
 function hostHandle(from, m) {
   if (m.t === "hello") return;
@@ -1092,22 +1124,44 @@ function hostHandle(from, m) {
     return;
   }
   if (from !== cur) return;
-  if (m.t === "snap") { if (!freshSnap(from, m)) return; host.last = m.d; bcast(m, from); }
+  if (m.t === "snap") {
+    if (!freshSnap(from, m) || (m.c && m.n !== host.n)) return;
+    host.last = m.c ? putDelta(host.last || host.turnD.slice(), m.c) : m.d; host.ph = m.ph; bcast(m, from);
+  }
   else if (m.t === "end") {
-    host.last = host.turnD = m.d; host.n++; host.turnI = (host.turnI + 1) % order.length;
+    host.turnD = m.d; host.last = null; host.n++; host.ph = ""; host.turnI = (host.turnI + 1) % order.length;
     bcast({ t: "turn", cur: order[host.turnI], d: m.d, n: host.n });
   } else if (m.t === "fall") {
-    host.playing = false;
+    host.playing = false; clearLeft();
     // 崩した人（チーム戦はそのチーム）の負け、ほかの人の勝ち。CPU は成績に入れない（2026-11-09）
     const lost = id => teamMode ? teamOf(id) === teamOf(from) : id === from, human = id => !cpuOf(id);
     partyReport(order.filter(id => !lost(id) && human(id)).map(nameOf), order.filter(id => lost(id) && human(id)).map(nameOf));
     bcast({ t: "over", loser: from, d: m.d, n: host.n });
   }
 }
+// ---------------- 2026-12-22: 席の復帰 ----------------
+// 試合中に切れた人は 30 秒待つ（ほかの人の番はそのまま進み、その人の番になったら止まって待つ）。戻らなければ抜いて続ける。
+// そのあとでも同じ人（同じタブか同じ端末）が入り直したら、試合が続いていれば順番に入れ直す
+const SEAT_WAIT = 30000;
+function showWait(names) { try { ykgNet.notice(names ? `${names} が切れました。戻るのを待っています` : "", names ? "30秒もどらなければ、抜いて続けます" : ""); } catch (e) {} }
+function hostWaitMsg() { bcast({ t: "wait", n: host.left.filter(r => r.timer).map(r => r.name).join("・") }); }
+function clearLeft() { if (!host.left.length) return; for (const r of host.left) clearTimeout(r.timer); host.left = []; if (mode === "host") hostWaitMsg(); else showWait(""); }
 function hostDrop(id) {
-  const wasSpec = host.conns.get(id)?.spec;
-  host.conns.delete(id);
-  if (wasSpec) { hostLobby(); return; }   // 観戦の人が抜けても、ゲームはそのまま
+  const c = host.conns.get(id);
+  if (c && !c.spec && host.playing && order.includes(id)) {
+    const cur = order[host.turnI % order.length] === id;
+    if (cur && host.ph === "fallen") hostHandle(id, { t: "fall", d: host.last || host.turnD });   // 崩したあとで切れたときは、崩した人の負け
+    else {
+      host.conns.delete(id);
+      const rec = { pid: id, tab: c.tab, dev: c.dev, name: c.pname, av: c.pav, v: c.v };
+      host.left.push(rec); rec.timer = setTimeout(() => { rec.timer = null; hostWaitMsg(); hostRemove(id); renderUI(); }, SEAT_WAIT); hostWaitMsg();
+      if (cur) { host.last = null; bcast({ t: "turn", cur: id, d: host.turnD, n: host.n }); }   // 番の途中だったら、番の始めの形にもどして待つ
+      return;
+    }
+  }
+  host.conns.delete(id); hostLobby();   // 観戦の人・始まる前・終わったあと
+}
+function hostRemove(id) {   // 戻ってこなかった人を抜く
   if (!host.playing) { hostLobby(); return; }
   const wasCur = order[host.turnI] === id;
   const idx = order.indexOf(id);
@@ -1116,15 +1170,41 @@ function hostDrop(id) {
   if (idx >= 0 && idx < host.turnI) host.turnI--;
   bcast({ t: "order", order: nextOrder, left: id });
   // 2人未満、またはチーム戦で片方のチームがいなくなったら終わり（ホストと CPU が残っていれば続ける）
-  if (nextOrder.length < 2 || (teamMode && new Set(nextOrder.map(teamOf)).size < 2)) { host.playing = false; bcast({ t: "over", loser: -1, left: id, d: host.last, n: host.n }); return; }
+  if (nextOrder.length < 2 || (teamMode && new Set(nextOrder.map(teamOf)).size < 2)) { host.playing = false; bcast({ t: "over", loser: -1, left: id, d: host.last || host.turnD, n: host.n }); clearLeft(); return; }
   host.turnI %= nextOrder.length;
   // 番の人が途中で抜けたら、その番はなかったことにする（抜きかけ・持ち上げたままの途中の形を渡すと、次の人の番の始めに崩れて次の人の負けになる）
-  if (wasCur) { host.last = host.turnD; bcast({ t: "turn", cur: nextOrder[host.turnI], d: host.turnD, n: host.n }); }
+  if (wasCur) { host.last = null; bcast({ t: "turn", cur: nextOrder[host.turnI], d: host.turnD, n: host.n }); }
+}
+// 今の試合を 1 人に送る（途中から見る人・戻ってきた人）。番の始めの形 → 今の形 の順
+function sendGame(conn) {
+  conn.send({ t: "start", seed: host.seed, players: host.ps, order, diff, teams: teamMode });
+  conn.send({ t: "turn", cur: order[host.turnI % order.length], d: host.turnD, n: host.n });
+  if (host.last) conn.send({ t: "snap", d: host.last, s: -1, ph: host.ph });
+}
+function hostReturn(conn, m) {   // 戻ってきた人なら、席を返して true
+  if (m.spec) return false;
+  const old = m.tab ? [...host.conns.values()].find(c => c.tab === m.tab && !c.spec) : null;   // 前のつながりが、まだ切れたことになっていない
+  const rec = old ? { pid: old.pid, name: old.pname, av: old.pav } : host.playing && window.ykgFindSeat ? ykgFindSeat(host.left, m) : null;
+  if (!rec) return false;
+  const id = rec.pid;
+  if (old) { host.conns.delete(id); old.pid = 0; setTimeout(() => { try { old.close(); } catch (e) {} }, 100); }
+  else { clearTimeout(rec.timer); host.left = host.left.filter(r => r !== rec); }
+  conn.pid = id; conn.pname = rec.name; conn.pav = rec.av; conn.spec = false; host.conns.set(id, conn);
+  conn.send({ t: "welcome", you: id, v: 2 });
+  if (host.playing && host.ps.some(p => p.id === id)) {
+    let ord = null;
+    if (!order.includes(id)) { ord = order.slice(); ord.splice(host.turnI, 0, id); host.turnI++; }   // もう抜いたあと: いまの番の人のすぐ前（いちばんあとに番が来る）に入れ直す
+    if (ord) bcast({ t: "order", order: ord, back: id }, id);
+    sendGame(conn);
+    if (order[host.turnI % order.length] === id) { host.last = null; host.ph = ""; bcast({ t: "turn", cur: id, d: host.turnD, n: host.n }, id); }
+  }
+  hostLobby(); hostWaitMsg(); renderUI(); return true;
 }
 
 function onMsg(m) {
   switch (m.t) {
-    case "welcome": myId = m.you; spectating = !!m.spec; if (screen !== "game") screen = "lobby"; break;
+    case "wait": showWait(m.n); return;
+    case "welcome": myId = m.you; spectating = !!m.spec; hostV = m.v || 0; if (screen !== "game") screen = "lobby"; break;
     case "reject": errMsg = m.why; screen = "menu"; cleanupNet(); break;
     case "lobby": {
       // 部屋の画面で、人（CPU 以外）・観戦の人が来た・抜けたら音を鳴らす（最初に届いたときは鳴らさない）
@@ -1144,6 +1224,7 @@ function onMsg(m) {
     }
     case "order": {
       order = m.order;
+      if (m.back != null) { buildAvatars(); sfx("join"); break; }   // 抜いた人が戻ってきた
       const a = avatars.get(m.left);
       if (a) { for (const o of [a.g, a.arm, a.hand]) scene.remove(o); avatars.delete(m.left); }
       sfx("leave");
@@ -1153,6 +1234,7 @@ function onMsg(m) {
       if (viewSel >= 0) setHighlight(viewSel, false); viewSel = -1;
       curId = m.cur; moves = m.n; activeInfo = null;
       if (m.d) applySnapshot(m.d);
+      turnBase = (m.d || snapshot()).slice(); sentQ = null;
       cpu = null; crashed = false; gust = null;
       if (simHere()) { beginMyTurn(); if (cpuTurn()) cpuBegin(); } else phase = "watch";
       if (isMine() && !spectating && players.length > 1) sfx("turn");   // 自分の番になった（ひとりで練習は毎回なので鳴らさない。turn は番ごとに 1 回だけ届く）
@@ -1168,7 +1250,8 @@ function onMsg(m) {
     case "snap": {
       if (simHere() || screen !== "game") return;
       if (m.q && !freshSnap("cur" + curId, m)) return;   // 遅れて届いた古い位置は使わない
-      setTargets(m.d);
+      if (m.c && (m.n !== moves || !turnBase)) return;   // 番の知らせより先に届いた分は使わない（元の形がちがう）
+      setTargets(m.c ? putDelta(turnBase, m.c) : m.d);
       // 見ている人の音: つまんだ・置いた・崩れた（届いた状態が変わったときだけ。同じ状態の snap が続いても鳴らさない）
       const ph0 = activeInfo && activeInfo.ph;
       if (m.ph !== ph0) {
@@ -1202,7 +1285,7 @@ function overSfx(o) {
   const lost = teamMode && teamOf(o.loser) != null && teamOf(myId) != null ? teamOf(myId) === teamOf(o.loser) : o.loser === myId;
   sfx(lost ? "lose" : "win");
 }
-function cleanupNet() { try { peer?.destroy(); } catch (e) {} peer = null; hostConn = null; host.conns.clear(); host.playing = false; }
+function cleanupNet() { try { peer?.destroy(); } catch (e) {} peer = null; hostConn = null; host.conns.clear(); host.playing = false; for (const r of host.left) clearTimeout(r.timer); host.left = []; showWait(""); }
 const randCode = () => String(Math.floor(1000 + Math.random() * 9000));
 let hostTries = 0;
 // 通信が使えない（オフライン・PeerJS が読めなかった）ときは、つながずにメニューへ戻す
@@ -1224,21 +1307,20 @@ function startHost() {
     conn.on("open", () => { conn.uch = openUch(conn, m => { if (conn.pid) hostHandle(conn.pid, m); }); });
     conn.on("data", m => {
       if (m && m.t === "hello") {
+        conn.tab = String(m.tab || "").slice(0, 16); conn.dev = String(m.dev || "").slice(0, 16); conn.v = +m.v || 0;
+        if (hostReturn(conn, m)) return;
         // パーティ: 観戦を選んだ人、始まったあとに来た人、満員のときの人は観戦にする（遊ぶ人の数には入らない）
         const nPlayers = [...host.conns.values()].filter(c => !c.spec).length + host.cpus.length;   // CPU も席を 1 つ使う
         if (PARTY && (m.spec || host.playing || nPlayers + 1 >= MAX_PLAYERS)) {
           const id = host.nextId++; conn.pid = id; conn.pname = String(m.name || "ゲスト").slice(0, 12); conn.spec = true;
-          host.conns.set(id, conn); conn.send({ t: "welcome", you: id, spec: true }); hostLobby();
-          if (host.playing) {   // 途中から: 今のタワーと番を送る
-            conn.send({ t: "start", seed: host.seed, players: host.ps, order, diff, teams: teamMode });
-            conn.send({ t: "turn", cur: order[host.turnI % order.length], d: host.last, n: host.n });
-          }
+          host.conns.set(id, conn); conn.send({ t: "welcome", you: id, spec: true, v: 2 }); hostLobby();
+          if (host.playing) sendGame(conn);   // 途中から: 今のタワーと番を送る
           renderUI(); return;
         }
         if (host.playing) { conn.send({ t: "reject", why: "もう始まっています" }); setTimeout(() => conn.close(), 500); return; }
         if (nPlayers + 1 >= MAX_PLAYERS) { conn.send({ t: "reject", why: "満員です（4人まで）" }); setTimeout(() => conn.close(), 500); return; }
         const id = host.nextId++; conn.pid = id; conn.pname = String(m.name || "ゲスト").slice(0, 12); conn.pav = clampAv(m.av);
-        host.conns.set(id, conn); conn.send({ t: "welcome", you: id }); hostLobby(); renderUI(); return;
+        host.conns.set(id, conn); conn.send({ t: "welcome", you: id, v: 2 }); hostLobby(); renderUI(); return;
       }
       if (conn.pid) hostHandle(conn.pid, m);
     });
@@ -1255,9 +1337,10 @@ function joinRoom(code) {
     const hc = hostConn = peer.connect(netId(code), { reliable: true });
     // パーティ: PeerJS は「相手が見つからない」を知らせないまま止まることがあるので、2.5 秒でつながらなければ peer から作り直す
     if (PARTY) setTimeout(() => { if (hostConn === hc && !hc.open && screen === "connecting" && ++partyTries < 60) { cleanupNet(); joinRoom(code); } }, 2500);
-    hostConn.on("open", () => { hc.opened = true; hostUch = openUch(hc, onMsg); hostConn.send({ t: "hello", av: myAv(), name: myName(), spec: !!(PARTY && PARTY.spec) }); });
+    hostConn.on("open", () => { hc.opened = true; hostUch = openUch(hc, onMsg); hostConn.send({ t: "hello", av: myAv(), name: myName(), spec: !!(PARTY && PARTY.spec), v: 2, ...(window.ykgId || {}) }); });
     hostConn.on("data", onMsg);
     hostConn.on("close", () => {
+      showWait("");
       if (PARTY) { if (hc.opened) toGames(); return; }   // パーティ: ホストがいなくなったらゲーム一覧へ（つながる前の失敗は探し直しに任せる）
       if (screen !== "menu") { errMsg = "ホストとの接続が切れました"; screen = "menu"; cleanupNet(); renderUI(); }
     });
