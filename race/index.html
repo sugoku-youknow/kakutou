@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#8fd0f0">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="../manifest.json">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=3">
+<title>障害物レース（仮）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+  /* 2026-12-22 障害物レース（仮）: 1人の練習でハンマー坂を走る版。オンライン・ポイント・お店は次の段階 */
+  :root { --ink:#3b3029; --paper:#fffaf0; --red:#f0503c; --yel:#ffcf33; --sky:#8fd0f0; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; background:#8fd0f0; overflow:hidden; overscroll-behavior:none; touch-action:none;
+    user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; color:var(--ink);
+    font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Yu Gothic UI",sans-serif; font-weight:800; }
+  /* 画面が縦のまま（自動回転オフ）でも横向きで遊べるように、JS が #app を 90° 回す（ほかのゲームと同じ） */
+  #app { position:fixed; left:0; top:0; width:100vw; height:100vh; overflow:hidden; transform-origin:0 0; }
+  #c { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  #touch { position:absolute; inset:0; }
+  button { font:inherit; color:inherit; cursor:pointer; padding:0; }
+  [hidden] { display:none !important; }
+  .btn { border:3px solid var(--ink); border-radius:14px; background:var(--paper); box-shadow:0 4px 0 var(--ink); height:44px; padding:0 14px; display:inline-flex; align-items:center; gap:7px; white-space:nowrap; font-size:15px; }
+  .btn:active { transform:translateY(3px); box-shadow:0 1px 0 var(--ink); }
+  .btn svg { width:20px; height:20px; flex:none; }
+  .btn.sq { width:44px; padding:0; justify-content:center; }
+  .btn.go { background:var(--red); color:#fff; font-size:25px; font-weight:900; height:62px; padding:0 40px; border-radius:20px; }
+  .btn.yel { background:var(--yel); }
+
+  /* ===== 走っている間 ===== */
+  #hud { position:absolute; inset:0; pointer-events:none; }
+  #pauseB { position:absolute; left:calc(12px + env(safe-area-inset-left)); top:10px; pointer-events:auto; }
+  .pill { position:absolute; top:10px; height:44px; border:3px solid var(--ink); border-radius:14px; background:var(--paper); display:flex; align-items:center; gap:8px; padding:0 14px 0 10px; font-size:22px; font-weight:900; font-variant-numeric:tabular-nums; }
+  #clock { left:calc(66px + env(safe-area-inset-left)); min-width:92px; }
+  #clock.low { background:var(--red); color:#fff; }
+  #coins { right:calc(12px + env(safe-area-inset-right)); min-width:78px; }
+  #coins i { width:24px; height:24px; border-radius:50%; background:#ffc928; border:3px solid #b97a05; flex:none; }
+  #coins.bump { animation:bump .22s; }
+  @keyframes bump { 40% { transform:scale(1.18); } }
+  /* 道のり: 坂の断面にそって、自分の顔が登っていく */
+  #prog { position:absolute; left:50%; top:8px; width:min(300px,36%); height:50px; transform:translateX(-50%); transition:opacity .3s; }
+  #prog svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+  #prog img { position:absolute; width:30px; height:30px; margin:-27px 0 0 -15px; border-radius:50%; background:#fff; border:2.5px solid var(--ink); object-fit:cover; }
+  #big { position:absolute; left:0; right:0; top:27%; text-align:center; font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:84px; line-height:1; color:#fff; -webkit-text-stroke:14px var(--ink); paint-order:stroke fill; }
+  #big.top { top:15%; font-size:70px; }
+  #big span { display:inline-block; animation:pop .28s cubic-bezier(.3,1.7,.5,1); }
+  @keyframes pop { from { transform:scale(1.7); opacity:0; } }
+  #stk { position:absolute; width:116px; height:116px; margin:-58px 0 0 -58px; border-radius:50%; border:3px solid rgba(59,48,41,.5); background:rgba(255,250,240,.32); }
+  #knob { position:absolute; width:54px; height:54px; margin:-27px 0 0 -27px; border-radius:50%; background:var(--paper); border:3px solid var(--ink); }
+  #stk.idle, #knob.idle { opacity:.55; }
+  .act { position:absolute; pointer-events:auto; border-radius:50%; border:3px solid var(--ink); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; touch-action:none; font-size:12px; box-shadow:0 5px 0 var(--ink); }
+  .act svg { width:44%; height:44%; }
+  .act.on { transform:translateY(4px); box-shadow:0 1px 0 var(--ink); }
+  #jumpB { width:96px; height:96px; right:calc(24px + env(safe-area-inset-right)); bottom:26px; background:var(--yel); }
+  #diveB { width:76px; height:76px; right:calc(134px + env(safe-area-inset-right)); bottom:20px; background:#6cc6f2; }
+  #fade { position:absolute; inset:0; background:#fffaf0; opacity:0; pointer-events:none; }
+  #fps { position:absolute; left:calc(12px + env(safe-area-inset-left)); top:60px; font:700 12px/1.45 monospace; background:rgba(255,255,255,.85); padding:4px 8px; border-radius:6px; white-space:pre; pointer-events:none; }
+
+  /* ===== はじめの画面 ===== */
+  .scr { position:absolute; inset:0; }
+  #home { pointer-events:none; }
+  #home button { pointer-events:auto; }
+  .top { position:absolute; left:calc(14px + env(safe-area-inset-left)); right:calc(14px + env(safe-area-inset-right)); top:12px; display:flex; gap:8px; }
+  .top .sp { flex:1; }
+  #avB { padding:0 12px 0 5px; }
+  #avB img { width:32px; height:32px; border-radius:9px; background:#dff1fb; object-fit:cover; }
+  .title { position:absolute; left:calc(24px + env(safe-area-inset-left)); bottom:26px; }
+  .title h1 { margin:0; font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:clamp(44px,8.2vh + 14px,62px); line-height:1.12; color:#fff; -webkit-text-stroke:11px var(--ink); paint-order:stroke fill; }
+  .title p { margin:0 0 6px; font-size:14px; display:inline-block; background:var(--paper); border:3px solid var(--ink); border-radius:10px; padding:2px 10px; }
+  .title .best { margin:10px 0 0; font-size:15px; background:none; border:0; padding:0; color:#fff; -webkit-text-stroke:5px var(--ink); paint-order:stroke fill; }
+  .start { position:absolute; right:calc(24px + env(safe-area-inset-right)); bottom:28px; display:flex; flex-direction:column; align-items:flex-end; gap:12px; }
+
+  /* ===== 重ねて出す箱（ポーズ・結果・キャラ・そうさ） ===== */
+  .veil { position:absolute; inset:0; background:rgba(59,48,41,.38); display:grid; place-items:center; }
+  .veil.clear { background:none; place-items:center end; padding-right:calc(28px + env(safe-area-inset-right)); }
+  .box { background:var(--paper); border:4px solid var(--ink); border-radius:22px; box-shadow:0 6px 0 var(--ink); padding:18px 22px 20px; max-width:calc(100% - 24px); max-height:calc(100% - 20px); overflow:auto; }
+  .box h2 { margin:0 0 12px; font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:27px; line-height:1.15; text-align:center; }
+  .col { display:flex; flex-direction:column; gap:10px; min-width:210px; }
+  .col .btn, .rowb .btn { justify-content:center; }
+  .rowb { display:flex; gap:10px; margin-top:14px; }
+  .rowb .btn { flex:1; }
+  #res .box { width:330px; }
+  .rt { display:flex; align-items:baseline; justify-content:center; gap:4px; font-size:50px; font-weight:900; line-height:1; font-variant-numeric:tabular-nums; }
+  .rt small { font-size:18px; }
+  .rb { text-align:center; font-size:14px; min-height:20px; margin:4px 0 10px; }
+  .rb.new { color:var(--red); }
+  .st { display:grid; grid-template-columns:repeat(3,1fr); gap:0; border-top:3px dashed #d8ccb8; padding-top:10px; text-align:center; font-size:13px; }
+  .st b { display:block; font-size:23px; font-weight:900; line-height:1.2; }
+  #avGrid { display:grid; grid-template-columns:repeat(10,1fr); gap:6px; }
+  #avGrid button { width:54px; height:54px; border:3px solid transparent; border-radius:14px; background:#e3f2fa; overflow:hidden; }
+  #avGrid button.on { border-color:var(--ink); background:var(--yel); }
+  #avGrid img { width:100%; height:100%; object-fit:cover; display:block; }
+  .how { display:grid; grid-template-columns:auto 1fr; gap:9px 16px; font-size:15px; line-height:1.4; align-items:baseline; max-width:560px; }
+  .how b { font-weight:900; white-space:nowrap; }
+  #load { background:var(--sky); display:grid; place-items:center; font-size:18px; color:#fff; }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+  <div id="touch"></div>
+
+  <div id="hud" hidden>
+    <button class="btn sq" id="pauseB" aria-label="ポーズ"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg></button>
+    <div class="pill" id="clock"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 1.8h5"/></svg><span id="clockT">90</span></div>
+    <div id="prog"><svg viewBox="0 0 300 50" preserveAspectRatio="none"><path id="progB" fill="none" stroke="#3b3029" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><path id="progF" fill="none" stroke="#fffaf0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><img id="progI" alt=""></div>
+    <div class="pill" id="coins"><i></i><span id="coinT">0</span></div>
+    <div id="big"></div>
+    <div id="stk" class="idle"></div><div id="knob" class="idle"></div>
+    <button class="act" id="diveB" data-nosfx aria-label="ダイブ"><svg viewBox="0 0 24 24" fill="none" stroke="#3b3029" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7c5-3 11-1 15 8"/><path d="M19.5 7.5 18.4 16 10 14.6"/></svg>ダイブ</button>
+    <button class="act" id="jumpB" data-nosfx aria-label="ジャンプ"><svg viewBox="0 0 24 24" fill="none" stroke="#3b3029" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11 12 4.5 18.5 11"/></svg>ジャンプ</button>
+  </div>
+  <div id="fade"></div>
+
+  <div id="home" class="scr" hidden>
+    <div class="top">
+      <button class="btn" id="backB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5 7.5 12l7 7"/></svg>ゲーム一覧</button>
+      <span class="sp"></span>
+      <button class="btn sq" id="rot" aria-label="画面の向き"></button>
+      <button class="btn" id="howB">そうさ</button>
+      <button class="btn" id="avB"><img alt=""><span>キャラ</span></button>
+    </div>
+    <div class="title"><p>練習コース</p><h1>ハンマー坂</h1><div class="best" id="bestT"></div></div>
+    <div class="start"><button class="btn go" id="goB">スタート</button></div>
+  </div>
+
+  <div id="pause" class="veil" hidden><div class="box"><h2>ひとやすみ</h2><div class="col"><button class="btn yel" id="resumeB">つづける</button><button class="btn" id="againB">はじめから</button><button class="btn" id="quitB">やめる</button><span id="sndSlot" style="display:contents"></span></div></div></div>
+  <div id="res" class="veil clear" hidden><div class="box"><h2 id="resH"></h2><div class="rt" id="resT"></div><div class="rb" id="resB"></div><div class="st"><div>コイン<b id="resC"></b></div><div>ころんだ<b id="resK"></b></div><div>落ちた<b id="resF"></b></div></div><div class="rowb"><button class="btn" id="resHome">もどる</button><button class="btn yel" id="resAgain">もう1回</button></div></div></div>
+  <div id="avs" class="veil" hidden><div class="box"><h2>キャラをえらぶ</h2><div id="avGrid"></div><div class="rowb"><button class="btn yel" id="avOk">これにする</button></div></div></div>
+  <div id="how" class="veil" hidden><div class="box"><h2>そうさ</h2><div class="how" id="howT"></div><div class="rowb"><button class="btn yel" id="howOk">とじる</button></div></div></div>
+  <div id="load" class="scr">読みこみ中…</div>
+  <div id="fps" hidden></div>
+</div>
+<script src="../ykg-sfx.js?v=1"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module" src="main.js"></script>
+</body>
+</html>

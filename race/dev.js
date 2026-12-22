@@ -1,0 +1,22 @@
+// 確かめるときだけ読みこむ（?dbg=1 = 外から時間を進める / ?crowd=8 = 重さをはかるための人形。ふつうの遊びには出ない）
+export async function setup(X) {
+  const { G, Sim, scene, Actor, QS } = X, { DT, P } = Sim, n = Math.min(8, +QS.get("crowd") || 1), ids = (QS.get("ids") || "8,5,9,7,11,13,4").split(",").map(Number);
+  // かんたんな自動の走り: ハンマーが来るなら手前で待つ・低い棒と切れ目は跳ぶ・高い棒はダイブ
+  const brain = (p, lane) => t => {
+    const C = G.C, g = Sim.pathAt(C, p.s + 3), r = Sim.rgt(g.a), x = g.p[0] + r[0] * lane - p.x, z = g.p[2] + r[1] * lane - p.z, l = Math.hypot(x, z) || 1; let sp = 1, jump = false, dive = false; const f = Sim.fwd(g.a), gd = p.ground && !Sim.floorAt(C, p.x + f[0] * 0.55, p.z + f[1] * 0.55, p.y + 0.4, 0); if (gd) jump = true;
+    const test = tt => { const q = { ...p, got: new Set(p.got), ev: [], safe: 0 }; for (let k = 0; k < 66; k++) { const h = Sim.pathAt(C, q.s + 3), a = h.p[0] + r[0] * lane - q.x, b = h.p[2] + r[1] * lane - q.z, m = Math.hypot(a, b) || 1, e = q.ground && !Sim.floorAt(C, q.x + f[0] * 0.55, q.z + f[1] * 0.55, q.y + 0.4, 0); Sim.step(C, q, { x: a / m * tt.sp, z: b / m * tt.sp, jump: e || (tt.j && !k), dive: tt.d && !k }, t + k * DT * 2, DT * 2); if (q.st === "tumble" || q.st === "out") return -1; } return q.s; };
+    if (p.st === "run" && t > 0) { const c = [{ sp: 1 }, { sp: 1, j: 1 }, { sp: 1, d: 1 }, { sp: 0 }, { sp: -0.6 }]; let b = -2, w = c[0]; for (const k of c) { const v = test(k) - (k.j || k.d ? 0.3 : 0); if (v > b) { b = v; w = k; } if (k.sp === 1 && v > p.s + 3) break; } return { x: x / l * w.sp, z: z / l * w.sp, jump: jump || !!w.j, dive: !!w.d }; }
+    return { x: x / l * sp, z: z / l * sp, jump, dive };
+  };
+  X.brain = brain;
+  if (n > 1) for (let i = 0; i < n - 1; i++) { const a = await Actor.make(ids[i % ids.length], scene); let p = null, pv = null, b = null, k = 0, inp = { x: 0, z: 0 }; G.extra.push({ reset() { p = Sim.newPlayer(G.C, i + 1); pv = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; b = brain(p, ((i * 1.7) % 5) - 2.5); this.p = p; }, step(t, dt, mv) { if (!p) return; p.gate = t < 0 ? { q: G.C.start.q, v: G.C.startLine } : null; Object.assign(pv, { x: p.x, y: p.y, z: p.z, yaw: p.yaw }); if (!p.fin && (k++ + i * 3) % 24 === 0) inp = b(t); Sim.step(G.C, p, p.fin ? {} : inp, t, dt, mv); inp.jump = inp.dive = false; p.ev.length = 0; }, draw(q, dt) { if (!p) return; a.update(G.C, p, pv.x + (p.x - pv.x) * q, pv.y + (p.y - pv.y) * q, pv.z + (p.z - pv.z) * q, p.yaw, dt); } }); }
+  window.__race = { ...X, // 画面が裏でも進められるように、外から時間を進める
+    go(sec, fps = 60, fn) { window.__hold = true; for (let i = 0; i < sec * fps; i++) { if (fn) fn(G); X.advance(1 / fps); X.render(1 / fps); } return this.info(); },
+    // 自動で走らせる
+    auto(sec, lane = 0) { window.__hold = true; const b = brain(G.me, lane); let inp = { x: 0, z: 0 }, k = 0; const end = G.t + sec; while (G.t < end && G.phase === "run") { if (k % 2 === 0) for (let j = 0; j < 1; j++) { if (k % 12 === 0) inp = b(G.t); } X.tick(inp); inp.jump = inp.dive = false; if (k++ % 4 === 0) X.render(1 / 30); } X.render(1 / 60); return this.info(); },
+    put(s, u = 0) { const g = Sim.pathAt(G.C, s), r = Sim.rgt(g.a), p = G.me; p.x = g.p[0] + r[0] * u; p.z = g.p[2] + r[1] * u; const f = Sim.floorAt(G.C, p.x, p.z, g.p[1] + 1); p.y = f ? f.h : g.p[1]; p.vx = p.vy = p.vz = 0; p.yaw = g.a; p.s = s; p.st = "run"; p.ground = true; p.gate = null; Object.assign(G.prev, { x: p.x, y: p.y, z: p.z, yaw: p.yaw }); X.cam.cut = true; },
+    info() { const p = G.me; return { phase: G.phase, t: +G.t.toFixed(2), s: +p.s.toFixed(1), y: +p.y.toFixed(2), st: p.st, hits: p.hits, falls: p.falls, coins: p.coins, fin: p.fin, calls: X.renderer.info.render.calls, tris: X.renderer.info.render.triangles }; } };
+  // 1枚だけ撮る用: ?dbg=1&shot=<進んだ距離>&u=<横>&t=<時計>&pose=
+  if (QS.has("shot")) { window.__hold = true; X.startRun(); X.big(""); G.t = +(QS.get("t") || 1.2); window.__race.put(+QS.get("shot"), +(QS.get("u") || 0)); G.count = Math.ceil(-G.t); const mode = QS.get("pose"), N = 24; for (let i = 0; i < N; i++) { const f = Sim.fwd(X.cam.yaw); if (mode === "jump" && i === N - 10) X.IN.jump = 1; if (mode === "dive" && i === N - 14) X.IN.dive = 1; X.IN.sid = mode ? 1 : null; X.IN.y = mode ? 1 : 0; X.advance(1 / 60); X.render(1 / 60); } X.big(""); X.render(1 / 60); console.log("SHOT " + JSON.stringify(window.__race.info())); }
+  if (QS.has("homeshot")) { window.__hold = true; for (let i = 0; i < 40; i++) { X.advance(1 / 60); X.render(1 / 60); } console.log("HOME " + JSON.stringify(window.__race.info())); }
+}
