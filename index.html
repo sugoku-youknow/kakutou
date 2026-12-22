@@ -107,6 +107,8 @@
   .statsbox td img.av { width:22px; height:22px; }
   .foot { margin-top:22px; font-size:12px; color:#fff; line-height:1.6; text-align:center; text-shadow:0 1px 0 rgba(60,70,150,.5); }
   a.game.locked { opacity:.6; filter:grayscale(.3); }
+  a.game { position:relative; }
+  .yourturn { position:absolute; z-index:2; top:-9px; left:50%; transform:translateX(-50%); white-space:nowrap; padding:3px 9px; font-size:11px; font-weight:900; color:#fff; background:#e0453a; border:2px solid #fff; border-radius:99px; box-shadow:0 2px 0 #9c2a22; }
   .toast { z-index:99; position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 24px); transform:translateX(-50%); background:#fff; color:var(--ink); border:3px solid var(--edge); padding:10px 18px; border-radius:99px; font-size:14px; box-shadow:0 4px 0 var(--edge); }
   button.install { margin-top:20px; width:100%; padding:14px; border:3px solid #fff; border-radius:99px; font:inherit; font-weight:900; font-size:16px; color:#fff; background:linear-gradient(#6fdb55,#44b832); box-shadow:0 4px 0 #2f8a20; text-shadow:0 2px 0 rgba(0,0,0,.2); }
 
@@ -205,6 +207,14 @@
         <circle cx="43" cy="56" r="3.6" fill="none" stroke="#111" stroke-width="2.2"/><circle cx="54" cy="56" r="3.6" fill="none" stroke="#111" stroke-width="2.2"/>
         <path d="M43 56 L47 50 L52 50 L54 56 M46 50 L49 46 L52 47" fill="none" stroke="#ff5a1f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
       </svg></div><div class="name">バイクバトル</div></a>
+    <a class="game" href="shogibattle/" id="g-shogibattle"><div class="icon"><svg viewBox="0 0 72 72" aria-hidden="true">
+        <rect width="72" height="72" fill="#1d2b3a"/>
+        <rect x="7" y="7" width="58" height="58" rx="3" fill="#deb063"/>
+        <path d="M7 26.3H65M7 45.6H65M26.3 7V65M45.6 7V65" stroke="#5d4526" stroke-width="1.2"/>
+        <g stroke="#8a6430" stroke-width="1.2"><path d="M46 8 L57 13 L60 35 L32 35 L35 13 Z" fill="#f0d08d" transform="rotate(180 46 21.5)"/><path d="M27 31 L41 37.5 L45 65 L9 65 L13 37.5 Z" fill="#fbe6b4"/></g>
+        <text x="27" y="59" text-anchor="middle" font-family="'Yu Mincho','Hiragino Mincho ProN',serif" font-weight="900" font-size="21" fill="#1d1713">玉</text>
+        <text x="46" y="21" text-anchor="middle" font-family="'Yu Mincho','Hiragino Mincho ProN',serif" font-weight="900" font-size="15" fill="#c02a1a" transform="rotate(180 46 19)">龍</text>
+      </svg></div><div class="name">将棋バトル</div></a>
     <button class="game folder" id="folderbtn" type="button"><div class="icon"><div class="fgrid" id="fgrid"></div></div><div class="name">その他</div></button>
   </div></div>
   <button class="partybtn" id="partybtn"><span id="partybtnt">みんなで遊ぶ</span></button>
@@ -530,6 +540,28 @@ addEventListener("online", () => { if (!FORCE_OFF) location.reload(); });
 addEventListener("offline", render);
 
 try { if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {}
+</script>
+<script src="shogibattle/config.js"></script>
+<script>
+// 将棋バトルで自分の番になっている部屋があれば、アイコンに「あなたの番」と出す（2026-12-22）。
+// 将棋バトルを開いたことがある端末（sgb-uid がある）だけ、保存場所から部屋の様子を 1 回読む（開いたとき・アプリに戻ったとき）
+(function () {
+  let last = 0;
+  async function check() {
+    let uid = null; try { uid = localStorage.getItem("sgb-uid"); } catch (e) {}
+    const cfg = window.SGB_CONFIG, a = document.getElementById("g-shogibattle");
+    if (!uid || !a || !cfg || !cfg.databaseURL || document.hidden || !navigator.onLine || Date.now() - last < 5000) return;
+    last = Date.now();
+    try {
+      const r = await fetch(cfg.databaseURL.replace(/\/$/, "") + "/rooms.json", { cache: "no-store" });
+      if (!r.ok) return;
+      const n = Object.values(await r.json() || {}).filter(g => g && g.st === "play" && g[g.ply % 2 ? "g" : "s"]?.u === uid).length;
+      a.querySelector(".yourturn")?.remove();
+      if (n) { const s = document.createElement("span"); s.className = "yourturn"; s.textContent = "あなたの番" + (n > 1 ? " " + n : ""); a.appendChild(s); }
+    } catch (e) {}
+  }
+  check(); document.addEventListener("visibilitychange", check); addEventListener("pageshow", check);
+})();
 </script>
 <script>
 // 2026-11-28: ゲーム一覧は縦画面。ゲームの中で横画面に固定していても、一覧にもどったら縦にもどす（勝手に横のままにならないように）

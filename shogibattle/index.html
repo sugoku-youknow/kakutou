@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>将棋バトル</title>
+<!-- 時間無制限の将棋（2026-12-22）。対局とチャットは Firebase に保存するので、アプリを閉じても続きから指せる。
+     rules.js = 将棋のルール / store.js = 保存と通信 / config.js = Firebase の設定 / database.rules.json = Firebase に貼る書きこみの決まり -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="you know games">
+<meta name="theme-color" content="#1d2b3a">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png?v=3">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=3">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&text=%E6%AD%A9%E9%A6%99%E6%A1%82%E9%8A%80%E9%87%91%E8%A7%92%E9%A3%9B%E7%8E%8B%E7%8E%89%E3%81%A8%E6%9D%8F%E5%9C%AD%E5%85%A8%E9%A6%AC%E9%BE%8D%E5%B0%86%E6%A3%8B%E3%83%90%E3%83%88%E3%83%AB&display=swap">
+<script src="../ykg-sfx.js?v=1"></script>
+<script src="config.js"></script>
+<script src="rules.js"></script>
+<style>
+  :root {
+    --bg:#1d2b3a; --panel:#28394b; --panel2:#324659; --line:#42586c; --ink:#eef1ee; --sub:#a9b8c4;
+    --red:#dd4a30; --red2:#b5361f; --paper:#f5f2ea; --text:#2a2622; --mut:#746b60; --rule:#ddd6c8;
+    --brush:"Yuji Syuku","Hiragino Mincho ProN","Yu Mincho",serif;
+    --vh:100dvh; --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px); --sal:env(safe-area-inset-left,0px); --sar:env(safe-area-inset-right,0px);
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif; font-size:15px; overscroll-behavior:none; }
+  button { font:inherit; color:inherit; cursor:pointer; touch-action:manipulation; }
+  button:focus-visible, input:focus-visible { outline:2px solid #ffd166; outline-offset:2px; }
+  [hidden] { display:none !important; }
+  .btn { border:0; border-radius:8px; padding:0 14px; height:36px; font-weight:700; font-size:14px; background:var(--panel2); color:var(--ink); white-space:nowrap; }
+  .btn:active { filter:brightness(.9); }
+  .btn.red { background:var(--red); color:#fff; }
+  .btn.white { background:#f3efe4; color:var(--text); }
+  .btn:disabled { opacity:.45; cursor:default; }
+  .av { width:30px; height:30px; object-fit:contain; flex:0 0 auto; }
+
+  /* ---------- 駒と盤 ---------- */
+  .pc { position:absolute; inset:0; width:100%; height:100%; display:block; overflow:visible; pointer-events:none; }
+  .pc.dn { transform:rotate(180deg); }
+  .pc path { fill:url(#pcg); stroke:#8a6430; stroke-width:.9; }
+  .pc text { font-family:var(--brush); font-size:26px; fill:#1d1713; text-anchor:middle; }
+  .pc.pro text { fill:#c02a1a; }
+  .bd { position:relative; aspect-ratio:92/100; background-color:#deb063; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='440'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.045 .0035' numOctaves='3' seed='8'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .25 0 0 0 0 .06 1.1 0 0 0 -.42'/%3E%3C/filter%3E%3Crect width='400' height='440' filter='url(%23n)'/%3E%3C/svg%3E"); background-size:100% 100%; border-radius:4px; box-shadow:0 2px 0 #a57a37,0 6px 14px rgba(0,0,0,.35); user-select:none; -webkit-user-select:none; }
+  .grid { position:absolute; left:3.4%; right:4.2%; top:4.2%; bottom:3%; display:grid; grid-template:repeat(9,1fr)/repeat(9,1fr); border:1.4px solid #43301a; }
+  .cell { position:relative; padding:0; margin:0; border:0 solid #5d4526; border-width:0 1px 1px 0; background:none; min-width:0; min-height:0; }
+  .cell:nth-child(9n) { border-right:0; } .cell:nth-child(n+73) { border-bottom:0; }
+  .cell .pc { inset:3% 2%; width:96%; height:94%; filter:drop-shadow(0 1px .6px rgba(40,20,0,.45)); }
+  .cell.last { background:rgba(214,72,40,.30); }
+  .cell.from { background:rgba(214,72,40,.14); }
+  .cell.sel { background:rgba(255,246,190,.75); }
+  .cell.can::after { content:""; position:absolute; left:50%; top:50%; width:26%; aspect-ratio:1; border-radius:50%; background:rgba(30,96,62,.75); transform:translate(-50%,-50%); }
+  .cell.can.cap::after { width:88%; background:none; border:3px solid rgba(30,96,62,.8); }
+  .cell.chk { background:radial-gradient(circle,rgba(221,40,20,.75),rgba(221,40,20,.12)); }
+  .star { position:absolute; width:5px; height:5px; margin:-2.5px; border-radius:50%; background:#43301a; pointer-events:none; }
+  .co { position:absolute; font-size:clamp(7px,1.9vmin,11px); line-height:1; color:#4b3417; pointer-events:none; transform:translate(-50%,-50%); }
+  @keyframes slide { from { transform:translate(var(--dx),var(--dy)); } }
+  .cell .mv { position:absolute; inset:0; animation:slide .22s ease-out; z-index:3; }
+  .cell .mv .pc { inset:3% 2%; }
+  @media (prefers-reduced-motion:reduce) { .cell .mv { animation:none; } }
+  .mini { pointer-events:none; border-radius:3px; box-shadow:0 1px 4px rgba(0,0,0,.4); }
+  .mini .grid { inset:3%; border-width:1px; }
+  .mini .cell .pc { filter:none; inset:0; width:100%; height:100%; }
+
+  /* ---------- 部屋の一覧 ---------- */
+  #lobby { min-height:100%; max-width:760px; margin:0 auto; padding:calc(var(--sat) + 10px) calc(var(--sar) + 12px) calc(var(--sab) + 20px) calc(var(--sal) + 12px); }
+  .lh { display:flex; align-items:center; gap:8px; min-height:40px; }
+  .lh .sp { flex:1; }
+  #lobby h1 { font-family:var(--brush); font-weight:400; font-size:34px; line-height:1; margin:14px 2px 14px; letter-spacing:.04em; }
+  .who { display:flex; align-items:center; gap:6px; background:var(--panel); border:0; border-radius:20px; padding:3px 14px 3px 6px; height:38px; font-weight:700; font-size:14px; max-width:200px; }
+  .who span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rooms { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .card { position:relative; display:flex; flex-direction:column; gap:7px; text-align:left; background:var(--panel); border:2px solid transparent; border-radius:12px; padding:9px; min-width:0; }
+  .card:active { background:var(--panel2); }
+  .card.mine { border-color:var(--red); }
+  .card .t { min-height:22px; display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:700; }
+  .card .t em { font-style:normal; font-weight:600; color:var(--sub); font-size:12px; }
+  .card .t em.turn { background:var(--red); color:#fff; font-weight:700; padding:3px 8px; border-radius:5px; }
+  .card .bw { position:relative; }
+  .card.empty .bd { opacity:.45; }
+  .card .free { position:absolute; inset:0; display:grid; place-items:center; font-weight:700; font-size:15px; }
+  .card .free b { background:rgba(24,36,48,.88); padding:7px 14px; border-radius:7px; }
+  .pl { display:flex; align-items:center; gap:5px; font-size:13px; font-weight:700; min-width:0; height:24px; }
+  .pl .av { width:22px; height:22px; }
+  .pl i { font-style:normal; font-size:11px; width:12px; color:var(--sub); }
+  .pl span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pl.on::after { content:""; width:8px; height:8px; border-radius:50%; background:#ffd166; flex:0 0 auto; }
+  .pl.off { color:var(--sub); font-weight:500; }
+  .card .ago { font-size:11.5px; color:var(--sub); }
+  .lnote { margin:14px 4px 0; font-size:12.5px; line-height:1.7; color:var(--sub); }
+  .wide { background:var(--panel); border-radius:12px; padding:22px 18px; line-height:1.8; font-size:14.5px; }
+  @media (min-width:700px) and (min-height:600px) { .rooms { grid-template-columns:repeat(4,1fr); } #lobby { max-width:980px; } }
+
+  /* ---------- 対局の画面 ---------- */
+  #room { position:fixed; left:0; right:0; top:0; height:var(--vh); overflow:hidden; display:grid; justify-content:center; padding:calc(var(--sat) + 4px) calc(var(--sar) + 6px) 0 calc(var(--sal) + 6px);
+    --fix:calc(456px + var(--sat) + var(--sab)); --bw:min(calc(100vw - 12px - var(--sal) - var(--sar)), max(240px, calc((var(--vh) - var(--fix)) * .92)), 560px);
+    grid-template:"hd" 40px "top" 40px "bd" auto "bot" 40px "st" 44px "nav" 38px "ch" minmax(0,1fr) / minmax(0,min(100%,600px)); }
+  .hd { grid-area:hd; display:flex; align-items:center; gap:6px; min-width:0; }
+  .hd .ttl { flex:1; font-weight:700; font-size:15px; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hd .btn { height:32px; padding:0 10px; font-size:13px; }
+  .ico { width:34px; height:32px; padding:0; display:grid; place-items:center; }
+  .ico svg { width:18px; height:18px; }
+  .seat { display:flex; align-items:center; gap:6px; min-width:0; width:var(--bw); justify-self:center; padding:0 4px; }
+  #top { grid-area:top; } #bot { grid-area:bot; }
+  .seat .nm { display:flex; flex-direction:column; min-width:0; flex:0 1 auto; max-width:38%; line-height:1.15; }
+  .seat .nm b { font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .seat .nm small { font-size:10.5px; color:var(--sub); white-space:nowrap; }
+  .seat .nm small.on { color:#8fe0a4; }
+  .seat.turn .av { background:var(--red); border-radius:8px; box-shadow:0 0 0 2px var(--red); }
+  .seat .hand { flex:1; display:flex; justify-content:flex-end; gap:1px; min-width:0; }
+  .hp { position:relative; flex:0 1 34px; min-width:0; height:36px; background:none; border:0; border-radius:6px; padding:0; }
+  .hp .pc { inset:1px 1px; width:calc(100% - 2px); height:34px; }
+  .hp.sel { background:rgba(255,246,190,.85); }
+  .hp u { position:absolute; right:-1px; bottom:-1px; min-width:15px; height:15px; border-radius:8px; background:#111a23; color:#fff; font-size:10.5px; line-height:15px; text-decoration:none; text-align:center; font-weight:700; z-index:2; }
+  #board { grid-area:bd; width:var(--bw); justify-self:center; align-self:start; }
+  .st { grid-area:st; display:flex; align-items:center; gap:7px; width:max(var(--bw),min(100%,340px)); justify-self:center; min-width:0; }
+  .st .m { flex:1; min-width:0; font-weight:700; font-size:14.5px; line-height:1.25; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .st .m small { font-weight:500; font-size:12px; color:var(--sub); margin-left:6px; }
+  .st.my .m { color:#ffd166; }
+  .st .btn { flex:0 0 auto; }
+  .nav { grid-area:nav; display:flex; align-items:center; gap:4px; width:max(var(--bw),min(100%,340px)); justify-self:center; }
+  .nav .btn { height:32px; padding:0 11px; }
+  .nav .cur { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; font-size:13.5px; }
+  .chat { grid-area:ch; background:var(--paper); color:var(--text); border-radius:12px 12px 0 0; display:flex; flex-direction:column; min-height:0; overflow:hidden; margin-top:4px; position:relative; }
+  .chh { display:flex; align-items:center; height:28px; padding:0 4px 0 12px; font-size:12px; font-weight:700; color:var(--mut); flex:0 0 auto; border-bottom:1px solid var(--rule); }
+  .chh span { flex:1; }
+  .chh button { border:0; background:none; color:#2d5d83; font-size:12px; font-weight:700; height:28px; padding:0 9px; }
+  .msgs { flex:1; min-height:0; overflow-y:auto; padding:6px 10px 8px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  .msgs .none { color:var(--mut); font-size:13px; text-align:center; margin:10px 0; line-height:1.6; }
+  .ms { display:flex; gap:7px; margin:7px 0; align-items:flex-start; }
+  .ms .av { width:28px; height:28px; }
+  .ms .bx { min-width:0; max-width:82%; }
+  .ms .by { font-size:11px; color:var(--mut); font-weight:700; display:flex; gap:5px; align-items:center; margin-bottom:2px; }
+  .chip { font-size:10px; line-height:1; padding:3px 5px; border-radius:4px; background:#2a2622; color:#fff; font-weight:700; }
+  .chip.g { background:#fff; color:#2a2622; box-shadow:inset 0 0 0 1px #2a2622; }
+  .bub { display:inline-block; text-align:left; background:#fff; border:1px solid #e4dece; border-radius:4px 12px 12px 12px; padding:6px 10px; font-size:14.5px; line-height:1.45; overflow-wrap:anywhere; white-space:pre-wrap; color:inherit; }
+  .bub q { display:block; quotes:none; font-size:12px; color:var(--mut); border-left:3px solid #cfc6b2; padding-left:6px; margin-bottom:3px; }
+  .ms .ft { font-size:10.5px; color:var(--mut); margin-top:2px; display:flex; gap:4px; align-items:center; }
+  .ms .ft button { border:0; background:none; color:#2d5d83; font-size:11px; font-weight:700; padding:3px 4px; margin:-3px 0; }
+  .ms.me { flex-direction:row-reverse; } .ms.me .bx { display:flex; flex-direction:column; align-items:flex-end; }
+  .ms.me .bub { background:#cfe4d2; border-color:#b9d4bd; border-radius:12px 4px 12px 12px; }
+  .newln { display:flex; align-items:center; gap:8px; color:var(--red2); font-size:11.5px; font-weight:700; margin:8px 0; } .newln::before,.newln::after { content:""; flex:1; height:1px; background:currentColor; opacity:.5; }
+  .rep { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--mut); padding:4px 6px 0 12px; flex:0 0 auto; }
+  .rep span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .rep button { border:0; background:none; color:#2d5d83; font-weight:700; padding:4px 8px; font-size:12px; }
+  .say { display:flex; gap:6px; padding:6px 8px calc(var(--sab) + 7px); flex:0 0 auto; }
+  .say input { flex:1; min-width:0; height:38px; font:inherit; font-size:16px; border:1px solid #cbc3b1; border-radius:19px; padding:0 14px; background:#fff; color:var(--text); }
+  .say .btn { height:38px; border-radius:19px; }
+  .tonew { position:absolute; left:50%; bottom:calc(58px + var(--sab)); transform:translateX(-50%); border:0; background:#2a2622; color:#fff; border-radius:16px; font-size:12px; font-weight:700; padding:7px 14px; }
+  /* チャットはふだん閉じていて、ボタンを押すと開く（#room.copen = 開いている） */
+  .cbtn { grid-area:ch; align-self:start; justify-self:center; width:max(var(--bw),min(100%,340px)); height:44px; margin-top:8px; border:0; border-radius:10px; background:var(--paper); color:var(--text); font-weight:700; font-size:15px; display:flex; align-items:center; justify-content:center; gap:8px; }
+  .cbtn:active { filter:brightness(.93); }
+  .cbtn svg { width:19px; height:19px; flex:0 0 auto; }
+  .cbtn u { text-decoration:none; min-width:22px; height:22px; line-height:22px; padding:0 6px; border-radius:11px; background:var(--red); color:#fff; font-size:12.5px; text-align:center; font-variant-numeric:tabular-nums; }
+  #room.copen .cbtn, #room:not(.copen) .chat { display:none; }
+  #room:not(.copen) { --fix:calc(270px + var(--sat) + var(--sab)); }
+  /* チャットを広げたとき・文字を打っているとき */
+  #room.big .chat { grid-row:2 / -1; grid-column:1; z-index:5; }
+  #room.typing { --sab:0px; --fix:calc(180px + var(--sat)); grid-template-rows:0 0 auto 0 0 0 minmax(0,1fr); }
+  #room.typing > .hd, #room.typing > .seat, #room.typing > .st, #room.typing > .nav { visibility:hidden; overflow:hidden; height:0; }
+  #room.typing.big .chat { grid-row:1 / -1; }
+  /* 横に広い画面: 盤の右にチャット */
+  @media (min-width:900px) and (min-height:560px) {
+    #room, #room.typing { --fix:calc(230px + var(--sat) + var(--sab)); --bw:min(calc(100vw - 440px), calc((var(--vh) - var(--fix)) * .92), 720px); gap:0 16px; padding-bottom:12px;
+      grid-template:"hd hd" 48px "top ch" 46px "bd ch" auto "bot ch" 46px "st ch" 48px "nav ch" 40px / var(--bw) minmax(320px,420px); align-content:start; }
+    #room.typing > .hd, #room.typing > .seat, #room.typing > .st, #room.typing > .nav { visibility:visible; height:auto; }
+    .chat { border-radius:12px; margin-top:0; } #bigBtn { display:none; }
+    #room:not(.copen) { --fix:calc(230px + var(--sat) + var(--sab)); grid-template:"hd" 48px "top" 46px "bd" auto "bot" 46px "st" 48px "nav" 40px / var(--bw); }
+    .cbtn { grid-area:nav; align-self:center; justify-self:end; width:132px; height:32px; margin:0; font-size:14px; border-radius:8px; } #room:not(.copen) .nav { padding-right:136px; }
+    #room.big .chat { grid-area:ch; }
+  }
+  /* スマホを横にしたとき */
+  @media (max-height:559px) and (min-aspect-ratio:13/10) {
+    #room, #room.typing { --bw:calc((var(--vh) - var(--sat) - var(--sab) - 12px) * .92); gap:0 10px; grid-template:"bd hd" 34px "bd top" 36px "bd bot" 36px "bd st" 40px "bd nav" 34px "bd ch" minmax(0,1fr) / var(--bw) minmax(0,460px); }
+    #room .seat, #room .st, #room .nav { width:100%; }
+    #room.typing { grid-template:"bd ch" minmax(0,1fr) / var(--bw) minmax(0,460px); }
+    #room.typing > .hd, #room.typing > .seat, #room.typing > .st, #room.typing > .nav { display:none; }
+    .cbtn { width:100%; height:40px; margin-top:6px; }
+    #room.big .chat { grid-area:1 / 2 / -1 / 3; } #room.typing.big .chat { grid-area:ch; }
+  }
+
+  /* ---------- 小窓 ---------- */
+  dialog { border:0; border-radius:14px; padding:18px; width:min(340px,calc(100vw - 32px)); max-height:80vh; background:var(--paper); color:var(--text); box-shadow:0 12px 40px rgba(0,0,0,.5); }
+  dialog::backdrop { background:rgba(10,18,26,.62); }
+  dialog h2 { margin:0 0 8px; font-size:17px; } dialog p { margin:0 0 14px; font-size:14px; line-height:1.65; }
+  dialog input { width:100%; height:44px; font:inherit; font-size:16px; padding:0 12px; border:1px solid #bdb39d; border-radius:8px; background:#fff; color:var(--text); margin-bottom:14px; }
+  .drow { display:flex; gap:8px; } .drow .btn { flex:1; height:42px; background:#e3ddcd; color:var(--text); } .drow .btn.red { background:var(--red); color:#fff; }
+  .menu { display:flex; flex-direction:column; margin:0 -18px; } .menu button { border:0; border-top:1px solid var(--rule); background:none; text-align:left; padding:0 18px; min-height:46px; font-size:15px; font-weight:600; display:flex; align-items:center; justify-content:space-between; }
+  .menu button:active { background:#ebe5d6; } .menu button.warn { color:var(--red2); } .menu button em { font-style:normal; font-size:13px; color:var(--mut); }
+  .kif { display:grid; grid-template-columns:1fr 1fr; max-height:52vh; overflow-y:auto; margin:0 0 14px; } .kif button { border:0; background:none; text-align:left; font-size:14px; padding:8px 6px; border-radius:6px; font-variant-numeric:tabular-nums; } .kif button i { font-style:normal; color:var(--mut); display:inline-block; width:2.4em; } .kif button.on { background:#e2d8bd; font-weight:700; }
+  .toast { position:fixed; z-index:99; left:50%; top:calc(var(--sat) + 52px); transform:translateX(-50%); background:#111a23; color:#fff; font-size:14px; font-weight:600; padding:10px 18px; border-radius:8px; max-width:calc(100vw - 32px); box-shadow:0 4px 16px rgba(0,0,0,.4); }
+  .netbar { position:fixed; z-index:98; left:0; right:0; top:0; padding:calc(var(--sat) + 5px) 12px 5px; background:var(--red2); color:#fff; font-size:12.5px; font-weight:700; text-align:center; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="pcg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe6b4"/><stop offset=".55" stop-color="#f0d08d"/><stop offset="1" stop-color="#dcb163"/></linearGradient></defs></svg>
+<div class="netbar" id="netbar" hidden>通信が切れています。つなぎ直しています…</div>
+
+<main id="lobby">
+  <div class="lh"><button class="btn" id="toGames">← ゲーム一覧</button><div class="sp"></div><button class="who" id="who"></button></div>
+  <h1>将棋バトル</h1>
+  <div id="rooms" class="rooms"></div>
+  <p class="lnote" id="lnote">時間は無制限です。アプリを閉じても対局は残ります。どの部屋も、だれでも観戦できます。</p>
+</main>
+
+<section id="room" hidden>
+  <div class="hd"><button class="btn" id="toLobby">← 部屋一覧</button><div class="ttl" id="ttl"></div><button class="btn" id="hereBtn"></button><button class="btn ico" id="menuBtn" aria-label="メニュー"><svg viewBox="0 0 18 18" fill="currentColor"><circle cx="9" cy="3" r="1.8"/><circle cx="9" cy="9" r="1.8"/><circle cx="9" cy="15" r="1.8"/></svg></button></div>
+  <div class="seat" id="top" data-nosfx></div>
+  <div id="board" data-nosfx></div>
+  <div class="seat" id="bot" data-nosfx></div>
+  <div class="st" id="st"></div>
+  <div class="nav" id="nav">
+    <button class="btn" data-n="first" aria-label="はじめの局面">|◀</button><button class="btn" data-n="prev" aria-label="1手もどる">◀</button>
+    <button class="btn cur" data-n="list" id="cur"></button>
+    <button class="btn" data-n="next" aria-label="1手すすむ">▶</button><button class="btn" data-n="last" aria-label="いまの局面">▶|</button>
+  </div>
+  <button class="cbtn" id="chBtn" aria-expanded="false"></button>
+  <div class="chat">
+    <div class="chh"><span id="chTitle">みんなのチャット</span><button id="bigBtn">広げる</button><button id="chClose">とじる</button></div>
+    <div class="msgs" id="msgs"></div>
+    <button class="tonew" id="toNew" hidden>新しいコメント ↓</button>
+    <div class="rep" id="repBar" hidden><span id="repText"></span><button id="repX">やめる</button></div>
+    <form class="say" id="say"><input id="sayIn" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="コメントを書く"><button class="btn red" id="sayBtn">送る</button></form>
+  </div>
+</section>
+<dialog id="dlg"></dialog>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+const Q = new URLSearchParams(location.search);
+const MOCK = Q.get("mock") === "1" && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const ROOMS = ["r1", "r2", "r3", "r4"], STALE = 7 * 24 * 3600 * 1000;
+const NK = MOCK && Q.get("as") ? "-" + Q.get("as") : "";   // テストでは、人ごとに名前や設定を分ける
+const sfx = window.YkgSfx || new Proxy({}, { get: () => () => {} });
+
+// ---------- 名前とキャラ（ゲーム一覧と共通） ----------
+const cleanName = v => String(v || "").trim().slice(0, 12);
+const myName = () => cleanName(ls.get("ykg-name" + NK));
+function myAv() { let v = Math.floor(+ls.get("ykg-av" + NK) || 0); if (ls.get("ykg-av" + NK) == null) { v = 15 + Math.floor(Math.random() * 10); ls.set("ykg-av" + NK, v); } return v >= 0 && v < 25 ? v : 0; }
+const avUrl = (i, ex) => "../avatars/a" + String(i >= 0 && i < 25 ? Math.floor(i) : 0).padStart(2, "0") + (ex ? "_" + ex : "") + ".png";
+const avImg = (i, ex) => `<img class="av" src="${avUrl(i, ex)}" alt="">`;
+
+// ---------- 状態 ----------
+let store = null, rooms = {}, loaded = false;
+let room = null;          // 開いている部屋（r1〜r4）。null なら一覧
+let prevGame = null;      // 「前の対局」を見ているとき、その対局
+let rep = null;           // いま見ている対局の全局面
+let at = null;            // 見ている手数。null = いちばん新しい局面についていく
+let flip = false, sel = null, pend = null, busy = false, legal = null, legalKey = "";
+let chat = [], here = [], reply = null, offChat = null, offHere = null, chatGid = null, readFrom = null;
+let chatOpen = false, lastRead = "";   // チャットを開いているか・最後に読んだコメント
+let seenPly = -1, seenGid = null, seenSt = null, animPly = -1;
+let confirmMove = ls.get("sgb-confirm") !== "0";
+
+const game = () => prevGame || rooms[room] || null;
+const side = (g = game()) => g && store ? (g.s?.u === store.uid ? "s" : g.g?.u === store.uid ? "g" : null) : null;
+const turnOf = g => g.ply % 2 ? "g" : "s";
+const MARK = { s: "▲", g: "△" }, SIDE = { s: "先手", g: "後手" };
+const isMyTurn = g => !!g && g.st === "play" && side(g) === turnOf(g);
+const isStale = g => !!g && g.st !== "end" && store.now() - g.at > STALE;
+const other = s => s === "s" ? "g" : "s";
+const nameOf = (g, s) => g[s]?.n || SIDE[s];
+
+function ago(t) {
+  const m = Math.floor((store.now() - t) / 60000);
+  return m < 1 ? "たった今" : m < 60 ? m + "分前" : m < 1440 ? Math.floor(m / 60) + "時間前" : Math.floor(m / 1440) + "日前";
+}
+function clock(t) {
+  const d = new Date(t), n = new Date(store.now()), hm = d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0");
+  return d.toDateString() === n.toDateString() ? hm : (d.getMonth() + 1) + "/" + d.getDate() + " " + hm;
+}
+function resText(g) {
+  const w = g.res?.w, why = { mate: "詰み", resign: "投了", rep: "千日手", perp: "連続王手の千日手", agree: "合意", stale: "7日間 手がなかったため" }[g.res?.why] || "";
+  return w === "s" || w === "g" ? `${MARK[w]}${nameOf(g, w)} の勝ち（${why}）` : w === "d" ? `引き分け（${why}）` : `中止（${why}）`;
+}
+let toastT = null;
+function toast(t) {
+  document.querySelector(".toast")?.remove(); clearTimeout(toastT);
+  const d = document.createElement("div"); d.className = "toast"; d.setAttribute("role", "status"); d.textContent = t; document.body.append(d);
+  toastT = setTimeout(() => d.remove(), 2600);
+}
+
+// ---------- 小窓 ----------
+const dlg = $("dlg");
+let dlgClosed = null;   // 閉じたときにすること。閉じた知らせは少し遅れて届くので、もう次の小窓が開いていたら無視する
+dlg.addEventListener("close", () => { if (dlg.open) return; const f = dlgClosed; dlgClosed = null; f?.(); });
+function openDlg(html, onClick, onClose) {
+  dlgClosed = onClose || null;
+  dlg.innerHTML = html; dlg.onclick = e => { if (e.target === dlg) { dlg.close(); return; } const b = e.target.closest("[data-d]"); if (b) onClick?.(b.dataset.d, b); };
+  if (!dlg.open) dlg.showModal();
+}
+function ask(title, text, yes, danger) {
+  return new Promise(res => {
+    openDlg(`<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="drow"><button class="btn" data-d="no">やめる</button><button class="btn red" data-d="yes">${esc(yes)}</button></div>`, d => { res(d === "yes"); dlg.close(); }, () => res(false));
+  });
+}
+function askName(why) {
+  return new Promise(res => {
+    openDlg(`<h2>なまえ</h2><p>${esc(why || "ほかの人に見える名前です。")}</p><input id="nmIn" maxlength="12" value="${esc(myName())}" placeholder="なまえ（12文字まで）"><div class="drow"><button class="btn" data-d="no">やめる</button><button class="btn red" data-d="yes">決める</button></div>`, d => {
+      if (d === "yes") { const n = cleanName($("nmIn").value); if (!n) { $("nmIn").focus(); return; } ls.set("ykg-name" + NK, n); renderWho(); if (room) enterHere(); res(true); }
+      dlg.close();
+    }, () => res(false));
+    const i = $("nmIn"); i.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) dlg.querySelector('[data-d="yes"]').click(); }; i.focus();
+  });
+}
+const needName = async why => myName() ? true : askName(why);
+
+// ---------- 盤 ----------
+const SCALE = [0, .86, .9, .9, .95, .95, .99, .99, 1.02];
+function pieceSvg(v, down) {
+  const a = Math.abs(v), base = a > 8 ? a - 8 : a, k = SCALE[base], ch = a === 8 && v < 0 ? "王" : Shogi.KANJI[a];
+  return `<svg class="pc${down ? " dn" : ""}${a > 8 ? " pro" : ""}" viewBox="0 0 40 44"><g transform="translate(20 43) scale(${k}) translate(-20 -43)"><path d="M20 2 33 8.5 37.5 42H2.5L7 8.5Z"/><text x="20" y="34.5">${ch}</text></g></svg>`;
+}
+const ZEN = "１２３４５６７８９", KAN = "一二三四五六七八九";
+function boardHtml(p, o = {}) {
+  let h = "";
+  for (let d = 0; d < 81; d++) {
+    const i = o.flip ? 80 - d : d, v = p.b[i];
+    const cls = ["cell"];
+    if (o.last) { if (o.last.to === i) cls.push("last"); else if (!o.last.drop && o.last.from === i) cls.push("from"); }
+    if (o.sel != null && o.sel === i) cls.push("sel");
+    if (o.can?.has(i)) cls.push("can", v ? "cap" : "x");
+    if (o.chk === i) cls.push("chk");
+    let pc = v ? pieceSvg(v, (v < 0) !== !!o.flip) : "";
+    if (pc && o.anim && o.anim.to === i && !o.anim.drop) {
+      const s = o.flip ? -1 : 1, dc = (o.anim.from % 9 - i % 9) * s, dr = (((o.anim.from / 9) | 0) - ((i / 9) | 0)) * s;
+      pc = `<span class="mv" style="--dx:${dc * 100}%;--dy:${dr * 100}%">${pc}</span>`;
+    }
+    h += o.mini ? `<div class="${cls.join(" ")}">${pc}</div>`
+      : `<button class="${cls.join(" ")}" data-i="${i}" aria-label="${ZEN[8 - i % 9]}${KAN[(i / 9) | 0]}${v ? " " + (v > 0 ? "先手" : "後手") + Shogi.KIF[Math.abs(v)] : ""}">${pc}</button>`;
+  }
+  let ex = "";
+  if (!o.mini) {
+    const L = 3.4, T = 4.2, W = 100 - 3.4 - 4.2, H = 100 - 4.2 - 3;
+    for (const c of [3, 6]) for (const r of [3, 6]) ex += `<i class="star" style="left:${L + W * c / 9}%;top:${T + H * r / 9}%"></i>`;
+    for (let k = 0; k < 9; k++) {
+      ex += `<span class="co" style="left:${L + W * (k + .5) / 9}%;top:2.1%">${o.flip ? k + 1 : 9 - k}</span>`;
+      ex += `<span class="co" style="left:97.9%;top:${T + H * (k + .5) / 9}%">${KAN[o.flip ? 8 - k : k]}</span>`;
+    }
+  }
+  return `<div class="bd${o.mini ? " mini" : ""}"><div class="grid">${h}</div>${ex}</div>`;
+}
+
+// ---------- 部屋の一覧 ----------
+const miniCache = {};
+function renderWho() { $("who").innerHTML = avImg(myAv()) + `<span>${esc(myName() || "名前を決める")}</span>`; }
+function renderLobby() {
+  if (!store || !loaded) return;
+  $("rooms").className = "rooms";
+  $("rooms").innerHTML = ROOMS.map((r, i) => {
+    const g = rooms[r], my = isMyTurn(g);
+    let rp = null; if (g) { rp = miniCache[r]?.gid === g.gid ? Shogi.replay(g.mv, miniCache[r].rp) : Shogi.replay(g.mv); miniCache[r] = { gid: g.gid, rp }; }
+    const p = rp ? rp.pos.at(-1) : Shogi.start(), last = rp?.moves.at(-1), fl = !!g && side(g) === "g";
+    const st = !g ? "空き" : g.st === "wait" ? "相手待ち" : g.st === "end" ? "終局" : g.ply + "手目";
+    const pl = s => g?.[s] ? `<div class="pl${g.st === "play" && turnOf(g) === s ? " on" : ""}">${avImg(g[s].a, g.st === "end" && g.res ? (g.res.w === s ? "h" : g.res.w === other(s) ? "c" : "") : "")}<i>${MARK[s]}</i><span>${esc(g[s].n)}</span></div>` : `<div class="pl off"><i>${MARK[s]}</i><span>${g ? "募集中" : "－"}</span></div>`;
+    return `<button class="card${my ? " mine" : ""}${g ? "" : " empty"}" data-r="${r}"><div class="t"><span>部屋${i + 1}</span><em class="${my ? "turn" : ""}">${my ? "あなたの番" : st}</em></div>
+      <div class="bw">${boardHtml(p, { mini: true, flip: fl, last })}${g ? "" : `<div class="free"><b>対局を始める</b></div>`}</div>
+      <div>${pl(fl ? "s" : "g")}${pl(fl ? "g" : "s")}</div><div class="ago">${g ? (g.st === "end" ? resText(g) : g.st === "wait" ? "相手を待っています" : ago(g.at).replace("前", "前に") + (g.ply ? "指した" : "始まった")) : "&nbsp;"}</div></button>`;
+  }).join("");
+}
+$("rooms").onclick = e => { const c = e.target.closest("[data-r]"); if (c) { history.pushState({ room: 1 }, "", "#" + c.dataset.r); route(); } };
+
+// ---------- 対局の画面 ----------
+function enterHere() { store.enter(room, { u: store.uid, n: myName() || "見学", a: myAv() }); }
+function route() {
+  const h = location.hash.slice(1), r = ROOMS.includes(h) ? h : null;
+  if (!store) return;
+  if (r === room) { render(); return; }
+  offHere?.(); offHere = null; offChat?.(); offChat = null; chatGid = null; store.leave();
+  room = r; prevGame = null; at = null; sel = pend = null; busy = false; chat = []; here = []; reply = null; rep = null; seenPly = -1; seenGid = null; seenSt = null; readFrom = null;
+  setChat(false); $("room").classList.remove("typing"); $("sayIn").value = ""; if (dlg.open) dlg.close();
+  if (room) {
+    flip = side() === "g"; enterHere();
+    offHere = store.onHere(room, l => { here = l; if (room) { renderHere(); renderSeats(); } });
+  }
+  $("lobby").hidden = !!room; $("room").hidden = !room; $("toNew").hidden = true;
+  render(); scrollTo(0, 0);
+}
+function goLobby() { if (history.state?.room) history.back(); else { history.replaceState(null, "", location.pathname + location.search); route(); } }
+addEventListener("popstate", route); addEventListener("hashchange", route);
+
+const shown = () => rep ? Math.min(at ?? rep.moves.length, rep.moves.length) : 0;
+const latest = () => !rep || shown() === rep.moves.length;
+
+function render() {
+  document.title = store && ROOMS.some(r => isMyTurn(rooms[r])) ? "あなたの番 - 将棋バトル" : "将棋バトル";
+  if (!store) return;
+  if (!room) { renderLobby(); return; }
+  const g = game();
+  if (!prevGame) noticeChange(g);
+  rep = g ? Shogi.replay(g.mv, rep) : null;
+  if (pend && (!g || g.gid !== pend.gid || g.ply !== pend.ply || g.st !== "play")) pend = null;
+  if (sel && !canPlay()) sel = null;
+  watchChat(g);
+  $("ttl").textContent = "部屋" + room[1] + (prevGame ? "（前の対局）" : "");
+  $("chTitle").textContent = prevGame ? "前の対局のチャット" : "みんなのチャット";
+  renderBoard(); renderStatus(); renderNav(); renderHere();
+  const canSay = !!g; $("sayIn").disabled = $("sayBtn").disabled = !canSay; $("sayIn").placeholder = canSay ? "コメントを書く" : "対局が始まると書けます";
+}
+// 新しい手・終局・新しい対局を見つけて、音や知らせを出す
+function noticeChange(g) {
+  if (seenGid !== null && g?.gid !== seenGid) {   // 部屋の対局が入れかわった
+    at = null; sel = pend = null; rep = null; seenPly = -1; flip = side(g) === "g";
+    if (g && g[side(g) || "s"]?.u !== store.uid) toast("新しい対局が始まりました");
+  }
+  const same = g && g.gid === seenGid;
+  if (same && g.ply > seenPly && seenPly >= 0) {
+    if (at === null) animPly = g.ply;
+    sfx.place();
+    if (g.st === "play" && isMyTurn(g)) setTimeout(() => sfx.turn(), 160);
+  }
+  if (same && seenSt === "wait" && g.st === "play") { sfx.join(); toast("対局が始まりました"); }
+  if (same && seenSt === "play" && g.st === "end") {
+    const m = side(g), w = g.res?.w; setTimeout(() => { w === "s" || w === "g" ? (m && m !== w ? sfx.lose() : sfx.win()) : sfx.draw(); }, 250);
+  }
+  seenGid = g ? g.gid : ""; seenPly = g ? g.ply : -1; seenSt = g ? g.st : null;
+}
+const canPlay = () => { const g = game(); return !!g && !prevGame && !busy && isMyTurn(g) && !!rep && !rep.bad && latest() && rep.moves.length === g.ply; };
+function legalNow() { const k = rep ? game().gid + ":" + rep.moves.length : ""; if (k !== legalKey) { legalKey = k; legal = Shogi.legal(rep.pos.at(-1)); } return legal; }
+
+function renderBoard() {
+  const n = shown(); let p = rep ? rep.pos[n] : Shogi.start(), last = n && rep ? rep.moves[n - 1] : null;
+  const o = { flip, last };
+  if (pend) { const q = Shogi.play(p, pend.list[0].usi); if (q) { p = q; o.last = pend.list[0]; } }
+  else if (sel && canPlay()) { o.sel = sel.from; o.can = new Set(legalNow().filter(m => sel.drop ? m.drop === sel.drop : m.from === sel.from).map(m => m.to)); }
+  else if (animPly === n && n && latest()) { o.anim = last; }
+  animPly = -1;
+  if (Shogi.inCheck(p, p.turn)) o.chk = Shogi.kingSq(p.b, p.turn);
+  $("board").innerHTML = boardHtml(p, o);
+  renderSeats(p);
+}
+function renderSeats(p) {
+  if (!room) return;
+  p = p || (rep ? rep.pos[shown()] : Shogi.start());
+  const g = game(), playable = canPlay() && !pend, me = side(g);
+  for (const [el, s] of [["top", flip ? "s" : "g"], ["bot", flip ? "g" : "s"]]) {
+    const seat = g?.[s], h = p.h[s === "s" ? 0 : 1], on = seat && !prevGame && here.some(x => x.u === seat.u);
+    const mood = g?.st === "end" && g.res ? (g.res.w === s ? "h" : g.res.w === other(s) ? "c" : "") : "";
+    $(el).className = "seat" + (g?.st === "play" && turnOf(g) === s ? " turn" : "");
+    $(el).innerHTML = (seat ? avImg(seat.a, mood) : "") + `<div class="nm"><b>${MARK[s]}${seat ? esc(seat.n) : g?.st === "wait" ? "募集中" : SIDE[s]}</b>${seat && !prevGame ? `<small class="${on ? "on" : ""}">${on ? "見ています" : "離席中"}</small>` : ""}</div>
+      <div class="hand">${[7, 6, 5, 4, 3, 2, 1].filter(t => h[t]).map(t => `<button class="hp${sel?.drop === t && me === s ? " sel" : ""}" data-h="${t}" data-s="${s}" ${playable && me === s ? "" : "tabindex=-1"} aria-label="持ち駒 ${Shogi.KIF[t]} ${h[t]}枚">${pieceSvg(s === "s" ? t : -t, (s === "g") !== flip)}${h[t] > 1 ? `<u>${h[t]}</u>` : ""}</button>`).join("")}</div>`;
+  }
+}
+function renderStatus() {
+  const g = game(), el = $("st"), me = side(g); let m = "", b = "", my = false;
+  const B = (a, t, c = "") => `<button class="btn ${c}" data-a="${a}" ${busy ? "disabled" : ""}>${t}</button>`;
+  if (busy) m = busy === true ? "送信中…" : busy;
+  else if (pend) {
+    if (pend.list.length > 1) { m = "成りますか？"; b = B("pno", "やめる") + B("p1", "成らない", "white") + B("p0", "成る", "red"); }
+    else { m = "ここに指しますか？"; b = B("pno", "やめる") + B("p0", "指す", "red"); }
+  }
+  else if (prevGame) { m = esc(resText(g)); b = B("now", "今の対局へ", "white"); }
+  else if (!g) { m = "空いています"; b = B("new", "対局を始める", "red"); }
+  else if (rep?.bad) { m = `${rep.bad}手目が読めないため、続きを表示できません`; if (isStale(g)) b = B("clear", "部屋を空ける"); }
+  else if (!latest()) { m = (shown() ? shown() + "手目" : "はじめの局面") + "を見ています"; b = B("last", isMyTurn(g) ? "最新へ（あなたの番）" : "最新へ", "white"); }
+  else if (g.st === "wait") {
+    if (me) { m = `相手を待っています<small>あなたは${SIDE[me]}</small>`; b = B("cancel", "取り消す"); }
+    else { m = esc(nameOf(g, g.s ? "s" : "g")) + " が相手を待っています"; b = (isStale(g) ? B("clear", "部屋を空ける") : "") + B("join", "対局する", "red"); }
+  }
+  else if (g.st === "end") { m = esc(resText(g)); b = B("new", "新しい対局", "red"); }
+  else if (me && g.of && g.of !== store.uid) { m = "相手が引き分けを提案しています"; b = B("ofno", "断る") + B("ofyes", "受ける", "red"); }
+  else {
+    const t = turnOf(g), fresh = store.now() - g.at < 60000, when = g.ply ? `<small>${fresh ? "いま" : ago(g.at) + "に"}相手が指した</small>` : "";
+    if (me === t) { my = true; m = "あなたの番です" + (rep.moves.at(-1)?.check ? "（王手）" : "") + when; }
+    else m = `${MARK[t]}${esc(nameOf(g, t))} の番です` + (fresh ? "" : `<small>${ago(g.at)}から</small>`);
+    if (isStale(g)) b = B("clear", "部屋を空ける");
+  }
+  el.className = "st" + (my ? " my" : ""); el.innerHTML = `<div class="m">${m}</div>${b}`;
+}
+function renderNav() {
+  const n = shown(), max = rep ? rep.moves.length : 0, mv = n ? rep.moves[n - 1] : null;
+  $("cur").textContent = !rep ? "－" : mv ? `${n}手目 ${mv.text}` : "はじめの局面"; $("cur").disabled = !max;
+  for (const b of $("nav").querySelectorAll("[data-n]")) { const k = b.dataset.n; if (k === "first" || k === "prev") b.disabled = !n; if (k === "next" || k === "last") b.disabled = n >= max; }
+}
+function watchers() { const g = game(), m = new Map(); for (const x of here) if (x.u !== g?.s?.u && x.u !== g?.g?.u) m.set(x.u, x); return [...m.values()]; }
+function renderHere() { $("hereBtn").textContent = "観戦 " + watchers().length + "人"; }
+
+// 盤・持ち駒をさわったとき
+function tapSquare(i) {
+  if (pend || !canPlay()) { if (!pend && !busy && isMyTurn(game()) && !latest() && !prevGame) toast("過去の手を見ています。「最新へ」で戻ると指せます"); return; }
+  const p = rep.pos.at(-1), v = p.b[i], mine = v && (v > 0) === (p.turn === 0);
+  if (sel) {
+    const c = legalNow().filter(m => m.to === i && (sel.drop ? m.drop === sel.drop : m.from === sel.from));
+    if (c.length) {
+      c.sort((a, b) => b.promo - a.promo); const g = game();
+      pend = { list: c, gid: g.gid, ply: g.ply }; sel = null; sfx.place();
+      if (!confirmMove && c.length === 1) { send(c[0]); return; }
+      renderBoard(); renderStatus(); return;
+    }
+    if (sel.from === i) { sel = null; renderBoard(); return; }
+    if (!mine) { sfx.error(); sel = null; renderBoard(); if (!v || !mine) toast(Shogi.inCheck(p, p.turn) ? "王手がかかっています。そこへは動けません" : "そこへは動けません"); return; }
+  }
+  if (mine) { sel = { from: i }; sfx.pick(); if (!legalNow().some(m => m.from === i)) { toast(Shogi.inCheck(p, p.turn) ? "王手がかかっています。その駒では防げません" : "その駒は動けません"); sel = null; } renderBoard(); }
+}
+$("board").onclick = e => { const c = e.target.closest("[data-i]"); if (c) tapSquare(+c.dataset.i); };
+for (const id of ["top", "bot"]) $(id).onclick = e => {
+  const h = e.target.closest("[data-h]"); if (!h || pend || !canPlay() || h.dataset.s !== side()) return;
+  const t = +h.dataset.h;
+  if (sel?.drop === t) sel = null;
+  else if (!legalNow().some(m => m.drop === t)) { toast("いまは打てるところがありません"); sel = null; }
+  else { sel = { drop: t }; sfx.pick(); }
+  renderBoard();
+};
+
+// 部屋の書きかえ（失敗したら知らせて、画面を元にもどす）
+async function change(label, fn, fail, fromNull) {
+  // 前の操作を送っている途中なら、終わるのを待ってから送る（投了などの確定した操作が、だまって消えないように）
+  for (let i = 0, r0 = room; busy && i < 160; i++) { await new Promise(f => setTimeout(f, 50)); if (room !== r0) return false; }
+  if (busy) { toast("前の操作を送っています。少し待ってください"); return false; }
+  if (!store.online()) { toast("通信が切れています。つながってからもう一度どうぞ"); return false; }
+  const r = room; busy = label || true; renderStatus();
+  let ok = false;
+  const before = JSON.stringify(rooms[r] ?? null);
+  try { ok = await store.tx(r, fn, fromNull); } catch (e) { console.error(e); }
+  // 送れたら、新しい中身が画面に届くまで「送信中」のままにする（同じ手を二度押せないように）
+  for (let i = 0; ok && room === r && i < 60 && JSON.stringify(rooms[r] ?? null) === before; i++) await new Promise(f => setTimeout(f, 50));
+  if (room !== r) return ok;
+  busy = false; if (!ok) { pend = null; sfx.error(); toast(fail || "うまく送れませんでした。もう一度どうぞ"); }
+  render(); return ok;
+}
+async function send(m) {
+  const g = game(), { gid, ply } = pend;
+  await change("送信中…", c => {
+    if (c.gid !== gid || c.st !== "play" || c.ply !== ply) return undefined;
+    const mv = c.mv + m.usi + " ", r2 = Shogi.replay(mv, rep), oc = r2.bad ? null : Shogi.outcome(r2);
+    if (r2.bad) return undefined;
+    const v = { ...c, mv, ply: ply + 1, at: store.TS }; delete v.of;
+    if (oc) { v.st = "end"; v.res = oc; }
+    return v;
+  }, "指せませんでした。もう一度どうぞ");
+}
+const mySeat = () => ({ u: store.uid, n: myName(), a: myAv() });
+const IOS_TAB = /iPhone|iPad/.test(navigator.userAgent) && !(matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || navigator.standalone);
+const DEV_NOTE = "対局に戻れるのは、この端末だけです。" + (IOS_TAB ? "いまは Safari で開いています。Safari はしばらく開かないとデータが消えて、対局に戻れなくなることがあります。「ホーム画面に追加」したアプリから遊んでください（Safari とアプリは別の人あつかいです）。" : "");
+
+async function startGame() {
+  if (!await needName("対局の相手や、見ている人に見える名前です。")) return;
+  const r = room, cur = rooms[r] || null;
+  openDlg(`<h2>新しい対局</h2><p>${cur ? "いま表示している対局は「前の対局」として、1つだけ残ります。" : ""}${esc(DEV_NOTE)}</p>
+    <div class="menu"><button data-d="r">先手・後手はおまかせ</button><button data-d="s">先手で始める</button><button data-d="g">後手で始める</button></div>`, async d => {
+    dlg.close(); if (room !== r) return;
+    const s = d === "r" ? (Math.random() < .5 ? "s" : "g") : d;
+    try { navigator.storage?.persist?.(); } catch (e) {}
+    let old = null;
+    if (cur) { try { old = await store.getPrev(r); await store.setPrev(r, cur); } catch (e) { console.warn(e); } }
+    const gid = store.newId(), me = mySeat();
+    const ok = await change("準備中…", c => {
+      if (c && (c.st !== "end" || !cur || c.gid !== cur.gid)) return undefined;
+      return { gid, st: "wait", [s]: me, ply: 0, mv: "", at: store.TS };
+    }, "ほかの人が先に始めました", true);
+    if (ok && old && old.gid !== cur.gid) store.dropChat(r, old.gid).catch(() => {});   // 2つ前の対局のチャットは消す
+  });
+}
+async function act(a) {
+  const g = game();
+  if (a === "p0" || a === "p1") { if (busy) return; const m = pend?.list[a === "p0" ? 0 : 1]; if (m) send(m); }
+  else if (a === "pno") { pend = null; sfx.cancel(); renderBoard(); renderStatus(); }
+  else if (a === "last") { at = null; render(); }
+  else if (a === "now") { prevGame = null; at = null; rep = null; flip = side() === "g"; render(); }
+  else if (a === "new") startGame();
+  else if (a === "cancel") {
+    const gid = g.gid, r = room;
+    if (await change("取り消し中…", c => c.gid === gid && c.st === "wait" ? null : undefined, "取り消せませんでした（もう相手が決まったかもしれません）")) store.dropChat(r, gid).catch(() => {});
+  }
+  else if (a === "join") {
+    if (!await needName("対局の相手や、見ている人に見える名前です。")) return;
+    const s = g.s ? "g" : "s";
+    if (!await ask(`${nameOf(g, other(s))} さんと対局しますか？`, `あなたは${SIDE[s]}です。${DEV_NOTE}`, "対局する")) return;
+    try { navigator.storage?.persist?.(); } catch (e) {}
+    const gid = g.gid, me = mySeat();
+    if (await change("参加中…", c => c.gid === gid && c.st === "wait" && !c[s] ? { ...c, [s]: me, st: "play", at: store.TS } : undefined, "ほかの人が先に入りました")) { flip = s === "g"; render(); }
+  }
+  else if (a === "clear") {
+    if (!await ask("部屋を空けますか？", "7日間、だれも指していない対局です。空けると、この対局は中止になります。", "空ける")) return;
+    const gid = g.gid;
+    await change("", c => c.gid !== gid || store.now() - c.at <= STALE ? undefined : c.st === "wait" ? null : c.st === "play" ? { ...c, st: "end", res: { w: "x", why: "stale" }, at: store.TS } : undefined, "空けられませんでした");
+  }
+  else if (a === "resign") {
+    if (!await ask("投了しますか？", "あなたの負けで、対局が終わります。", "投了する")) return;
+    const gid = g.gid, me = side(g);
+    await change("", c => c.gid === gid && c.st === "play" ? { ...c, st: "end", res: { w: other(me), why: "resign" }, at: store.TS } : undefined);
+  }
+  else if (a === "of" || a === "ofno") {
+    const gid = g.gid, ply = g.ply, on = a === "of" && g.of !== store.uid;
+    if (await change("", c => { if (c.gid !== gid || c.st !== "play" || c.ply !== ply) return undefined; const v = { ...c }; if (on) v.of = store.uid; else delete v.of; return v; })) toast(on ? "引き分けを提案しました。どちらかが指すと取り消されます" : a === "of" ? "提案を取り下げました" : "提案を断りました");
+  }
+  else if (a === "ofyes") {
+    if (!await ask("引き分けにしますか？", "2人の合意で、対局が終わります。", "引き分けにする")) return;
+    const gid = g.gid;
+    await change("", c => c.gid === gid && c.st === "play" && c.of && c.of !== store.uid ? { ...c, st: "end", res: { w: "d", why: "agree" }, at: store.TS } : undefined, "提案はもう取り消されています");
+  }
+}
+$("st").onclick = e => { const b = e.target.closest("[data-a]"); if (b) act(b.dataset.a); };
+
+// ---------- 過去の手 ----------
+function go(n) { if (!rep || pend || busy) return; const max = rep.moves.length; n = Math.max(0, Math.min(max, n)); at = n === max ? null : n; sel = null; sfx.place(); render(); }
+$("nav").onclick = e => {
+  const k = e.target.closest("[data-n]")?.dataset.n; if (!k) return;
+  if (k === "list") kifList(); else go(k === "first" ? 0 : k === "prev" ? shown() - 1 : k === "next" ? shown() + 1 : 1e9);
+};
+function kifList() {
+  openDlg(`<h2>指し手</h2><div class="kif"><button data-d="0" class="${shown() ? "" : "on"}">はじめの局面</button><span></span>${rep.moves.map((m, i) => `<button data-d="${i + 1}" class="${shown() === i + 1 ? "on" : ""}"><i>${i + 1}</i>${m.text}</button>`).join("")}</div><div class="drow"><button class="btn" data-d="x">とじる</button></div>`, d => { dlg.close(); if (d !== "x") go(+d); });
+  dlg.querySelector(".kif .on")?.scrollIntoView({ block: "center" });
+}
+addEventListener("keydown", e => { if (!room || dlg.open || /INPUT/.test(document.activeElement?.tagName)) return; if (e.key === "ArrowLeft") go(shown() - 1); if (e.key === "ArrowRight") go(shown() + 1); });
+
+// ---------- チャット ----------
+function watchChat(g) {
+  const gid = g?.gid || null; if (gid === chatGid) return;
+  offChat?.(); offChat = null; chatGid = gid; chat = []; reply = null; readFrom = null; lastRead = readMap()[gid] || ""; renderReply(); renderChat(true);
+  if (!gid) return;
+  let first = true;
+  offChat = store.onChat(room, gid, l => {
+    if (chatGid !== gid) return;
+    const had = chat.length; chat = l;
+    if (first) { if (chatOpen) findNew(); }
+    else if (l.length > had && l.at(-1).u !== store.uid) sfx.card();
+    renderChat(first); first = false;
+  });
+}
+// どこまで読んだか（対局の番号 → コメントの番号）。部屋ごとに、新しい 3 局ぶんだけ覚える
+const readKey = () => "sgb-read" + NK + "-" + room;
+function readMap() { try { return JSON.parse(ls.get(readKey()) || "{}") || {}; } catch (e) { return {}; } }
+const unread = () => chat.filter(m => m.u !== store.uid && m.id > lastRead);
+function findNew() { readFrom = lastRead ? unread()[0]?.id || null : null; }   // 「ここから新しいコメント」の線を引く場所
+function renderChBtn() {
+  const n = unread().length;
+  $("chBtn").innerHTML = `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5h14v10H9.5L5.5 17v-3.5H3Z"/></svg>チャット${n ? `<u aria-label="新しいコメント ${n}件">${n > 99 ? "99+" : n}</u>` : ""}`;
+}
+function setChat(on) {
+  chatOpen = on; $("room").classList.toggle("copen", on); $("chBtn").setAttribute("aria-expanded", on);
+  $("room").classList.remove("big"); $("bigBtn").textContent = "広げる"; $("toNew").hidden = true;
+  if (!on) { $("sayIn").blur(); readFrom = null; if (store) renderChBtn(); return; }
+  findNew(); renderChat(true);
+  const el = $("msgs"), ln = el.querySelector(".newln"); if (ln) el.scrollTop += ln.getBoundingClientRect().top - el.getBoundingClientRect().top - 6;
+}
+$("chBtn").onclick = () => setChat(true);
+$("chClose").onclick = () => { setChat(false); $("chBtn").focus({ preventScroll: true }); };
+function renderChat(jump) {
+  renderChBtn(); if (!chatOpen) return;
+  const el = $("msgs"), g = game(), bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  const mineLast = chat.at(-1)?.u === store.uid;
+  el.innerHTML = chat.length ? chat.map(m => {
+    const s = g?.s?.u === m.u ? "s" : g?.g?.u === m.u ? "g" : null, me = m.u === store.uid;
+    return (m.id === readFrom ? `<div class="newln">ここから新しいコメント</div>` : "") + `<div class="ms${me ? " me" : ""}" data-m="${esc(m.id)}">${me ? "" : avImg(m.a)}<div class="bx">${me ? "" : `<div class="by">${s ? `<span class="chip ${s}">${SIDE[s]}</span>` : ""}${esc(m.n)}</div>`}<div class="bub">${m.re ? `<q>${esc(m.re.n)}: ${esc(m.re.x)}</q>` : ""}${esc(m.x)}</div>
+      <div class="ft"><button data-k="${+m.k || 0}">${m.k ? (+m.k) + "手目" : "開始局面"}</button><button data-re>返信</button><span>${clock(m.t)}</span></div></div></div>`;
+  }).join("") : `<div class="none">${g ? "まだコメントはありません。<br>対局している人も、見ている人も書けます。" : "対局が始まると、ここで話せます。"}</div>`;
+  if (jump || bottom || mineLast) { el.scrollTop = el.scrollHeight; $("toNew").hidden = true; markRead(); } else $("toNew").hidden = false;
+}
+function markRead() {
+  if (!chatOpen || !chatGid || !chat.length || document.hidden || !room || chat.at(-1).id === lastRead) return;
+  lastRead = chat.at(-1).id;
+  const old = Object.entries(readMap()).filter(([g]) => g !== chatGid).slice(-2);
+  ls.set(readKey(), JSON.stringify(Object.fromEntries([...old, [chatGid, lastRead]]))); renderChBtn();
+}
+$("msgs").addEventListener("scroll", () => { const el = $("msgs"); if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) { $("toNew").hidden = true; markRead(); } }, { passive: true });
+$("toNew").onclick = () => { const el = $("msgs"); el.scrollTop = el.scrollHeight; };
+$("msgs").onclick = e => {
+  const k = e.target.closest("[data-k]"); if (k) { $("room").classList.remove("big"); $("bigBtn").textContent = "広げる"; go(+k.dataset.k); return; }
+  if (e.target.closest("[data-re]")) { const m = chat.find(x => x.id === e.target.closest("[data-m]").dataset.m); if (m) { reply = { n: m.n, x: m.x.slice(0, 60) }; renderReply(); $("sayIn").focus(); } }
+};
+function renderReply() { $("repBar").hidden = !reply; if (reply) $("repText").textContent = `${reply.n} への返信: ${reply.x}`; }
+$("repX").onclick = () => { reply = null; renderReply(); };
+$("sayBtn").addEventListener("pointerdown", e => e.preventDefault());   // 送っても文字の入力を続けられるように
+$("say").onsubmit = async e => {
+  e.preventDefault(); const inp = $("sayIn"), x = inp.value.trim().slice(0, 200), g = game(); if (!x || !g) return;
+  if (!myName() && !await needName("コメントといっしょに出る名前です。")) return;
+  const m = { n: myName(), a: myAv(), x, k: shown() }; if (reply) m.re = reply;
+  const keep = reply; inp.value = ""; reply = null; renderReply();
+  try { await store.say(room, g.gid, m); } catch (err) { console.error(err); if (!inp.value) { inp.value = x; reply = keep; renderReply(); } toast("コメントを送れませんでした"); }
+};
+$("bigBtn").onclick = () => { const on = $("room").classList.toggle("big"); $("bigBtn").textContent = on ? "盤にもどる" : "広げる"; $("msgs").scrollTop = $("msgs").scrollHeight; };
+
+// ---------- メニュー ----------
+$("hereBtn").onclick = () => { const w = watchers(); openDlg(`<h2>観戦している人</h2><p>${w.length ? w.map(x => esc(x.n) + (x.u === store.uid ? "（あなた）" : "")).join("、") : "いまはいません。"}</p><div class="drow"><button class="btn" data-d="x">とじる</button></div>`, () => dlg.close()); };
+$("menuBtn").onclick = async () => {
+  const g = game(), me = side(g), play = g?.st === "play" && me && !prevGame, r = room;
+  const it = [["flip", "盤の向きを変える", ""], ["conf", "指す前に確認する", confirmMove ? "オン" : "オフ"], ["snd", "音", sfx.muted ? "オフ" : "オン"]];
+  if (!prevGame) it.push(["prev", "前の対局を見る", ""]);
+  if (play) it.push(["of", g.of === store.uid ? "引き分けの提案を取り下げる" : "引き分けを提案する", ""], ["resign", "投了する", "", 1]);
+  openDlg(`<h2>メニュー</h2><div class="menu">${it.map(([d, t, v, w]) => `<button data-d="${d}" class="${w ? "warn" : ""}">${t}<em>${v}</em></button>`).join("")}</div>`, async (d, b) => {
+    if (d === "conf") { confirmMove = !confirmMove; ls.set("sgb-confirm", confirmMove ? "1" : "0"); b.querySelector("em").textContent = confirmMove ? "オン" : "オフ"; return; }
+    if (d === "snd") { sfx.setMuted?.(!sfx.muted); b.querySelector("em").textContent = sfx.muted ? "オフ" : "オン"; return; }
+    dlg.close();
+    if (d === "flip") { flip = !flip; renderBoard(); }
+    else if (d === "prev") {
+      let p = null; try { p = await store.getPrev(r); } catch (e) {}
+      if (room !== r) return; if (!p) { toast("前の対局はまだありません"); return; }
+      prevGame = p; at = null; rep = null; sel = pend = null; flip = side(p) === "g"; render();
+    } else act(d);
+  });
+};
+$("who").onclick = () => askName();
+$("toGames").onclick = () => { location.href = "../"; };
+$("toLobby").onclick = goLobby;
+
+// ---------- 画面の高さ（キーボードが出たとき） ----------
+const vv = window.visualViewport;
+function fit() {
+  if (vv && vv.scale > 1.01) return;   // 指で拡大しているあいだは変えない
+  document.documentElement.style.setProperty("--vh", (vv ? vv.height : innerHeight) + "px");
+  const small = innerWidth < 900 || innerHeight < 560, typing = document.activeElement === $("sayIn") && small && matchMedia("(pointer:coarse)").matches;
+  if ($("room").classList.toggle("typing", typing) || typing) { scrollTo(0, 0); $("msgs").scrollTop = $("msgs").scrollHeight; }
+}
+vv?.addEventListener("resize", fit); addEventListener("resize", fit); $("sayIn").addEventListener("focus", () => setTimeout(fit, 60)); $("sayIn").addEventListener("blur", () => setTimeout(fit, 60)); fit();
+
+// ---------- はじめ ----------
+let hidAt = 0;
+document.addEventListener("visibilitychange", () => { if (document.hidden) hidAt = Date.now(); else { if (store && Date.now() - hidAt > 20000) store.reconnect(); render(); if (room) markRead(); } });
+setInterval(() => { if (!document.hidden && store) { if (room) { if (!busy && !pend) renderStatus(); } else renderLobby(); } }, 30000);
+let netT = null;
+async function boot() {
+  renderWho();
+  const say = t => { $("rooms").className = "wide"; $("rooms").innerHTML = t; };
+  if (!window.SGB_CONFIG && !MOCK) { say("いま準備中です。もう少し待ってください。"); $("lnote").hidden = true; return; }
+  say("読み込んでいます…");
+  try { store = await (await import(MOCK ? "../_mockup/shogibattle/mock-store.js" : "./store.js")).openStore(window.SGB_CONFIG); }
+  catch (e) { console.error(e); say("つながりませんでした。ネットを確かめてください。<br><button class='btn red' style='margin-top:12px' onclick='location.reload()'>もう一度</button>"); addEventListener("online", () => location.reload(), { once: true }); return; }
+  ls.set("sgb-uid", store.uid);   // ゲーム一覧が「あなたの番」を出すのに使う
+  store.onConn(v => { clearTimeout(netT); if (v) $("netbar").hidden = true; else netT = setTimeout(() => { $("netbar").hidden = false; }, 3000); });
+  store.onRooms(v => { const f = !loaded; rooms = v; loaded = true; if (f) route(); render(); }, e => { console.error(e); say("部屋を読み込めませんでした。時間をおいて開き直してください。"); });
+}
+boot();
+try { if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("../sw.js").catch(() => {}); } catch (e) {}
+</script>
+</body>
+</html>
