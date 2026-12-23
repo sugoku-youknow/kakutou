@@ -60,11 +60,8 @@
     pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }   /* 2026-12-23: pointer-events が抜けていて（#ui は none）、触っても下の 3D の画面に届き、視点が動くだけだった */
   .blowb small { display:block; font-size:11px; font-weight:800; margin-top:-2px; }
   .blowb:active { transform:translateY(3px); box-shadow:0 2px 0 #1f6fa3; }
-  /* 待ち時間: あと何秒かを大きく出す（2026-12-22） */
-  .blowb.cd { opacity:1; background:#33506a; border-color:#9fc3dc; box-shadow:0 5px 0 #1c3347,0 8px 18px rgba(0,0,0,.35); }
-  .blowb.cd .sec { position:relative; z-index:1; display:block; font-size:32px; line-height:1; text-shadow:0 2px 0 #1c3347; } .blowb.cd small { position:relative; z-index:1; margin-top:2px; }
-  .blowb .cdf { position:absolute; left:0; right:0; bottom:0; height:100%; background:rgba(12,28,42,.6); transform-origin:bottom; animation:blowcd linear forwards; pointer-events:none; }
-  @keyframes blowcd { from { transform:scaleY(1) } to { transform:scaleY(0) } }
+  /* この番ではもう吹いた */
+  .blowb.used { opacity:1; background:#33506a; border-color:#7f9db3; color:#cfe0ec; font-size:18px; text-shadow:none; box-shadow:0 2px 0 #1c3347; transform:translateY(3px); }
   /* だれが吹いたかと、塔が実際にどれだけ動いたか。塔の上（いちばんゆれる所）を隠さないよう、左下に出す */
   #blowfx { position:fixed; left:calc(env(safe-area-inset-left) + 12px); bottom:calc(env(safe-area-inset-bottom) + 18px); pointer-events:none; z-index:30; display:flex; flex-direction:column; gap:8px; align-items:flex-start; }
   #blowfx.up { bottom:calc(env(safe-area-inset-bottom) + 172px); }
@@ -279,9 +276,10 @@ function applyDiff(k) {
   HVAR = d.HVAR; JITTER = d.JITTER; FRICTION = d.FRICTION; LIFT_MAX = d.LIFT;
 }
 const ACTIVE = ["pull", "carry", "place", "settle", "fallen"];
-// ふーっ（じゃま。2026-12-13）: 自分の番でない人が、何度でも（待ち時間あり）タワーに息を吹きかけられる。風は番の人の端末で物理にかける
-const BLOW_CD = 8000, GUST_T = 0.8, GUST_A = 8, GUST_WAIT = 0.3;   // 待ち時間(ms)・風の長さ(秒)・いちばん上での風の強さ（2026-12-22: 7 → 8）・息が塔に届くまで(秒)
-let blowReadyAt = 0, blowAck = true, gusts = [];   // gusts: いま吹いている風（自分が物理を動かしている間）
+// ふーっ（じゃま。2026-12-13）: 自分の番でない人が、1 つの番に 1 回だけタワーに息を吹きかけられる。風は番の人の端末で物理にかける
+const GUST_T = 0.8, GUST_WAIT = 0.3;   // 風の長さ(秒)・息が塔に届くまで(秒)
+let GUST_A = 6, GUST_LIM = 0.35;   // GUST_LIM: ここまでずれたら、それ以上は押さない（1 = ブロック 1 本の幅。いちばん上での値） / GUST_A: いちばん上での風の強さ（2026-12-22: 7 → 8、2026-12-23: 6。8 のときは、息だけで 16 本中 12 本くずれた）
+let blowKey = "", blowUsed = false, blowAck = true, gusts = [];   // blowKey: 今の番 / blowUsed: この番でもう吹いた / gusts: いま吹いている風（自分が物理を動かしている間）
 
 // ================= 3D 表示 =================
 const canvas = document.getElementById("c");
@@ -558,7 +556,7 @@ const simHere = () => isMine() || cpuTurn();   // この端末で物理を動か
 const nameOf = id => (players.find(p => p.id === id) || { name: "?" }).name;
 
 function beginMyTurn() {
-  phase = "pull"; sel = -1; held = -1; place = null; drag = null; phaseT = 0;
+  phase = "pull"; sel = -1; held = -1; place = null; drag = null; phaseT = 0; guard = null; gusts = [];
   turnPos = []; baseY = [];
   for (let i = 0; i < N; i++) setHighlight(i, false);
   for (let i = 0; i < N; i++) { const p = bodies[i].translation(); turnPos.push(new THREE.Vector3(p.x, p.y, p.z)); baseY.push(p.y); }
@@ -585,6 +583,7 @@ function releaseSel() {
 }
 
 function physStep() {
+  if (guard?.back) { stepBack(); sendPose(); return; }
   if (cpuTurn()) { if (!cpu) cpuBegin(); cpuTick(); }   // CPU の指を動かす（人の指と同じ drag / place の目標を動かすだけ）
   if (phase === "pull" && sel >= 0 && drag) {
     const b = bodies[sel], p = b.translation(), v = b.linvel(), o = turnPos[sel];
@@ -621,6 +620,7 @@ function physStep() {
   if (gusts.length) stepGust();
   world.step();
   phaseT += DT;
+  if (guard) { watchGuard(); if (guard?.back) return; }
 
   if (phase === "pull" && sel >= 0) {
     const p = bodies[sel].translation(), o = turnPos[sel], ax = axisOf(sel);
@@ -644,6 +644,9 @@ function physStep() {
     renderUI();
   }
   if (phase === "fallen" && phaseT > 2.5) { phase = "wait"; send({ t: "fall", d: snapshot() }); return; }
+  sendPose();
+}
+function sendPose() {
   const now = performance.now();   // 見ている人へ今の位置を送る
   if (mode !== "local" && now - lastSend > SNAP_MS && ACTIVE.includes(phase)) {
     const yaw = cpuTurn() ? (avatars.get(curId)?.tyaw ?? cam.yaw) : cam.yaw;   // CPU の番は CPU の立っている向き
@@ -708,6 +711,7 @@ function dropHeld() {
     if (hit) surf = Math.max(surf, p.y - hit.toi);
   }
   baseY[held] = surf + heights[held] / 2;
+  guardDrop();
   phase = "settle"; phaseT = 0; quietT = 0; place = null; rotHold = 0;
   sfx("place");
   renderUI();
@@ -991,18 +995,17 @@ function canBlow() {
   return true;
 }
 function doBlow() {
-  const now = performance.now();
-  if (!canBlow() || now < blowReadyAt) return;
-  blowReadyAt = now + BLOW_CD; setTimeout(renderUI, BLOW_CD + 30);
-  blowAck = false; send({ t: "blow", yaw: +cam.yaw.toFixed(3) });
-  setTimeout(() => { if (!blowAck && canBlow()) { blowAck = true; blowReadyAt = 0; toast("ふーっ が届きませんでした。もう一度どうぞ"); } }, 2500);   // 通信が切れていたとき: 待たせずにもう一度押せるように
+  if (!canBlow() || blowUsed) return;
+  const key = blowKey; blowUsed = true;   // ほかの人の番につき 1 回（2026-12-23。前は 8 秒ごとに何度でも）
+  blowAck = false; send({ t: "blow", yaw: +cam.yaw.toFixed(3), n: moves });
+  setTimeout(() => { if (!blowAck && blowKey === key && canBlow()) { blowAck = true; blowUsed = false; toast("ふーっ が届きませんでした。もう一度どうぞ"); } }, 2500);   // 通信が切れていたとき: 使ったことにしない
   renderUI();
 }
 // 風: w の向き（吹いた人の、少し横）からタワーの中心へ。上の段ほど強く、ふわっと強まって弱まる
 const windYaw = m => Number.isFinite(m.w) ? m.w : (+m.yaw || 0) + 0.65;   // w が来ないのは、ホストが前の版のとき
 function startGust(w) {
   let top = 0; for (const b of bodies) top = Math.max(top, b.translation().y);
-  gusts.push({ t: -GUST_WAIT, top, dx: -Math.sin(w), dz: -Math.cos(w), e: 0 });
+  guardStart(); gusts.push({ t: -GUST_WAIT, top, dx: -Math.sin(w), dz: -Math.cos(w), e: 0 });
 }
 function stepGust() {
   let sum = 0;
@@ -1016,10 +1019,65 @@ function stepGust() {
       if (i === sel || i === held) continue;
       const b = bodies[i], y = b.translation().y;
       if (y <= lo) continue;
-      const hf = Math.min(1, (y - lo) / (g.top - lo + 0.01)), dv = GUST_A * g.e * cap * hf * hf * DT * b.mass();
+      const hf = Math.min(1, (y - lo) / (g.top - lo + 0.01)), p = b.translation(), r = guard?.ref[i]?.p || p;
+      // もうずれた分だけ弱める（強く押し続けて、そのまま押し倒さないように）
+      const left = Math.max(0, 1 - Math.max(0, (p.x - r.x) * g.dx + (p.z - r.z) * g.dz) / (GUST_LIM * hf + 0.02)), dv = GUST_A * g.e * cap * hf * hf * left * DT * b.mass();
       b.applyImpulse({ x: g.dx * dv, y: 0, z: g.dz * dv }, true);
     }
   }
+}
+// 息だけでは塔がくずれないようにする（2026-12-23）
+//   吹かれた瞬間の形を覚えておき、番の人がブロックを動かしていないのにくずれ始めたら、ぐらっと傾いたところから元の形へもどす。
+//   番の人がブロックを動かしている最中（合わせて 3mm より多く）は、じゃまが効いてくずれることもある = もどさない。
+let guard = null, guardOn = true;   // guard: { t, until, ref: 吹かれた瞬間の形, run: 指が動いた量, moved, last, back } / guardOn: 確認用
+const GUARD_T = GUST_WAIT + GUST_T + 1.5, GUARD_DROP = 0.2 * BH, GUARD_RUN = 0.12, BACK_T = 0.5;
+const bodyPose = b => ({ p: b.translation(), q: b.rotation(), v: b.linvel(), w: b.angvel() });
+function guardStart() {
+  if (guard && !guard.moved) { guard.until = Math.max(guard.until, guard.t + GUARD_T); return; }   // 続けて吹かれたとき: もとの形は、最初に吹かれる前のまま
+  guard = { t: 0, until: GUARD_T, ref: bodies.map(bodyPose), run: 0, moved: false, last: null, back: null };
+}
+// 置くブロックを離したとき。ほかのブロックは吹かれる前の形のまま、離したブロックだけ今の場所を覚える（塔がずれている分は合わせる）
+function guardDrop() {
+  if (!guard || guard.back) return;
+  if (guard.moved) { const u = guard.until - guard.t; guard = null; guardStart(); guard.until = Math.max(u, 1); return; }
+  const h = bodyPose(bodies[held]); let x = 0, z = 0, n = 0;
+  for (let i = 0; i < N; i++) { const p = bodies[i].translation(); if (i !== held && p.y > h.p.y - 1.6 * BH) { x += guard.ref[i].p.x - p.x; z += guard.ref[i].p.z - p.z; n++; } }
+  if (n) h.p = { x: h.p.x + x / n, y: h.p.y + 0.01, z: h.p.z + z / n };
+  guard.ref[held] = h;
+}
+function heldTouches() {
+  let t = false; const f = world.contactPairsWith || world.contactsWith;
+  f.call(world, cols[held], c => world.contactPair(cols[held], c, m => { if (m.numContacts() > 0) t = true; })); return t;
+}
+function watchGuard() {
+  const g = guard; g.t += DT;
+  const f = phase === "pull" && sel >= 0 && drag ? [sel, drag.target, drag.ty || 0, 0] : phase === "place" && place ? [held, place.tx, place.ty, place.tz] : null, l = g.last; g.last = f;
+  if (f && l && f[0] === l[0]) { const d = Math.hypot(f[1] - l[1], f[2] - l[2], f[3] - l[3]) + (phase === "place" && rotHold ? 0.01 : 0); if (d > 0 && (phase === "pull" || heldTouches())) g.run += d; }
+  if (g.run > GUARD_RUN) g.moved = true;
+  let v = 0, fall = false;
+  for (let i = 0; i < N; i++) {
+    if (i === held && phase !== "settle") continue;
+    const b = bodies[i], y = b.translation().y, q = b.linvel(); v = Math.max(v, Math.hypot(q.x, q.y, q.z));
+    if ((i === held ? baseY[i] : g.ref[i].p.y) - y > GUARD_DROP) fall = true;
+  }
+  if (fall && !g.moved && guardOn) {
+    g.back = { t: 0, from: bodies.map(bodyPose) }; gusts = [];
+    bodies.forEach((b, i) => { if (i !== held || phase === "settle") b.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true); });
+  } else if (g.t > g.until && (v < 0.15 || g.t > g.until + 4)) guard = null;
+}
+function stepBack() {   // 元の形へもどす。この間、番の動きは止めておく
+  const g = guard, u = sm01((g.back.t += DT) / BACK_T), done = g.back.t >= BACK_T, qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+  bodies.forEach((b, i) => {
+    if (i === held && phase !== "settle") { if (phase === "place") b.setLinvel(ZERO, true); return; }
+    const a = g.back.from[i], r = g.ref[i];
+    b.setNextKinematicTranslation({ x: a.p.x + (r.p.x - a.p.x) * u, y: a.p.y + (r.p.y - a.p.y) * u, z: a.p.z + (r.p.z - a.p.z) * u });
+    qa.set(a.q.x, a.q.y, a.q.z, a.q.w).slerp(qb.set(r.q.x, r.q.y, r.q.z, r.q.w), u); b.setNextKinematicRotation({ x: qa.x, y: qa.y, z: qa.z, w: qa.w });
+  });
+  world.step();
+  if (!done) return;
+  bodies.forEach((b, i) => { if (i === held && phase !== "settle") return; const r = g.ref[i]; b.setBodyType(RAPIER.RigidBodyType.Dynamic, true); b.setTranslation(r.p, true); b.setRotation(r.q, true); b.setLinvel(r.v, true); b.setAngvel(r.w, true); });
+  guard = null; if (phase === "settle") { phaseT = 0; quietT = 0; }
+  if (gusts.length) guardStart();   // もどしている間に、また吹かれた
 }
 // 見た目（2026-12-22 作り直し: 押しても効いたかどうかがわからなかった）
 //   息のかたまりと風のすじを 3D で塔に当てる / 風の当たった段が水色に光る / 吹く前の塔の上の位置を水色で残す / 実際に動いた量を出す
@@ -1077,7 +1135,6 @@ function endGhost(b) { if (!b.ghost) return; scene.remove(b.ghost); b.gm.dispose
 function endBlow(b) { endGhost(b); scene.remove(b.g); b.card.remove(); }
 function updateBlowFx() {
   const now = performance.now();
-  if (blowReadyAt > now) { const e = document.querySelector(".blowb .sec"), n = String(Math.ceil((blowReadyAt - now) / 1000)); if (e && e.textContent !== n) e.textContent = n; }
   if (!blows.length && !blowTint) return;
   if (screen !== "game" || phase === "over") { blows.forEach(endBlow); blows = []; }
   blowEl.className = isMine() && phase === "place" ? "up" : "";   // 自分が置いている間は、下のボタンの上に出す
@@ -1156,7 +1213,7 @@ function bcast(m, except) {
   if (except !== 0) onMsg(m);
 }
 // ホストが部屋に入れた CPU（2026-11-09）。ID は 100 から（人の ID とかぶらないように）
-host.cpus = []; host.nextCpu = 100; host.team = new Map(); host.blowAt = new Map();
+host.cpus = []; host.nextCpu = 100; host.team = new Map(); host.blown = new Set(); host.blownKey = "";
 let cpuLv = "normal";   // これから入れる CPU の強さ
 function hostAddCpu() {
   if (lobby.length >= MAX_PLAYERS || host.playing) return;
@@ -1188,7 +1245,7 @@ function hostStart() {
   clearLeft();
   const tm = teamMode && ps.length === 4 && teamsOk(ps);
   if (mode !== "local" && teamMode && !tm) { toast("チームを 2人ずつにしてください"); sfx("error"); return; }
-  host.playing = true; host.turnI = 0; host.n = 0; host.last = null; host.ph = "";
+  host.playing = true; host.blownKey = ""; host.turnI = 0; host.n = 0; host.last = null; host.ph = "";
   let ord = shuffle(ps.map(p => p.id));
   if (tm) {   // チーム戦: 赤・青が交互の順番（どちらが先かと、チームの中の順番はランダム）
     const ft = Math.random() < 0.5 ? 0 : 1, A = shuffle(ps.filter(p => p.team === ft).map(p => p.id)), B = shuffle(ps.filter(p => p.team !== ft).map(p => p.id));
@@ -1205,11 +1262,11 @@ function hostHandle(from, m) {
   if (!host.playing) return;
   if (m.t === "look") { bcast({ t: "look", id: from, yaw: m.yaw }, from); return; }
   const cur = order[host.turnI % order.length];
-  if (m.t === "blow") {   // ふーっ: 遊んでいる人（CPU 以外）で、番の人でも番の人のチームでもない人から。待ち時間はホストでも確かめる
-    const now = performance.now();
+  if (m.t === "blow") {   // ふーっ: 遊んでいる人（CPU 以外）で、番の人でも番の人のチームでもない人から。1 つの番に 1 回かどうかは、ホストでも確かめる
     if (!order.includes(from) || from === cur || cpuOf(from) || (teamMode && teamOf(from) === teamOf(cur))) return;
-    if (now - (host.blowAt.get(from) || -1e9) < BLOW_CD - 600) return;
-    host.blowAt.set(from, now);
+    if (m.n != null && m.n !== host.n) return;   // 前の番のうちに押した分が、おくれて届いた
+    const key = host.n + ":" + cur; if (host.blownKey !== key) { host.blownKey = key; host.blown.clear(); }
+    if (host.blown.has(from)) return; host.blown.add(from);
     // w = 風が来る向き。まっすぐ奥へ吹くと、吹いた本人からは塔の動きが見えないので、左右どちらかのななめから当てる
     const yaw = +m.yaw || 0; bcast({ t: "blow", id: from, yaw: +yaw.toFixed(3), w: +(yaw + (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.25)).toFixed(3) });
     return;
@@ -1306,7 +1363,7 @@ function onMsg(m) {
     }
     case "start": {
       players = m.players; order = m.order; overInfo = null; teamMode = !!m.teams; crashed = false;   // 前の試合の「崩れた」を残さない（演出の画面が出たままにならないように）
-      applyDiff(m.diff); buildTower(m.seed); screen = "game"; phase = "watch"; viewSel = -1; cpuTight.clear(); avPick.clear();
+      applyDiff(m.diff); buildTower(m.seed); screen = "game"; phase = "watch"; viewSel = -1; cpuTight.clear(); avPick.clear(); blowKey = ""; guard = null;
       // オンラインでは、最初の視点を人ごとにずらす（テーブルのまわりに散らばって立つ）
       const me = mode === "local" ? 0 : Math.max(0, players.findIndex(p => p.id === myId));
       Object.assign(cam, { yaw: 0.65 + me * spreadAngle(), dist: 18, ty: 5, pitch: 0.28 });
@@ -1326,7 +1383,8 @@ function onMsg(m) {
       curId = m.cur; moves = m.n; activeInfo = null;
       if (m.d) applySnapshot(m.d);
       turnBase = (m.d || snapshot()).slice(); sentQ = null;
-      cpu = null; crashed = false; gusts = [];
+      cpu = null; crashed = false; gusts = []; guard = null;
+      { const k = m.n + ":" + m.cur; if (k !== blowKey) { blowKey = k; blowUsed = false; } }   // 番が変わったら、また 1 回吹ける
       if (simHere()) { beginMyTurn(); if (cpuTurn()) cpuBegin(); } else phase = "watch";
       if (isMine() && !spectating && players.length > 1) sfx("turn");   // 自分の番になった（ひとりで練習は毎回なので鳴らさない。turn は番ごとに 1 回だけ届く）
       break;
@@ -1334,7 +1392,7 @@ function onMsg(m) {
     case "blow": {
       if (screen !== "game") return;
       const a = avatars.get(m.id); if (a) { a.blowUntil = performance.now() + 1500; const w = a.tyaw = windYaw(m); setTimeout(() => { if (a.tyaw === w) a.tyaw = m.yaw; }, 1600); }   // 風の来るほうへ回りこんで吹き、もどる
-      if (m.id === myId) { blowAck = true; blowReadyAt = Math.max(blowReadyAt, performance.now() + BLOW_CD - 1500); }
+      if (m.id === myId) { blowAck = true; blowUsed = true; }
       blowFx(m);
       if (simHere() && ACTIVE.includes(phase) && phase !== "fallen") startGust(windYaw(m));   // 風は物理を動かしている端末だけでかける（ほかの人には snap で届く）
       return;
@@ -1676,9 +1734,8 @@ function renderUI() {
         <div class="hint">${(cpuTurn() ? cpuHints[phase] : hints[phase]) || ""}</div>
         ${order.length > 1 ? `<div class="order">${order.map(id => `<span class="${id === curId && phase !== "over" ? "on" : ""}" style="${chip(id)}">${esc(nameOf(id))}</span>`).join("")}</div>` : ""}</div>
       <div class="cnt">ターン<b>${moves}</b>倒れやすさ ${DIFFS[diff].label}<div class="snd-slot"></div></div><button class="x" data-a="quit">✕</button></div>`;
-    if (canBlow()) {   // ふーっ のボタン（待ち時間のあいだは下から減っていく影）
-      const left = blowReadyAt - performance.now();
-      h += `<button class="blowb${left > 0 ? " cd" : ""}" data-a="blow" ${left > 0 ? "disabled" : ""}>${left > 0 ? `<span class="sec">${Math.ceil(left / 1000)}</span><small>秒まって</small><span class="cdf" style="animation-duration:${BLOW_CD}ms;animation-delay:${-(BLOW_CD - left).toFixed(0)}ms"></span>` : `ふーっ<small>じゃまする</small>`}</button>`;
+    if (canBlow()) {   // ふーっ のボタン（1 つの番に 1 回。使ったあとは次の番まで押せない）
+      h += `<button class="blowb${blowUsed ? " used" : ""}" data-a="blow" ${blowUsed ? "disabled" : ""}>${blowUsed ? `ふいた<small>次の番まで</small>` : `ふーっ<small>じゃまする</small>`}</button>`;
     }
     if (mine && phase === "place") {
       h += `<div class="bottom p" style="flex-direction:column">
@@ -2112,7 +2169,8 @@ window.__jenga = {
   get phase() { return phase; }, get sel() { return sel; }, get drag() { return drag; }, get gesture() { return gesture; }, pick,
   shown: i => [...tgtPos[i].toArray(), viewSel], get moves() { return moves; }, bodies: () => bodies, canPick,
   snap: snapshot, load: d => { applySnapshot(d); beginMyTurn(); }, build: s => { buildTower(s); beginMyTurn(); },
-  set: o => { if (o.JITTER != null) JITTER = o.JITTER; if (o.HVAR != null) HVAR = o.HVAR; if (o.FRICTION != null) FRICTION = o.FRICTION; },
+  set: o => { if (o.JITTER != null) JITTER = o.JITTER; if (o.HVAR != null) HVAR = o.HVAR; if (o.FRICTION != null) FRICTION = o.FRICTION; if (o.GUST_A != null) GUST_A = o.GUST_A; if (o.GUST_LIM != null) GUST_LIM = o.GUST_LIM; if (o.guardOn != null) guardOn = o.guardOn; },
+  gust: w => startGust(w), get guard() { return guard; }, fallen: checkFallen,
   tap: tapBlock, drop: dropHeld, moveSlot, rot: v => { rotHold = v; }, step: n => { for (let i = 0; i < n && ACTIVE.includes(phase); i++) physStep(); syncMeshesFromBodies(true); },
   get place() { return place; }, get cam() { return cam; }, avatars: () => avatars, get diff() { return diff; },
   render: n => { for (let i = 0; i < (n || 1); i++) { if (!simHere()) lerpMeshes(); updateCamera(); updateXray(); updateAvatars(); } updateBlowFx(); if (!drawScene3(performance.now(), 0.1)) renderer.render(scene, camera); },
