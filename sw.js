@@ -12,7 +12,7 @@ const PRE = [
   "./", "index.html", "manifest.json", "party-beacon.js?v=12", "ykg-sfx.js?v=1", "icon-192.png?v=3", "apple-touch-icon.png?v=3",
   "shieldfight/", "shieldfight/icon.png", "jenga/", "jenga/chars3d.js", "jenga/room3d.js", "tameru/", "shougi/", "soinsu/", "kaitaku/", "pingpong/", "pingpong/chars3d.js?v=1", "tank/", "bike/",
   "shogibattle/", "shogibattle/config.js", "shogibattle/rules.js", "shogibattle/store.js",
-  "race/", "race/main.js?v=2", "race/sim.js?v=2", "race/scene.js?v=2", "race/scene2.js?v=2", "race/play.js?v=2", "race/client.js?v=2", "race/match.js?v=2", "race/net.js?v=2", "race/online.js?v=2", "race/actor.js?v=2", "race/chars3d.js?v=2", "race/face.js?v=2", "race/icons.js?v=2",
+  "race/", "race/main.js?v=3", "race/sim.js?v=3", "race/scene.js?v=3", "race/scene2.js?v=3", "race/play.js?v=3", "race/pad.js?v=3", "race/client.js?v=3", "race/match.js?v=3", "race/net.js?v=3", "race/online.js?v=3", "race/actor.js?v=3", "race/chars3d.js?v=3", "race/face.js?v=3", "race/icons.js?v=3",
   "gomu/", "gomu/style.css", "gomu/js/main.js", "gomu/js/game.js", "gomu/js/board.js", "gomu/js/network.js", "gomu/js/physics.js", "gomu/js/cpu.js",
   "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
   "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.12.0/rapier.es.js",

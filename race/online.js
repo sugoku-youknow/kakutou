@@ -28,8 +28,8 @@ export async function online(X) {
   function people(S) { const ids = new Set(); for (const p of S.P) { if (p.pid === net.cl.pid) { if (!N.myTag || N.myTag.col !== p.col) { if (N.myTag) N.myTag.dispose(); N.myTag = new Tag(scene, "", COLS[p.col], true); N.myTag.col = p.col; } continue; } ids.add(p.pid); const o = N.others.get(p.pid); if (o && o.key === p.name + p.col + p.av) continue; if (o) o.dispose(); N.others.set(p.pid, new Other(p)); } for (const [i, o] of N.others) if (!ids.has(i)) { o.dispose(); N.others.delete(i); net.cl.tr.delete(i); } }
 
   // ---------- 進行 ----------
-  const HIDE = ["home", "res", "lobby", "board", "shop", "fin", "stg", "who", "tst", "pause", "hud"];
-  const only = (...a) => { for (const k of HIDE) show(k, a.includes(k)); G.paused = false; };
+  const HIDE = ["home", "res", "lobby", "board", "shop", "fin", "stg", "who", "tst", "pause", "hud", "how"];
+  const only = (...a) => { X.pad.close(); for (const k of HIDE) show(k, a.includes(k)); G.paused = false; };
   function onS(S, old) {
     show("load", false); people(S); const ch = S.sc !== N.sc, R = S.R;
     if ((S.sc === "load" || S.sc === "round" || S.sc === "result") && (N.r !== S.r || !N.inR) && R) startRound(S);
@@ -123,7 +123,7 @@ export async function online(X) {
   function fit(box, n) { const R = box.querySelector(".rows"), b = box.querySelector(".box"); if (!b.offsetHeight) return; R.style.height = 0; const rest = b.offsetHeight; H = Math.max(20, Math.min(35, Math.floor(($("app").offsetHeight - 30 - rest) / n))); box.style.setProperty("--h", H - 2 + "px"); }
   N.fit = () => { for (const k of ["board", "fin"]) if (!$(k).hidden && N.ids) { fit($(k), N.ids.length); put($(k), N.ids); } };
   function put(box, ids) { N.ids = ids; const R = box.querySelector(".rows"); R.style.height = ids.length * H + "px"; ids.forEach((i, k) => { const e = R.querySelector(`[data-p="${i}"]`); if (e) e.style.transform = `translateY(${k * H}px)`; }); }
-  function result(S, old) {
+  function result(S, old) { X.pad.close(); show("pause", false); G.paused = false;
     G.pl.end(); G.ctl = false; X.letGo(); show("who", false); show("tst", false); const st = STAGES[S.R.kind], w = S.rank[0]; N.at = performance.now(); N.step = 0; if (old && old.sc === "round") { big("終了！"); if (Sfx && !G.pl.over) Sfx.go(); } else N.at -= 1500;
     if (w) { if (w.pid === net.cl.pid) setWatch(null); else if (N.others.get(w.pid) && N.others.get(w.pid).on) { setWatch(w.pid); show("who", false); } }
     const L = S.rank.filter(r => net.cl.p(r.pid)); $("board").querySelector("h2").textContent = st.name; $("board").querySelector(".rows").innerHTML = L.map(r => { const p = net.cl.p(r.pid); return row(p, r.rk, `<span class="v">${val(r, st.kind)}</span><span class="k">${r.c ? "+" + r.c + CN : ""}</span><span class="a">+${r.add}</span><span class="t">${p.pts - r.add}</span>`); }).join(""); put($("board"), L.map(r => r.pid)); N.rank = L; items(); N.win = w ? w.pid : null; N.or = null; if (N.win === net.cl.pid && !G.me.dead) { G.me.cheer = true; N.face = S.R.kind === "hammer" ? pathAt(G.C, G.me.s).a + Math.PI : G.me.yaw; } else N.face = null;

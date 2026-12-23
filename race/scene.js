@@ -12,7 +12,7 @@ export class Bag {
 }
 // 大きな形を、場所ごとのかたまりに分ける（見えない所を描かないため）
 function chunks(G, size = 32) { const p = G.attributes.position.array, map = new Map(); for (let i = 0; i < p.length; i += 9) { const k = Math.floor((p[i] + p[i + 3] + p[i + 6]) / 3 / size) + "," + Math.floor((p[i + 2] + p[i + 5] + p[i + 8]) / 3 / size); let l = map.get(k); if (!l) map.set(k, l = []); l.push(i); } return [...map.values()].map(l => { const g = new THREE.BufferGeometry(); for (const n of ["position", "normal", "color"]) { const s = G.attributes[n].array, a = new Float32Array(l.length * 9); l.forEach((i, j) => a.set(s.subarray(i, i + 9), j * 9)); g.setAttribute(n, new THREE.BufferAttribute(a, 3)); } g.computeBoundingSphere(); return g; }); }
-// 自分のキャラの手前に来たハンマーは、キャラのまわりだけ網目に透かす
+// 自分のキャラの手前に来たハンマー・門・アーチは、キャラのまわりだけ網目に透かす
 export const SEE = { value: new THREE.Vector4(0, 0, 0, 1) };
 const seeThrough = m => { const f0 = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { if (f0) f0.call(m, s, r); s.uniforms.uSee = SEE; s.vertexShader = "varying vec4 vCP;\n" + s.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n vCP = gl_Position;"); s.fragmentShader = "varying vec4 vCP; uniform vec4 uSee;\n" + s.fragmentShader.replace("void main() {", "void main() {\n vec2 sp = vCP.xy / vCP.w; sp.x *= uSee.w; float sd = distance(sp, uSee.xy); if (vCP.w < uSee.z && sd < 0.75) { vec2 q = mod(floor(gl_FragCoord.xy / 2.0), 2.0); float b = (q.x * 2.0 + q.y * 3.0 - 4.0 * q.x * q.y + 0.5) / 4.0; if (b < (1.0 - smoothstep(0.4, 0.75, sd)) * 0.8) discard; }"); }; m.customProgramCacheKey = () => "see" + m.type; return m; };
 // 影用の材質: まとめ描き（InstancedMesh）は専用のものを使う（ほかと共用すると毎コマ作り直しになって重い）
@@ -45,29 +45,29 @@ export class Stage {
     // ハンマーが通る所の床のしるし（ここにいると危ない）
     for (const m of C.marks) { const q = m.q, w = m.w / 2 - 0.12, n = Math.max(2, Math.round(m.w / 0.75)), L = m.len / 2; for (let i = 0; i < n; i++) { const a = m.u - w + 2 * w * i / n, b = m.u - w + 2 * w * (i + 1) / n; quad(q, [[a, m.v - L], [b, m.v - L], [b, m.v + L], [a, m.v + L]], i % 2 ? 0xfff1d6 : 0xff8f7a, 0.03); } }
     // 門: 横ふりは道の両わきに柱、縦ふり3連は1つの大きな門
-    const doneAlong = new Set();
+    const doneAlong = new Set(), gate = new Bag();
     for (const h of C.hammers) {
       const q = h.road, f = fwd(q.a), r = rgt(q.a), post = q.w / 2 + 0.85; let bv = 1.6, P = h.p;
       if (h.along) { if (doneAlong.has(q)) continue; doneAlong.add(q); bv = 0; P = (C.hammers.find(k => k.road === q && k.along && k.u === 0) || { p: C.pos(q, h.v, 0, h.p[1] - q.y) }).p; }
       const at = (u, y, v) => [P[0] + r[0] * u + f[0] * v, y, P[2] + r[1] * u + f[1] * v], low = P[1] - HAMMER.L - 3.4;
-      for (const s of [-1, 1]) { const n = 6, y1 = P[1] + 0.1, H = (y1 - low) / n; for (let i = 0; i < n; i++) bag.add(rod(at(s * post, low + H * i, bv), at(s * post, low + H * (i + 1), bv), 0.27, 10), i % 2 ? CREAM : BLUE); bag.add(sph(0.42, 12, 8), YEL, M4(...at(s * post, y1 + 0.25, bv))); }
-      bag.add(rod(at(-post, P[1], bv), at(post, P[1], bv), 0.24, 10), BLUE);
-      for (const k of h.along ? C.hammers.filter(k => k.road === q && k.along) : [h]) bag.add(rod([k.p[0], k.p[1], k.p[2]], [k.p[0] + f[0] * bv, k.p[1], k.p[2] + f[1] * bv], 0.2, 10), YEL).add(sph(0.38, 12, 8), YEL, M4(...k.p));
+      for (const s of [-1, 1]) { const n = 6, y1 = P[1] + 0.1, H = (y1 - low) / n; for (let i = 0; i < n; i++) gate.add(rod(at(s * post, low + H * i, bv), at(s * post, low + H * (i + 1), bv), 0.27, 10), i % 2 ? CREAM : BLUE); gate.add(sph(0.42, 12, 8), YEL, M4(...at(s * post, y1 + 0.25, bv))); }
+      gate.add(rod(at(-post, P[1], bv), at(post, P[1], bv), 0.24, 10), BLUE);
+      for (const k of h.along ? C.hammers.filter(k => k.road === q && k.along) : [h]) gate.add(rod([k.p[0], k.p[1], k.p[2]], [k.p[0] + f[0] * bv, k.p[1], k.p[2] + f[1] * bv], 0.2, 10), YEL).add(sph(0.38, 12, 8), YEL, M4(...k.p));
     }
     for (const s of C.spins) bag.add(lathe([[0, 0], [1.0, 0], [1.0, 0.1], [0.5, 0.22], [0.42, 0.5], [0.42, 1.85], [0.5, 2.0], [0.42, 2.25], [0, 2.4]], 18), YEL, M4(s.p[0], s.p[1] + 0.01, s.p[2]));
-    if (C.goal) { this.arch(bag, C.start.q, C.startLine + 0.2, 5.4, [RED, CREAM], "START", 4.6); this.arch(bag, C.goal.q, C.goal.v + 0.8, 6.4, [0x3b3029, 0xffffff], "GOAL", 5.2);
+    if (C.goal) { this.arch(gate, C.start.q, C.startLine + 0.2, 5.4, [RED, CREAM], "START", 4.6); this.arch(gate, C.goal.q, C.goal.v + 0.8, 6.4, [0x3b3029, 0xffffff], "GOAL", 5.2);
     { const q = C.goal.q, g = new RoundedBoxGeometry(q.w - 1, 2.6, 1.4, 4, 0.5); g.translate(0, 1.3, q.len - 1); bag.add(put(g, q), 0xff8fb0); for (const u of [-4.2, 0, 4.2]) bag.add(sph(0.62, 14, 10), CREAM, M4(...C.pos(q, q.len - 1.62, u, 1.5)).scale(v3(1, 1, 0.35))); } }
     // 遠くにうかぶ、おもちゃの積み木（コースのわきと下）
     const toys = new Bag(), T = [0xff8f7a, 0xffd968, 0x8fdcc4, 0x9cc9f5, 0xb9a8f2, 0xffb3c7]; for (let i = 0; i < 26; i++) { const s = (i + 0.5) / 26 * C.total, g = pathAt(C, s), r = rgt(g.a), side = i % 2 ? 1 : -1, d = side * ((C.toyD || 17) + (i * 7.3) % 15), y = g.p[1] - 9 + (i * 5.7) % 13, z = 1.5 + (i * 1.7) % 2.2, p = [g.p[0] + r[0] * d, y, g.p[2] + r[1] * d], c = T[i % 6], c2 = T[(i + 2) % 6]; if (C.pieces.some(q => Math.hypot(q.x + Math.sin(q.a) * q.len / 2 - p[0], q.z + Math.cos(q.a) * q.len / 2 - p[2]) < q.len / 2 + 7)) continue;
       if (i % 3 === 0) toys.add(new RoundedBoxGeometry(z * 1.7, z * 1.7, z * 1.7, 2, z * 0.28), c, M4(...p, 0.2, i, 0.15)); else if (i % 3 === 1) toys.add(sph(z, 18, 12), c, M4(...p)).add(new THREE.TorusGeometry(z * 1.01, z * 0.13, 8, 30), c2, M4(...p, 1.2, i, 0)); else for (let k = 0; k < 4; k++) toys.add(new THREE.TorusGeometry(z * (1.15 - k * 0.2), z * 0.34, 10, 22), T[(i + k) % 6], M4(p[0], p[1] + k * z * 0.6, p[2], Math.PI / 2)); }
-    const rm = mat(); for (const g of chunks(bag.geo())) { const m = new THREE.Mesh(g, rm); m.receiveShadow = m.castShadow = true; this.g.add(m); } { const m = new THREE.Mesh(toys.geo(), rm); this.g.add(m); }
+    const rm = mat(); for (const g of chunks(bag.geo())) { const m = new THREE.Mesh(g, rm); m.receiveShadow = m.castShadow = true; this.g.add(m); } if (gate.n) { const sm = seeThrough(mat()); for (const g of chunks(gate.geo(), 64)) { const m = new THREE.Mesh(g, sm); m.receiveShadow = m.castShadow = true; this.g.add(m); } } { const m = new THREE.Mesh(toys.geo(), rm); this.g.add(m); }
     const am = mat({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); for (const g of chunks(flat.geo())) { const m = new THREE.Mesh(g, am); m.receiveShadow = true; this.g.add(m); }
     this.makeHammers(); this.makeSpins(); if (C.start) this.makeGate(); this.makeCoins(); this.makeFlags(); this.makeClouds();
   }
   arch(bag, q, v, w, cs, label, h) {
     const N = 13, K = 5, pt = a => { const p = this.C.pos(q, v, Math.cos(a) * w); return v3(p[0], q.y + Math.sin(a) * h + 0.1, p[2]); }; for (let i = 0; i < N; i++) { const c = new THREE.CatmullRomCurve3(Array.from({ length: K + 1 }, (_, j) => pt(Math.PI * (i + j / K) / N))); bag.add(new THREE.TubeGeometry(c, K, 0.42, 14), cs[i % 2]); }
     const c = document.createElement("canvas"); c.width = 512; c.height = 128; const x = c.getContext("2d"); x.fillStyle = "#fff6e2"; x.strokeStyle = "#3b3029"; x.lineWidth = 12; x.beginPath(); x.roundRect(8, 8, 496, 112, 40); x.fill(); x.stroke(); x.fillStyle = "#f0503c"; x.font = '92px "Dela Gothic One", sans-serif'; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(label, 256, 70);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 1.2), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, forceSinglePass: true })); const p = this.C.pos(q, v - 0.5, 0); m.position.set(p[0], q.y + h, p[2]); m.rotation.y = q.a + Math.PI; this.g.add(m);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 1.2), seeThrough(new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, forceSinglePass: true }))); const p = this.C.pos(q, v - 0.5, 0); m.position.set(p[0], q.y + h, p[2]); m.rotation.y = q.a + Math.PI; this.g.add(m);
   }
   makeHammers() {
     const n = this.C.hammers.length, L = HAMMER.L, bar = new Bag(), hd = new Bag();

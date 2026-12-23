@@ -51,14 +51,17 @@
   #big.top { top:15%; font-size:70px; }
   #big span { display:inline-block; animation:pop .28s cubic-bezier(.3,1.7,.5,1); }
   @keyframes pop { from { transform:scale(1.7); opacity:0; } }
-  #stk { position:absolute; width:116px; height:116px; margin:-58px 0 0 -58px; border-radius:50%; border:3px solid rgba(59,48,41,.5); background:rgba(255,250,240,.32); }
-  #knob { position:absolute; width:54px; height:54px; margin:-27px 0 0 -27px; border-radius:50%; background:var(--paper); border:3px solid var(--ink); }
+  /* --s = 自分で変えた大きさ（pad.js） */
+  #stk, .gh.stk { position:absolute; width:calc(116px * var(--s,1)); height:calc(116px * var(--s,1)); margin:calc(-58px * var(--s,1)) 0 0 calc(-58px * var(--s,1)); border-radius:50%; border:3px solid rgba(59,48,41,.5); background:rgba(255,250,240,.32); }
+  #knob, .gh.stk i { position:absolute; width:calc(54px * var(--s,1)); height:calc(54px * var(--s,1)); margin:calc(-27px * var(--s,1)) 0 0 calc(-27px * var(--s,1)); border-radius:50%; background:var(--paper); border:3px solid var(--ink); }
   #stk.idle, #knob.idle { opacity:.55; }
-  .act { position:absolute; pointer-events:auto; border-radius:50%; border:3px solid var(--ink); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; touch-action:none; font-size:12px; box-shadow:0 5px 0 var(--ink); }
+  .act { position:absolute; pointer-events:auto; border-radius:50%; border:3px solid var(--ink); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; touch-action:none; font-size:calc(12px * var(--s,1)); box-shadow:0 5px 0 var(--ink); }
   .act svg { width:44%; height:44%; }
   .act.on { transform:translateY(4px); box-shadow:0 1px 0 var(--ink); }
-  #jumpB { width:96px; height:96px; right:calc(24px + env(safe-area-inset-right)); bottom:26px; background:var(--yel); }
-  #diveB { width:76px; height:76px; right:calc(134px + env(safe-area-inset-right)); bottom:20px; background:#6cc6f2; }
+  #jumpB, .gh[data-id=jumpB] { width:calc(96px * var(--s,1)); height:calc(96px * var(--s,1)); background:var(--yel); }
+  #jumpB { right:calc(24px + env(safe-area-inset-right)); bottom:26px; }
+  #diveB, .gh[data-id=diveB] { width:calc(76px * var(--s,1)); height:calc(76px * var(--s,1)); background:#6cc6f2; }
+  #diveB { right:calc(134px + env(safe-area-inset-right)); bottom:20px; }
   #fade { position:absolute; inset:0; background:#fffaf0; opacity:0; pointer-events:none; }
   #fps { position:absolute; left:calc(12px + env(safe-area-inset-left)); top:60px; font:700 12px/1.45 monospace; background:rgba(255,255,255,.85); padding:4px 8px; border-radius:6px; white-space:pre; pointer-events:none; }
 
@@ -71,8 +74,8 @@
   /* 今の順位・のこり人数 */
   #rk { position:absolute; left:calc(16px + env(safe-area-inset-left)); top:62px; font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:44px; line-height:1; color:#fff; -webkit-text-stroke:9px var(--ink); paint-order:stroke fill; }
   #rk small { font-size:21px; }
-  .item { width:62px; height:62px; bottom:138px; background:var(--paper); }
-  .item svg { width:44px; height:44px; }
+  .item { width:calc(62px * var(--s,1)); height:calc(62px * var(--s,1)); bottom:138px; background:var(--paper); }
+  .item svg { width:calc(44px * var(--s,1)); height:calc(44px * var(--s,1)); }
   .item b { position:absolute; right:-4px; top:-7px; font-size:12px; background:var(--ink); color:#fff; border-radius:8px; padding:0 6px; line-height:19px; }
   #it0 { right:calc(100px + env(safe-area-inset-right)); } #it1 { right:calc(26px + env(safe-area-inset-right)); }
   #hud.see :is(#stk, #knob, .act) { display:none; }   /* 見ているだけのとき */
@@ -83,6 +86,32 @@
   #stg h1 { margin:0; font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:58px; line-height:1.15; -webkit-text-stroke:12px var(--ink); paint-order:stroke fill; }
   #stg p { margin:4px 0 0; font-size:20px; -webkit-text-stroke:6px var(--ink); paint-order:stroke fill; }
   #stg em { font-style:normal; font-size:15px; display:inline-block; color:var(--ink); background:var(--yel); border:3px solid var(--ink); border-radius:10px; padding:1px 12px; }
+
+  #pauseB { z-index:3; } #pause { z-index:4; }   /* ボタンを重ねて置いても、ポーズはいつも押せる */
+  /* ===== 視点とボタン配置を変える画面（pad.js） ===== */
+  #app.editing > :is(#home, #lobby, #pause, #how, #stg, #tst) { display:none !important; }
+  #app.editing #hud { display:block !important; }
+  #app.editing #hud :is(#stk, #knob, .act, #who, #big) { display:none !important; }
+  #edit { z-index:7; touch-action:none; }
+  .gh { position:absolute; bottom:auto; pointer-events:none; }
+  .gh.stk { margin:0; } .gh.stk i { left:50%; top:50%; }
+  .gh.sel { outline:4px solid var(--red); outline-offset:3px; }
+  #edit.t-view .gh { opacity:.4; }
+  .ep { position:absolute; left:0; right:0; top:8px; margin:0 auto; width:344px; background:var(--paper); border:3px solid var(--ink); border-radius:16px; padding:8px 10px; display:flex; flex-direction:column; gap:7px; }
+  #edit.low .ep { top:auto; bottom:8px; }
+  #edit.t-view .ep { left:auto; right:calc(10px + env(safe-area-inset-right)); top:8px; bottom:auto; margin:0; width:292px; }
+  #edit.mv .ep { opacity:.35; }
+  .er { display:flex; gap:6px; align-items:center; } .er .sp { flex:1; } .eh { font-size:17px; }
+  .tb { border:3px solid var(--ink); border-radius:11px; background:#fff; height:36px; padding:0 9px; font-size:13px; white-space:nowrap; }
+  .tb.on { background:var(--yel); } .tb.ok { background:var(--red); color:#fff; font-weight:900; }
+  .sl { display:flex; align-items:center; gap:7px; height:34px; font-size:13.5px; white-space:nowrap; } .sl b { width:66px; font-weight:900; } .sl small { font-size:11px; }
+  .tr { position:relative; flex:1; height:10px; border:2.5px solid var(--ink); border-radius:6px; background:#fff; margin:0 9px; }
+  .tr::before { content:""; position:absolute; left:calc(50% - 1.5px); top:-7px; width:3px; height:19px; background:var(--ink); opacity:.35; }
+  .tr i { position:absolute; top:50%; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%; background:var(--yel); border:3px solid var(--ink); }
+  .sw { display:flex; align-items:center; gap:8px; border:0; background:none; height:34px; font-size:13.5px; white-space:nowrap; }
+  .sw i { width:42px; height:24px; border:3px solid var(--ink); border-radius:14px; background:#d9d2c5; position:relative; flex:none; } .sw i::after { content:""; position:absolute; left:1px; top:1px; width:16px; height:16px; border-radius:50%; background:#fff; border:2px solid var(--ink); box-sizing:border-box; }
+  .sw.on i { background:#7ee08a; } .sw.on i::after { left:19px; }
+  #pause .col { display:grid; grid-template-columns:1fr 1fr; min-width:330px; } #pause #resumeB { grid-column:1/3; } #pause .btn { padding:0 8px; }
 
   /* ===== はじめの画面 ===== */
   .scr { position:absolute; inset:0; }
@@ -219,6 +248,7 @@
       <button class="btn" id="backB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5 7.5 12l7 7"/></svg>ゲーム一覧</button>
       <span class="sp"></span>
       <button class="btn sq" id="rot" aria-label="画面の向き"></button>
+      <button class="btn" id="padB">ボタンと視点</button>
       <button class="btn" id="howB">そうさ</button>
       <button class="btn" id="avB"><img alt=""><span>キャラ</span></button>
     </div>
@@ -226,10 +256,11 @@
     <div class="start"><button class="btn go" id="goB">スタート</button></div>
   </div>
 
-  <div id="pause" class="veil" hidden><div class="box"><h2>ひとやすみ</h2><div class="col"><button class="btn yel" id="resumeB">つづける</button><button class="btn" id="againB">はじめから</button><button class="btn" id="quitB">やめる</button><span id="sndSlot" style="display:contents"></span></div></div></div>
+  <div id="pause" class="veil" hidden><div class="box"><h2>ひとやすみ</h2><div class="col"><button class="btn yel" id="resumeB">つづける</button><button class="btn" id="padB2">ボタンと視点</button><button class="btn" id="againB">はじめから</button><button class="btn" id="quitB">やめる</button><span id="sndSlot" style="display:contents"></span></div></div></div>
   <div id="res" class="veil clear" hidden><div class="box"><h2 id="resH"></h2><div class="rt" id="resT"></div><div class="rb" id="resB"></div><div class="st"><div>コイン<b id="resC"></b></div><div id="resKB">ころんだ<b id="resK"></b></div><div id="resFB">落ちた<b id="resF"></b></div></div><div class="rowb"><button class="btn" id="resHome">もどる</button><button class="btn yel" id="resAgain">もう1回</button></div></div></div>
   <div id="avs" class="veil" hidden><div class="box"><h2>キャラをえらぶ</h2><div id="avGrid"></div><div class="rowb"><button class="btn yel" id="avOk">これにする</button></div></div></div>
-  <div id="how" class="veil" hidden><div class="box"><h2>そうさ</h2><div class="how" id="howT"></div><div class="rowb"><button class="btn yel" id="howOk">とじる</button></div></div></div>
+  <div id="how" class="veil" hidden><div class="box"><h2>そうさ</h2><div class="how" id="howT"></div><div class="rowb"><button class="btn" id="padB3">ボタンと視点を変える</button><button class="btn yel" id="howOk">とじる</button></div></div></div>
+  <div id="edit" class="scr" hidden></div>
   <div id="load" class="scr">読みこみ中…</div>
   <div id="fps" hidden></div>
 </div>
@@ -237,7 +268,7 @@
 <script src="../party-beacon.js?v=15"></script>
 <script src="../ykg-sfx.js?v=1"></script>
 <!-- 中の部品の番号（?v=）: 部品を変えて公開するときは、全部まとめて 1 つ上げる（古い部品と新しい部品が混ざらないように） -->
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","./sim.js":"./sim.js?v=2","./scene.js":"./scene.js?v=2","./scene2.js":"./scene2.js?v=2","./play.js":"./play.js?v=2","./client.js":"./client.js?v=2","./match.js":"./match.js?v=2","./net.js":"./net.js?v=2","./online.js":"./online.js?v=2","./actor.js":"./actor.js?v=2","./chars3d.js":"./chars3d.js?v=2","./face.js":"./face.js?v=2","./icons.js":"./icons.js?v=2","./dev.js":"./dev.js?v=2"}}</script>
-<script type="module" src="main.js?v=2"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","./sim.js":"./sim.js?v=3","./scene.js":"./scene.js?v=3","./scene2.js":"./scene2.js?v=3","./play.js":"./play.js?v=3","./pad.js":"./pad.js?v=3","./client.js":"./client.js?v=3","./match.js":"./match.js?v=3","./net.js":"./net.js?v=3","./online.js":"./online.js?v=3","./actor.js":"./actor.js?v=3","./chars3d.js":"./chars3d.js?v=3","./face.js":"./face.js?v=3","./icons.js":"./icons.js?v=3","./dev.js":"./dev.js?v=3"}}</script>
+<script type="module" src="main.js?v=3"></script>
 </body>
 </html>

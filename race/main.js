@@ -5,6 +5,7 @@ import { Actor } from "./actor.js";
 import { Stage, Bits, sky, SEE } from "./scene.js";
 import { FloorStage, Props, podium } from "./scene2.js";
 import { Play } from "./play.js";
+import { makePad } from "./pad.js";
 const $ = id => document.getElementById(id), QS = new URLSearchParams(location.search), Sfx = window.YkgSfx, { DT, P } = Sim;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2, wrap = a => a - Math.round(a / TAU) * TAU;
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -34,7 +35,7 @@ const vvZoomed = () => { const v = window.visualViewport; return !!v && Math.abs
 const scrW = () => vvZoomed() ? Math.round(visualViewport.width * visualViewport.scale) : innerWidth, scrH = () => vvZoomed() ? Math.round(visualViewport.height * visualViewport.scale) : innerHeight;
 function applyRot() { const app = $("app"), sw = scrW(), sh = scrH(); rotOn = sh > sw; W = rotOn ? sh : sw; H = rotOn ? sw : sh; app.style.width = W + "px"; app.style.height = H + "px"; app.style.transform = !rotOn ? "" : rotDir === 1 ? "rotate(90deg) translateY(-100%)" : "rotate(-90deg) translateX(-100%)"; }
 const toLocal = e => !rotOn ? { x: e.clientX, y: e.clientY } : rotDir === 1 ? { x: e.clientY, y: H - e.clientX } : { x: W - e.clientY, y: e.clientX };
-function resize() { applyRot(); if (G.net && G.net.fit) G.net.fit(); renderer.setPixelRatio(Q.pr); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); $("rot").hidden = $("rot2").hidden = !(rotOn || (canLock && coarse)); restStick(); }
+function resize() { applyRot(); pad.apply(); if (G.net && G.net.fit) G.net.fit(); renderer.setPixelRatio(Q.pr); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); $("rot").hidden = $("rot2").hidden = !(rotOn || (canLock && coarse)); restStick(); }
 $("rot").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 9a9 9 0 0 1 4-5M21 15a9 9 0 0 1-4 5"/><path d="M3 4v5h5M21 20v-5h-5"/></svg>';
 function lockTo(o) { const lock = () => { try { const r = screen.orientation.lock(o); if (r && r.catch) r.catch(() => {}); } catch (e) {} }; if (document.fullscreenElement || standalone || !document.documentElement.requestFullscreen) return lock(); try { const r = document.documentElement.requestFullscreen({ navigationUI: "hide" }); if (r && r.then) r.then(lock, () => {}); else lock(); } catch (e) {} }
 $("rot2").innerHTML = $("rot").innerHTML; $("rot").onclick = $("rot2").onclick = () => { $("rot").blur(); $("rot2").blur(); if (rotOn) { rotDir = -rotDir; store.set("race-rotdir", String(rotDir)); letGo(); resize(); } else if (canLock) lockTo((screen.orientation.type || "").includes("secondary") ? "landscape-primary" : "landscape-secondary"); };
@@ -45,26 +46,29 @@ if (window.visualViewport) visualViewport.addEventListener("resize", () => setTi
 { // iPhone の拡大を止める（バイクバトルと同じ）
   const stop = e => { if (e.cancelable && !(window.visualViewport && visualViewport.scale > 1.01)) e.preventDefault(); }; for (const n of ["gesturestart", "gesturechange"]) document.addEventListener(n, stop, { passive: false });
   document.addEventListener("touchmove", e => { if (e.touches.length > 1 && e.scale !== 1) stop(e); }, { passive: false }); let le = 0;
-  document.addEventListener("touchend", e => { const n = performance.now(), t = e.target; if (n - le < 350 && t && t.closest && t.closest("#touch, .act, #c")) stop(e); le = n; }, { passive: false });
+  document.addEventListener("touchend", e => { const n = performance.now(), t = e.target; if (n - le < 350 && t && t.closest && t.closest("#touch, .act, #c, #edit") && !t.closest("#edit button")) stop(e); le = n; }, { passive: false });
   document.addEventListener("contextmenu", e => e.preventDefault());
 }
 
-// ---------- 操作: 左半分 = スティック、右の空いている所 = カメラ、右下 = ジャンプとダイブ ----------
+// ---------- 操作: 左半分 = スティック、右の空いている所 = カメラ、右下 = ジャンプとダイブ（場所・大きさ・視点は pad.js で変えられる） ----------
 const IN = { sid: null, ox: 0, oy: 0, x: 0, y: 0, cid: null, cx: 0, cy: 0, jump: 0, dive: 0, keys: new Set() }, SR = 46;
 const at = (el, x, y) => { el.style.left = x + "px"; el.style.top = y + "px"; };
-function restStick() { if (IN.sid !== null) return; const x = Math.max(96, W * 0.13), y = H - 92; at($("stk"), x, y); at($("knob"), x, y); $("stk").className = $("knob").className = "idle"; for (const k of ["stk", "knob", "jumpB", "diveB"]) $(k).hidden = !touchUI; }
-function useTouch(v) { if (touchUI !== v) { touchUI = v; restStick(); } }
+function restStick() { if (IN.sid !== null) return; const { x, y } = pad.stick(); at($("stk"), x, y); at($("knob"), x, y); $("stk").className = $("knob").className = "idle"; for (const k of ["stk", "knob", "jumpB", "diveB"]) $(k).hidden = !touchUI; }
+const padNames = () => { const t = touchUI ? "ボタンと視点" : "視点"; $("padB").textContent = $("padB2").textContent = t; $("padB3").textContent = t + "を変える"; }; padNames();
+function useTouch(v) { if (touchUI !== v) { touchUI = v; restStick(); padNames(); } }
 addEventListener("pointerdown", e => useTouch(e.pointerType !== "mouse"), true);
 function letGo() { IN.sid = IN.cid = null; IN.x = IN.y = 0; IN.keys.clear(); for (const b of ["jumpB", "diveB"]) $(b).classList.remove("on"); restStick(); }
-const T = $("touch"), playing = () => G.ctl && !G.paused;
-T.addEventListener("pointerdown", e => { audio(); if (!playing()) return; const p = toLocal(e); if (e.pointerType !== "mouse" && p.x < W * 0.5) { if (IN.sid !== null) return; IN.sid = e.pointerId; IN.ox = p.x; IN.oy = p.y; IN.x = IN.y = 0; at($("stk"), p.x, p.y); at($("knob"), p.x, p.y); $("stk").className = $("knob").className = ""; } else { if (IN.cid !== null) return; IN.cid = e.pointerId; IN.cx = p.x; IN.cy = p.y; } try { T.setPointerCapture(e.pointerId); } catch (er) {} });
+const T = $("touch"), playing = () => G.ctl && !G.paused && !pad.on;
+// スティックを固定していないとき: 指を置いた所が中心になり、大きくなぞると中心もついてくる
+function moveStick(p) { const R = SR * IN.sk; let dx = p.x - IN.ox, dy = p.y - IN.oy; const l = Math.hypot(dx, dy), m = R * 1.35; if (l > m) { if (!pad.fix) { IN.ox = p.x - dx / l * m; IN.oy = p.y - dy / l * m; at($("stk"), IN.ox, IN.oy); } dx *= m / l; dy *= m / l; } at($("knob"), IN.ox + dx, IN.oy + dy); const k = clamp((Math.hypot(dx, dy) / R - 0.14) / 0.62, 0, 1), d = Math.hypot(dx, dy) || 1; IN.x = dx / d * k; IN.y = -dy / d * k; }
+T.addEventListener("pointerdown", e => { audio(); if (!playing()) return; const p = toLocal(e), s = pad.stick(), mine = pad.fix ? Math.hypot(p.x - s.x, p.y - s.y) < s.w * 0.75 : p.x < W * 0.5 === s.left; if (e.pointerType !== "mouse" && mine) { if (IN.sid !== null) return; IN.sid = e.pointerId; IN.sk = s.s; IN.ox = pad.fix ? s.x : p.x; IN.oy = pad.fix ? s.y : p.y; IN.x = IN.y = 0; at($("stk"), IN.ox, IN.oy); $("stk").className = $("knob").className = ""; moveStick(p); } else { if (IN.cid !== null) return; IN.cid = e.pointerId; IN.cx = p.x; IN.cy = p.y; } try { T.setPointerCapture(e.pointerId); } catch (er) {} });
 T.addEventListener("pointermove", e => { const p = toLocal(e);
-  if (e.pointerId === IN.sid) { let dx = p.x - IN.ox, dy = p.y - IN.oy; const l = Math.hypot(dx, dy), m = SR * 1.35; if (l > m) { IN.ox = p.x - dx / l * m; IN.oy = p.y - dy / l * m; dx *= m / l; dy *= m / l; at($("stk"), IN.ox, IN.oy); } at($("knob"), IN.ox + dx, IN.oy + dy); const k = clamp((Math.hypot(dx, dy) / SR - 0.14) / 0.62, 0, 1), d = Math.hypot(dx, dy) || 1; IN.x = dx / d * k; IN.y = -dy / d * k; }
-  else if (e.pointerId === IN.cid) { cam.off = clamp(cam.off - (p.x - IN.cx) * 0.0062, -2.6, 2.6); cam.pit = clamp(cam.pit + (p.y - IN.cy) * 0.004, -0.35, 0.5); cam.idle = 0; IN.cx = p.x; IN.cy = p.y; } });
+  if (e.pointerId === IN.sid) moveStick(p);
+  else if (e.pointerId === IN.cid) { const v = pad.view.spd; cam.off = wrap(cam.off - (p.x - IN.cx) * 0.0062 * v); cam.pit += (p.y - IN.cy) * 0.004 * v; cam.idle = 0; IN.cx = p.x; IN.cy = p.y; } });
 for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) T.addEventListener(n, e => { if (e.pointerId === IN.sid) { IN.sid = null; IN.x = IN.y = 0; restStick(); } if (e.pointerId === IN.cid) IN.cid = null; });
 for (const [id, k] of [["jumpB", "jump"], ["diveB", "dive"]]) { const b = $(id); b.addEventListener("pointerdown", e => { e.preventDefault(); audio(); IN[k] = 1; b.classList.add("on"); try { b.setPointerCapture(e.pointerId); } catch (er) {} }); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(n, () => b.classList.remove("on")); }
 const JK = ["Space"], DK = ["ShiftLeft", "ShiftRight", "KeyK", "KeyJ", "KeyE"];
-addEventListener("keydown", e => { if (!e.repeat && !QS.has("touch")) useTouch(false); if (e.repeat) { if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault(); return; } audio(); if (e.code === "Escape") { if (G.phase === "run" || G.net) setPause(!G.paused); return; } if (G.net && G.net.key(e.code)) return; if (!playing()) return; IN.keys.add(e.code); if (JK.includes(e.code)) { IN.jump = 1; e.preventDefault(); } if (DK.includes(e.code)) IN.dive = 1; if (e.code.startsWith("Arrow")) e.preventDefault(); });
+addEventListener("keydown", e => { if (!e.repeat && !QS.has("touch")) useTouch(false); if (e.repeat) { if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault(); return; } audio(); if (pad.on) { if (e.code === "Escape") pad.close(); return; } if (e.code === "Escape") { if (G.phase === "run" || G.net) setPause(!G.paused); return; } if (G.net && G.net.key(e.code)) return; if (!playing()) return; IN.keys.add(e.code); if (JK.includes(e.code)) { IN.jump = 1; e.preventDefault(); } if (DK.includes(e.code)) IN.dive = 1; if (e.code.startsWith("Arrow")) e.preventDefault(); });
 addEventListener("keyup", e => IN.keys.delete(e.code)); addEventListener("blur", letGo);
 function readInput() { const K = IN.keys; let x = IN.x, y = IN.y; if (IN.sid === null) { x = (K.has("KeyD") || K.has("ArrowRight") ? 1 : 0) - (K.has("KeyA") || K.has("ArrowLeft") ? 1 : 0); y = (K.has("KeyW") || K.has("ArrowUp") ? 1 : 0) - (K.has("KeyS") || K.has("ArrowDown") ? 1 : 0); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } } const f = Sim.fwd(cam.yaw), r = Sim.rgt(cam.yaw); return { x: f[0] * y + r[0] * x, z: f[1] * y + r[1] * x }; }
 
@@ -81,6 +85,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { if 
 // pl = いまのコースと自分の動き（play.js）。ctl = 操作できるとき。net = みんなで遊んでいるときの進行（online.js）
 const G = { phase: "load", paused: false, ctl: false, pl: null, net: null, stage: null, actor: null, endT: 0, count: 9, now: 0, extra: [], kind: "hammer", get C() { return this.pl.C; }, get me() { return this.pl.me; }, get prev() { return this.pl.prev; }, get t() { return this.pl.t; }, set t(v) { this.pl.t = v; }, get acc() { return this.pl.acc; } };
 const cam = { yaw: 0, base: 0, off: 0, pit: 0, idle: 9, y: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), shake: 0, cut: true, orbit: 0 }, KINDS = { hammer: "ハンマー坂", floor: "消える床" }, arena = k => k === "floor" || k === "plaza";
+const pad = makePad({ $, store, size: () => [W, H], toLocal, cam, touchUI: () => touchUI, letGo, rest: restStick, Sfx }), title = () => G.phase === "home" && !pad.on;   // title = はじめの画面（自分を前から映す）
+pad.onOpen = () => { show("how", false); if (G.phase === "home") cam.cut = true; }; pad.onClose = () => { cam.off = 0; };
 const stages = {};
 function useStage(C) {
   const k = C.kind; let s = stages[k]; if (s) s.reuse(C); else { s = stages[k] = k === "floor" ? new FloorStage(C, scene) : new Stage(C, scene); if (k === "podium") { const p = podium(); p.position.z = -3; s.g.add(p); } } for (const n in stages) stages[n].g.visible = n === k;
@@ -103,7 +109,8 @@ function showResult() {
 function big(s, sm) { const b = $("big"); b.className = sm || ""; b.innerHTML = s ? `<span>${s}</span>` : ""; }
 $("goB").onclick = startRun; $("resAgain").onclick = startRun; $("againB").onclick = startRun; $("resHome").onclick = goHome; $("quitB").onclick = () => G.net ? G.net.quit() : goHome(); $("tabs").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.k !== G.kind) { G.kind = b.dataset.k; goHome(); } }; $("pauseB").onclick = () => setPause(true); $("resumeB").onclick = () => setPause(false); $("backB").onclick = () => location.href = "../";
 if (Sfx) $("sndSlot").append(Sfx.toggleButton("btn"));
-$("howB").onclick = $("howB2").onclick = () => { $("howT").innerHTML = (touchUI ? [["左半分", "指を置いてなぞると、その方向へ走る"], ["ジャンプ", "低い棒（オレンジ）をとびこえる"], ["ダイブ", "高い棒（むらさき）の下をくぐる。ジャンプ中に押すと、もう少し遠くへ届く"], ["右の空いた所", "なぞるとカメラが回る（さわらなくても前を向く）"]] : [["WASD / 矢印", "走る"], ["スペース", "ジャンプ。低い棒（オレンジ）をとびこえる"], ["Shift / K", "ダイブ。高い棒（むらさき）の下をくぐる。ジャンプ中に押すと、もう少し遠くへ届く"], ["マウスでドラッグ", "カメラを回す"], ["Esc", "ひとやすみ"]]).map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join(""); show("how", true); }; $("howOk").onclick = () => show("how", false);
+for (const k of ["padB", "padB2", "padB3"]) $(k).onclick = pad.open;
+$("howB").onclick = $("howB2").onclick = () => { const w = pad.words(); $("howT").innerHTML = (touchUI ? [[w.stick, "指を置いてなぞると、その方向へ走る"], ["ジャンプ", "低い棒（オレンジ）をとびこえる"], ["ダイブ", "高い棒（むらさき）の下をくぐる。ジャンプ中に押すと、もう少し遠くへ届く"], [w.look, "なぞるとカメラが回る" + (pad.view.auto ? "（さわらなくても前を向く）" : "")]] : [["WASD / 矢印", "走る"], ["スペース", "ジャンプ。低い棒（オレンジ）をとびこえる"], ["Shift / K", "ダイブ。高い棒（むらさき）の下をくぐる。ジャンプ中に押すと、もう少し遠くへ届く"], ["マウスでドラッグ", "カメラを回す"], ["Esc", "ひとやすみ"]]).map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join(""); show("how", true); }; $("howOk").onclick = () => show("how", false);
 let pick = 0; $("avB").onclick = () => { pick = myAv(); $("avGrid").innerHTML = avList().map(i => `<button data-av="${i}" class="${i === pick ? "on" : ""}"><img src="${avSrc(i)}" alt=""></button>`).join(""); show("avs", true); };
 $("avGrid").onclick = e => { const b = e.target.closest("button"); if (!b) return; pick = +b.dataset.av; for (const x of $("avGrid").children) x.classList.toggle("on", x === b); };
 $("avOk").onclick = async () => { show("avs", false); store.set("ykg-av", String(pick)); QS.delete("av"); await setAvatar(pick); };
@@ -119,7 +126,7 @@ function onEvent(e, p) {
   else if (e.e === "land") { G.actor.sq = clamp(e.v * 0.028, 0.1, 0.3); if (e.v > 5) SE.land(); bits.puff(p.x, p.y, p.z, 7, 1.2); }
   else if (e.e === "hit") { bits.stars(p.x, p.y + 0.8, p.z); if (e.k === "hammer") { SE.pico(); G.stage.squeak(e.i); } else SE.bonk(); cam.shake = 0.3; if (Sfx) Sfx.vibrate(40); }
   else if (e.e === "coin") { if (Sfx) Sfx.coin(); $("coinT").textContent = p.coins; const c = $("coins"); c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump"); }
-  else if (e.e === "cp") { SE.cp(); G.stage.setCp(e.i, true); } else if (e.e === "fall") SE.fall(); else if (e.e === "back") { SE.back(); cam.cut = true; cam.off = cam.pit = 0; cam.yaw = p.yaw; G.prev.x = p.x; G.prev.y = p.y; G.prev.z = p.z; G.actor.fallY = 0; bits.puff(p.x, p.y, p.z, 10); $("fade").style.opacity = 0.9; }
+  else if (e.e === "cp") { SE.cp(); G.stage.setCp(e.i, true); } else if (e.e === "fall") SE.fall(); else if (e.e === "back") { SE.back(); cam.cut = true; cam.off = 0; if (pad.view.auto) cam.pit = 0; cam.yaw = p.yaw; G.prev.x = p.x; G.prev.y = p.y; G.prev.z = p.z; G.actor.fallY = 0; bits.puff(p.x, p.y, p.z, 10); $("fade").style.opacity = 0.9; }
   else if (e.e === "tile") SE.tile(); else if (e.e === "boing") SE.boing(); else if (e.e === "slip") { SE.slip(); bits.stars(p.x, p.y + 0.4, p.z); } else if (e.e === "bal") { SE.use(); if (Sfx) Sfx.vibrate(30); }
   if (G.net) G.net.fx(e, p); else if (e.e === "goal" && G.phase === "run") finish(true); else if (e.e === "fall" && p.dead && G.phase === "run") finish(false);
 }
@@ -142,20 +149,24 @@ const _t = new THREE.Vector3(), _l = new THREE.Vector3();
 // p = 追いかける人（自分か、見ている相手）
 function moveCam(dt, x, y, z, p) {
   const k = r => 1 - Math.exp(-dt * r), C = G.C, ar = arena(C.kind);
-  if (G.phase === "home") { const a = G.me.yaw, f = Sim.fwd(a), r = Sim.rgt(a), s = Math.sin(G.now * 0.35) * 0.35, u = ar ? 1.5 : 0; camera.position.set(x - f[0] * (4 + u * 0.4) + r[0] * (1.0 + s), y + 1.05 + u, z - f[1] * (4 + u * 0.4) + r[1] * (1.0 + s)); camera.lookAt(x + f[0] * 6 + r[0] * 0.55, y + 2.45 - u * 1.55, z + f[1] * 6 + r[1] * 0.55); return; }
+  if (title()) { const a = G.me.yaw, f = Sim.fwd(a), r = Sim.rgt(a), s = Math.sin(G.now * 0.35) * 0.35, u = ar ? 1.5 : 0; camera.position.set(x - f[0] * (4 + u * 0.4) + r[0] * (1.0 + s), y + 1.05 + u, z - f[1] * (4 + u * 0.4) + r[1] * (1.0 + s)); camera.lookAt(x + f[0] * 6 + r[0] * 0.55, y + 2.45 - u * 1.55, z + f[1] * 6 + r[1] * 0.55); return; }
   if (G.net && G.net.camera(dt, camera, cam, _w)) return;
   if (G.phase === "end" && G.ok) { cam.orbit = Math.min(1, cam.orbit + dt * 0.7); const e = cam.orbit * cam.orbit * (3 - 2 * cam.orbit), a = cam.yaw + Math.PI * 0.86 * e, d = 5.2 - 1.2 * e, f = Sim.fwd(a), r = Sim.rgt(a); _t.set(x - f[0] * d, y + 2.9 - 1.3 * e, z - f[1] * d); _l.set(x + r[0] * 1.25 * e, y + 1.1 - 0.1 * e, z + r[1] * 1.25 * e); cam.pos.lerp(_t, k(9)); cam.look.lerp(_l, k(9)); camera.position.copy(cam.pos); camera.lookAt(cam.look); return; }
   if (C.kind === "floor" && p.dead && (p.stT > 0.9 || G.pl.stop)) { const a = G.now * 0.12, R = C.R * 2.1; _t.set(Math.sin(a) * R, 3, Math.cos(a) * R); _l.set(0, -8, 0); cam.pos.lerp(_t, k(2.2)); cam.look.lerp(_l, k(3)); camera.position.copy(cam.pos); camera.lookAt(cam.look); return; }   // 落ちたあとは、床の全体を外からながめる
   cam.orbit = 0; cam.idle += dt; const sp = Math.hypot(p.vx, p.vz), out = p.st === "out"; let slope = 0;
   if (ar) {   // 広場と消える床: 横へ走ると、その方向へゆっくり回る
-    if (cam.cut) { cam.base = p.yaw; cam.off = 0; } cam.base += cam.off; cam.off = 0; if (IN.cid === null && cam.idle > 0.7 && sp > 2 && !out) { const r = Sim.rgt(cam.base); cam.base -= clamp((p.vx * r[0] + p.vz * r[1]) * 0.17, -1.25, 1.25) * dt; }
+    if (cam.cut) { cam.base = p.yaw; cam.off = 0; } cam.base += cam.off; cam.off = 0; if (IN.cid === null && cam.idle > 0.7 && sp > 2 && !out && pad.view.auto) { const r = Sim.rgt(cam.base); cam.base -= clamp((p.vx * r[0] + p.vz * r[1]) * 0.17, -1.25, 1.25) * dt; }
   } else {
-    const g = Sim.pathAt(C, p.s + 4.5); slope = g.k; if (IN.cid === null && cam.idle > 0.9 && sp > 2) { cam.off *= 1 - k(1.8); cam.pit *= 1 - k(1.8); }
+    const g = Sim.pathAt(C, p.s + 4.5); slope = g.k; if (IN.cid === null && cam.idle > 0.9 && sp > 2 && pad.view.auto) { cam.off *= 1 - k(1.8); cam.pit *= 1 - k(1.8); }
     if (cam.cut && !out) cam.base = Sim.pathAt(C, p.s + 1).a; cam.base += wrap(g.a - cam.base) * k(2.6);
   }
   cam.yaw = cam.base + cam.off;
   const f = Sim.fwd(cam.yaw), up = clamp(slope, -0.3, 0.3) * Math.cos(cam.off); cam.y = cam.cut ? y : cam.y + (y - cam.y) * k(p.ground ? 12 : p.vy < -9 ? 11 : 5); if (out) cam.y = Math.max(cam.y, cam.fy ?? y); else cam.fy = y;
-  const dist = ar ? 6.6 : 5.5, h = (ar ? 4.5 : 2.9) + cam.pit * 5.5 - up * 1.6; _t.set(x - f[0] * dist, cam.y + Math.max(0.5, h), z - f[1] * dist); _l.set(x + f[0] * (ar ? 2.2 : 3), cam.y + (ar ? 0.5 : 1.05) + up * 5.2 - cam.pit * 1.5, z + f[1] * (ar ? 2.2 : 3));
+  // 標準の場所（後ろ B・上 U）を、キャラの高さ py を中心に、設定（高さ el・遠さ dist）と指の分（pit）だけ動かす
+  const B = ar ? 6.6 : 5.5, py = ar ? 0.5 : 1.05, U = ar ? 4 : 1.85, e0 = Math.atan2(U, B), V = pad.view, el = clamp(e0 + V.el + cam.pit, 0.04, 1.36); cam.pit = el - e0 - V.el; let r = Math.hypot(B, U) * V.dist;
+  if (C.kind === "floor" && y < C.lv[0].y - 1.5) r = Math.min(r, 5.4 / Math.sin(el));   // 上の階の床にカメラがめりこまないように（見ている相手にも効くよう、高さで決める）
+  const dist = r * Math.cos(el), k2 = Math.cos(el) / Math.cos(e0) * V.dist, look = (ar ? 2.2 : 3) * k2; _t.set(x - f[0] * dist, cam.y + Math.max(0.5, py + r * Math.sin(el) - up * 1.6), z - f[1] * dist); _l.set(x + f[0] * look, cam.y + py + up * 5.2 * k2, z + f[1] * look);
+  if (!ar) { const g = Sim.floorAt(C, _t.x, _t.z, _t.y + 3, 0); if (g && _t.y < g.h + 0.7) _t.y = g.h + 0.7; }   // 坂にもぐらない
   if (out) { _t.copy(cam.pos); _l.set(x, C.kind === "plaza" ? Math.max(y, cam.fy ?? y) + 0.5 : y + 0.5, z); }
   if (cam.cut) { cam.pos.copy(_t); cam.look.copy(_l); cam.cut = false; } else { cam.pos.lerp(_t, k(16)); cam.look.lerp(_l, k(out ? 5 : 18)); }
   camera.position.copy(cam.pos); cam.shake = Math.max(0, cam.shake - dt); if (cam.shake > 0) { const s = cam.shake * 0.5; camera.position.x += Math.sin(G.now * 71) * s * 0.4; camera.position.y += Math.sin(G.now * 93) * s * 0.4; } camera.lookAt(cam.look);
@@ -164,24 +175,24 @@ function moveCam(dt, x, y, z, p) {
 // ---------- 描く ----------
 let nowLv = -1, _w = null;
 function render(dt) {
-  if (!G.pl || !G.actor) return; const pl = G.pl, p = G.me, a = G.phase === "home" ? 1 : pl.acc / DT; let x = pl.prev.x + (p.x - pl.prev.x) * a, z = pl.prev.z + (p.z - pl.prev.z) * a, y = pl.prev.y + (p.y - pl.prev.y) * a; if (G.paused && !G.net) dt = 0; G.now += dt;
+  if (!G.pl || !G.actor) return; const pl = G.pl, p = G.me, a = G.phase === "home" ? 1 : pl.acc / DT; let x = pl.prev.x + (p.x - pl.prev.x) * a, z = pl.prev.z + (p.z - pl.prev.z) * a, y = pl.prev.y + (p.y - pl.prev.y) * a; const cdt = dt; if (G.paused && !G.net) dt = 0; G.now += dt;
   if (p.st === "out") { const t = Math.min(p.stT, 1.4); y = p.y + p.vy * t - 11 * t * t; }
-  const yaw = G.phase === "home" ? p.yaw + Math.PI - 0.42 : pl.prev.yaw + wrap(p.yaw - pl.prev.yaw) * a; if (G.phase === "end" && G.ok) { p.yaw += wrap(cam.yaw + Math.PI * 0.86 + Math.PI - 0.3 - p.yaw) * (1 - Math.exp(-dt * 5)); if (p.ground && G.endT > 0.35 && Math.floor(G.endT / 0.55) !== G.hop) { G.hop = Math.floor(G.endT / 0.55); p.vy = 5; p.ground = false; } }
+  const yaw = title() ? p.yaw + Math.PI - 0.42 : pl.prev.yaw + wrap(p.yaw - pl.prev.yaw) * a; if (G.phase === "end" && G.ok) { p.yaw += wrap(cam.yaw + Math.PI * 0.86 + Math.PI - 0.3 - p.yaw) * (1 - Math.exp(-dt * 5)); if (p.ground && G.endT > 0.35 && Math.floor(G.endT / 0.55) !== G.hop) { G.hop = Math.floor(G.endT / 0.55); p.vy = 5; p.ground = false; } }
   const dead = p.dead && p.stT > 2.2; G.actor.g.visible = !dead; if (dead) G.actor.blob.visible = false; else G.actor.update(G.C, p, x, y, z, yaw, dt); for (const e of G.extra) e.draw(a, dt);
   let v = { p, x, y, z }; if (G.net) v = G.net.draw(dt, v); const q = v.p;
   if (!dead && G.phase === "run" && p.ground && p.st === "run" && Math.hypot(p.vx, p.vz) > 5) { G.dust = (G.dust || 0) + dt; if (G.dust > (p.dash > 0 ? 0.04 : 0.17)) { G.dust = 0; bits.puff(x, y, z, 2, p.dash > 0 ? 0.8 : 0.35); } } if (p.st === "slide") bits.puff(x, y, z, 1, 0.8);
-  const vt = G.phase === "home" ? G.t : G.t - DT * (1 - a); _w = v; moveCam(dt, v.x, v.y, v.z, q); G.stage.update(vt, G.now, dt, p.got); props.sync(G.C, vt, G.now); props.over("me", "rain", !dead && p.rain > 0, x, y + 2.5, z, G.now); props.over("me", "bal", p.st === "bal", x, y + 1.5, z, G.now); bits.update(dt); domes.day.position.copy(camera.position); domes.dusk.position.copy(camera.position);
+  const vt = G.phase === "home" ? G.t : G.t - DT * (1 - a); _w = v; moveCam(pad.on ? cdt : dt, v.x, v.y, v.z, q); G.stage.update(vt, G.now, dt, p.got); props.sync(G.C, vt, G.now); props.over("me", "rain", !dead && p.rain > 0, x, y + 2.5, z, G.now); props.over("me", "bal", p.st === "bal", x, y + 1.5, z, G.now); bits.update(dt); domes.day.position.copy(camera.position); domes.dusk.position.copy(camera.position);
   sun.position.set(v.x + 5, v.y + 22, v.z - 7); sun.target.position.set(v.x, v.y, v.z + 2);
   if (G.C.kind === "hammer") { const [px, py] = progPt(p.s), i = $("progI").style; i.left = (px * 100).toFixed(1) + "%"; i.top = (py * 100).toFixed(1) + "%"; } else if (G.C.kind === "floor") { const l = p.dead ? -1 : p.lv; if (l !== nowLv && !G.net) { nowLv = l; [...$("floors").children].forEach((e, i) => { e.innerHTML = i === l ? `<i style="background:#f0503c"></i>` : ""; }); } }
   const fd = $("fade").style; if (+fd.opacity > 0) fd.opacity = Math.max(0, fd.opacity - dt * 3.2);
-  camera.updateMatrixWorld(); _t.set(v.x, v.y + 0.7, v.z).applyMatrix4(camera.matrixWorldInverse); const zz = -_t.z; _t.applyMatrix4(camera.projectionMatrix); SEE.value.set(_t.x * camera.aspect, _t.y, G.phase === "run" ? zz - 0.7 : -1, camera.aspect);
+  camera.updateMatrixWorld(); _t.set(v.x, v.y + 0.7, v.z).applyMatrix4(camera.matrixWorldInverse); const zz = -_t.z; _t.applyMatrix4(camera.projectionMatrix); SEE.value.set(_t.x * camera.aspect, _t.y, G.phase === "run" || pad.on ? zz - 0.7 : -1, camera.aspect);
   renderer.render(scene, camera);
 }
 // 動きの軽さ（?fps=1 のときだけ表示。測定用）
 const STAT = { a: [], last: 0, reset() { this.a = []; }, add(dt) { if (!QS.has("fps")) return; this.a.push(dt); this.last += dt; if (this.last < 0.5) return; this.last = 0; const s = [...this.a].sort((x, y) => y - x), avg = s.reduce((x, y) => x + y, 0) / s.length, lo = s[Math.floor(s.length * 0.01)] || avg, r = renderer.info.render, now = this.a.slice(-30), n = now.reduce((x, y) => x + y, 0) / now.length; $("fps").hidden = false; $("fps").textContent = `今 ${(1 / n).toFixed(0)}  平均 ${(1 / avg).toFixed(0)}  重いとき ${(1 / lo).toFixed(0)} fps\n細かさ ${Q.pr.toFixed(2)}/${Q.max.toFixed(2)}  三角形 ${(r.triangles / 1000).toFixed(0)}千  描画 ${r.calls}回  人数 ${1 + G.extra.length}`; } };
 let last = 0; function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now; if (window.__hold) { render(0); return; } advance(dt); render(dt); if (G.phase === "run" && !G.paused && raw < 0.5) { autoQuality(raw); STAT.add(raw); } }
 
-const X = { setAvatar, G, IN, cam, camera, Sim, scene, Actor, QS, THREE, renderer, advance, render, tick, startRun, goHome, big, show, $, store, Sfx, SE, audio, avSrc, myAv, validAv, letGo, readInput, setPause, enter, useStage, clock, bits, props, progPt: s => progPt(s), STAT, Q, KINDS, touchUI: () => touchUI };
+const X = { pad, setAvatar, G, IN, cam, camera, Sim, scene, Actor, QS, THREE, renderer, advance, render, tick, startRun, goHome, big, show, $, store, Sfx, SE, audio, avSrc, myAv, validAv, letGo, readInput, setPause, enter, useStage, clock, bits, props, progPt: s => progPt(s), STAT, Q, KINDS, touchUI: () => touchUI };
 (async () => {
   resize(); try { await Promise.race([Promise.all([document.fonts.load('92px "Dela Gothic One"', "STARTGOAL123"), document.fonts.load('900 40px "M PLUS Rounded 1c"', "あ")]), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
   if (QS.has("party")) { const { online } = await import("./online.js"); if (!await online(X)) { await setAvatar(myAv()); goHome(); show("load", false); } } else { await setAvatar(myAv()); goHome(); show("load", false); }
