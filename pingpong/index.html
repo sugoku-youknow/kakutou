@@ -1569,7 +1569,7 @@ function checkServe() {
   if (st.phase !== "serve" || st.server !== 0 || st.paused || (ON && (ON.spec || st.serverPid !== ON.pid))) return;   // 通信対戦では、サーブ係の人だけ
   const b = brushFromFinger();
   if (b.length() < 0.05) { st.swingT0 = 0; return; }
-  if (!st.tossed) { if (st.serveT > 0.25 && b.y >= 0.5 && b.y >= Math.abs(b.x) * 0.5 && swingReady(b, false)) doToss(b); return; }
+  if (!st.tossed) { if (serveSpot(P.pos, 1)) return; if (st.serveT > 0.25 && b.y >= 0.5 && b.y >= Math.abs(b.x) * 0.5 && swingReady(b, false)) doToss(b); return; }
   if (st.tossT < 0.3) return;
   const c = playerZone().c, d = V().subVectors(ball.p, c);
   if (Math.abs(d.x) <= 0.75 && d.y >= -0.6 && d.y <= 1.0 && Math.abs(d.z) <= 0.8 && swingReady(b, d.y < -0.45)) playerServe(b);
@@ -1584,7 +1584,17 @@ function playerServe(brush) {
 }
 function serveBallPos(who) {
   const b = serverChar(who), sgn = who === 0 ? 1 : -1;
-  return V(clamp(b.pos.x + 0.22 * sgn, -HW * 0.9, HW * 0.9), TH + 0.22, sgn * Math.max(Math.abs(b.pos.z) - 0.3, HL + 0.06));
+  const z = sgn * b.pos.z;   // いつもキャラの手の上（2026-12-23。前は台の幅の中に止めていたので、台から離れると、腕だけがボールのほうへのびた）
+  return V(b.pos.x + 0.22 * sgn, TH + 0.22, sgn * Math.max(z - 0.3, Math.min(HL + 0.06, z - 0.19)));
+}
+// サーブの人が、トスの前に立てる所（自分の側から見て。サーブが入る範囲）: 台のうしろ、左 l 〜 右 r、台から z0 〜 z1
+const SERVE_AT = { l: -0.95, r: 0.8, z0: HL + 0.25, z1: 2.4 };
+// 範囲の中なら null、外なら次に歩いて行く場所（台の向こうや横からは、台をよけて回る）。s: 1 = 手前側、-1 = 向こう側
+function serveSpot(pos, s) {
+  const x = s * pos.x, z = s * pos.z, A = SERVE_AT, e = 0.001, side = HW + 0.35;
+  if (z < A.z0 - e) { const o = (x < 0 ? -1 : 1) * Math.max(Math.abs(x), side); return Math.abs(x) < side - e ? V(s * o, 0, s * z) : V(s * o, 0, s * (A.z0 + 0.1)); }
+  if (x >= A.l - e && x <= A.r + e && z <= A.z1 + e) return null;
+  return V(s * clamp(x, A.l, A.r), 0, s * clamp(z, A.z0, A.z1));
 }
 
 // ===== CPU =====
@@ -1611,7 +1621,7 @@ function cpuHome() { return V(clamp(ball.p.x * 0.4, -0.6, 0.6) + 0.2, 0, -HL - 0
 const CPU_DIVE = 0.5;   // CPU は、ふだん体から 0.36 m 横で打つ
 function updateCpu(dt) {
   let target;
-  if (st.phase === "serve" && st.server === 1) target = V(C.pos.x, 0, C.pos.z);
+  if (st.phase === "serve" && st.server === 1) target = (!st.tossed && serveSpot(C.pos, -1)) || V(C.pos.x, 0, C.pos.z);
   else if (cpuPlan && cpuPlan.p && !cpuPlan.done) {
     cpuPlan.age += dt;
     // フォア（CPU の右 = -x）で打つので、体はボールより +x 側へ
@@ -1641,7 +1651,7 @@ function updateCpu(dt) {
   }
   // サーブ
   if (st.phase === "serve" && st.server === 1) {
-    if (!st.tossed && st.serveT > 0.9) { st.tossed = true; st.tossT = 0; ball.p.copy(serveBallPos(1)); ball.v.set((Math.random() - 0.5) * 0.4, 2.7 + Math.random() * 0.6, 0.1); ball.w.set(0, 0, 0); C.swingT = 0.1; }
+    if (!st.tossed && st.serveT > 0.9 && !serveSpot(C.pos, -1)) { st.tossed = true; st.tossT = 0; ball.p.copy(serveBallPos(1)); ball.v.set((Math.random() - 0.5) * 0.4, 2.7 + Math.random() * 0.6, 0.1); ball.w.set(0, 0, 0); C.swingT = 0.1; }
     else if (st.tossed && st.tossT > 0.35 && ball.v.y < 0 && ball.p.y < TH + 0.45) cpuServe();
   }
 }
@@ -1750,6 +1760,11 @@ function updatePlayer(dt) {
     if (keys.w || keys.arrowup) iz -= 1; if (keys.s || keys.arrowdown) iz += 1;
     P.pos.x += ix * 3.2 * cfg.speed * dt; P.pos.z += iz * 3.2 * cfg.speed * dt;
     stickDir = V(ix, 0, iz);
+  }
+  if (st.phase === "serve" && !st.tossed && st.server === 0 && serverChar(0) === P) {   // サーブの前: 決まった範囲だけ動ける。外にいたら、歩いてもどる
+    const go = serveSpot(prev, 1);
+    if (go) { const d = go.sub(prev), L = d.length(), k = Math.min(1, 5.5 * dt / Math.max(L, 1e-4)); P.pos.set(prev.x + d.x * k, 0, prev.z + d.z * k); stickDir = null; }
+    else { P.pos.x = clamp(P.pos.x, SERVE_AT.l, SERVE_AT.r); P.pos.z = clamp(P.pos.z, SERVE_AT.z0, SERVE_AT.z1); }
   }
   const fm = fallMove(P);
   if (fm < 1) { P.pos.x = lerp(prev.x, P.pos.x, fm); P.pos.z = lerp(prev.z, P.pos.z, fm); if (stickDir) stickDir.multiplyScalar(fm); }   // 転んでいるあいだは動けない・起き上がるときはゆっくり
@@ -2518,7 +2533,7 @@ if (PARTY) {
 }
 
 // 動作確認用
-window.__pp = { CAM, SIZE, FALL, REACH, startFall, stepFall, put3d, scene, renderer, poseChar, ghostify, makeChar, camPos, THREE, get camLook() { return camLook; }, get VENUE() { return VENUE; }, brushFromFinger, camera, onNet, applyShot, hostConfirm, get ON() { return ON; }, netStartHost, netJoin, hostStartMatch, bcast, st, ball, P, C, cfg, stepBall, brushFromFinger, makeLob, makeSmash, shotOutcome, launch, makeShot, playerServe, surfaceVel, faceN, swP, toPhys, run(sec, fast) { for (let i = 0; i < sec * 60; i++) { if (!st.paused && st.phase !== "title" && st.phase !== "over") update(TS / 60, 1 / 60); if (!fast) render(1 / 60); } if (fast) render(1 / 60); }, startMatch, solveShot, shotOutcome, flightSim, makeSpin, V, get cpuPlan() { return cpuPlan; } };
+window.__pp = { serveSpot, SERVE_AT, serveBallPos, CAM, SIZE, FALL, REACH, startFall, stepFall, put3d, scene, renderer, poseChar, ghostify, makeChar, camPos, THREE, get camLook() { return camLook; }, get VENUE() { return VENUE; }, brushFromFinger, camera, onNet, applyShot, hostConfirm, get ON() { return ON; }, netStartHost, netJoin, hostStartMatch, bcast, st, ball, P, C, cfg, stepBall, brushFromFinger, makeLob, makeSmash, shotOutcome, launch, makeShot, playerServe, surfaceVel, faceN, swP, toPhys, run(sec, fast) { for (let i = 0; i < sec * 60; i++) { if (!st.paused && st.phase !== "title" && st.phase !== "over") update(TS / 60, 1 / 60); if (!fast) render(1 / 60); } if (fast) render(1 / 60); }, startMatch, solveShot, shotOutcome, flightSim, makeSpin, V, get cpuPlan() { return cpuPlan; } };
 </script>
 </body>
 </html>
