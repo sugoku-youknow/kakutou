@@ -748,7 +748,7 @@ const inIce = (x, z) => ICES.some(q => ((x - q.x) / q.rx) ** 2 + ((z - q.z) / q.
 const TAU = Math.PI * 2;
 const hsh = (a, b = 0, c = 0) => mulberry(Math.imul(a + 1013, 73856093) ^ Math.imul(b + 7, 19349663) ^ Math.imul(c + 3, 83492791))();
 const GM = { hp: false, barR: 0, press: [], prN: 0, town: [], warps: [], rails: [], dyn: [] };
-const GMV = { flash: 0, warp: 0, note: "", noteT: 0, hold: "", prevT: 0, clk: 0, snd: 0, sway: { value: 0 } };
+const GMV = { flash: 0, warp: 0, prevT: 0, clk: 0, snd: 0, sway: { value: 0 } };
 const ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 // 0 回転クッションバー: まん中から 2 本。速さはゆっくり変わる（はじめの 4 秒でだんだん回り出す）
 const BAR = { y0: 0.5, y1: 1.55 };
@@ -2173,7 +2173,6 @@ function snowFall(scene) {   // 会場のまわりにふる雪（カメラにつ
 // ---------- ステージのしかけの見た目（2026-12-05）。動きは simT() から計算するので、ホストもゲストも同じに見える ----------
 const _gq = new THREE.Quaternion(), _q0 = new THREE.Quaternion(), _gv = new THREE.Vector3(), _gv2 = new THREE.Vector3(), _gs = new THREE.Vector3(), _gm4 = new THREE.Matrix4(), _gw = new THREE.Color(0xffffff), ZERO4 = new THREE.Matrix4().makeScale(0, 0, 0);
 let GIM = null;
-function gmNote(txt, dur) { GMV.note = txt; GMV.noteT = dur; }
 // 光の柱: ふちと先が自然に消える（2026-12-23 板に見えていたのを直した）。len: 1=先へ行くほど消える / 0=先まで同じ
 function softBeam(m, len = 1) {
   m.onBeforeCompile = sh => { sh.vertexShader = "varying vec3 vBN, vBV; varying float vBL;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvBN = normalMatrix * normal; vBV = -mvPosition.xyz; vBL = uv.y;");
@@ -2195,26 +2194,13 @@ function gmLight(dt) {   // 花火の明るさ（いつも TOD の値から計�
   GMV.flash = Math.max(0, GMV.flash - dt * 2.5); const fl = 1 + GMV.flash * 1.2;
   sun.intensity = TOD.sunI * fl; hemi.intensity = TOD.hemiI * fl; scene.fog.density = TOD.fogD; scene.fog.color.set(TOD.fog);
 }
-const sideOf = (a, h) => { const r = wrapA(a - h), q = Math.abs(r); return q < Math.PI / 4 ? "前" : q > Math.PI * 0.75 ? "うしろ" : r > 0 ? "左" : "右"; };   // 自分から見てどちら側か
-function gmHold(me, t) {   // 上の知らせ（出たままのもの）
-  if (G.phase === "count") return STAGES[curStage].g;
-  if (G.phase !== "play" || !me.alive) return "";
-  if (curStage === 1) { let s = ""; prEach(t, (i, u) => { const q = GM.press[i]; if (u < 0 && Math.hypot(me.x - q.x, me.z - q.z) < PR.R + 1) s = "上から型が落ちてくる！"; }); return s; }
-  if (curStage === 2) return twLeft(t) < TW.W ? "町が組みかわる！" : "";
-  if (curStage === 3) { if (me.wv) return "波のり中！ ジャンプでおりる"; const W = waveSt(t); if (!W || me.x * W.dx + me.z * W.dz < W.s || G.t - (me.wvT ?? -9) < 1.5) return ""; return Math.cos(me.h - W.a) > 0.4 ? "うしろから大波！ このまま波にのろう" : sideOf(W.a + Math.PI, me.h) + "から大波！ 波と同じ向きに走ろう"; }
-  if (curStage === 5) return me.rl ? "レールで加速中！ ジャンプでおりる" : "";
-  if (curStage === 6) { const V = avSt(t); if (!V || V.u > avTF()) return ""; const al = me.x * V.dx + me.z * V.dz; return al > AR * 0.2 && V.u > 0 ? "" : sideOf(V.a + Math.PI, me.h) + "からなだれ！ " + (Math.cos(me.h - V.a) > 0.5 ? "そのままにげろ" : "反対がわへにげろ"); }
-  return "";
-}
 function gmRender(dt) {
   const V = GIM, t = simT(), st = curStage, pt = GMV.prevT, me = G.attract ? null : G.human, cam = camera.position, run = G.phase === "play" || G.phase === "rend" || G.phase === "attract";
   GMV.prevT = t; GMV.clk += dt; GMV.sway.value += dt;
   const d = t - pt, hit = x => run && d > 0 && d < 0.5 && x >= 0 && x - d < 0, cross = x => hit(t - x);
-  GMV.hold = "";
   if (V && V.st === st && ARENA) {
     if (NET.role === "guest") gmWalls(t);   // ゲストのカメラが壁にめりこまないように
     V.tick({ t, dt, clk: GMV.clk, vh: renderer.domElement.height * 0.5 / Math.tan(camera.fov * Math.PI / 360), me, cam, bikes: G.bikes, hit, shake: v => { if (me) camState.shake = Math.max(camState.shake, v); } });
-    if (me) GMV.hold = gmHold(me, t);
     if (st === 1 && ARENA_FX.belts) for (const tx of ARENA_FX.belts) tx.offset.x -= dt * 7.5 / 6;
     else if (st === 3) {
       GMV.snd -= dt; if (GMV.snd <= 0) { GMV.snd = 0.22; const a = Math.atan2(cam.z, cam.x) + (Math.random() - 0.5) * 1.6, x = Math.cos(a) * (AR + 4), z = Math.sin(a) * (AR + 4); for (let n = 0; n < 5; n++) spawnPart(V.mist, 0xffffff, false, x + (Math.random() - 0.5) * 3, 0.4, z + (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2, 5 + Math.random() * 3, (Math.random() - 0.5) * 2, 0.9, 0.8, 2, 10, 1); }
@@ -2225,9 +2211,8 @@ function gmRender(dt) {
     } else if (st === 4) { const u = fwU(t); if (u >= 0 && u < 2.6) { const c = Math.floor((t - FW.T0) / FW.P); for (let k = 0; k < 6; k++) if (cross(FW.T0 + c * FW.P + 0.15 + k * 0.4)) gmFirework(c, k); } }
   }
   gmLight(dt);
-  // 上のまん中の小さな知らせ
-  GMV.noteT -= dt;
-  const el = $("gmk"), txt = !$("hud").hidden && !G.attract ? (GMV.noteT > 0 ? GMV.note : GMV.hold) : "";
+  // 始まる前のひとこと（2026-12-23: 遊んでいる最中の文字は出さない）
+  const el = $("gmk"), txt = !$("hud").hidden && !G.attract && G.phase === "count" && G.round <= 1 ? STAGES[curStage].g || "" : "";
   if (!txt) { if (!el.hidden) el.hidden = true; }
   else if (el.hidden || el.textContent !== txt) { el.textContent = txt; el.hidden = false; el.classList.remove("on"); void el.offsetWidth; el.classList.add("on"); }
 }
@@ -3578,8 +3563,7 @@ function handleEvents() {
       if (b && b.vis && e.k !== 7) { b.vis.flipT = 0.8; b.vis.flipD = e.k === 5 || e.k === 6 ? 1 : -1; }
       if (e.k === 3) { for (let k = 0; k < 8; k++) spawnPart(TX.star, [0xffd23a, 0xff5f57, 0xffffff][k % 3], false, e.x, 1.2, e.z, (Math.random() - 0.5) * 12, 3 + Math.random() * 5, (Math.random() - 0.5) * 12, 0.6, 0.9, 0.3, 12, 1); }
       else if (e.k === 4) puff(0xf1cf9a, 10, 10); else if (e.k === 5) puff(0xf2fcff, 14, 12); else if (e.k === 6) puff(0xffffff, 12, 10); else puff(0xf3e2c6, 6, 6);
-      if (mine) { camState.shake = Math.max(camState.shake, e.k === 7 ? 0.2 : 0.5); if (e.k === 3) { thump(190, 420, 0.22, 0.45); noiseHit(0.2, 0.25, "bandpass", 700, 300); } else if (e.k === 4) thump(130, 45, 0.35, 0.55); else if (e.k === 7) thump(150, 80, 0.2, 0.3); else { noiseHit(0.7, 0.4, "lowpass", 1100, 180); thump(110, 50, 0.35, 0.4); }
-        const s = ["", "", "", "バーにはじかれた！ ジャンプでこえよう", "型にはさまれた！", "波にまきこまれた！", "なだれにのまれた！", ""][e.k]; if (s) gmNote(s, 1.8); } }
+      if (mine) { camState.shake = Math.max(camState.shake, e.k === 7 ? 0.2 : 0.5); if (e.k === 3) { thump(190, 420, 0.22, 0.45); noiseHit(0.2, 0.25, "bandpass", 700, 300); } else if (e.k === 4) thump(130, 45, 0.35, 0.55); else if (e.k === 7) thump(150, 80, 0.2, 0.3); else { noiseHit(0.7, 0.4, "lowpass", 1100, 180); thump(110, 50, 0.35, 0.4); } } }
     else if (e.t === "on") { if (me && e.b === me.i) { if (Sfx) Sfx.coin(); if (e.k) { thump(900, 1500, 0.16, 0.2); noiseHit(0.2, 0.25, "highpass", 3000, 6000); } else noiseHit(0.8, 0.35, "highpass", 1200, 4000); TKICK.t = 1; TKICK.lv = 2; } }
     else if (e.t === "off") { if (me && e.b === me.i) { noiseHit(0.35, 0.25, "bandpass", 600, 2600); TKICK.t = 0.7; TKICK.lv = 2; } }
     else if (e.t === "warp") { if (GIM && GIM.warp) GIM.warp(e.w); const q = GM.warps[e.w]; if (me && e.b === me.i) { thump(320, 1500, 0.28, 0.25); thump(1500, 500, 0.4, 0.12); GMV.warp = 1; } else if (q && camera.position.distanceTo(_v.set(q.x, 2, q.z)) < 40) thump(500, 1200, 0.2, 0.1); }
@@ -4441,7 +4425,7 @@ function guestRound(r) { NET.ld = null; for (const c of tGrid) c.length = 0; G.l
 // 画面は 844×390 の箱（デザインの大きさ）を画面に合わせて拡大する。3D は描かない（電池のため）
 let lobbyGroup = null, lobbyRow = [], olBuilt = "", olPrev = null, olToastT = 0, olRA = null, olLookT = 0, olHopped = false;
 function stageFxReset() {   // 2026-12-05 しかけの光・霧・知らせをもとにもどす
-  GMV.flash = 0; GMV.note = ""; GMV.noteT = 0; GMV.hold = "";
+  GMV.flash = 0;
   sun.intensity = TOD.sunI; hemi.intensity = TOD.hemiI; scene.fog.density = TOD.fogD; scene.fog.color.set(TOD.fog);
   const el = $("gmk"); if (el) el.hidden = true;
 }
