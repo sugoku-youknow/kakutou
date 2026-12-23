@@ -11,7 +11,7 @@
 <title>バイクバトル（仮）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@700;800;900&family=Yusei+Magic&display=swap" rel="stylesheet">
 <style>
   /* 2026-12-03 バイクバトル（仮）: 街の中をバイクで走り、敵のバイクの軌跡に当たったらアウト。CPU 戦（オンラインは次の段階） */
   :root { --acc:#ff5a1f; --ink:#f3efe7; --dim:#a19d94; --pan:rgba(12,13,15,.88); --line:rgba(255,255,255,.13); }
@@ -67,8 +67,6 @@
   #msg .mid u { width:13px; height:26px; border:3px solid #2a2140; border-radius:3px; box-sizing:border-box; vertical-align:-1px; }
   #msg .sub { color:#fff; font-weight:700; text-shadow:0 2px 0 #2a2140, 0 0 5px #2a2140, 0 0 2px #2a2140; }
   .clock .s { font-family:Oswald,"Zen Kaku Gothic New",sans-serif; letter-spacing:.1em; }
-  .res h2 { font-family:Oswald,"Zen Kaku Gothic New",sans-serif; font-weight:700; letter-spacing:.06em; }
-  .rr.hd { font-family:Oswald,sans-serif; letter-spacing:.14em; }
   #msg .pop { animation:pop .25s ease-out; }
   @keyframes pop { 0% { transform:scale(1.35); opacity:0; } 100% { transform:none; opacity:1; } }
   #spd { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); text-align:center; text-shadow:0 2px 8px rgba(0,0,0,.6); }
@@ -87,157 +85,13 @@
   #boostB { width:88px; height:88px; right:calc(26px + env(safe-area-inset-right)); bottom:24px; }
   #jumpB { width:72px; height:72px; right:calc(132px + env(safe-area-inset-right)); bottom:46px; }
 
-  /* ===== 画面（ホーム・ポーズ・結果） ===== */
   .scr { position:absolute; inset:0; }
-  #home { display:grid; grid-template-columns:minmax(0,1fr) minmax(290px,370px); gap:18px;
-    padding:12px calc(16px + env(safe-area-inset-right)) 12px calc(16px + env(safe-area-inset-left));
-    background:linear-gradient(90deg,rgba(8,9,11,.72),rgba(8,9,11,.25) 46%,rgba(8,9,11,0) 60%,rgba(8,9,11,.45)); }
-  .h-left { display:flex; flex-direction:column; min-height:0; }
-  .h-top { display:flex; gap:8px; align-items:center; }
-  .chip { border:0; background:rgba(12,13,15,.62); border-radius:9px; padding:8px 12px; font-size:13px; font-weight:700; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
-  .chip svg { width:18px; height:18px; }
-  .chip.icon { padding:7px; }
-  .logo { margin-top:auto; }
-  .logo small { display:block; font-family:Oswald,sans-serif; font-size:13px; letter-spacing:.38em; color:#e9e3d8; margin-bottom:4px; }
-  .logo h1 { margin:0; font-size:46px; line-height:1.05; font-weight:900; font-style:italic; letter-spacing:.02em; text-shadow:0 4px 24px rgba(0,0,0,.5); }
-  .logo h1 em { font-style:italic; color:var(--acc); }
-  .logo h1 span { font-size:18px; font-weight:700; color:#e0dbd1; margin-left:6px; }
-  .logo .bar { width:120px; height:5px; background:var(--acc); transform:skewX(-20deg); margin:8px 0 0 4px; }
-  .h-go { display:flex; align-items:center; gap:14px; margin:16px 0 2px; }
-  #goB { border:0; background:var(--acc); color:#fff; font-size:24px; font-weight:900; padding:12px 44px 13px; transform:skewX(-14deg); box-shadow:0 6px 0 #a3330b; letter-spacing:.08em; }
-  #goB span { display:inline-block; transform:skewX(14deg); }
-  #goB:active { transform:skewX(-14deg) translateY(4px); box-shadow:0 2px 0 #a3330b; }
-  .h-panel { align-self:center; background:var(--pan); border-left:4px solid var(--acc); padding:10px 14px 12px; max-height:100%; overflow:auto; }
-  .h-panel h2 { margin:0 0 6px; font-family:Oswald,sans-serif; font-size:13px; letter-spacing:.3em; color:var(--dim); font-weight:500; }
-  .row { display:flex; align-items:center; gap:10px; min-height:36px; border-top:1px solid var(--line); }
-  .row:first-of-type { border-top:0; }
-  .row .lab { width:70px; flex:none; font-size:12px; color:var(--dim); font-weight:700; }
-  .seg { display:flex; flex:1; gap:2px; flex-wrap:wrap; }
-  .seg button { border:0; background:none; padding:7px 9px 6px; font-size:14px; font-weight:700; color:#8f8b83; border-bottom:3px solid transparent; }
-  .seg button.on { color:#fff; border-bottom-color:var(--acc); }
-  .step { display:flex; align-items:center; gap:4px; }
-  .step button { width:34px; height:30px; border:1px solid var(--line); background:rgba(255,255,255,.05); border-radius:7px; font-size:18px; font-weight:700; line-height:1; }
-  .step b { font-family:Oswald,sans-serif; font-size:22px; width:34px; text-align:center; }
-  .note { font-size:11px; color:#c9c4ba; line-height:1.5; padding:0 0 6px 80px; margin-top:-4px; }
-
-  .modal { position:absolute; inset:0; background:rgba(6,7,9,.72); display:grid; place-items:center; padding:14px; }
-  .card { background:#121316; border-left:4px solid var(--acc); width:min(560px,100%); max-height:100%; overflow:auto; padding:16px 20px 16px; }
-  .card h3 { margin:0 0 8px; font-size:20px; font-weight:900; font-style:italic; }
-  .card p, .card li { font-size:13.5px; line-height:1.7; color:#e3ded4; margin:0; }
-  .card ul { margin:4px 0 10px; padding-left:1.2em; }
-  .card .btns { display:flex; gap:10px; justify-content:flex-end; margin-top:12px; flex-wrap:wrap; }
-  .btn { border:0; padding:10px 20px; font-size:15px; font-weight:900; background:rgba(255,255,255,.1); }
-  .btn.pri { background:var(--acc); color:#fff; }
-
-  #result { background:linear-gradient(90deg,rgba(8,9,11,.86),rgba(8,9,11,.55)); display:flex; align-items:center; justify-content:center; padding:12px 20px; }
-  .res { width:min(620px,100%); max-height:100%; display:flex; flex-direction:column; }
-  .res .ttl { font-size:13px; letter-spacing:.3em; color:var(--dim); font-family:Oswald,sans-serif; }
-  .res h2 { margin:0 0 8px; font-size:36px; font-weight:900; font-style:italic; }
-  .res h2 em { color:var(--acc); font-style:italic; }
-  .rt { overflow:auto; min-height:0; }
-  .rr { display:grid; grid-template-columns:34px 10px 1fr 70px 70px; gap:10px; align-items:center; padding:5px 10px; background:rgba(255,255,255,.04); margin-bottom:3px; font-weight:700; }
-  .rr.me { background:rgba(255,90,31,.18); }
-  .rr.hd { background:none; font-size:11px; color:var(--dim); padding-top:0; padding-bottom:0; }
-  .rr .p { font-family:Oswald,sans-serif; font-size:22px; font-style:italic; }
-  .rr i { width:8px; height:18px; transform:skewX(-14deg); }
-  .rr .v { font-family:Oswald,sans-serif; font-size:20px; text-align:right; }
-  .res .btns { display:flex; gap:10px; margin-top:12px; justify-content:flex-end; }
 
   #loading { position:absolute; inset:0; display:grid; place-items:center; background:#0b0c0e; font-size:14px; color:var(--dim); z-index:9; }
 
-  /* ===== 2026-12-03 ポップなメニュー（つやのあるぷっくりボタン・太いふち） ===== */
+  /* 走っている間の文字と色（2026-12-03・12-04 に決めたもの） */
   :root { --ink2:#2a2140; --pk:#ff5fa2; --yl:#ffc93a; --cy:#37cfe0; --pu:#8a63ff; --or:#ff7a2e; }
   .pop { font-family:"M PLUS Rounded 1c","Zen Kaku Gothic New",sans-serif; color:var(--ink2); }
-  .gl { position:absolute; border:3px solid var(--ink2); border-radius:18px; color:#fff; font-weight:900; text-shadow:0 2px 0 #0004; font-family:"M PLUS Rounded 1c",sans-serif;
-        box-shadow:inset 0 -6px 0 #0003, inset 0 4px 0 #fff6, 0 5px 0 var(--ink2), 0 10px 14px #0004; display:grid; place-items:center; padding:0 14px; }
-  .gl:active { transform:translateY(3px); box-shadow:inset 0 -4px 0 #0003, inset 0 3px 0 #fff6, 0 2px 0 var(--ink2); }
-  .gl small { display:block; font-family:Oswald,sans-serif; font-size:11px; letter-spacing:.2em; opacity:.9; line-height:1; }
-  .gl.sm { height:40px; font-size:14px; border-radius:14px; background:linear-gradient(#ffffff,#e4e8f0); color:var(--ink2); text-shadow:none; }
-  .gl.big { font-size:30px; border-radius:22px; background:linear-gradient(#ff9a52,#ff5f1f); }
-  .gl.icon { width:44px; padding:0; }
-  .gl.icon svg { width:22px; height:22px; }
-  #home .plogo { position:absolute; left:calc(22px + env(safe-area-inset-left)); top:74px; transform:rotate(-4deg); }
-  .plogo b { display:block; font-family:"Dela Gothic One",sans-serif; font-size:54px; line-height:1; background:linear-gradient(#fff 45%,#ffd34d 55%,#ff9a1f); -webkit-background-clip:text; background-clip:text; color:transparent;
-             -webkit-text-stroke:2px var(--ink2); filter:drop-shadow(0 5px 0 var(--ink2)) drop-shadow(0 8px 10px #0005); }
-  .plogo i { font-style:normal; display:inline-block; margin:6px 0 0 8px; padding:2px 12px; background:var(--ink2); color:#7fe3ff; font-family:Oswald,sans-serif; letter-spacing:.24em; font-size:12px; border-radius:6px; transform:skewX(-10deg); }
-  #home #backB { left:calc(8px + env(safe-area-inset-left)); top:8px; }
-  #home #playB { right:calc(18px + env(safe-area-inset-right)); bottom:20px; width:250px; height:82px; }
-  #profB { position:absolute; left:calc(18px + env(safe-area-inset-left)); bottom:26px; display:flex; align-items:center; gap:8px; height:52px; padding:0 14px 0 6px; border-radius:26px;
-           background:linear-gradient(#ffffff,#e4e8f0); border:3px solid var(--ink2); box-shadow:inset 0 -5px 0 #0002, 0 5px 0 var(--ink2); font-weight:900; color:var(--ink2); font-size:15px; }
-  #profB .av { width:40px; height:40px; border-radius:50%; overflow:hidden; background:#ffe6f2; border:2px solid var(--ink2); display:grid; place-items:center; }
-  #profB .av img { width:100%; height:100%; object-fit:cover; }
-  #profB i { font-style:normal; font-size:12px; opacity:.6; }
-
-  .tile { width:76px; height:76px; border:3px solid var(--ink2); border-radius:20px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; font-weight:900; font-size:12px; color:#fff; text-shadow:0 1px 0 #0005;
-          box-shadow:inset 0 -6px 0 #0003, inset 0 4px 0 #fff6, 0 5px 0 var(--ink2), 0 10px 14px #0004; font-family:"M PLUS Rounded 1c",sans-serif; padding:0; }
-  .tile svg { width:30px; height:30px; }
-  .tile:active { transform:translateY(3px); }
-  .t-cy { background:linear-gradient(#6fdcff,#2d8fe6); } .t-pu { background:linear-gradient(#b28cff,#7d55e8); } .t-gr { background:linear-gradient(#7ee08f,#36b25a); } .t-yl { background:linear-gradient(#ffe07a,#f2a915); color:#4a2c00; text-shadow:none; }
-  /* CPU 戦の設定 */
-  #setup #setBack { left:calc(8px + env(safe-area-inset-left)); top:8px; }
-  #setup .ttl2 { position:absolute; left:50%; top:10px; transform:translateX(-50%) rotate(-2deg); font-family:"Dela Gothic One",sans-serif; font-size:26px; color:#fff; -webkit-text-stroke:2px var(--ink2); paint-order:stroke fill; text-shadow:0 4px 0 var(--ink2); white-space:nowrap; }
-  .card2 { position:absolute; background:#fffffff0; border:3px solid var(--ink2); border-radius:20px; box-shadow:0 5px 0 var(--ink2), 0 10px 18px #0004; }
-  #bikecard { left:calc(14px + env(safe-area-inset-left)); top:62px; bottom:14px; width:236px; padding:10px 12px; display:flex; flex-direction:column; }
-  .bk-top { display:flex; align-items:center; gap:6px; }
-  .bk-top b { flex:1; text-align:center; font-size:15px; font-weight:900; line-height:1.15; }
-  .arw { width:36px; height:36px; border-radius:12px; border:3px solid var(--ink2); background:linear-gradient(#ffd85a,#f2a915); font-weight:900; font-size:20px; color:var(--ink2); box-shadow:0 3px 0 var(--ink2); padding:0; flex:none; }
-  .arw:active { transform:translateY(2px); box-shadow:0 1px 0 var(--ink2); }
-  #bkStats { margin-top:6px; }
-  .st { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:900; height:24px; }
-  .st span { width:72px; }
-  .st i { width:22px; height:12px; border-radius:4px; background:#e3dff0; border:1.5px solid var(--ink2); }
-  .st i.on { background:var(--c); }
-  #bkDesc { font-size:11px; line-height:1.5; margin:6px 0 0; color:#4a4266; flex:1; overflow:hidden; }
-  #setcard { right:calc(14px + env(safe-area-inset-right)); top:62px; bottom:104px; width:330px; padding:4px 12px; overflow:auto; }
-  #setcard .row { border-top:2px dashed #d9d4ea; min-height:38px; gap:8px; }
-  #setcard .row:first-child { border-top:0; }
-  #setcard .lab { color:#6a6288; width:76px; font-size:12px; }
-  #setcard .seg button { color:var(--ink2); background:#efedf7; border:2px solid var(--ink2); border-radius:12px; padding:4px 9px; margin:2px; font-size:13px; font-weight:900; border-bottom-width:4px; }
-  #setcard .seg button.on { background:linear-gradient(#ff9ac8,#ff5fa2); color:#fff; }
-  #setcard .step button { border:2px solid var(--ink2); border-bottom-width:4px; background:#efedf7; color:var(--ink2); border-radius:12px; }
-  #setcard .step b { font-family:"Dela Gothic One",sans-serif; font-size:22px; color:var(--ink2); }
-  #setcard .note { color:#6a6288; padding-left:84px; }
-  /* 2 段階: s1 = ルールを決める / s2 = バイクをえらぶ */
-  #setup.s1 #bikecard { display:none; }
-  #setup.s1 #setcard { left:50%; right:auto; transform:translateX(-50%); width:min(620px, calc(100% - 40px)); top:52px; bottom:auto; background:none; border:0; box-shadow:none; overflow:visible; padding:0; }
-  #setup.s1 #setcard .row { border-top:0; min-height:0; padding:3px 0; }
-  #setup.s1 #setcard .lab { color:#fff; font-size:15px; width:110px; -webkit-text-stroke:3px var(--ink2); paint-order:stroke fill; font-weight:900; }
-  #setup.s1 #setcard .note { color:#fff; font-size:11px; padding:0 0 2px 118px; margin:-2px 0 0; -webkit-text-stroke:2.5px var(--ink2); paint-order:stroke fill; font-weight:900; }
-  #setup.s1 #setcard .seg button { box-shadow:0 3px 0 var(--ink2); border-bottom-width:2px; padding:5px 11px; font-size:14px; }
-  #setup.s1 #setcard .step b { color:#fff; -webkit-text-stroke:3px var(--ink2); paint-order:stroke fill; font-size:26px; }
-  #setup.s1 #setcard .step button { background:#fff; box-shadow:0 3px 0 var(--ink2); border-bottom-width:2px; }
-  #setup.s1 #setcard .row > span:last-child:not(.lab) { color:#fff; -webkit-text-stroke:2px var(--ink2); paint-order:stroke fill; }
-  #setup.s2 #setcard { display:none; }
-  #garHint { position:absolute; left:calc(50% + 36px); bottom:22px; transform:translateX(-50%); padding:5px 14px; border-radius:14px; background:#2a214099; color:#fff; font-size:13px; font-weight:900; white-space:nowrap; pointer-events:none; transition:opacity .4s; }
-  #setup.s1 #garHint, #garHint.gone { opacity:0; }
-  #setup.s2 #bikecard { width:300px; }
-  #setup.s2 #bkStats { flex:1; min-height:0; position:relative; margin:4px 0; }
-  #bkStats svg { position:absolute; inset:0; width:100%; height:100%; }
-  #setup.s2 #bkDesc { flex:none; height:3em; }   /* 2026-12-04: 説明の行数で六角形の大きさが変わらないように高さを固定（2 行分） */
-  #setup .stepdots { position:absolute; left:50%; top:46px; transform:translateX(-50%); display:flex; gap:6px; }
-  #setup .stepdots i { width:34px; height:8px; border-radius:4px; background:#ffffffaa; border:2px solid var(--ink2); }
-  #setup.s1 .stepdots i:nth-child(1), #setup.s2 .stepdots i:nth-child(-n+2) { background:var(--yl); }
-  #setup #goB { right:calc(14px + env(safe-area-inset-right)); bottom:16px; width:230px; height:76px; font-size:28px; transform:none; letter-spacing:0; }
-  #setup #goB:active { transform:translateY(3px); }
-  /* 名前とアイコン・遊び方・ポーズ・結果（ポップ） */
-  .modal.popm { background:rgba(42,33,64,.55); }
-  .modal.popm .card { background:#fff; color:var(--ink2); border:3px solid var(--ink2); border-left-width:3px; border-radius:22px; box-shadow:0 6px 0 var(--ink2); font-family:"M PLUS Rounded 1c",sans-serif; }
-  .modal.popm .card h3 { font-family:"Dela Gothic One",sans-serif; font-style:normal; color:var(--pk); }
-  .modal.popm .card p, .modal.popm .card li { color:#3a3158; }
-  .modal.popm .btn { border:3px solid var(--ink2); border-radius:14px; background:linear-gradient(#ffffff,#e4e8f0); color:var(--ink2); box-shadow:0 4px 0 var(--ink2); font-family:"M PLUS Rounded 1c",sans-serif; }
-  .modal.popm .btn.pri { background:linear-gradient(#ff9a52,#ff5f1f); color:#fff; }
-  #profName { width:100%; font:inherit; font-size:18px; font-weight:900; padding:8px 12px; border:3px solid var(--ink2); border-radius:14px; margin:4px 0 10px; color:var(--ink2); }
-  #avGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(54px,1fr)); gap:8px; }
-  #avGrid button { aspect-ratio:1; border-radius:50%; border:3px solid #d9d4ea; background:#fff4fa; padding:0; overflow:hidden; }
-  #avGrid button.on { border-color:var(--pk); box-shadow:0 0 0 3px #ffd0e6; }
-  #avGrid img { width:100%; height:100%; object-fit:cover; }
-  #result.popr { background:linear-gradient(90deg,rgba(42,33,64,.82),rgba(42,33,64,.45)); }
-  #result.popr .rr { background:#ffffffe8; color:var(--ink2); border:2px solid var(--ink2); border-radius:12px; }
-  #result.popr .rr.me { background:#ffe0ef; }
-  #result.popr .rr.hd { background:none; border:0; color:#fff; }
-  #result.popr h2 { color:#fff; -webkit-text-stroke:1.5px var(--ink2); }
-  #result.popr .btn { border:3px solid var(--ink2); border-radius:14px; background:linear-gradient(#ffffff,#e4e8f0); color:var(--ink2); box-shadow:0 4px 0 var(--ink2); }
-  #result.popr .btn.pri { background:linear-gradient(#ff9a52,#ff5f1f); color:#fff; }
   /* 走っている間の表示もポップに */
   #hpBox { align-self:flex-start; display:flex; align-items:center; gap:6px; background:linear-gradient(#ffffff,#e4e8f0); border:3px solid var(--ink2); box-shadow:0 4px 0 var(--ink2); border-radius:12px; padding:5px 9px; font-size:11px; font-weight:900; color:var(--ink2); }
   #hpPips { display:flex; gap:3px; }
@@ -267,149 +121,212 @@
   #hud.lay .act, #hud.lay #stk { pointer-events:auto; outline:3px dashed #fff; outline-offset:6px; cursor:grab; }
   #hud.lay .act.sel, #hud.lay #stk.sel { outline-color:var(--yl); }
   #hud.lay #stk { opacity:1 !important; } #hud.lay #knob { opacity:1 !important; }
-  #layBar { position:absolute; left:50%; top:10px; transform:translateX(-50%); display:flex; gap:8px; align-items:center; background:#fff; border:3px solid var(--ink2); border-radius:18px; padding:6px 10px; box-shadow:0 4px 0 var(--ink2); z-index:6; font-family:"M PLUS Rounded 1c",sans-serif; color:var(--ink2); font-weight:900; font-size:13px; white-space:nowrap; }
-  #layBar button { border:2px solid var(--ink2); border-bottom-width:4px; border-radius:12px; background:#efedf7; font-weight:900; padding:5px 10px; color:var(--ink2); font-family:inherit; }
-  #layBar input[type=range] { width:150px; accent-color:var(--pk); touch-action:none; }
-  #layBar button.pri { background:linear-gradient(#ff9a52,#ff5f1f); color:#fff; }
-  /* 2026-12-23: 右上の列（角から 音・ボタン配置・上下反対・あそびかた）と左上のボタンは、全部のゲームで同じ場所（ykg-ui.js）。小窓より下に出す */
-  #tools { z-index:auto; }
-  #backB, #setBack { display:flex; align-items:center; gap:7px; padding:0 13px 0 9px; }
-  #backB svg, #setBack svg { width:21px; height:21px; }
-  .howto { display:grid; grid-template-columns:92px 1fr; gap:7px 11px; align-items:start; font-size:13px; line-height:1.55; color:#3a3158; }
-  .howto b { text-align:center; padding:2px 0 3px; font-size:12.5px; font-weight:900; color:#fff; background:var(--k,#2f8fd6); border:2.5px solid var(--ink2); border-radius:10px; }
-  .howto em { font-style:normal; font-weight:900; color:#e8437f; }
-  #rules .card { width:min(660px,100%); display:flex; flex-direction:column; overflow:hidden; }
-  #rules .howto { min-height:0; overflow:auto; } #rules .btns { flex:none; }
-  /* ===== オンライン（2026-12-05: 待合室 → バイクえらび → ステージ決め。844×390 の箱を画面に合わせて拡大） ===== */
-  #olobby { background:#efe9ff; overflow:hidden; }
+  #layBar { position:absolute; left:50%; top:10px; transform:translateX(-50%); display:flex; gap:10px; align-items:center; background:#fff; padding:7px 10px 7px 14px; box-shadow:0 1px 1px #0004, 0 5px 10px #0005; z-index:6; font-weight:900; font-size:13px; white-space:nowrap; }
+  #layBar input[type=range] { width:150px; accent-color:#d3222a; touch-action:none; }
+  #tools { z-index:auto; }   /* 右上の列と左上のボタンの場所は、全部のゲームで同じ（ykg-ui.js）。小窓より下に出す */
 
-  #olBgImg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none; }
-  #olobby.sc-wait #olBgImg { display:block; }
-  #olobby.sc-roul { background:#3b2b6e; }
-  #olBox { position:absolute; left:50%; top:50%; width:844px; height:390px; transform:translate(-50%,-50%) scale(var(--olS,1)); }
+  /* ===== 2026-12-23 メニュー全部: 町のバイク屋さん =====
+     使うもの: 値札（性能）・申込用紙に赤ペンの丸（ルール）・売約済の札（オンラインのバイクえらび）・出走表とナンバープレート（待合室）・ポスター（ステージ）・免許証（名前とアイコン）
+     決まり: 紙と看板は角が直角。色は 赤・黄・墨・白。文字のふち取り・つや・グラデーションのボタン・小さい英語は使わない */
+  .shop { --red:#d3222a; --redd:#a5161d; --yel:#ffd819; --sumi:#1d1c1a; --gray:#6b6862; --hair:#c9c5bc; --wall:#456f6d;
+    color:var(--sumi); font-family:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif; font-weight:700; }
+  .shop .dela, .shop h2, .shop h3 { font-family:"Dela Gothic One","Zen Kaku Gothic New",sans-serif; font-weight:400; }
+  .shop .pen { font-family:"Yusei Magic","Zen Kaku Gothic New",sans-serif; font-weight:400; }
+  .shop svg text { font-weight:400; }
+  .fitBox { position:absolute; left:50%; top:50%; width:844px; height:390px; transform:translate(-50%,-50%) scale(var(--olS,1)); }   /* 844×390 で組んで、画面に合わせて拡大・縮小 */
+  .ppr { position:absolute; background:#fff; box-shadow:0 1px 1px #0003, 0 7px 12px #0004; }
+  .ppr h2 { margin:0; font-size:19px; line-height:1.2; }
+  /* 看板のボタン（内がわに細い白線） */
+  .sb { position:relative; border:0; border-radius:3px; padding:0 18px; min-height:44px; background:var(--red); color:#fff; font-family:"Dela Gothic One","Zen Kaku Gothic New",sans-serif; font-weight:400; font-size:21px; line-height:1; display:flex; align-items:center; justify-content:center; gap:10px; box-shadow:0 1px 1px #0005, 0 4px 7px #0005; }
+  .sb::before { content:""; position:absolute; inset:4px; border:1.5px solid currentColor; opacity:.9; pointer-events:none; }
+  .sb svg { width:23px; height:18px; flex:none; }
+  .sb:active { transform:translateY(1px); background:var(--redd); box-shadow:0 1px 1px #0006; }
+  .sb.wh { background:#fff; color:var(--sumi); } .sb.wh:active { background:#ece9e2; }
+  .sb.off, .sb:disabled { background:#8b8983; color:#e4e2dc; }
+  .sb.start { padding-left:36px; } .sb.start::before { left:32px; }
+  .sb.start::after { content:""; position:absolute; left:4px; top:4px; bottom:4px; width:22px; background:conic-gradient(#1d1c1a 25%,#fff 0 50%,#1d1c1a 0 75%,#fff 0) 0 0/11px 11px; }   /* チェッカーフラッグ */
+  .sb.sm { min-height:34px; font:900 15px/1 "Zen Kaku Gothic New","Hiragino Sans",sans-serif; padding:0 12px; } .sb.sm::before { inset:3px; border-width:1px; }
+  /* 左上・右上のボタン（場所は ykg-ui.js の決まりのまま、見た目だけ白い板に） */
+  .bkB { position:absolute; left:calc(10px + env(safe-area-inset-left)); top:8px; height:40px; padding:0 13px 0 9px; border:0; border-radius:3px; background:#fff; color:#1d1c1a; font:900 14px/1 "Zen Kaku Gothic New","Hiragino Sans",sans-serif; display:flex; align-items:center; gap:7px; box-shadow:0 1px 1px #0004, 0 3px 6px #0004; z-index:3; }
+  .bkB svg { width:20px; height:20px; } .bkB:active { transform:translateY(1px); background:#ece9e2; }
+  #app .yu-c.yu-bk button, #app .yu-c.yu-bk [data-k] { border:0; border-radius:3px; background:#fff; color:#1d1c1a; box-shadow:0 1px 1px #0004, 0 3px 6px #0004; --yu-hole:#fff; font-family:"Zen Kaku Gothic New","Hiragino Sans",sans-serif; }
+  #app .yu.yu-bk { background:#1d1c1ab0; color:#1d1c1a; --yu-hole:#fff; font-family:"Zen Kaku Gothic New","Hiragino Sans",sans-serif; }
+  #app .yu-bk .yu-p { background:#fff; border:0; border-radius:0; box-shadow:0 12px 26px #0007; padding-top:58px; }
+  #app .yu-bk .yu-t { left:0; right:0; transform:none; padding:12px 18px; justify-content:flex-start; background:#ffd819; color:#1d1c1a; border:0; border-radius:0; box-shadow:none; font-family:"Dela Gothic One",sans-serif; font-weight:400; }
+  #app .yu-bk .yu-s { gap:0; margin:0; padding:0; }
+  #app .yu-bk .yu-go { background:#d3222a; color:#fff; border:0; border-radius:3px; box-shadow:inset 0 0 0 4px #d3222a, inset 0 0 0 5.5px #fff; font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:19px; margin-bottom:10px; }
+  #app .yu-bk .yu-r { gap:0; border:1.5px solid #1d1c1a; margin-bottom:4px; }
+  #app .yu-bk .yu-r button { border:0; border-left:1.5px solid #1d1c1a; border-radius:0; background:#fff; color:#1d1c1a; box-shadow:none; --yu-hole:#fff; } #app .yu-bk .yu-r button:first-child { border-left:0; }
+  #app .yu-bk .yu-ag, #app .yu-bk .yu-ex { background:#fff; color:#1d1c1a; border:0; border-bottom:1px solid #c9c5bc; border-radius:0; box-shadow:none; } #app .yu-bk .yu-ex { border-bottom:0; } #app .yu-bk .yu-ex svg { color:#d3222a; }
+  #app .yu-bk button:active, #app .yu-c.yu-bk button:active { transform:translateY(1px); background:#ece9e2; box-shadow:none; } #app .yu-bk .yu-go:active { background:#a5161d; }
+
+  /* ---- ホーム ---- */
+  #home { background:linear-gradient(90deg,#12161c66,#12161c00 45%); }
+  .ban { position:absolute; left:calc(6px + env(safe-area-inset-left)); top:66px; width:374px; height:auto; transform:rotate(-1.6deg); filter:drop-shadow(0 7px 7px #0005); }
+  #home #playB { position:absolute; right:calc(18px + env(safe-area-inset-right)); bottom:20px; width:236px; height:76px; font-size:32px; }
+  #home #playB svg { width:31px; height:24px; }
+  /* 免許証（名前とアイコン） */
+  .lic { position:absolute; width:196px; height:104px; background:repeating-linear-gradient(115deg,#0a5c8a12 0 1px,#0000 1px 6px),#e9f3ef; border:0; border-radius:5px; padding:0; text-align:left; color:var(--sumi); box-shadow:0 1px 1px #0004, 0 5px 9px #0005; overflow:hidden; }
+  .lic .t { position:absolute; left:0; right:0; top:0; height:23px; padding:0 9px; background:#1c66a8; color:#fff; font-size:11.5px; font-weight:900; line-height:23px; letter-spacing:.08em; white-space:nowrap; }
+  .lic .n { position:absolute; left:9px; top:30px; width:108px; border-bottom:1px solid #1d1c1a55; font-size:10px; line-height:1.1; }
+  .lic .n b { display:block; font-size:18px; line-height:26px; height:26px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lic .c { position:absolute; left:9px; bottom:9px; font-size:11px; font-weight:900; display:flex; align-items:center; gap:5px; } .lic .c svg { width:14px; height:14px; }
+  .lic .av { position:absolute; right:8px; bottom:8px; width:62px; height:66px; background:#a9cfe6; overflow:hidden; } .lic .av img { width:100%; height:100%; object-fit:contain; object-position:50% 100%; display:block; }
+  .lic .hole { position:absolute; right:9px; top:7px; width:9px; height:9px; border-radius:50%; background:#0d3d66; }
+  #profB { left:calc(18px + env(safe-area-inset-left)); bottom:20px; }
+
+  /* ---- 値札（バイクの性能）: 数字はゲームの中の本当の値 ---- */
+  .price .ph { background:var(--yel); display:flex; align-items:center; }
+  .price .ph b { flex:1; min-width:0; text-align:center; font-weight:900; white-space:nowrap; }
+  .price .hole { position:absolute; top:-9px; width:15px; height:19px; } .price .hole::before { content:""; position:absolute; left:4px; top:0; width:7px; height:15px; border:2.5px solid #9aa0a6; border-bottom-color:#7d838a; border-radius:5px; box-sizing:border-box; }
+  .arw { width:44px; height:44px; border:0; border-radius:0; background:var(--sumi); color:#fff; padding:0; display:grid; place-items:center; flex:none; } .arw svg { width:15px; height:20px; } .arw:active { background:var(--red); }
+  .sp { display:grid; align-items:center; border-top:1px solid var(--hair); }
+  .sp:first-child { border-top:0; }
+  .sp .l { font-weight:900; white-space:nowrap; line-height:1.15; } .sp .l small { display:block; font-size:9.5px; font-weight:700; color:var(--gray); } #olBkS .l small { display:none; }
+  .sp .g { position:relative; height:16px; border-bottom:1.5px solid var(--sumi); background:repeating-linear-gradient(90deg,var(--sumi) 0 1.5px,#0000 1.5px calc((100% - 1.5px)/4)) 0 100%/100% 6px no-repeat; }
+  .sp .g i { position:absolute; bottom:0; width:13px; height:15px; margin-left:-6px; transition:left .22s cubic-bezier(.3,1.3,.5,1); background:var(--red); clip-path:polygon(0 0,100% 0,100% 55%,50% 100%,0 55%); }
+  .sp .v { text-align:right; white-space:nowrap; font-family:Oswald,"Zen Kaku Gothic New",sans-serif; font-weight:700; line-height:1; } .sp .v small { font:900 .6em/1 "Zen Kaku Gothic New",sans-serif; margin-left:2px; }
+  .sp .v.w { font-family:"Zen Kaku Gothic New",sans-serif; font-weight:900; font-size:15px !important; }
+  .sp.best .v { color:var(--red); }
+  .sp .no1 { position:absolute; right:13px; top:-3px; transform:rotate(-7deg); background:var(--yel); color:var(--red); font-size:9px; font-weight:900; line-height:1; padding:2px 3px; }
+
+  /* ---- CPU 戦の設定 ---- */
+  #setup.s1 #bikecard, #setup.s1 #bkShelf, #setup.s1 #garHint, #setup.s2 #setcard, #setup.s2 #stgcard { display:none; }
+  #setcard { left:14px; top:56px; width:534px; height:320px; padding:13px 20px 0; }
+  .form h2 { padding-bottom:9px; border-bottom:3px solid var(--sumi); }
+  .fr { display:grid; grid-template-columns:104px minmax(0,1fr); align-items:center; min-height:50px; border-bottom:1px solid var(--hair); }
+  .fr .lab { font-size:14px; font-weight:900; }
+  .fr .fo { display:flex; align-items:center; }
+  .fr .fo button { position:relative; border:0; background:none; min-width:58px; height:42px; padding:0 15px; font-size:16.5px; font-weight:900; color:var(--sumi); white-space:nowrap; }
+  .fr .fo button + button::before { content:"・"; position:absolute; left:-.5em; top:50%; transform:translateY(-50%); }
+  .pick::after { content:""; position:absolute; inset:1px 0 1px 0; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'%3E%3Cpath d='M12 27C1 17 14 5 45 3.500S97 9 97 21 72 37.500 44 37 3 30 5.500 18 27 4.500 52 2.500' fill='none' stroke='%23d3222a' stroke-width='2.600' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat; pointer-events:none; animation:penIn .16s ease-out; }
+  @keyframes penIn { from { opacity:0; transform:scale(1.18) rotate(-4deg); } }
+  .fr .exp { margin-left:10px; font-size:11px; line-height:1.4; color:var(--gray); font-weight:700; }
+  .cnt { display:flex; align-items:center; gap:2px; } .cnt button { width:42px; height:36px; border:1.5px solid var(--sumi); border-radius:0; background:#fff; padding:0; display:grid; place-items:center; color:var(--sumi); } .cnt button svg { width:14px; height:14px; } .cnt button:active { background:var(--yel); }
+  .cnt b { width:46px; text-align:center; font-family:"Yusei Magic",sans-serif; font-weight:400; font-size:25px; line-height:34px; } .cnt span { margin-left:7px; font-size:14px; }
+  #stgcard { right:14px; top:56px; width:262px; height:222px; padding:9px 9px 0; }
+  #stgcard img { width:100%; height:158px; object-fit:cover; display:block; }
+  #stgcard .sn { display:flex; align-items:center; height:55px; } #stgcard .sn b { flex:1; text-align:center; font-weight:900; font-size:19px; } #stgcard .arw { height:40px; }
+  #goB { position:absolute; right:14px; bottom:14px; width:262px; height:74px; font-size:27px; }
+  #setup.s2 #goB { width:206px; }
+  #bikecard { left:14px; top:62px; width:304px; height:314px; }
+  #bikecard .hole:first-child { left:60px; } #bikecard .hole:nth-child(2) { right:60px; }
+  #bikecard .ph b { font-size:20px; }
+  #bkDesc { margin:0; padding:9px 13px 0; height:52px; box-sizing:border-box; font-size:13.5px; line-height:1.45; color:var(--red); }
+  #bkStats { padding:3px 13px 0; } #bkStats .sp { grid-template-columns:72px minmax(0,1fr) 78px; gap:10px; height:35px; } #bkStats .l { font-size:13px; } #bkStats .v { font-size:23px; }
+  #bkShelf { position:absolute; left:334px; bottom:14px; width:276px; display:grid; grid-template-columns:repeat(5,1fr); gap:3px; }
+  #bkShelf button { position:relative; height:36px; border:0; border-radius:0; padding:1px; background:#ffffffd9; } #bkShelf img { width:100%; height:100%; object-fit:contain; display:block; } #bkShelf button.on { background:var(--yel); box-shadow:0 0 0 2px var(--sumi); z-index:1; }
+  #garHint { position:absolute; left:472px; bottom:98px; transform:translateX(-50%); padding:3px 9px; background:#1d1c1acc; color:#fff; font-size:12px; white-space:nowrap; pointer-events:none; transition:opacity .4s; } #garHint.gone { opacity:0; }
+
+  /* ---- 小窓（あそびかた・ルール・名前） ---- */
+  .modal { position:absolute; inset:0; background:#1d1c1aa8; display:grid; place-items:center; padding:12px; z-index:6; }
+  .modal .card { position:relative; background:#fff; width:min(600px,100%); max-height:100%; overflow:auto; padding:15px 20px 14px; box-shadow:0 12px 26px #0007; }
+  .modal h3 { margin:0; padding-bottom:9px; font-size:20px; line-height:1.2; border-bottom:3px solid var(--sumi); }
+  .modal .btns { display:flex; gap:10px; justify-content:flex-end; margin-top:12px; }
+  .howto { display:grid; grid-template-columns:106px 1fr; font-size:13px; line-height:1.6; font-weight:500; }
+  .howto > * { padding:6px 0; border-bottom:1px solid var(--hair); } .howto b { font-weight:900; font-size:13.5px; } .howto em { font-style:normal; font-weight:900; color:var(--red); }
+  #rules .card { width:min(680px,100%); display:flex; flex-direction:column; overflow:hidden; } #rules .howto { min-height:0; overflow:auto; } #rules .btns { flex:none; }
+  #prof .card { width:min(640px,100%); display:grid; grid-template-columns:196px minmax(0,1fr); gap:12px 20px; } #prof h3 { grid-column:1/-1; }
+  #prof .lic { position:relative; grid-column:1; }
+  #prof .lf { grid-column:1; } #prof .lf label { font-size:12px; font-weight:900; display:block; }
+  #profName { width:100%; box-sizing:border-box; font:400 19px "Yusei Magic",sans-serif; padding:5px 2px; border:0; border-bottom:2px solid var(--sumi); border-radius:0; background:none; color:var(--sumi); outline:0; } #profName:focus { border-color:var(--red); }
+  #avGrid { grid-column:2; grid-row:2/4; display:grid; grid-template-columns:repeat(5,1fr); gap:6px; align-content:start; max-height:214px; overflow:auto; }
+  #avGrid button { aspect-ratio:1; border:0; border-radius:0; background:#dfe8ec; padding:2px; } #avGrid button.on { background:var(--yel); box-shadow:inset 0 0 0 3px var(--red); } #avGrid img { width:100%; height:100%; object-fit:contain; display:block; }
+  #prof .btns { grid-column:1/-1; margin-top:0; }
+
+  /* ---- 結果 ---- */
+  #result { background:#1d1c1a8c; }
+  .res { left:112px; top:16px; width:620px; height:358px; padding:16px 24px; box-sizing:border-box; display:flex; flex-direction:column; }
+  .res .hd1 { display:flex; align-items:flex-end; gap:14px; border-bottom:3px solid var(--sumi); padding-bottom:9px; min-height:50px; }
+  .res .hd1 h2 { font-size:40px; line-height:1; } .res .hd1 h2 small { font-size:.55em; margin-left:3px; } .res .hd1.win h2 { color:var(--red); } .res .hd1 p { margin:0 0 2px; font-size:15px; } .res .hd1 svg { width:58px; height:66px; margin:-12px 0 -20px; }
+  .rt { overflow:auto; min-height:0; flex:1; }
+  .rr { display:grid; grid-template-columns:34px 62px minmax(0,1fr) 78px 78px; align-items:center; gap:8px; height:32px; border-bottom:1px solid var(--hair); font-size:15px; padding:0 6px; }
+  .rr.hd { height:24px; font-size:11.5px; font-weight:900; color:var(--gray); } .rr.me { background:#ffd81966; }
+  .rr .p, .rr .v { font-family:Oswald,sans-serif; font-weight:700; font-size:20px; } .rr.hd .v { font:900 11.5px "Zen Kaku Gothic New",sans-serif; } .rr .v { text-align:right; } .rr img { width:52px; height:31px; object-fit:contain; } .rr .nm { font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .res .btns { display:flex; gap:12px; justify-content:flex-end; margin-top:12px; }
+
+  /* ===== オンライン（待合室 → バイクえらび → ステージ決め → くじ） ===== */
+  #olobby { background:var(--wall); overflow:hidden; }
+  #olobby.sc-bike, #olobby.sc-stage, #olobby.sc-roul { background:radial-gradient(circle at 50% 50%,#22403f 0 2px,#0000 2.6px) 0 0/22px 22px, radial-gradient(circle at 50% 56%,#ffffff38 0 2.2px,#0000 2.8px) 0 0/22px 22px, linear-gradient(#4f7d7a,#3d6361); }   /* 工具をかける、穴のあいた壁板 */
+  #olBgImg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none; } #olobby.sc-wait #olBgImg { display:block; }
   #olScene { position:absolute; inset:0; }
-  .olBtnS { position:absolute; left:12px; top:10px; font:inherit; font-size:12px; font-weight:900; color:var(--ink2); background:#fff; border:2px solid var(--ink2); border-radius:10px; box-shadow:0 3px 0 var(--ink2); padding:4px 10px; min-height:30px; z-index:3; }
-  .olBtnS:active { transform:translateY(2px); box-shadow:0 1px 0 var(--ink2); }
-  #olTitle { position:absolute; left:0; width:844px; top:8px; text-align:center; font-family:"Dela Gothic One",sans-serif; font-size:24px; color:#fff; -webkit-text-stroke:6px var(--ink2); paint-order:stroke fill; pointer-events:none; white-space:nowrap; }
-  #olCode { position:absolute; left:98px; top:10px; background:#fff; border:2px solid var(--ink2); border-radius:10px; box-shadow:0 3px 0 var(--ink2); padding:3px 10px; font-size:12px; font-weight:900; }
-  #olCode b { font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:17px; color:var(--pk); margin-left:2px; }
-  #olCode:empty { display:none; }
-  #olToast { position:absolute; left:50%; top:48px; transform:translateX(-50%); background:var(--pk); color:#fff; border:2px solid var(--ink2); border-radius:12px; box-shadow:0 3px 0 var(--ink2); padding:3px 14px; font-size:14px; font-weight:900; white-space:nowrap; z-index:4; pointer-events:none; }
-  #olToast.on { animation:pop .25s ease-out; }
-  .olGo { position:absolute; right:14px; bottom:12px; width:170px; height:62px; font:inherit; color:#fff; background:linear-gradient(#ff9a52,#ff5f1f); border:3px solid var(--ink2); border-radius:16px; box-shadow:0 5px 0 var(--ink2); display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.05; padding:0; z-index:3; }
-  .olGo small { font-family:Oswald,sans-serif; font-size:10px; letter-spacing:.14em; }
-  .olGo small.jp { font-family:inherit; font-size:11px; font-weight:900; letter-spacing:0; margin-bottom:2px; }
-  .olGo b { font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:24px; }
-  .olGo:active { transform:translateY(3px); box-shadow:0 2px 0 var(--ink2); }
-  .olGo.off { opacity:.5; filter:grayscale(.4); }
-  #olGoNote { position:absolute; right:14px; bottom:80px; width:170px; text-align:center; font-size:11px; font-weight:900; color:#fff; -webkit-text-stroke:3px var(--ink2); paint-order:stroke fill; line-height:1.3; pointer-events:none; }
-  #olWaitMsg { position:absolute; right:14px; bottom:14px; width:190px; box-sizing:border-box; background:rgba(42,33,64,.86); color:#fff; border:3px solid var(--ink2); border-radius:16px; padding:8px 10px; font-size:13px; font-weight:900; line-height:1.4; text-align:center; z-index:3; }
-  #olWaitMsg:empty { display:none; }
-  /* 1-C 待合室（ふわふわ控え室） */
-  .olTramp { position:absolute; left:92px; top:262px; width:660px; height:150px; border-radius:50%; background:radial-gradient(ellipse at 50% 30%,#ffd0e6,#ff8fc6 60%,#ff5fa2); border:4px solid var(--ink2); box-shadow:inset 0 -10px 0 rgba(42,33,64,.18); box-sizing:border-box; }
-  .olTramp::after { content:""; position:absolute; left:24px; top:10px; right:24px; bottom:34px; border-radius:50%; border:4px dashed rgba(255,255,255,.85); }
-  .olAvW { position:absolute; top:150px; width:96px; margin-left:-48px; height:180px; pointer-events:none; }
-  .olAvW .bo { position:absolute; left:0; right:0; top:0; display:flex; flex-direction:column; align-items:center; gap:2px; animation:olBounce 1.15s infinite; animation-delay:var(--d); transform-origin:50% 100%; }
-  .olAvW .ic { position:relative; width:66px; height:66px; border-radius:50%; background:#fff; border:3px solid var(--ink2); box-shadow:0 4px 0 var(--ink2); display:grid; place-items:center; box-sizing:border-box; }
-  .olAvW .ic img { width:100%; height:100%; object-fit:cover; border-radius:50%; }
-  .olAvW.cpu .ic { background:#efe8ff; color:var(--pu); line-height:1; }
-  .olAvW.cpu .ic b { font-family:Oswald,sans-serif; font-size:17px; } .olAvW.cpu .ic em { display:block; font-style:normal; font-size:10px; font-weight:900; text-align:center; }
-  .olAvW.small .ic { width:56px; height:56px; }
-  .olAvW .nm { background:#fff; border:2px solid var(--ink2); border-radius:8px; padding:0 6px; font-size:12px; font-weight:900; white-space:nowrap; max-width:92px; overflow:hidden; text-overflow:ellipsis; }
-  .olAvW.me .ic { border-color:var(--cy); box-shadow:0 0 0 4px var(--cy), 0 4px 0 var(--ink2); }
-  .olAvW.me .nm { background:var(--cy); }
-  .olAvW.me .bo { pointer-events:auto; cursor:pointer; }
-  .olAvW .x { position:absolute; right:-8px; top:-8px; width:24px; height:24px; border-radius:50%; border:2px solid var(--ink2); background:#fff; font:inherit; font-size:14px; font-weight:900; line-height:1; padding:0; color:var(--ink2); pointer-events:auto; }
-  .olAvW .hs { position:absolute; left:-8px; top:-8px; background:var(--yl); border:2px solid var(--ink2); border-radius:8px; font-size:9px; font-weight:900; padding:0 4px; }
-  .olAvW .sh { position:absolute; left:50%; width:54px; margin-left:-27px; top:160px; height:12px; border-radius:50%; background:rgba(42,33,64,.28); animation:olShadow 1.15s infinite; animation-delay:var(--d); }
-  .olAvW.hop .bo { animation:olHop .85s 1; } .olAvW.hop .sh { animation:olHopSh .85s 1; }
-  @keyframes olBounce { 0% { transform:translateY(80px) scale(1.08,.9); animation-timing-function:cubic-bezier(.2,.6,.4,1); } 8% { transform:translateY(72px); animation-timing-function:cubic-bezier(.2,.6,.4,1); } 50% { transform:translateY(0); animation-timing-function:cubic-bezier(.6,0,.8,.4); } 100% { transform:translateY(80px) scale(1.08,.9); } }
-  @keyframes olShadow { 0% { transform:scale(1); opacity:1; animation-timing-function:cubic-bezier(.2,.6,.4,1); } 50% { transform:scale(.55); opacity:.45; animation-timing-function:cubic-bezier(.6,0,.8,.4); } 100% { transform:scale(1); opacity:1; } }
-  @keyframes olHop { 0% { transform:translateY(80px) scale(1.15,.8); animation-timing-function:cubic-bezier(.2,.7,.4,1); } 48% { transform:translateY(-95px) rotate(200deg); animation-timing-function:cubic-bezier(.6,0,.8,.4); } 100% { transform:translateY(80px) rotate(360deg); } }
+  #olBack { left:12px; }
+  #olTitle { position:absolute; left:124px; top:14px; color:#fff; font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:24px; line-height:28px; white-space:nowrap; pointer-events:none; }
+  #olToast { position:absolute; left:50%; top:7px; transform:translateX(-50%); background:var(--sumi); color:#fff; padding:8px 16px; font-size:15px; white-space:nowrap; z-index:9; pointer-events:none; } #olToast.on { animation:olTo .2s ease-out; }
+  @keyframes olTo { from { transform:translate(-50%,-44px); } }
+  .olGo { position:absolute; right:12px; bottom:12px; width:200px; height:62px; font-size:25px; z-index:4; }
+  .olGo .wt { font:900 15px/1 "Zen Kaku Gothic New",sans-serif; }
+  #olGoNote, #olWaitMsg { position:absolute; right:12px; width:200px; box-sizing:border-box; background:#fff; padding:7px 10px; font-size:12.5px; line-height:1.4; text-align:center; z-index:4; box-shadow:0 3px 7px #0004; }
+  #olGoNote { bottom:80px; padding:5px 8px; pointer-events:none; } #olWaitMsg { bottom:12px; } #olGoNote:empty, #olWaitMsg:empty { display:none; }
+  .fst { width:26px; height:26px; object-fit:contain; filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff) drop-shadow(0 1px 1px #0008); }   /* 顔のシール（白いふち） */
+  /* 待合室 */
+  .plate { position:absolute; left:452px; top:8px; width:158px; height:80px; box-sizing:border-box; background:#fff; border-radius:7px; border:1.5px solid #0b5a3c; box-shadow:0 0 0 3px #fff, 0 2px 3px 2px #0005; color:#0b5a3c; text-align:center; z-index:1; }
+  .plate small { display:block; font-size:12px; font-weight:900; line-height:1; margin-top:9px; letter-spacing:.14em; } .plate b { display:block; font-family:Oswald,"Arial Narrow",sans-serif; font-weight:700; font-size:45px; line-height:48px; letter-spacing:.06em; }
+  .plate::before, .plate::after { content:""; position:absolute; top:7px; width:9px; height:9px; border-radius:50%; background:radial-gradient(circle at 40% 35%,#fff,#a7adb3 60%,#6d747b); } .plate::before { left:13px; } .plate::after { right:13px; }
+  .olTr { position:absolute; left:246px; top:196px; width:570px; height:204px; background:url(img/tramp.webp?v=1) 0 0/100% 100% no-repeat; }
+  .olAvW { position:absolute; width:120px; height:144px; margin-left:-60px; top:178px; pointer-events:none; }
+  .olAvW .bo { position:absolute; inset:0; animation:olBounce 1.15s infinite; animation-delay:var(--d); transform-origin:50% 92%; }
+  .olAvW .ch { position:absolute; inset:0; background-size:200% 100%; background-repeat:no-repeat; animation:olPose 1.15s step-end infinite; animation-delay:var(--d); }
+  .olAvW.cpu .ch { inset:52px 24px 20px; background-size:contain; background-position:50% 100%; animation:none; }
+  .olAvW .nm { position:absolute; left:50%; top:4px; transform:translateX(-50%); background:#fff; padding:1px 7px 2px; font-size:13px; line-height:18px; white-space:nowrap; max-width:104px; overflow:hidden; text-overflow:ellipsis; box-shadow:0 1px 2px #0005; }
+  .olAvW.many .nm { max-width:68px; font-size:11px; padding:0 4px 1px; } .olAvW.cpu .nm { top:30px; font-size:11px; } .olAvW.me .nm { background:var(--yel); } .olAvW.me .bo { pointer-events:auto; cursor:pointer; }
+  .olAvW .sh { position:absolute; left:50%; width:62px; margin-left:-31px; top:125px; height:13px; border-radius:50%; background:#0007; animation:olShadow 1.15s infinite; animation-delay:var(--d); }
+  .olAvW.hop .bo { animation:olHop .85s 1; } .olAvW.hop .sh { animation:olHopSh .85s 1; } .olAvW.hop .ch { animation:none; background-position:100% 0; } .olAvW.cpu.hop .ch { background-position:50% 100%; }
+  @keyframes olPose { 0% { background-position:0 0; } 9% { background-position:100% 0; } 90% { background-position:0 0; } }
+  @keyframes olBounce { 0% { transform:scale(1.08,.88); animation-timing-function:cubic-bezier(.2,.6,.4,1); } 8% { transform:translateY(-6px); animation-timing-function:cubic-bezier(.2,.6,.4,1); } 50% { transform:translateY(-74px); animation-timing-function:cubic-bezier(.6,0,.8,.4); } 100% { transform:scale(1.08,.88); } }
+  @keyframes olShadow { 0% { transform:scale(1); opacity:1; animation-timing-function:cubic-bezier(.2,.6,.4,1); } 50% { transform:scale(.5); opacity:.4; animation-timing-function:cubic-bezier(.6,0,.8,.4); } 100% { transform:scale(1); opacity:1; } }
+  @keyframes olHop { 0% { transform:scale(1.15,.8); animation-timing-function:cubic-bezier(.2,.7,.4,1); } 48% { transform:translateY(-150px) rotate(200deg); animation-timing-function:cubic-bezier(.6,0,.8,.4); } 100% { transform:rotate(360deg); } }
   @keyframes olHopSh { 0% { transform:scale(1); } 48% { transform:scale(.3); opacity:.3; } 100% { transform:scale(1); } }
-  .olSeats { position:absolute; left:28px; top:106px; display:flex; flex-direction:column; gap:8px; align-items:center; }
-  .olSeat { width:48px; height:48px; border-radius:50%; border:3px dashed var(--ink2); background:rgba(255,255,255,.6); display:flex; flex-direction:column; align-items:center; justify-content:center; font:inherit; font-weight:900; font-size:16px; padding:0; color:var(--ink2); line-height:1; box-sizing:border-box; }
-  button.olSeat { background:rgba(255,255,255,.92); cursor:pointer; } button.olSeat small { font-size:9px; }
-  .olSeats > small { font-size:11px; font-weight:900; background:#fff; border-radius:6px; padding:0 5px; }
-  .olHint { position:absolute; top:142px; background:#fff; border:2px solid var(--ink2); border-radius:12px; padding:3px 9px; font-size:12px; font-weight:900; white-space:nowrap; pointer-events:none; }
-  .olLv { position:absolute; left:12px; bottom:14px; background:#fff; border:3px solid var(--ink2); border-radius:14px; box-shadow:0 4px 0 var(--ink2); padding:5px 8px; display:flex; align-items:center; gap:5px; font-size:12px; font-weight:900; }
-  .olLv button { font:inherit; font-size:12px; font-weight:900; border:2px solid var(--ink2); border-radius:10px; background:#efedf7; padding:3px 8px; color:var(--ink2); }
-  .olLv button.on { background:linear-gradient(#ff9ac8,#ff5fa2); color:#fff; }
-  /* 2-C バイクえらび（カタログ棚・早いもの勝ち） / 3-B ステージカード */
-  .olGrid { position:absolute; display:grid; gap:8px; }
-  .olCard { position:relative; background:#fff; border:3px solid var(--ink2); border-radius:12px; box-shadow:0 4px 0 var(--ink2); overflow:hidden; display:flex; flex-direction:column; font:inherit; font-size:10px; font-weight:900; line-height:1.2; padding:0; color:var(--ink2); text-align:center; cursor:pointer; min-height:0; width:100%; height:100%; }
-  .olCard > img { width:100%; flex:1; min-height:0; object-fit:cover; display:block; pointer-events:none; }
-  .olCard > span { padding:4px 4px 5px; align-self:stretch; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .olCard.st { font-size:12px; }
-  .olCard.taken { filter:saturate(.5); }
-  .olCard.look { border-color:var(--cy); box-shadow:0 0 0 3px var(--ink2), 0 5px 0 var(--ink2); }
-  .olCard.sel { border:5px solid var(--yl); box-shadow:0 0 0 3px var(--ink2), 0 5px 0 var(--ink2); }
-  .olCard.myflag:not(.sel) { border-color:var(--cy); box-shadow:0 0 0 3px var(--ink2), 0 5px 0 var(--ink2); }
-  .olCard.omk { background:#fff7d6; justify-content:center; gap:4px; }
-  .olCard.omk b.q { font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:34px; line-height:1; }
-  .olPins { position:absolute; top:4px; right:4px; display:flex; flex-direction:row-reverse; gap:2px; pointer-events:none; }
-  .olFlags { position:absolute; top:4px; left:4px; display:flex; gap:2px; pointer-events:none; }
-  .olPins img, .olFlags img, .olPins i { width:24px; height:24px; border-radius:50%; border:2px solid var(--ink2); background:#fff; box-sizing:border-box; }
-  .olPins .me, .olFlags .me { border-color:var(--cy); box-shadow:0 0 0 2px var(--cy); }
-  .olStamp { position:absolute; left:6px; right:6px; top:34px; transform:rotate(-10deg); border:3px solid #e2335f; border-radius:10px; color:#e2335f; background:rgba(255,255,255,.92); display:flex; align-items:center; justify-content:center; gap:4px; padding:3px 0; font-size:13px; pointer-events:none; }
-  .olStamp img { width:22px; height:22px; border-radius:50%; }
-  .olStamp.me { border-color:#13a3b6; color:#13a3b6; }
-  .olTag2 { position:absolute; right:4px; top:4px; display:flex; align-items:center; gap:3px; border:2px solid var(--ink2); border-radius:8px; padding:0 6px; font-size:10px; pointer-events:none; }
-  .olTag2.h { background:var(--yl); } .olTag2.f { background:var(--cy); }
-  .olTag2 img { width:18px; height:18px; border-radius:50%; background:#fff; margin-left:-5px; }
-  .olSticker { position:absolute; left:452px; top:14px; background:var(--pk); color:#fff; border:2px solid var(--ink2); border-radius:10px; padding:1px 8px; font-size:12px; font-weight:900; transform:rotate(-4deg); }
-  .olPanel { position:absolute; background:#fff; border:3px solid var(--ink2); border-radius:16px; box-shadow:0 5px 0 var(--ink2); box-sizing:border-box; }
-  .olBkP { padding:8px 12px; display:flex; flex-direction:column; gap:4px; }
-  .olBkP .pn { font-size:15px; font-weight:900; }
-  .olBkP .pd { margin:0 0 1px; font-size:10.5px; font-weight:700; line-height:1.35; height:2.7em; overflow:hidden; }
-  .olBkP .pw { margin:0; font-size:10px; font-weight:900; color:#4a4268; min-height:1.3em; }
-  .olBar { display:grid; grid-template-columns:5.2em minmax(0,1fr); align-items:center; gap:6px; font-size:11px; font-weight:900; height:15px; }
-  .olBar > span:last-child { display:flex; gap:2px; } .olBar i { flex:1; height:8px; border-radius:4px; background:#ece8f6; } .olBar i.on { background:var(--pk); }
-  .olGet { margin-top:auto; height:50px; font:inherit; color:#fff; background:linear-gradient(#5fd78a,#2fa65a); border:3px solid var(--ink2); border-radius:14px; box-shadow:0 4px 0 var(--ink2); display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.05; padding:0; flex:none; }
-  .olGet small { font-family:Oswald,sans-serif; font-size:10px; letter-spacing:.14em; } .olGet b { font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:19px; }
-  .olGet.undo { background:linear-gradient(#ffffff,#e4e8f0); color:var(--ink2); }
-  .olGet:disabled { opacity:.5; filter:grayscale(.5); }
-  .olGet:active:not(:disabled) { transform:translateY(3px); box-shadow:0 1px 0 var(--ink2); }
-  .olRules { right:12px; top:48px; width:192px; padding:8px 10px; display:flex; flex-direction:column; gap:1px; }
-  .olRules .rh { font-size:13px; font-weight:900; margin-bottom:2px; display:flex; align-items:center; gap:5px; }
-  .olRules .rl { display:flex; justify-content:space-between; gap:6px; font-size:12px; font-weight:900; border-bottom:2px dotted #d9d4ea; padding:3px 0; }
-  .olRules .rl b { color:#d6337a; }
-  .olRuleB { margin-top:6px; font:inherit; font-size:12px; font-weight:900; color:var(--ink2); background:var(--yl); border:2px solid var(--ink2); border-radius:10px; box-shadow:0 3px 0 var(--ink2); min-height:32px; }
-  .olNote { position:absolute; right:12px; width:192px; margin:0; font-size:11.5px; font-weight:900; line-height:1.45; background:#fff; border:2px solid var(--ink2); border-radius:12px; padding:6px 8px; box-sizing:border-box; }
-  /* 3-C おまかせルーレット */
-  .olRStripe { position:absolute; left:0; right:0; top:116px; height:150px; background:repeating-linear-gradient(90deg,rgba(255,255,255,.06) 0 30px,transparent 30px 60px); }
-  .olRC { position:absolute; left:342px; top:120px; width:160px; height:122px; background:#fff; border:3px solid var(--ink2); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; font-size:11px; font-weight:900; text-align:center; box-sizing:border-box; }
-  .olRC img { width:100%; flex:1; min-height:0; object-fit:cover; display:block; }
-  .olRC span { padding:3px; }
-  .olRC.ctr { border:5px solid var(--yl); box-shadow:0 0 0 3px var(--ink2), 0 0 30px rgba(255,201,58,.7); }
-  .olRPtr { position:absolute; left:406px; top:62px; }
-  .olRDrum { position:absolute; left:0; right:0; top:274px; text-align:center; font-family:"Dela Gothic One",sans-serif; font-size:22px; color:var(--yl); -webkit-text-stroke:5px var(--ink2); paint-order:stroke fill; letter-spacing:.06em; }
-  .olRBtns { position:absolute; left:12px; bottom:12px; display:flex; gap:8px; align-items:center; }
-  .olRB { font:inherit; font-size:13px; font-weight:900; color:var(--ink2); background:#fff; border:3px solid var(--ink2); border-radius:14px; box-shadow:0 4px 0 var(--ink2); min-height:48px; padding:0 14px; }
-  .olRB.pk { color:#fff; background:var(--pk); }
-  .olRB:disabled { opacity:.5; }
-  .olRInfo { position:absolute; left:322px; width:200px; bottom:16px; background:rgba(255,255,255,.92); border:2px solid var(--ink2); border-radius:12px; padding:5px 8px; font-size:12px; font-weight:900; line-height:1.35; text-align:center; box-sizing:border-box; }
-  #olSet .seg button:disabled, #olSet .step button:disabled { opacity:.7; cursor:default; }
-  #olSet .row { display:flex; align-items:center; gap:8px; min-height:38px; border-top:2px dashed #d9d4ea; }
-  #olSet .row:first-child { border-top:0; }
-  #olSet .lab { width:86px; font-size:12px; color:#6a6288; font-weight:900; }
-  #olSet .seg button { color:#2a2140; background:#efedf7; border:2px solid #2a2140; border-radius:12px; padding:4px 9px; margin:2px; font-size:13px; font-weight:900; border-bottom-width:4px; }
-  #olSet .seg button.on { background:linear-gradient(#ff9ac8,#ff5fa2); color:#fff; }
-  #olSet .step button { width:34px; height:30px; border:2px solid #2a2140; border-bottom-width:4px; background:#efedf7; border-radius:12px; font-weight:900; }
-  #olSet .step b { font-family:"Dela Gothic One",sans-serif; font-size:22px; color:#2a2140; width:34px; text-align:center; display:inline-block; }
-  /* 2026-12-04: ルールを決める画面のボタンを大きく（1 画面に収まるように、高さ --bh は JS が画面の高さから決める） */
-  #setup.s1 #setcard { top:54px; width:min(640px, calc(100% - 40px)); }
-  #setup.s1 #setcard .row { padding:3px 0; gap:10px; }
-  #setup.s1 #setcard .lab { font-size:var(--bf,17px); width:122px; }
-  #setup.s1 #setcard .seg { flex-wrap:nowrap; gap:8px; }
-  #setup.s1 #setcard .seg button { height:var(--bh,44px); min-width:calc(var(--bh,44px) * 1.85); padding:0 16px; margin:0; font-size:var(--bf,17px); border-radius:14px; border-bottom-width:2px; box-shadow:0 4px 0 var(--ink2); }
-  #setup.s1 #setcard .seg button:active { transform:translateY(3px); box-shadow:0 1px 0 var(--ink2); }
-  #setup.s1 #setcard .step { gap:8px; }
-  #setup.s1 #setcard .step button { width:calc(var(--bh,44px) * 1.15); height:var(--bh,44px); font-size:24px; border-radius:14px; box-shadow:0 4px 0 var(--ink2); }
-  #setup.s1 #setcard .step button:active { transform:translateY(3px); box-shadow:0 1px 0 var(--ink2); }
-  #setup.s1 #setcard .step b { font-size:calc(var(--bf,17px) * 1.7); width:44px; }
-  #setup.s1 #setcard .step b.stg { height:var(--bh,44px); line-height:calc(var(--bh,44px) - 6px); min-width:210px; padding:0 14px; background:#fff; color:var(--ink2); -webkit-text-stroke:0; border:3px solid var(--ink2); border-radius:14px; font-size:var(--bf,17px); text-align:center; font-family:inherit; }
-  #setup.s1 #setcard .note { padding:0 0 1px 132px; font-size:12px; }
+  #olHint { position:absolute; top:334px; background:var(--sumi); color:#fff; padding:4px 9px; font-size:12.5px; white-space:nowrap; pointer-events:none; z-index:3; transform:translateX(-50%); }
+  .ent { left:12px; top:58px; width:238px; padding:10px 13px 9px; z-index:2; box-sizing:border-box; }
+  .ent h2 { display:flex; justify-content:space-between; align-items:baseline; padding-bottom:6px; border-bottom:3px solid var(--sumi); font-size:18px; } .ent h2 small { font:700 12px "Zen Kaku Gothic New",sans-serif; }
+  .er { display:grid; grid-template-columns:22px minmax(0,1fr) auto; align-items:center; gap:7px; height:23.500px; border-bottom:1px solid var(--hair); }
+  .er i { font-style:normal; font-family:Oswald,sans-serif; font-weight:700; font-size:14px; text-align:center; } .er .pen { font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .er.cpu .pen { font-size:13px; color:var(--gray); } .er.me { background:#ffd81966; } .er.none i { color:#a9a59c; }
+  .er em { font-style:normal; font-size:10.5px; font-weight:900; color:var(--red); border:1.2px solid var(--red); padding:0 4px; line-height:15px; margin-right:2px; transform:rotate(-3deg); }
+  .olLv { padding-top:7px; } .olLv .cnt { justify-content:space-between; } .olLv .cnt > span:first-child { margin:0; font-size:13px; font-weight:900; flex:1; } .olLv .cnt button { height:34px; width:40px; } .olLv .cnt b { width:34px; font-size:21px; }
+  .olLv .fo { display:flex; justify-content:space-between; align-items:center; } .olLv .fo { white-space:nowrap; } .olLv .fo button { position:relative; border:0; background:none; height:33px; padding:0 9px; font-size:14px; font-weight:900; color:var(--sumi); } .olLv .fo span { font-size:13px; font-weight:900; }
+  /* バイクえらび */
+  .olGrid { position:absolute; display:grid; }
+  #olBikes { left:12px; top:58px; width:592px; height:320px; grid-template-columns:repeat(5,minmax(0,1fr)); grid-template-rows:repeat(2,minmax(0,1fr)); gap:16px 9px; }
+  .bkc { position:relative; border:0; border-radius:0; padding:0; background:#fff; color:var(--sumi); display:flex; flex-direction:column; min-width:0; min-height:0; box-shadow:0 1px 1px #0004, 0 5px 8px #0005; transition:transform .14s ease-out; font-weight:900; }
+  .bkc::before { content:""; position:absolute; left:50%; top:-10px; width:9px; height:15px; margin-left:-5px; border:2.5px solid #aeb4ba; border-bottom-color:#81878e; border-radius:5px; box-sizing:border-box; z-index:1; }   /* 壁のフック */
+  .bkc > img { width:100%; height:76px; object-fit:contain; display:block; padding-top:6px; box-sizing:border-box; }
+  .bkc > b { background:var(--yel); font-size:11.5px; line-height:25px; font-weight:900; white-space:nowrap; } .bkc > span { flex:1; display:flex; flex-direction:column; justify-content:center; font-size:12px; line-height:1.25; white-space:nowrap; } .bkc > span small { font-size:10px; color:var(--red); }
+  .bkc.look { transform:translateY(-4px) scale(1.05); z-index:2; box-shadow:0 2px 2px #0004, 0 11px 15px #0007; } .bkc.look > b { background:var(--red); color:#fff; }
+  .bkc.taken > img, .bkc.taken > b, .bkc.taken > span { opacity:.42; } .bkc.taken > b { background:#d8d4ca; color:var(--sumi); }
+  .olPins, .olFlags { position:absolute; left:3px; top:3px; display:flex; gap:1px; pointer-events:none; }
+  .sold { position:absolute; left:50%; top:-6px; width:88px; margin-left:-44px; transform:rotate(-3deg); transform-origin:50% 0; pointer-events:none; background:var(--red); color:#fff; box-shadow:0 3px 5px #0005; padding:9px 4px 5px; } .sold[hidden] { display:none; }
+  .sold::before { content:""; position:absolute; left:50%; top:3px; width:6px; height:6px; margin-left:-3px; border-radius:50%; background:#5e0d11; }
+  .sold b { display:block; font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:21px; line-height:26px; } .sold u { text-decoration:none; display:flex; align-items:center; justify-content:center; gap:2px; background:#fff; color:var(--sumi); height:30px; font-size:14px; white-space:nowrap; overflow:hidden; } .sold u img { width:24px; height:24px; object-fit:contain; flex:none; } .sold u span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .sold.me { background:#1c66a8; } .sold.me::before { background:#0d3d66; }
+  .star { position:absolute; left:352px; top:0; width:134px; height:52px; } .star text { font-family:"Dela Gothic One",sans-serif; font-size:15px; }
+  .olBkP { left:618px; top:58px; width:214px; height:248px; display:flex; flex-direction:column; }
+  .olBkP .hole:nth-child(1) { left:44px; } .olBkP .hole:nth-child(2) { right:44px; }
+  .olBkP .ph { height:33px; } .olBkP .ph b { font-size:16px; } #olBkD { margin:0; padding:5px 9px 0; height:37px; font-size:11.5px; line-height:1.35; color:var(--red); overflow:hidden; box-sizing:border-box; }
+  #olBkS { padding:0 9px; } #olBkS .sp { grid-template-columns:50px minmax(0,1fr) 60px; gap:8px; height:21px; } #olBkS .l { font-size:11px; } #olBkS .v { font-size:16.500px; } #olBkS .g { height:12px; } #olBkS .g i { width:10px; height:11px; margin-left:-5px; } #olBkS .no1 { font-size:8px; top:-3px; padding:1px 2px; }
+  #olBkW { margin:0; padding:0 9px; font-size:10.5px; line-height:15px; height:15px; color:var(--gray); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #olBkGet { margin:auto 6px 6px; min-height:33px; font-size:15px; } #olBkGet::before { inset:3px; border-width:1px; }
+  /* ステージ */
+  #olStg { left:12px; top:58px; width:616px; height:320px; grid-template-columns:repeat(4,minmax(0,1fr)); grid-template-rows:repeat(2,minmax(0,1fr)); gap:12px 10px; }
+  .pst { position:relative; border:0; border-radius:0; padding:5px 5px 0; background:#fff; color:var(--sumi); display:flex; flex-direction:column; min-width:0; min-height:0; box-shadow:0 1px 1px #0004, 0 5px 8px #0005; transition:transform .14s ease-out; }
+  .pst::before { content:""; position:absolute; left:50%; top:-7px; width:42px; height:14px; margin-left:-21px; background:#f3e6a4d9; transform:rotate(var(--tp,-3deg)); z-index:1; }   /* 紙テープ */
+  .pst > img { width:100%; flex:1; min-height:0; object-fit:cover; display:block; } .pst > b { font-weight:900; font-size:16.500px; line-height:31px; white-space:nowrap; }
+  .pst.sel { background:var(--yel); transform:translateY(-3px) scale(1.035); z-index:2; box-shadow:0 2px 2px #0004, 0 11px 15px #0007; }
+  .pst.omk { background:var(--red); color:#fff; padding:5px; } .pst.omk > svg { flex:1; min-height:0; width:100%; }
+  .stp { position:absolute; right:7px; bottom:36px; width:52px; height:52px; border-radius:50%; border:2.5px solid var(--red); color:var(--red); background:#ffffffe8; display:grid; place-items:center; font-weight:900; font-size:17px; transform:rotate(-13deg); pointer-events:none; animation:stp .18s ease-in; } .stp[hidden] { display:none; }
+  @keyframes stp { from { transform:rotate(-13deg) scale(1.7); opacity:0; } }
+  .olFlags { left:8px; top:9px; } .olFlags .fst { width:30px; height:30px; }
+  .olRules { right:12px; top:58px; width:192px; padding:10px 13px 11px; box-sizing:border-box; } .olRules h2 { font-size:16px; padding-bottom:6px; border-bottom:3px solid var(--sumi); }
+  .olRules .rl { display:flex; justify-content:space-between; gap:6px; font-size:12.5px; border-bottom:1px solid var(--hair); line-height:26px; white-space:nowrap; } .olRules .rl b { font-weight:900; } #olRuleB { width:100%; margin-top:9px; }
+  #olStNote { position:absolute; right:12px; width:192px; margin:0; color:#fff; font-size:12px; line-height:1.5; }
+  /* くじ（おまかせ）: ひもにつるしたポスターが流れて、止まった所に決まる */
+  .olRope { position:absolute; left:-200px; right:-200px; top:104px; height:3px; background:#e9dfc4; box-shadow:0 2px 2px #0005; }
+  .olRC { position:absolute; left:337px; top:110px; width:170px; height:136px; background:#fff; padding:5px 5px 0; box-sizing:border-box; display:flex; flex-direction:column; text-align:center; box-shadow:0 5px 9px #0005; transform-origin:50% 0; }
+  .olRC::before, .olRC::after { content:""; position:absolute; top:-13px; width:8px; height:22px; background:linear-gradient(90deg,#c99a5b,#e8bf84 45%,#b98747); } .olRC::before { left:22px; } .olRC::after { right:22px; }   /* 洗たくばさみ */
+  .olRC img { width:100%; flex:1; min-height:0; object-fit:cover; display:block; } .olRC span { font-weight:900; font-size:15px; line-height:27px; white-space:nowrap; } .olRC.ctr { background:var(--yel); }
+  .olRPtr { position:absolute; left:404px; top:62px; width:36px; height:30px; }
+  .olRDrum { position:absolute; left:0; right:0; top:297px; text-align:center; color:#fff; font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:26px; line-height:32px; }
+  .olRBtns { position:absolute; left:12px; bottom:12px; display:flex; gap:10px; } .olRBtns .sb { min-height:48px; font-size:16px; }
+  .olRInfo { position:absolute; left:322px; width:200px; bottom:20px; color:#fff; font-size:13px; line-height:1.5; text-align:center; }
 </style>
 </head>
 <body>
@@ -442,80 +359,81 @@
     </button>
   </div>
 
-  <div id="home" class="scr pop" hidden>
-    <button class="gl sm" id="backB">ゲーム一覧</button>
-    <button id="profB" aria-label="名前とアイコン"><span class="av" id="profAv"></span><span id="profNm"></span><i>✎</i></button>
-    <div class="plogo"><b>バイクバトル</b><i>CITY TRAIL BATTLE</i></div>
-    <button class="gl big" id="playB"><span><small>PLAY</small>あそぶ</span></button>
+  <div id="home" class="scr shop" hidden>
+    <button class="bkB" id="backB">ゲーム一覧</button>
+    <svg class="ban" viewBox="0 0 374 112" aria-label="バイクバトル"><g fill="none" stroke="#e9dfc4" stroke-width="2.400"><path d="M18 21L-8 3M18 85L-8 104M356 19L384 -4M356 83L384 104"/></g>
+      <path d="M10 14Q98 25 188 18T364 12L362 90Q276 84 186 92T12 92Z" fill="#d3222a"/><path d="M10 14Q98 25 188 18T364 12L363.700 19Q276 25 188 25T10.200 21Z" fill="#a5161d"/><path d="M12 92Q98 100 186 92T362 90L362.200 83Q276 77 186 85T11.800 85Z" fill="#a5161d"/>
+      <g fill="#e9e6df" stroke="#7d1015" stroke-width="1.500"><circle cx="19" cy="22" r="4"/><circle cx="19" cy="85" r="4"/><circle cx="355" cy="20" r="4"/><circle cx="355" cy="83" r="4"/></g>
+      <text x="187" y="71" text-anchor="middle" textLength="300" lengthAdjust="spacingAndGlyphs" font-family="'Dela Gothic One',sans-serif" font-size="49" fill="#fff">バイクバトル</text></svg>
+    <button class="lic" id="profB" aria-label="名前とアイコン"><span class="t">バイクバトル 運転免許証</span><span class="hole"></span><span class="n">氏名<b class="pen" id="profNm"></b></span><span class="c"><svg viewBox="0 0 14 14"><path d="M1 13l1-4L10 1l3 3-8 8z" fill="currentColor"/></svg>かきかえる</span><span class="av" id="profAv"></span></button>
+    <button class="sb" id="playB">あそぶ<svg viewBox="0 0 26 20"><path d="M1 6.500h13V1l11 9-11 9v-5.500H1z" fill="currentColor"/></svg></button>
   </div>
 
-  <div id="setup" class="scr pop" hidden>
-    <button class="gl sm" id="setBack">もどる</button>
-    <div class="ttl2" id="setTtl">ルールを決める</div>
-    <div class="stepdots"><i></i><i></i></div>
-
-    <div class="card2" id="bikecard">
-      <div class="bk-top"><button class="arw" id="bkPrev">‹</button><b id="bkName"></b><button class="arw" id="bkNext">›</button></div>
-      <div id="bkStats"></div>
-      <p id="bkDesc"></p>
+  <div id="setup" class="scr shop" hidden>
+    <div class="fitBox">
+      <section class="ppr form" id="setcard"><h2>ルールを決める</h2><div id="opts"></div></section>
+      <section class="ppr" id="stgcard"><img id="stgImg" alt=""><div class="sn"><button class="arw" data-k="stage" data-c="-1" aria-label="前のステージ"><svg viewBox="0 0 15 20"><path d="M13 1.500L3 10l10 8.500" fill="none" stroke="currentColor" stroke-width="3.500"/></svg></button><b id="stgNm"></b><button class="arw" data-k="stage" data-c="1" aria-label="次のステージ"><svg viewBox="0 0 15 20"><path d="M2 1.500L12 10 2 18.500" fill="none" stroke="currentColor" stroke-width="3.500"/></svg></button></div></section>
+      <section class="ppr price" id="bikecard"><span class="hole"></span><span class="hole"></span>
+        <div class="ph"><button class="arw" id="bkPrev" aria-label="前のバイク"><svg viewBox="0 0 15 20"><path d="M13 1.500L3 10l10 8.500" fill="none" stroke="currentColor" stroke-width="3.500"/></svg></button><b id="bkName"></b><button class="arw" id="bkNext" aria-label="次のバイク"><svg viewBox="0 0 15 20"><path d="M2 1.500L12 10 2 18.500" fill="none" stroke="currentColor" stroke-width="3.500"/></svg></button></div>
+        <p class="pen" id="bkDesc"></p><div id="bkStats"></div>
+      </section>
+      <div id="garHint">指でまわせます</div>
+      <div id="bkShelf"></div>
+      <button class="sb" id="goB"></button>
     </div>
-    <div class="card2" id="setcard"><div id="opts"></div></div>
-    <div id="garHint">‹ ドラッグでまわせる ›</div>
-    <button class="gl big" id="goB"><span id="goT"><small>NEXT</small>つぎへ</span></button>
+    <button class="bkB" id="setBack">もどる</button>
   </div>
 
-  <div id="olobby" class="scr pop" hidden>
+  <div id="olobby" class="scr shop" hidden>
     <img id="olBgImg" alt="">
-    <div id="olBox">
+    <div class="fitBox">
       <div id="olScene"></div>
       <div id="olTitle"></div>
-      <button class="olBtnS" id="olBack">← 退出</button>
-      <div id="olCode"></div>
-      <div id="olToast" hidden></div>
+      <button class="bkB" id="olBack"></button>
+      <div id="olToast" class="pen" hidden></div>
       <div id="olGoNote"></div>
-      <button class="olGo" id="olGo"><small>NEXT</small><b>つぎへ</b></button>
+      <button class="sb olGo" id="olGo"></button>
       <div id="olWaitMsg"></div>
     </div>
   </div>
-  <div id="olSet" class="modal popm" hidden><div class="card" style="width:min(600px,100%)">
-    <h3 id="olSetTtl">ルール</h3>
-    <p id="olLock" style="margin:-4px 0 6px;font-weight:900">ルールはホストが決めます（見るだけ）</p>
+  <div id="olSet" class="modal shop" hidden><div class="card form">
+    <h3 id="olSetTtl">ルールを決める</h3>
     <div id="olOpts"></div>
-    <div class="btns"><button class="btn pri" id="olSetOk">とじる</button></div>
+    <div class="btns"><button class="sb" id="olSetOk">決定</button></div>
   </div></div>
 
-  <div id="prof" class="modal popm" hidden><div class="card">
+  <div id="prof" class="modal shop" hidden><div class="card">
     <h3>名前とアイコン</h3>
-    <input id="profName" maxlength="10" placeholder="なまえ">
+    <div class="lic"><span class="t">バイクバトル 運転免許証</span><span class="hole"></span><span class="n">氏名<b class="pen" id="licNm"></b></span><span class="c">二輪にかぎる</span><span class="av" id="licAv"></span></div>
+    <div class="lf"><label for="profName">なまえ（10文字まで）</label><input id="profName" maxlength="10" placeholder="ここに書く" autocomplete="off"></div>
     <div id="avGrid"></div>
-    <div class="btns"><button class="btn pri" id="profOk">決定</button></div>
+    <div class="btns"><button class="sb" id="profOk">決定</button></div>
   </div></div>
 
-  <div id="layBar" hidden><span id="layName">ブースト</span> 大きさ <input type="range" id="laySize" min="60" max="160" step="1" value="100"><button id="layReset">もとにもどす</button><button class="pri" id="layDone">完了</button></div>
+  <div id="layBar" class="shop" hidden><span id="layName">ブースト</span> 大きさ <input type="range" id="laySize" min="60" max="160" step="1" value="100"><button class="sb wh sm" id="layReset">もとにもどす</button><button class="sb sm" id="layDone">完了</button></div>
 
-  <div id="rules" class="modal popm" hidden><div class="card">
+  <div id="rules" class="modal shop" hidden><div class="card">
     <h3>あそびかた</h3>
     <div class="howto">
       <b>ハンドル</b><span><em>左半分</em>をさわって左右にずらす。バイクはいつも前に走る</span>
-      <b style="--k:#e8437f">煙</b><span><em>敵の煙</em>に当たるとアウト。自分の煙と置物は大丈夫（ぶつかると減速）。前に回りこんで当てさせよう</span>
-      <b style="--k:#f0762a">ブースト</b><span>押している間スピードアップ。ゲージは時間でたまる</span>
+      <b>煙</b><span><em>敵の煙</em>に当たるとアウト。自分の煙と置物は大丈夫（ぶつかると減速）。前に回りこんで当てさせよう</span>
+      <b>ブースト</b><span>押している間スピードアップ。ゲージは時間でたまる</span>
       <b>ジャンプ</b><span>ボタンか、<em>左のスティックを上にはじく</em>。煙を飛び越えられる。白いジャンプ台でも跳ねる</span>
-      <b style="--k:#8a4fd8">ドリフト</b><span>曲がりながら押すと<em>小さく</em>曲がれる。火花が 青 → オレンジ → むらさき とたまり、離すと<em>ターボ</em>。スティックを内側に倒すほど小さく回り、たまりやすい</span>
-      <b style="--k:#36a35a">バイク</b><span>10 種類。加速・最高速・グリップ（すべりにくさ）・耐久度・ジャンプ力・ブーストがちがう</span>
-      <b style="--k:#d9921a">タイムバトル</b><span>やられても復活。時間内にいちばん多く倒した人の勝ち</span>
-      <b style="--k:#d9921a">サバイバル</b><span>最後まで残った人がラウンドの勝ち。煙は消えない。「エリア縮小」ありだと、赤い壁の外にいるとアウト</span>
-      <b style="--k:#36a35a">しかけ</b><span>会場ごとに 1 つ。バー・型・町・波・なだれは、<em>通った所の煙を消す</em></span>
-      <b style="--k:#6a6288">パソコン</b><span>←→ / A D ハンドル、Shift / ↑ ブースト、Z / ↓ ドリフト、スペース ジャンプ、Esc メニュー</span>
+      <b>ドリフト</b><span>曲がりながら押すと<em>小さく</em>曲がれる。火花が 青 → オレンジ → むらさき とたまり、離すと<em>ターボ</em>。スティックを内側に倒すほど小さく回り、たまりやすい</span>
+      <b>バイク</b><span>10 種類。加速・最高速・グリップ（すべりにくさ）・耐久度・ジャンプ力・ブーストがちがう</span>
+      <b>タイムバトル</b><span>やられても復活。時間内にいちばん多く倒した人の勝ち</span>
+      <b>サバイバル</b><span>最後まで残った人がラウンドの勝ち。煙は消えない。「エリア縮小」ありだと、赤い壁の外にいるとアウト</span>
+      <b>しかけ</b><span>会場ごとに 1 つ。バー・型・町・波・なだれは、<em>通った所の煙を消す</em></span>
+      <b>パソコン</b><span>←→ / A D ハンドル、Shift / ↑ ブースト、Z / ↓ ドリフト、スペース ジャンプ、Esc メニュー</span>
     </div>
-    <div class="btns"><button class="btn pri" id="rulesOk">とじる</button></div>
+    <div class="btns"><button class="sb" id="rulesOk">とじる</button></div>
   </div></div>
 
-  <div id="result" class="scr popr" hidden><div class="res">
-    <div class="ttl">RESULT</div>
-    <h2 id="resH"></h2>
+  <div id="result" class="scr shop" hidden><div class="fitBox"><section class="ppr res">
+    <div class="hd1" id="resH"></div>
     <div class="rt" id="resT"></div>
-    <div class="btns"><button class="btn" id="resMenu">メニューへ</button><button class="btn pri" id="resAgain">もう一度</button></div>
-  </div></div>
+    <div class="btns"><button class="sb wh" id="resMenu">メニューへ</button><button class="sb" id="resAgain">もう一度</button></div>
+  </section></div></div>
 
 
   <div id="loading">会場をつくっています…</div>
@@ -2544,6 +2462,19 @@ function statsOf(m) {
   return { hpMax: 2 + dur, spd, acc: (8 + acc * 3) * SPD_K, grip: hand, dur: 1.25 - dur * 0.1, mass: 0.7 + dur * 0.15,   // 3 番目の数字は 2026-12-04 から「グリップ」（すべりにくさ）
     jv: 9 + jump * 0.75, jcd: 4.1 - jump * 0.25, bspd: spd * 1.32 + bst * 1.0, buse: 0.52 - bst * 0.04, breg: 0.1 + bst * 0.02 };
 }
+// 2026-12-23 値札に書く本当の数字（走りの計算と同じ式から出す。at: ものさしの上の位置 0〜1、no1: 10 台の中でいちばん）
+const GRIP_W = ["", "つるつる", "すべる", "ふつう", "きく", "よくきく"], STAT_MAX = [0, 1, 2, 3, 4, 5].map(i => Math.max(...MODELS.map(M => M.st[i])));
+function specOf(m) {
+  const K = statsOf(m), st = (MODELS[m] || MODELS[1]).st;
+  const V = [["加速", (60 / 3.6 / K.acc).toFixed(1), "秒", "60km/hまで"], ["最高速", Math.round(K.spd * 3.6), "km/h", ""], ["グリップ", GRIP_W[st[2]], "", "カーブで"], ["耐久", K.hpMax, "回", "かべに当たって"], ["ジャンプ", (K.jv * K.jv / 2 / GRAV).toFixed(1), "m", "高さ"], ["ブースト", (1 / K.buse).toFixed(1), "秒", "続く長さ"]];
+  return [1, 0, 2, 3, 4, 5].map(i => ({ l: V[i][0], v: V[i][1], u: V[i][2], n: V[i][3], at: (st[i] - 1) / 4, no1: st[i] === STAT_MAX[i] }));
+}
+// 前の行を使い回す（ものさしの印が、前のバイクの位置からすべって動く）
+function specFill(el, m) {
+  if (!el.children.length) el.innerHTML = specOf(m).map(() => '<div class="sp"><span class="l"></span><span class="g"><i></i></span><span class="v"></span></div>').join("");
+  specOf(m).forEach((s, i) => { const r = el.children[i], [l, g, v] = r.children; l.innerHTML = s.l + (s.n ? `<small>${s.n}</small>` : ""); g.firstChild.style.left = s.at * 100 + "%"; v.innerHTML = s.v + (s.u ? `<small>${s.u}</small>` : ""); v.classList.toggle("w", !s.u); r.classList.toggle("best", s.no1); const n = g.querySelector(".no1"); if (n) n.remove(); if (s.no1) g.insertAdjacentHTML("beforeend", '<span class="no1">1位</span>'); });
+}
+const strongOf = m => { const st = MODELS[m].st, mx = Math.max(...st), n = ["加速", "最高速", "グリップ", "耐久", "ジャンプ", "ブースト"]; const L = n.filter((_, i) => st[i] === mx); return L.length > 2 ? L.slice(0, 2).join("・") + "・<br>" + L.slice(2).join("・") : L.join("・"); };
 // 2026-12-22 バイクの形と材質は bikes3d.js・bikekit.js、ライダーは riders3d.js（この下の g3 は町の飾り用）
 const _Q = new THREE.Quaternion(), _Y = new THREE.Vector3(0, 1, 0);
 const pc = c => typeof c === "function" ? c : Object.assign(col => col.set(c), { flat: 1 });
@@ -3115,7 +3046,6 @@ function initFx() {
 function draw() { if (useFx && composer) composer.render(); else renderer.render(scene, camera); }
 function resize() {
   applyRot();
-  { const bh = clamp(Math.floor((H - 80) / 6 - 6), 30, 48), app = $("app"); app.style.setProperty("--bh", bh + "px"); app.style.setProperty("--bf", clamp(Math.round(bh * 0.38), 14, 18) + "px"); }
   renderer.setSize(W, H, false);
   if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(W, H); }
   camera.aspect = W / H; camera.updateProjectionMatrix();
@@ -3124,7 +3054,7 @@ function resize() {
   mini.width = Math.round(118 * d); mini.height = Math.round(118 * d);
   updRotBtn();
   if (typeof applyLayout === "function" && window.__bikeLayReady) applyLayout();
-  if (typeof olFit === "function" && !$("olobby").hidden) olFit();
+  if (window.__bikeFitReady) olFit();
 }
 function updRotBtn() {   // 右上の列: メニューの画面でだけ出す（走っているときは左上の ≡ の中）
   tools.hidden = $("home").hidden && $("setup").hidden && $("olobby").hidden;
@@ -3373,19 +3303,19 @@ function showResult() {
   else L.sort((a, b) => b.wins - a.wins || b.kills - a.kills || (a === G.human ? -1 : 1));
   const top = L[0], me = G.human, myRank = L.indexOf(me) + 1;
   const tie = L.length > 1 && (G.rule === "time" ? L[1].kills === top.kills && L[1].deaths === top.deaths : L[1].wins === top.wins);
-  $("resH").innerHTML = myRank === 1 && !tie ? `<em>VICTORY</em>` : `<em>${ordinal(myRank)}</em> PLACE <span style="font-size:17px;color:#d6d1c7;letter-spacing:.12em">WINNER ${esc(top.name)}</span>`;
-  const c1 = G.rule === "time" ? "KO" : "WINS", c2 = G.rule === "time" ? "DOWN" : "KO";
+  const win = myRank === 1 && !tie, sc = b => G.rule === "time" ? b.kills * 100 - b.deaths : b.wins, tops = L.filter(b => sc(b) === sc(top)); $("resH").className = "hd1" + (win ? " win" : "");
+  $("resH").innerHTML = win ? `<svg viewBox="0 0 58 66" aria-hidden="true"><path d="M20 34L12 64l9-5 6 6 5-28zM38 34l8 30-9-5-6 6-5-28z" fill="#d3222a"/><path d="M29 3l5 4 6-2 3 6 6 1 0 7 5 4-3 6 3 6-5 4 0 7-6 1-3 6-6-2-5 4-5-4-6 2-3-6-6-1 0-7-5-4 3-6-3-6 5-4 0-7 6-1 3-6 6 2z" fill="#d3222a" transform="translate(5.200 1) scale(.82)"/><circle cx="29" cy="25" r="13.500" fill="#fff"/><text x="29" y="32" text-anchor="middle" font-family="'Dela Gothic One',sans-serif" font-size="19" fill="#d3222a">1</text></svg><h2>優勝</h2>` : tops.length > 1 && tops.includes(me) ? `<h2>引き分け</h2><p>${tops.length} 人が同点で 1 位</p>` : `<h2>${myRank}<small>位</small></h2><p>${tops.length > 1 ? "1 位は" : "優勝は"} <span class="pen">${tops.map(b => esc(b.name)).join("・")}</span></p>`;
+  const c1 = G.rule === "time" ? "倒した" : "勝った回", c2 = G.rule === "time" ? "やられた" : "倒した";
   let h = `<div class="rr hd"><span></span><span></span><span></span><span class="v">${c1}</span><span class="v">${c2}</span></div>`;
   L.forEach((b, i) => {
     const v1 = G.rule === "time" ? b.kills : b.wins, v2 = G.rule === "time" ? b.deaths : b.kills;
-    h += `<div class="rr${b === G.human ? " me" : ""}"><span class="p">${i + 1}</span><i style="background:${b.color}"></i><span>${esc(b.name)}</span><span class="v">${v1}</span><span class="v">${v2}</span></div>`;
+    h += `<div class="rr${b === G.human ? " me" : ""}"><span class="p">${i + 1}</span><img src="${catImg(b.model || 0)}" alt=""><span class="nm pen">${esc(b.name)}</span><span class="v">${v1}</span><span class="v">${v2}</span></div>`;
   });
   $("resT").innerHTML = h;
   YkgUI.close(true); $("result").hidden = false; $("hud").hidden = true;
-  $("resAgain").hidden = NET.role === "guest"; $("resAgain").textContent = NET.role === "host" ? "ロビーへ" : "もう一度"; $("resMenu").textContent = NET.role ? "退出" : "メニューへ";
-  if (Sfx) (myRank === 1 && !tie ? Sfx.win() : Sfx.lose());
+  $("resAgain").hidden = NET.role === "guest"; $("resAgain").textContent = NET.role === "host" ? "みんなで続ける" : "もう一度"; $("resMenu").textContent = NET.role ? "退出" : "メニューへ";
+  if (Sfx) (win ? Sfx.win() : Sfx.lose());
 }
-const ordinal = n => n + (n === 1 ? "ST" : n === 2 ? "ND" : n === 3 ? "RD" : "TH");
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function goHome() { clearTimeout(warmStages.h); warmStages.h = setTimeout(warmStages, 1500);
   YkgUI.close(true); for (const k of ["hud", "result", "rules", "setup", "olobby"]) $(k).hidden = true;
@@ -3398,10 +3328,10 @@ function openSetup() {   // あそぶ → ① ルールを決める
   renderOpts(); updRotBtn();
 }
 let setupStep = 1;
+const GO_IC = '<svg viewBox="0 0 26 20"><path d="M1 6.500h13V1l11 9-11 9v-5.500H1z" fill="currentColor"/></svg>';
 function setStep(n) {
   setupStep = n; const el = $("setup"); el.classList.toggle("s1", n === 1); el.classList.toggle("s2", n === 2);
-  $("setTtl").textContent = n === 1 ? "ルールを決める" : "バイクをえらぶ";
-  $("goT").innerHTML = n === 1 ? "<small>NEXT</small>つぎへ" : "<small>START</small>スタート";
+  $("goB").innerHTML = n === 1 ? "つぎへ" + GO_IC : "スタート"; $("goB").classList.toggle("start", n === 2);
   if (n === 2) { camState.orbit = 0.75; garageDrag.spin = 0; renderBike(); showGarage(); }   // ② バイクをえらぶ（ななめ前から見る。ドラッグで回せる）
   else if (G.phase === "garage") { startAttract(); }
 }
@@ -3416,7 +3346,7 @@ function showGarage() {
 // バイクをえらぶ画面: 画面（カードとボタン以外）を左右にドラッグすると、バイクのまわりを回って見られる
 const garageDrag = { id: null, x: 0, t: 0, spin: 0 };
 $("setup").addEventListener("pointerdown", e => {
-  if (setupStep !== 2 || G.phase !== "garage" || e.target.closest("button, .card2")) return;
+  if (setupStep !== 2 || G.phase !== "garage" || e.target.closest("button, .ppr")) return;
   garageDrag.id = e.pointerId; garageDrag.x = toLocal(e).x; garageDrag.t = performance.now(); garageDrag.spin = 0;
   try { $("setup").setPointerCapture(e.pointerId); } catch (er) {}
   $("garHint").classList.add("gone");
@@ -3428,18 +3358,13 @@ $("setup").addEventListener("pointermove", e => {
 });
 const garageUp = e => { if (e.pointerId !== garageDrag.id) return; garageDrag.id = null; if (performance.now() - garageDrag.t > 80) garageDrag.spin = 0; garageDrag.spin = clamp(garageDrag.spin, -6, 6); };
 $("setup").addEventListener("pointerup", garageUp); $("setup").addEventListener("pointercancel", garageUp);
+const catImg = i => `img/cat${i}.webp?v=1`, stImg = i => `img/st${i}.jpg?v=4`;
 function renderBike() {
-  const M = MODELS[cfg.bike];
-  $("bkName").innerHTML = `<span style="display:inline-block;width:10px;height:14px;border-radius:3px;margin-right:6px;background:${M.trail};border:1.5px solid #2a2140"></span>${M.n}`;
-  // 六角形のグラフ（とがっている方向が得意なこと）
-  const R = 74, P = (i, r) => { const a = -Math.PI / 2 + i * Math.PI / 3; return [Math.cos(a) * r, Math.sin(a) * r]; };
-  const ring = f => [0, 1, 2, 3, 4, 5].map(i => P(i, R * f).map(v => v.toFixed(1)).join(",")).join(" ");
-  const val = M.st.map((v, i) => P(i, R * v / 5).map(n => n.toFixed(1)).join(",")).join(" ");
-  const lab = STAT_NAMES.map((n, i) => { const [x, y] = P(i, R + 17); return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="900" fill="#2a2140">${n}</text><text x="${x.toFixed(1)}" y="${(y + 18).toFixed(1)}" text-anchor="middle" font-size="14" font-weight="900" fill="#ff5fa2">${M.st[i]}</text>`; }).join("");
-  $("bkStats").innerHTML = `<svg viewBox="-124 -104 248 222"><g fill="none" stroke="#d9d4ea" stroke-width="1.5">${[1, 0.8, 0.6, 0.4, 0.2].map(f => `<polygon points="${ring(f)}"/>`).join("")}${[0, 1, 2, 3, 4, 5].map(i => `<line x1="0" y1="0" x2="${P(i, R)[0].toFixed(1)}" y2="${P(i, R)[1].toFixed(1)}"/>`).join("")}</g>
-    <polygon points="${val}" fill="${M.trail}" fill-opacity=".55" stroke="${M.trail === "#ffd6ec" ? "#ff5fa2" : M.trail}" stroke-width="3" stroke-linejoin="round"/>${M.st.map((v, i) => { const [x, y] = P(i, R * v / 5); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="#fff" stroke="#2a2140" stroke-width="1.5"/>`; }).join("")}${lab}</svg>`;
-  $("bkDesc").textContent = M.d;
+  const M = MODELS[cfg.bike]; $("bkName").textContent = M.n; $("bkDesc").textContent = M.d; specFill($("bkStats"), cfg.bike);
+  const sh = $("bkShelf"); if (!sh.children.length) sh.innerHTML = MODELS.map((q, i) => `<button data-bi="${i}" aria-label="${q.n}"><img src="${catImg(i)}" alt=""></button>`).join("");
+  [...sh.children].forEach((b, i) => b.classList.toggle("on", i === cfg.bike));
 }
+$("bkShelf").addEventListener("click", e => { const b = e.target.closest("[data-bi]"); if (!b || +b.dataset.bi === cfg.bike) return; cfg.bike = +b.dataset.bi; saveCfg(); renderBike(); showGarage(); });
 $("playB").addEventListener("click", () => { initAudio(); openSetup(); });
 $("setBack").addEventListener("click", () => { if (setupStep === 2) setStep(1); else goHome(); });
 $("bkPrev").addEventListener("click", () => { cfg.bike = (cfg.bike + 9) % 10; saveCfg(); renderBike(); showGarage(); });
@@ -3452,13 +3377,15 @@ function myAv() {
   let v = parseInt(store.get("ykg-av"), 10); if (!(v >= 0 && v < 25)) { v = AV_NORMAL[Math.floor(Math.random() * AV_NORMAL.length)]; store.set("ykg-av", String(v)); } return v; }
 const avImg = i => `<img src="../avatars/a${String(i).padStart(2, "0")}.png" alt="">`;
 function renderProf() { $("profAv").innerHTML = avImg(myAv()); $("profNm").textContent = myName; }
+function renderLic() { $("licAv").innerHTML = avImg(profPick); $("licNm").textContent = $("profName").value.trim() || "あなた"; }
+$("profName").addEventListener("input", renderLic);
 let profPick = 0;
 $("profB").addEventListener("click", () => {
   profPick = myAv(); $("profName").value = myName === "あなた" ? "" : myName;
   $("avGrid").innerHTML = avList().map(i => `<button data-av="${i}" class="${i === profPick ? "on" : ""}">${avImg(i)}</button>`).join("");
-  $("prof").hidden = false;
+  renderLic(); $("prof").hidden = false;
 });
-$("avGrid").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; profPick = +b.dataset.av; for (const x of $("avGrid").children) x.classList.toggle("on", x === b); });
+$("avGrid").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; profPick = +b.dataset.av; for (const x of $("avGrid").children) x.classList.toggle("on", x === b); renderLic(); });
 $("profOk").addEventListener("click", () => {
   const n = $("profName").value.trim().slice(0, 10); myName = n || "あなた"; if (n) store.set("ykg-name", n);
   store.set("ykg-av", String(profPick)); $("prof").hidden = true; renderProf();
@@ -3500,23 +3427,23 @@ const OPTS = [
   { k: "first", lab: "先取", opts: [[1, "1本"], [2, "2本"], [3, "3本"], [5, "5本"]], when: () => cfg.rule === "surv" },
   { k: "zone", lab: "エリア縮小", opts: [[1, "あり"], [0, "なし"]], when: () => cfg.rule === "surv" },
 ];
+const MI_IC = '<svg viewBox="0 0 14 14"><path d="M1 7h12" stroke="currentColor" stroke-width="2.800"/></svg>', PL_IC = '<svg viewBox="0 0 14 14"><path d="M1 7h12M7 1v12" stroke="currentColor" stroke-width="2.800"/></svg>';
+const foHtml = (o, cur, dis = "") => `<div class="fo">${o.opts.map(([v, t]) => `<button data-k="${o.k}" data-v="${v}" class="${String(cur) === String(v) ? "pick" : ""}"${dis}>${t}</button>`).join("")}</div>`;   // 赤ペンの丸でえらぶ
 function renderOpts() {
   let h = "";
   for (const o of OPTS) {
     if (o.when && !o.when()) continue;
-    if (o.pick) { h += `<div class="row"><span class="lab">${o.lab}</span><div class="step"><button data-k="bike" data-d="-1">‹</button><b style="width:auto;min-width:170px;font-family:inherit;font-size:15px;font-weight:900"><i style="display:inline-block;width:10px;height:14px;transform:skewX(-14deg);margin-right:8px;background:${MODELS[cfg.bike].trail}"></i>${MODELS[cfg.bike].n}</b><button data-k="bike" data-d="1">›</button></div></div>`; continue; }
-    if (o.cyc) { h += `<div class="row"><span class="lab">${o.lab}</span><div class="step"><button data-k="${o.k}" data-c="-1">‹</button><b class="stg">${STAGES[cfg.stage].n}</b><button data-k="${o.k}" data-c="1">›</button></div><span style="font-size:12px;color:var(--dim)">${cfg.stage + 1} / ${o.cyc}</span></div>`; continue; }
-    if (o.step) h += `<div class="row"><span class="lab">${o.lab}</span><div class="step"><button data-k="${o.k}" data-d="-1">−</button><b>${cfg[o.k]}</b><button data-k="${o.k}" data-d="1">＋</button></div><span style="font-size:12px;color:var(--dim)">台</span></div>`;
-    else h += `<div class="row"><span class="lab">${o.lab}</span><div class="seg">${o.opts.map(([v, t]) => `<button data-k="${o.k}" data-v="${v}" class="${String(cfg[o.k]) === String(v) ? "on" : ""}">${t}</button>`).join("")}</div></div>`;
-    if (o.k === "rule") h += `<div class="note">${cfg.rule === "time" ? "やられても復活。時間内にいちばん多く倒した人の勝ち。" : "最後まで残った人がラウンド勝利。軌跡はラウンド中ずっと残る。"}</div>`;
+    if (o.cyc) { $("stgImg").src = stImg(cfg.stage); $("stgNm").textContent = STAGES[cfg.stage].n; continue; }
+    h += `<div class="fr"><span class="lab">${o.lab}</span>` + (o.step ? `<div class="cnt"><button data-k="${o.k}" data-d="-1" aria-label="へらす">${MI_IC}</button><b>${cfg[o.k]}</b><button data-k="${o.k}" data-d="1" aria-label="ふやす">${PL_IC}</button><span>台</span></div>` : foHtml(o, cfg[o.k])) + "</div>";
+    if (o.k === "rule") h = h.replace(/<\/div><\/div>$/, `<span class="exp">${cfg.rule === "time" ? "やられても復活。<br>たくさん倒した人の勝ち" : "最後まで残った人の勝ち。<br>煙は消えない"}</span></div></div>`);
   }
   $("opts").innerHTML = h;
 }
-$("opts").addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b) return;
+$("setup").addEventListener("click", e => {
+  const b = e.target.closest("[data-k]"); if (!b) return;
   const k = b.dataset.k;
   if (b.dataset.c) cfg[k] = (cfg[k] + +b.dataset.c + STAGES.length) % STAGES.length;
-  else if (b.dataset.d) cfg[k] = k === "bike" ? (cfg.bike + +b.dataset.d + 10) % 10 : clamp(cfg[k] + +b.dataset.d, 1, 7);
+  else if (b.dataset.d) cfg[k] = clamp(cfg[k] + +b.dataset.d, 1, 7);
   else cfg[k] = k === "rule" ? b.dataset.v : +b.dataset.v;
   saveCfg(); renderOpts();
   if (k === "stage") startAttract();
@@ -4437,9 +4364,8 @@ function stageFxReset() {   // 2026-12-05 しかけの光・霧・知らせを�
 }
 function removeLobby3D() { if (lobbyGroup) { scene.remove(lobbyGroup); lobbyGroup = null; } lobbyRow = []; }
 const OL_W = 844, OL_H = 390, OL_LV = ["よわい", "ふつう", "つよい"], OL_TR = ["短い", "ふつう", "長い"];
-const stImg = i => `img/st${i}.jpg?v=4`, bkImg = i => `img/bike${i}.jpg?v=3`;
 const avSrc = p => `../avatars/a${String(Math.max(0, validAv(p.av) < 0 ? 15 : validAv(p.av))).padStart(2, "0")}.png`;
-const olFace = (p, cls = "") => `<img class="${cls}" src="${avSrc(p)}" alt="${esc(p.name)}">`;
+const olFace = (p, cls = "") => `<img class="fst ${cls}" src="${avSrc(p)}" alt="${esc(p.name)}">`;
 const olMe = () => NET.roster.find(p => p.pid === NET.myPid) || null;
 const olNm = p => p.pid === NET.myPid ? "あなた" : esc(p.name);
 const _safe = document.createElement("div"); _safe.style.cssText = "position:absolute;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"; $("app").appendChild(_safe);
@@ -4447,8 +4373,9 @@ function olFit() {
   const cs = getComputedStyle(_safe), px = k => parseFloat(cs[k]) || 0;
   const side = rotOn ? Math.max(px("paddingTop"), px("paddingBottom")) : Math.max(px("paddingLeft"), px("paddingRight"));
   const s = Math.min((W - side * 2 - 6) / OL_W, (H - 4) / OL_H);
-  $("olBox").style.setProperty("--olS", Math.max(0.3, s).toFixed(4));
+  $("app").style.setProperty("--olS", Math.max(0.3, s).toFixed(4));
 }
+window.__bikeFitReady = true; olFit();
 function enterLobby() {
   YkgUI.close(true); for (const k of ["home", "setup", "hud", "result", "rules"]) $(k).hidden = true;
   $("olobby").hidden = false; paused = false; stickEnd();
@@ -4461,31 +4388,30 @@ function rulesRows(h) {
   return [["ルール", h.rule === "time" ? "タイムバトル" : "サバイバル"], h.rule === "time" ? ["時間", h.mins + " 分"] : ["先取", h.first + " 本"],
     ["CPU", h.cpu ? `${h.cpu} 台（${OL_LV[h.lv]}）` : "なし"], h.rule === "time" ? ["軌跡の長さ", OL_TR[h.trail]] : ["エリア縮小", h.zone ? "あり" : "なし"]];
 }
-// ---- 1-C 待合室 ----
-function olBuildWait() { return `<div class="olTramp"></div><div id="olAvs"></div><div class="olSeats" id="olSeats"></div><div class="olHint" id="olHint" hidden>タップでジャンプ！</div><div class="olLv" id="olLv" hidden></div>`; }
+// ---- 待合室（2026-12-23: 3D キャラの全身がトランポリンではねる。左に出走表、上に部屋番号のナンバープレート） ----
+const chImg = p => p.cpu ? "img/chcpu.webp?v=1" : `img/ch${String(Math.max(0, validAv(p.av) < 0 ? 15 : validAv(p.av))).padStart(2, "0")}.webp?v=1`;
+function olBuildWait() { return `<div class="plate" id="olPlate" hidden><small>部屋番号</small><b></b></div><div class="olTr"></div><div id="olAvs"></div><div id="olHint" class="pen" hidden>タップでジャンプ！</div>
+  <section class="ppr ent"><h2>出走表<small id="olCnt"></small></h2><div id="olEnt"></div><div class="olLv" id="olLv" hidden><div class="cnt"><span>CPU の数</span><button data-sub="1" aria-label="CPU をへらす">${MI_IC}</button><b id="olCpuN"></b><button data-add="1" aria-label="CPU をふやす">${PL_IC}</button></div><div class="fo" id="olCpuL"></div></div></section>`; }
 function olUpdWait(host) {
   const R = NET.roster, n = Math.max(1, R.length), cont = $("olAvs"), have = new Map([...cont.children].map(el => [el.dataset.pid, el]));
+  const pl = $("olPlate"); pl.hidden = !!PARTY || !NET.code; if (!pl.hidden) { const c = String(NET.code); pl.lastElementChild.textContent = c.length === 4 ? c.slice(0, 2) + "-" + c.slice(2) : c; pl.lastElementChild.style.fontSize = c.length > 5 ? "22px" : ""; }
   let myX = -1;
   R.forEach((p, i) => {
     let el = have.get(String(p.pid));
-    if (!el) { el = document.createElement("div"); el.className = "olAvW"; el.dataset.pid = p.pid; el.style.setProperty("--d", (-((p.pid * 0.37) % 1.15)).toFixed(2) + "s"); el.innerHTML = `<div class="sh"></div><div class="bo"><span class="ic"></span><span class="nm"></span></div>`; cont.appendChild(el); }
+    if (!el) { el = document.createElement("div"); el.className = "olAvW"; el.dataset.pid = p.pid; el.style.setProperty("--d", (-((p.pid * 0.37) % 1.15)).toFixed(2) + "s"); el.innerHTML = `<div class="sh"></div><div class="bo"><div class="ch"></div><span class="nm pen"></span></div>`; cont.appendChild(el); }
     have.delete(String(p.pid));
-    const x = 150 + (i + 0.5) * 540 / n; el.style.left = x + "px";
+    const back = n > 4 && i % 2 === 1, x = 531 + ((i + 0.5) / n - 0.5) * Math.min(430, n * 108); el.style.left = x + "px"; el.style.transform = back ? "translateY(-19px) scale(.88)" : "translateY(9px)"; el.style.zIndex = back ? 1 : 2;
     const me = p.pid === NET.myPid; if (me) myX = x;
-    el.classList.toggle("me", me); el.classList.toggle("cpu", !!p.cpu); el.classList.toggle("small", R.length > 6);
-    const key = [p.cpu ? "c" + p.lv : "a" + p.av, p.name, host ? 1 : 0, me ? 1 : 0].join("|");
-    if (el.dataset.k !== key) {
-      el.dataset.k = key;
-      el.querySelector(".ic").innerHTML = (p.cpu ? `<span><b>CPU</b><em>${OL_LV[p.lv ?? 1]}</em></span>` : olFace(p)) + (p.pid === 0 ? `<span class="hs">ホスト</span>` : "") + (host && p.cpu ? `<button class="x" data-rm="${p.pid}" aria-label="CPU をはずす">×</button>` : "");
-      el.querySelector(".nm").textContent = me ? "あなた" : p.name;
-    }
+    el.classList.toggle("me", me); el.classList.toggle("cpu", !!p.cpu); el.classList.toggle("many", n > 5);
+    const key = [chImg(p), p.name, me ? 1 : 0].join("|");
+    if (el.dataset.k !== key) { el.dataset.k = key; const ch = el.querySelector(".ch"); ch.style.backgroundImage = `url(${chImg(p)})`; ch.style.filter = p.cpu ? `hue-rotate(${(p.pid * 67) % 360}deg)` : ""; el.querySelector(".nm").textContent = me ? "あなた" : p.name; }
   });
   for (const el of have.values()) el.remove();
-  const empty = MAX_ON - R.length;
-  $("olSeats").innerHTML = empty > 0 ? [...Array(Math.min(3, empty))].map(() => host ? `<button class="olSeat" data-add="1">＋<small>CPU</small></button>` : `<span class="olSeat">？</span>`).join("") + `<small>あと ${empty} 人</small>` : "";
-  const hint = $("olHint"); hint.hidden = myX < 0 || olHopped; if (myX >= 0) hint.style.left = (myX + 30) + "px";
-  const lv = $("olLv"); lv.hidden = !(host && R.some(p => p.cpu));
-  if (!lv.hidden) lv.innerHTML = `CPU の強さ ${OL_LV.map((t, i) => `<button data-lv="${i}" class="${NET.hcfg.lv === i ? "on" : ""}">${t}</button>`).join("")}`;
+  $("olCnt").textContent = `${R.length} / ${MAX_ON} 台`;
+  $("olEnt").innerHTML = [...Array(MAX_ON)].map((_, i) => { const p = R[i]; return p ? `<div class="er${p.pid === NET.myPid ? " me" : ""}${p.cpu ? " cpu" : ""}"><i>${i + 1}</i><span class="pen">${esc(p.name)}</span>${p.pid === 0 ? "<em>ホスト</em>" : p.cpu ? `<small>${OL_LV[p.lv ?? 1]}</small>` : "<span></span>"}</div>` : `<div class="er none"><i>${i + 1}</i></div>`; }).join("");
+  const hint = $("olHint"); hint.hidden = myX < 0 || olHopped; if (myX >= 0) hint.style.left = Math.max(330, myX) + "px";
+  $("olLv").hidden = !host;
+  if (host) { $("olCpuN").textContent = R.filter(p => p.cpu).length; $("olCpuL").innerHTML = `<span>強さ</span>` + OL_LV.map((t, i) => `<button data-lv="${i}" class="${NET.hcfg.lv === i ? "pick" : ""}">${t}</button>`).join(""); }
 }
 function olHop(pid) {
   const el = $("olAvs") && $("olAvs").querySelector(`.olAvW[data-pid="${pid}"]`); if (!el) return;
@@ -4493,71 +4419,64 @@ function olHop(pid) {
   clearTimeout(el._hopT); el._hopT = setTimeout(() => el.classList.remove("hop"), 860);
   thump(220, 520, 0.16, 0.18);
 }
-// ---- 2-C バイクえらび ----
+// ---- バイクえらび（2026-12-23: バイク屋の壁。早いもの勝ちで「売約済」の札がかかる） ----
 function olBuildBike() {
-  return `<span class="olSticker">早いもの勝ち！</span>
-  <div class="olGrid" id="olBikes" style="left:12px;top:50px;width:592px;height:326px;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))">${MODELS.map((M, i) => `<button class="olCard" data-bk="${i}"><img src="${bkImg(i)}" alt=""><span>${M.n}</span><div class="olPins"></div><div class="olStamp" hidden></div></button>`).join("")}</div>
-  <div class="olPanel olBkP" style="left:616px;top:50px;width:216px;height:254px"><b class="pn" id="olBkN"></b><p class="pd" id="olBkD"></p><div id="olBkS"></div><p class="pw" id="olBkW"></p><button class="olGet" id="olBkGet"></button></div>`;
+  return `<svg class="star" viewBox="0 0 134 52" aria-hidden="true"><path d="M67 2l7 6 10-5 5 7 12-3 2 7 13 0-2 7 14 4-8 6 9 6-12 3 3 7-13-1-2 7-12-4-6 6-9-5-8 5-7-6-10 4-5-7-12 3-2-7-13 0 3-7-14-3 8-6-9-6 12-3-3-7 13 1 2-7 12 3 6-6 9 5z" fill="#ffd819"/><text x="67" y="33" text-anchor="middle" textLength="92" lengthAdjust="spacingAndGlyphs" fill="#d3222a">早い者勝ち</text></svg>
+  <div class="olGrid" id="olBikes">${MODELS.map((M, i) => `<button class="bkc" data-bk="${i}"><img src="${catImg(i)}" alt=""><b>${M.n}</b><span><small>とくい</small>${strongOf(i)}</span><div class="olPins"></div><div class="sold" hidden></div></button>`).join("")}</div>
+  <section class="ppr price olBkP"><span class="hole"></span><span class="hole"></span><div class="ph"><b id="olBkN"></b></div><p class="pen" id="olBkD"></p><div id="olBkS"></div><p id="olBkW"></p><button class="sb sm" id="olBkGet"></button></section>`;
 }
 function olUpdBike() {
   const R = NET.roster, me = olMe(), look = me ? clamp(me.look | 0, 0, 9) : 0;
   [...$("olBikes").children].forEach((card, i) => {
     const owner = R.find(p => !p.cpu && p.bike === i), mine = !!(me && owner === me);
-    card.classList.toggle("taken", !!owner); card.classList.toggle("look", !!me && look === i && !mine);
-    const st = card.querySelector(".olStamp"); st.hidden = !owner;
-    if (owner) { st.className = "olStamp" + (mine ? " me" : ""); st.innerHTML = olFace(owner) + olNm(owner); }
-    const watch = R.filter(p => !p.cpu && p.bike < 0 && (p.look | 0) === i);
-    card.querySelector(".olPins").innerHTML = watch.slice(0, 3).map(p => olFace(p, p === me ? "me" : "")).join("");
+    card.classList.toggle("taken", !!owner && !mine); card.classList.toggle("look", !!me && look === i);
+    const st = card.querySelector(".sold"), key = owner ? owner.pid + "|" + owner.av + "|" + owner.name : ""; st.hidden = !owner;
+    if (owner && st.dataset.k !== key) { st.className = "sold" + (mine ? " me" : ""); st.innerHTML = `<b>${mine ? "決定" : "売約済"}</b><u>${olFace(owner)}<span class="pen">${olNm(owner)}</span></u>`; }
+    st.dataset.k = key;
+    const watch = R.filter(p => !p.cpu && p.bike < 0 && p !== me && (p.look | 0) === i);
+    card.querySelector(".olPins").innerHTML = watch.slice(0, 4).map(p => olFace(p)).join("");
   });
   const M = MODELS[look], owner = R.find(p => !p.cpu && p.bike === look);
-  $("olBkN").textContent = M.n; $("olBkD").textContent = M.d;
-  $("olBkS").innerHTML = STAT_NAMES.map((n, k) => `<div class="olBar"><span>${n}</span><span>${[0, 1, 2, 3, 4].map(j => `<i class="${j < M.st[k] ? "on" : ""}"></i>`).join("")}</span></div>`).join("");
+  $("olBkN").textContent = M.n; $("olBkD").textContent = M.d; specFill($("olBkS"), look);
   const others = R.filter(p => !p.cpu && p !== me && p.bike < 0 && (p.look | 0) === look);
-  $("olBkW").textContent = owner && owner !== me ? `${owner.name} が使っています` : others.length ? `${others.map(p => p.name).join("・")} も見ています` : "";
-  const gb = $("olBkGet"); gb.hidden = !me; gb.disabled = false; gb.className = "olGet";
+  $("olBkW").textContent = owner && owner !== me ? `${owner.name} が使います` : others.length ? `${others.map(p => p.name).join("・")} も見ています` : "";
+  const gb = $("olBkGet"); gb.hidden = !me; gb.disabled = false; gb.className = "sb sm";
   if (!me) return;
-  if (me.bike === look) { gb.classList.add("undo"); gb.innerHTML = "<small>CANCEL</small><b>やめる</b>"; }
-  else if (owner) { gb.disabled = true; gb.innerHTML = "<small>TAKEN</small><b>使用中</b>"; }
-  else if (me.bike >= 0) gb.innerHTML = "<small>CHANGE</small><b>これにかえる</b>";
-  else gb.innerHTML = "<small>GET</small><b>これにする</b>";
+  if (me.bike === look) { gb.classList.add("wh"); gb.textContent = "やめる"; }
+  else if (owner) { gb.disabled = true; gb.textContent = "売約済"; }
+  else gb.textContent = me.bike >= 0 ? "これにかえる" : "これにする";
 }
-// ---- 3-B ステージ決め ----
+// ---- ステージ決め（2026-12-23: 壁にはったポスター。行きたい所に自分の顔のシール、ホストが決めた所に「開催」のはんこ） ----
 function olBuildStage() {
-  return `<div class="olGrid" id="olStg" style="left:12px;top:48px;width:616px;height:330px;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))">${STAGES.map((st, i) => `<button class="olCard st" data-st="${i}"><img src="${stImg(i)}" alt=""><span>${st.n}</span><div class="olFlags"></div><span class="olTag2" hidden></span></button>`).join("")}<button class="olCard st omk" data-st="7"><b class="q">？</b><span>おまかせ</span><div class="olFlags"></div><span class="olTag2" hidden></span></button></div>
-  <div class="olPanel olRules"><b class="rh" id="olRuleH"></b><div id="olRuleL"></div><button class="olRuleB" id="olRuleB">ルールを変える</button></div><p class="olNote" id="olStNote"></p>`;
+  return `<div class="olGrid" id="olStg">${STAGES.map((st, i) => `<button class="pst" data-st="${i}" style="--tp:${[-3, 2, -1, 4, 3, -4, 1][i]}deg"><img src="${stImg(i)}" alt=""><b>${st.n}</b><div class="olFlags"></div><span class="stp" hidden>開催</span></button>`).join("")}<button class="pst omk" data-st="7"><svg viewBox="0 0 138 146" aria-hidden="true"><path d="M31 58h76v66H31z" fill="#fff"/><path d="M31 58l12-15h76l-12 15z" fill="#f1dfe0"/><path d="M107 58l12-15v64l-12 17z" fill="#d9b9ba"/><ellipse cx="75" cy="50.500" rx="17" ry="4.500" fill="#1d1c1a"/><path d="M66 50V22l20 5v23" fill="#ffd819"/><text x="69" y="103" text-anchor="middle" font-family="'Dela Gothic One',sans-serif" font-size="34" fill="#d3222a">くじ</text></svg><b>おまかせ</b><div class="olFlags"></div><span class="stp" hidden>開催</span></button></div>
+  <section class="ppr olRules"><h2>ルール</h2><div id="olRuleL"></div><button class="sb sm" id="olRuleB">ルールを変える</button></section><p id="olStNote"></p>`;
 }
 function olUpdStage(host) {
-  const R = NET.roster, me = olMe(), h = NET.hcfg || OCFG_DEF, hp = R.find(p => p.pid === 0);
+  const R = NET.roster, me = olMe(), h = NET.hcfg || OCFG_DEF;
   [...$("olStg").children].forEach((card, i) => {
-    const sel = i === (h.stage | 0), flags = R.filter(p => !p.cpu && p.pid !== 0 && p.flag === i), myF = !!(me && !host && me.flag === i);
-    card.classList.toggle("sel", sel); card.classList.toggle("myflag", myF);
-    card.querySelector(".olFlags").innerHTML = flags.slice(0, 4).map(p => olFace(p, p === me ? "me" : "")).join("");
-    const tg = card.querySelector(".olTag2"); tg.hidden = !(sel || myF);
-    if (sel) { tg.className = "olTag2 h"; tg.innerHTML = (hp && !host ? olFace(hp) : "") + "ホスト"; } else if (myF) { tg.className = "olTag2 f"; tg.textContent = "行きたい！"; }
+    const sel = i === (h.stage | 0), flags = R.filter(p => !p.cpu && p.pid !== 0 && p.flag === i);
+    card.classList.toggle("sel", sel); card.querySelector(".stp").hidden = !sel;
+    card.querySelector(".olFlags").innerHTML = flags.slice(0, 5).map(p => olFace(p)).join("");
   });
-  $("olRuleH").innerHTML = host ? "ルール" : `<svg aria-hidden="true" width="13" height="15" viewBox="0 0 13 15"><rect x="1" y="6.5" width="11" height="7.5" rx="2" fill="#2a2140"/><path d="M3.5 6.5V4.5a3 3 0 0 1 6 0v2" fill="none" stroke="#2a2140" stroke-width="2"/></svg>ルール（見るだけ）`;
   $("olRuleL").innerHTML = rulesRows(h).map(([a, b]) => `<div class="rl"><span>${a}</span><b>${b}</b></div>`).join("");
   $("olRuleB").hidden = !host;
-  const cnt = {}; for (const p of R) if (!p.cpu && p.pid !== 0 && p.flag >= 0 && p.flag < 7) cnt[p.flag] = (cnt[p.flag] || 0) + 1;
-  const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
-  const note = $("olStNote");
-  note.style.top = host ? "238px" : "196px";
-  note.innerHTML = host ? `アイコンは「行きたい！」の旗。${top != null ? `<br>${STAGES[top].n}が人気です` : ""}` : NET.spec ? "試合中です。終わったら参加できます" : "行きたいステージをタップすると、あなたの旗が立ちます。決めるのはホスト。";
+  const note = $("olStNote"); note.style.top = "222px";
+  note.textContent = host ? "" : NET.spec ? "" : me && me.flag >= 0 ? "シールをはりました。決めるのはホストです" : "行きたい所をタップすると、あなたの顔のシールがはられます";
 }
-// ---- 3-C おまかせルーレット ----
+// ---- くじ（おまかせ） ----
 function olBuildRoul() {
-  return `<div class="olRStripe"></div><div id="olRCards">${[...Array(9)].map(() => `<div class="olRC" data-s="-1"><img alt=""><span></span></div>`).join("")}</div>
-  <svg class="olRPtr" aria-hidden="true" width="32" height="30" viewBox="0 0 32 30"><path d="M3 3h26L16 27z" fill="#ffc93a" stroke="#2a2140" stroke-width="3" stroke-linejoin="round"/></svg>
-  <div class="olRDrum" id="olRDrum"></div><div class="olRBtns" id="olRBtns"><button class="olRB" id="olRSelf">‹ › 自分でえらぶ</button><button class="olRB pk" id="olRAgain">もう一回</button></div><div class="olRInfo" id="olRInfo"></div>`;
+  return `<div class="olRope"></div><div id="olRCards">${[...Array(9)].map(() => `<div class="olRC" data-s="-1"><img alt=""><span></span></div>`).join("")}</div>
+  <svg class="olRPtr" aria-hidden="true" viewBox="0 0 36 30"><path d="M12 0h12v13h11L18 30 1 13h11z" fill="#d3222a"/></svg>
+  <div class="olRDrum" id="olRDrum"></div><div class="olRBtns" id="olRBtns"><button class="sb wh" id="olRSelf">自分でえらぶ</button><button class="sb" id="olRAgain">もう一回</button></div><div class="olRInfo" id="olRInfo"></div>`;
 }
 function olUpdRoul(host) {
   const r = NET.roul; if (!r) return;
   if (!olRA || olRA.seq !== r.seq) olRA = { seq: r.seq, res: r.res, t0: performance.now(), last: -1e9, done: false };
   const done = olRA.done;
-  $("olRDrum").textContent = done ? `${STAGES[olRA.res].n} に決定！` : "ドゥルルルル…";
+  $("olRDrum").textContent = done ? `${STAGES[olRA.res].n} に決定` : "どこになるかな";
   $("olRBtns").hidden = !host; $("olRSelf").disabled = !done; $("olRAgain").disabled = !done;
   const h = NET.hcfg || OCFG_DEF, rr = rulesRows(h);
-  $("olRInfo").innerHTML = `${rr[0][1]}・${rr[1][1]}・CPU ${h.cpu ? h.cpu + " 台" : "なし"}` + (host ? "" : `<br><span style="color:#4a4268;font-weight:700">ルールはホストが決めます</span>`);
+  $("olRInfo").innerHTML = `${rr[0][1]}・${rr[1][1]}・CPU ${h.cpu ? h.cpu + " 台" : "なし"}` + "";
   lobbyFrame(0);
 }
 function lobbyFrame() {   // 毎コマ: おまかせルーレットを回す（3.4 秒でゆっくり止まる。全員が同じステージで止まる）
@@ -4568,7 +4487,7 @@ function lobbyFrame() {   // 毎コマ: おまかせルーレットを回す（3
     const i = base - 4 + j, d = i - p, ad = Math.abs(d), el = els[j], st = ((i % 7) + 7) % 7;
     if (+el.dataset.s !== st) { el.dataset.s = st; el.firstChild.src = stImg(st); el.lastChild.textContent = STAGES[st].n; }
     const sc = ad < 1 ? lerp(1.3, 1, ad) : Math.max(0.8, 1 - (ad - 1) * 0.06);
-    el.style.transform = `translateX(${(d * 190).toFixed(1)}px) scale(${sc.toFixed(3)})`; el.style.opacity = clamp(1.2 - ad * 0.27, 0, 1).toFixed(2); el.style.zIndex = 20 - Math.round(ad * 2);
+    el.style.transform = `translateX(${(d * 200).toFixed(1)}px) rotate(${(u < 1 ? Math.min(5, (1 - u) * 14) : 0).toFixed(2)}deg) scale(${sc.toFixed(3)})`; el.style.opacity = clamp(1.2 - ad * 0.27, 0, 1).toFixed(2); el.style.zIndex = 20 - Math.round(ad * 2);
     el.classList.toggle("ctr", ad < 0.5 && u >= 1);
   }
   if (base !== olRA.last) { if (olRA.last > -1e9 && u < 1) thump(1100, 800, 0.035, 0.07); olRA.last = base; }
@@ -4578,27 +4497,27 @@ const OL_SC = { wait: [olBuildWait, olUpdWait], bike: [olBuildBike, olUpdBike], 
 function renderLobbyUI() {
   if ($("olobby").hidden) return;
   const host = NET.role === "host", sc = OL_SC[NET.scene] ? NET.scene : "wait", me = olMe(), h = NET.hcfg || OCFG_DEF, R = NET.roster;
-  $("olobby").className = "scr pop sc-" + sc;
+  $("olobby").className = "scr shop sc-" + sc;
   if (sc === "wait") { const src = stImg(h.stage | 0); if (!$("olBgImg").src.endsWith(src)) $("olBgImg").src = src; }
   if (olBuilt !== sc) { olBuilt = sc; $("olScene").innerHTML = OL_SC[sc][0](); }
   OL_SC[sc][1](host);
-  $("olBack").textContent = host && sc !== "wait" ? "← もどる" : "← 退出";
-  const tt = $("olTitle"); tt.textContent = { wait: "みんなを待っています", bike: "バイクをえらぶ", stage: "ステージを決める", roul: "ステージを決める" }[sc];
-  tt.style.left = sc === "bike" ? "150px" : sc === "stage" ? "120px" : "0px"; tt.style.width = sc === "bike" ? "300px" : sc === "stage" ? "400px" : "844px";
-  $("olCode").innerHTML = sc === "wait" ? (PARTY ? "パーティ" : NET.code ? `部屋番号 <b>${NET.code}</b>` : "") : "";
+  $("olBack").innerHTML = YkgUI.icon("back") + (host && sc !== "wait" ? "もどる" : "退出");
+  $("olTitle").textContent = { wait: "", bike: "バイクをえらぶ", stage: "ステージを決める", roul: "" }[sc];
   // 右下: ホストは「つぎへ / スタート」、ゲストは待っている文字
-  const go = $("olGo"), allBike = humans().every(p => p.bike >= 0);
+  const go = $("olGo"), left = humans().filter(p => p.bike < 0).length;
   go.hidden = !host; let off = false, note = "";
-  if (sc === "wait") { go.innerHTML = "<small>NEXT</small><b>つぎへ</b>"; off = R.length < 2; if (off) note = "仲間を待つか、CPU を入れてね"; }
-  else if (sc === "bike") { off = !allBike; go.innerHTML = off ? `<small class="jp">あと ${humans().filter(p => p.bike < 0).length} 人がえらび中</small><b>つぎへ</b>` : "<small>NEXT</small><b>つぎへ</b>"; }
-  else { go.innerHTML = "<small>START</small><b>スタート</b>"; off = sc === "roul" && !(olRA && olRA.done); }
+  if (sc === "wait") { off = R.length < 2; if (off) note = "仲間を待つか、CPU を入れてね"; }
+  else if (sc === "bike") off = left > 0;
+  else off = sc === "roul" && !(olRA && olRA.done);
+  const st = sc === "stage" || sc === "roul", gh = st ? "スタート" : sc === "bike" && off ? `<span class="wt">あと ${left} 人がえらび中</span>` : "つぎへ" + GO_IC;
+  if (go.dataset.k !== gh) { go.dataset.k = gh; go.innerHTML = gh; } go.classList.toggle("start", st);
   go.classList.toggle("off", off); $("olGoNote").textContent = host ? (NET.status || note) : "";
   let wm = "";
   if (!host) {
     if (NET.status) wm = esc(NET.status);
     else if (NET.spec) wm = "試合中です。<br>終わったら参加できます";
     else if (sc === "wait") wm = "ホストの「つぎへ」を<br>待っています";
-    else if (sc === "bike") wm = me && me.bike >= 0 ? "決定！ ホストの<br>「つぎへ」を待っています" : "バイクをえらんで<br>「これにする」";
+    else if (sc === "bike") wm = me && me.bike >= 0 ? "ホストの「つぎへ」を<br>待っています" : "バイクをえらんで<br>「これにする」";
     else wm = "ホストの「スタート」を<br>待っています";
   }
   $("olWaitMsg").innerHTML = wm;
@@ -4660,7 +4579,7 @@ $("olScene").addEventListener("click", e => {
   initAudio();
   let b;
   if ((b = t.closest("[data-add]")) && host) { NET.hcfg.cpu = clamp(NET.hcfg.cpu + 1, 0, MAX_ON - humans().length); store.set("bike-ocfg", JSON.stringify(NET.hcfg)); fillCpus(); broadcastLobby(); return; }
-  if ((b = t.closest("[data-rm]")) && host) { const pid = +b.dataset.rm; NET.roster = NET.roster.filter(p => p.pid !== pid); NET.hcfg.cpu = Math.max(0, NET.hcfg.cpu - 1); store.set("bike-ocfg", JSON.stringify(NET.hcfg)); fillCpus(); broadcastLobby(); return; }
+  if (t.closest("[data-sub]") && host) { const q = NET.roster.filter(p => p.cpu).pop(); if (!q) return; const pid = q.pid; NET.roster = NET.roster.filter(p => p.pid !== pid); NET.hcfg.cpu = Math.max(0, NET.hcfg.cpu - 1); store.set("bike-ocfg", JSON.stringify(NET.hcfg)); fillCpus(); broadcastLobby(); return; }
   if ((b = t.closest("[data-lv]")) && host) { NET.hcfg.lv = +b.dataset.lv; store.set("bike-ocfg", JSON.stringify(NET.hcfg)); fillCpus(); broadcastLobby(); return; }
   if ((b = t.closest("[data-bk]"))) { const i = +b.dataset.bk; const me = olMe(); if (me && me.look !== i) olAct({ t: "look", b: i }); return; }
   if (t.closest("#olBkGet")) { const me = olMe(); if (!me) return; const look = me.look | 0; olAct({ t: "pick", b: me.bike === look ? -1 : look }); if (me.bike !== look) { cfg.bike = look; if (!cfgBackup) saveCfg(); } if (Sfx) Sfx.select(); return; }
@@ -4699,11 +4618,10 @@ function renderOlSet() {
   let s = "";
   for (const o of OL_OPTS) {
     if (o.when && !o.when(h)) continue;
-    s += `<div class="row"><span class="lab">${o.lab}</span><div class="seg">${o.opts.map(([v, t]) => `<button data-k="${o.k}" data-v="${v}" class="${String(h[o.k]) === String(v) ? "on" : ""}"${dis}>${t}</button>`).join("")}</div></div>`;
+    s += `<div class="fr"><span class="lab">${o.lab}</span>${foHtml(o, h[o.k], dis)}</div>`;
   }
   $("olOpts").innerHTML = s;
-  $("olSetTtl").textContent = host ? "ルールを決める（ホスト）" : "ホストが決めたルール";
-  $("olLock").hidden = host;
+  $("olSetTtl").textContent = host ? "ルールを決める" : "ホストが決めたルール";
 }
 $("olSetOk").addEventListener("click", () => { $("olSet").hidden = true; });
 $("olOpts").addEventListener("click", e => {
@@ -4759,7 +4677,7 @@ if (DEBUG) window.__bike = {
   G, cfg, step(sec, fast) { const n = Math.round(sec * 60); for (let i = 0; i < n; i++) { readInput(DT); simStep(); if (!fast && i % 4 === 0) handleEvents(); } render(1 / 60, 0); return this.state(); },
   state() { return { phase: G.phase, t: +G.t.toFixed(2), left: +G.left.toFixed(1), round: G.round, bikes: G.bikes.map(b => ({ n: b.name, alive: b.alive, x: +b.x.toFixed(1), z: +b.z.toFixed(1), y: +b.y.toFixed(2), spd: +b.spd.toFixed(1), k: b.kills, d: b.deaths, w: b.wins, pts: b.tr.n - b.tr.tail + 1 })) }; },
   start(o) { Object.assign(cfg, o || {}); startMatch(); return this.state(); },
-  home: goHome, setTod, TX, IN, camState, slow, kill: (i = 0, k = 1) => killBike(G.bikes[i], G.bikes[k] || null, "trail"), camera, renderer, scene, NET, netHost: c => startHost(c), netJoin: c => joinRoom(c), netStart: () => hostStartMatch(), netTick, tick(n, ms = 1000 / 60) { for (let i = 0; i < n; i++) frame(lastT + ms); },
+  home: goHome, showResult, setTod, TX, IN, camState, slow, kill: (i = 0, k = 1) => killBike(G.bikes[i], G.bikes[k] || null, "trail"), camera, renderer, scene, NET, netHost: c => startHost(c), netJoin: c => joinRoom(c), netStart: () => hostStartMatch(), netTick, tick(n, ms = 1000 / 60) { for (let i = 0; i < n; i++) frame(lastT + ms); },
   show(row = 5, gap = 3.2) { makeBikes([...Array(10)].map((_, i) => newBike(i, true, MODELS[i].n, "", 1, i))); G.human = null; G.attract = false; G.bikes.forEach((b, i) => placeBike(b, { x: (i % row - (row - 1) / 2) * gap, z: -60 - Math.floor(i / row) * 5, h: -Math.PI / 2 })); G.phase = "count"; G.phaseT = -999; render(1 / 60, 1); },
   lobbyRefresh: () => broadcastLobby(), ol: { scene: s => olHostScene(s), act: m => olAct(m), spin: () => olSpin(), render: () => renderLobbyUI(), ra: () => olRA },
   syncAll() { camera.updateMatrixWorld(); for (const b of G.bikes) syncBike(b, 0, 1); },
