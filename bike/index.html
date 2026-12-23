@@ -505,7 +505,7 @@
       <li><b>敵のバイクから出る煙</b>に当たるとアウト。自分の煙と置物は大丈夫（ぶつかると減速）。白いジャンプ台に乗るとポヨンと跳ねる。</li>
       <li>バイクは 10 種類。加速・最高速・<b>グリップ</b>（すべりにくさ。スピードが出ていても横に流れにくい）・耐久度（ぶつかったときに減速しにくい・押し負けない）・ジャンプ力・ブーストがちがう。</li>
       <li><b>ブースト</b>（右下）: 押している間スピードアップ。ゲージは時間でたまる。</li>
-      <li><b>ジャンプ</b>: 軌跡を飛び越えられる。使ったあと少し待つ。</li>
+      <li><b>ジャンプ</b>: 右下のボタンか、<b>左のスティックを上にすばやく弾く</b>。軌跡を飛び越えられる。使ったあと少し待つ。</li>
       <li>敵の前に回りこんで、自分の軌跡に当てさせよう。バイクどうしはぶつかっても跳ね返るだけ。</li>
       <li><b>タイムバトル</b>: やられても復活。時間内にいちばん多く倒した人の勝ち（軌跡は少しずつ消える）。</li>
       <li><b>サバイバル</b>: 最後まで残った人がラウンド勝利。軌跡はラウンド中消えない。「エリア縮小」ありだと、だんだん外側の赤い壁の外にいるとアウトになる。</li>
@@ -3166,6 +3166,7 @@ setInterval(afterTurn, 700);
 //  操作（左半分 = スティック、右下 = ブースト・ジャンプ、キーボード）
 // ======================================================================
 const IN = { steer: 0, boost: false, jumpT: 0, stickId: null, ox: 0, oy: 0, sx: 0, kb: 0, keys: new Set(), boostId: null };
+const flick = { L: [], ok: true, at: -999, MS: 110, UP: 0.5, SLOPE: 1.5 };   // L: 最近の指の場所 [時刻, x, y]
 let STICK_R = 56;
 const LAY_DEF = () => ({ boost: { x: 1 - 70 / 844, y: 1 - 68 / 390, s: 1 }, jump: { x: 1 - 172 / 844, y: 1 - 86 / 390, s: 1 }, drift: { x: 1 - 262 / 844, y: 1 - 62 / 390, s: 1 }, stick: { x: 0.17, y: 0.72, s: 1 } });   // 横 844×390 の画面を基準にした位置（割合）
 let LAY = null;
@@ -3209,21 +3210,31 @@ $("laySize").addEventListener("input", e => { LAY[laySel].s = clamp(+e.target.va
 $("layReset").addEventListener("click", () => { LAY = LAY_DEF(); applyLayout(); updButtonsIdle(); selLay(laySel); });
 $("layDone").addEventListener("click", () => closeLayout(true));
 window.__bikeLayReady = true;
-function stickEnd() { IN.stickId = null; IN.sx = 0; IN.boostId = null; IN.boost = false; IN.driftId = null; IN.drift = false; $("boostB").classList.remove("on"); $("driftB").classList.remove("on"); }
+function stickEnd() { IN.stickId = null; IN.sx = 0; flick.L.length = 0; IN.boostId = null; IN.boost = false; IN.driftId = null; IN.drift = false; $("boostB").classList.remove("on"); $("driftB").classList.remove("on"); }
+// 2026-12-23 スティックを上にすばやく弾くとジャンプ。0.11 秒の間に、スティックの半径の半分以上、ほぼ真上へ動いたときだけ（ゆっくり上へずれた・横に曲がっただけでは跳ばない）
+function flickAdd(e) {
+  const p = toLocal(e), t = e.timeStamp, L = flick.L, l = L[L.length - 1];
+  if (l && t - l[0] > 60) { l[0] = t - 25; L.splice(0, L.length - 1); flick.ok = true; }   // 指が止まっていた: 止まっていた所から数え直す
+  L.push([t, p.x, p.y]); while (L.length > 1 && t - L[0][0] > flick.MS) L.shift();
+  let up = 0, side = 0; for (const q of L) if (q[2] - p.y > up) { up = q[2] - p.y; side = Math.abs(q[1] - p.x); }
+  if (!flick.ok) { if (up < 5) flick.ok = true; return; }   // 弾き終わる（止まる・下へもどる）まで、次は数えない
+  if (up >= clamp(STICK_R * flick.UP, 22, 36) && up >= side * flick.SLOPE) { flick.ok = false; flick.at = performance.now(); IN.jumpT = 0.18; }
+}
 $("touch").addEventListener("pointerdown", e => {
   initAudio();
   if (!G.human || $("hud").hidden || layOn) return;
   const p = toLocal(e);
-  if (p.x < W * 0.55 && IN.stickId === null) { IN.stickId = e.pointerId; IN.ox = p.x; IN.oy = p.y; IN.sx = 0; try { $("touch").setPointerCapture(e.pointerId); } catch (er) {} }
+  if (p.x < W * 0.55 && IN.stickId === null) { IN.stickId = e.pointerId; IN.ox = p.x; IN.oy = p.y; IN.sx = 0; flick.L.length = 0; flick.ok = true; flickAdd(e); try { $("touch").setPointerCapture(e.pointerId); } catch (er) {} }
 });
 $("touch").addEventListener("pointermove", e => {
   if (e.pointerId !== IN.stickId) return;
+  const co = e.getCoalescedEvents ? e.getCoalescedEvents() : []; if (co.length) co.forEach(flickAdd); else flickAdd(e);
   const p = toLocal(e); let dx = p.x - IN.ox;
   if (dx > STICK_R) { IN.ox = p.x - STICK_R; dx = STICK_R; } else if (dx < -STICK_R) { IN.ox = p.x + STICK_R; dx = -STICK_R; }
   IN.oy += (p.y - IN.oy) * 0.15;
   IN.sx = dx / STICK_R;
 });
-for (const t of ["pointerup", "pointercancel"]) $("touch").addEventListener(t, e => { if (e.pointerId === IN.stickId) { IN.stickId = null; IN.sx = 0; } });
+for (const t of ["pointerup", "pointercancel"]) $("touch").addEventListener(t, e => { if (e.pointerId === IN.stickId) { if (t === "pointerup") flickAdd(e); IN.stickId = null; IN.sx = 0; flick.L.length = 0; } });
 const bB = $("boostB"), jB = $("jumpB"), dB = $("driftB");
 dB.addEventListener("pointerdown", e => { if (layOn) return; e.preventDefault(); initAudio(); IN.driftId = e.pointerId; IN.drift = true; dB.classList.add("on"); try { dB.setPointerCapture(e.pointerId); } catch (er) {} });
 for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) dB.addEventListener(t, e => { if (e.pointerId === IN.driftId) { IN.driftId = null; IN.drift = false; dB.classList.remove("on"); } });
@@ -3968,7 +3979,7 @@ function updButtons() {
   if (layOn) return;
   const ox = active ? IN.ox : LAY.stick.x * W, oy = active ? IN.oy : LAY.stick.y * H;
   stk.style.left = ox + "px"; stk.style.top = oy + "px";
-  kn.style.left = ox + (active ? IN.sx : IN.kb) * STICK_R + "px"; kn.style.top = oy + "px";
+  kn.style.left = ox + (active ? IN.sx : IN.kb) * STICK_R + "px"; kn.style.top = oy - Math.max(0, 1 - (performance.now() - flick.at) / 200) * STICK_R * 0.8 + "px";   // 弾くとつまみも上へはねる
   stk.classList.toggle("idle", !active); kn.classList.toggle("idle", !active);
 }
 
