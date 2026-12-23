@@ -38,7 +38,7 @@
   .players { list-style:none; padding:0; margin:8px 0; }
   .players li { padding:10px 12px; border-radius:10px; background:#0f121a; margin-top:6px; display:flex; justify-content:space-between; }
   .err { color:var(--bad); font-size:14px; margin-top:10px; text-align:center; }
-  .hud { position:absolute; left:0; right:0; top:0; padding:calc(env(safe-area-inset-top) + 10px) 12px 10px; display:flex; align-items:flex-start; gap:8px; background:linear-gradient(rgba(10,12,18,.85),rgba(10,12,18,0)); }
+  .hud { position:absolute; left:0; right:0; top:0; padding:calc(env(safe-area-inset-top) + 10px) 12px 10px; display:flex; align-items:flex-start; gap:8px; background:linear-gradient(rgba(12,14,30,.88),rgba(12,14,30,.5) 55%,rgba(12,14,30,0)); text-shadow:0 1px 3px rgba(8,10,24,.95); }
   .hud .who { flex:1; }
   .hud .turn { font-size:19px; font-weight:800; }
   .hud .turn.me { color:var(--accent); }
@@ -59,18 +59,20 @@
     background:radial-gradient(circle at 35% 30%,#bfe8ff,#4fb2ea); color:#fff; font-size:19px; font-weight:900; text-shadow:0 2px 0 #1f6fa3; box-shadow:0 5px 0 #1f6fa3,0 8px 18px rgba(0,0,0,.35); overflow:hidden; touch-action:manipulation; }
   .blowb small { display:block; font-size:11px; font-weight:800; margin-top:-2px; }
   .blowb:active { transform:translateY(3px); box-shadow:0 2px 0 #1f6fa3; }
-  .blowb.cd { filter:saturate(.35) brightness(.85); }
-  .blowb .cdf { position:absolute; left:0; right:0; bottom:0; height:100%; background:rgba(20,40,60,.55); transform-origin:bottom; animation:blowcd linear forwards; pointer-events:none; }
+  /* 待ち時間: あと何秒かを大きく出す（2026-12-22） */
+  .blowb.cd { opacity:1; background:#33506a; border-color:#9fc3dc; box-shadow:0 5px 0 #1c3347,0 8px 18px rgba(0,0,0,.35); }
+  .blowb.cd .sec { position:relative; z-index:1; display:block; font-size:32px; line-height:1; text-shadow:0 2px 0 #1c3347; } .blowb.cd small { position:relative; z-index:1; margin-top:2px; }
+  .blowb .cdf { position:absolute; left:0; right:0; bottom:0; height:100%; background:rgba(12,28,42,.6); transform-origin:bottom; animation:blowcd linear forwards; pointer-events:none; }
   @keyframes blowcd { from { transform:scaleY(1) } to { transform:scaleY(0) } }
-  #blowfx { position:fixed; inset:0; pointer-events:none; z-index:30; overflow:hidden; }
-  #blowfx .bw { position:absolute; height:6px; border-radius:6px; background:linear-gradient(90deg,rgba(255,255,255,0),#fff 40%,rgba(190,230,255,.9)); box-shadow:0 0 0 2px rgba(124,196,234,.55); opacity:0; animation:bwgo .9s ease-out forwards; }
-  #blowfx.rev .bw { animation-name:bwback; }
-  @keyframes bwgo { 0% { transform:translateX(-40vw) scaleX(.4); opacity:0 } 20% { opacity:1 } 100% { transform:translateX(120vw) scaleX(1); opacity:0 } }
-  @keyframes bwback { 0% { transform:translateX(120vw) scaleX(.4) rotate(180deg); opacity:0 } 20% { opacity:1 } 100% { transform:translateX(-40vw) scaleX(1) rotate(180deg); opacity:0 } }
-  #blowfx .bb { position:absolute; left:50%; top:10%; display:flex; align-items:center; gap:4px; padding:4px 18px 4px 4px; background:#fff; border:4px solid #4a2e14; border-radius:999px; box-shadow:0 5px 0 #4a2e14;
-    color:#4a2e14; font:900 22px "M PLUS Rounded 1c",system-ui,sans-serif; white-space:nowrap; animation:bbpop 1.6s ease-out forwards; }
-  #blowfx .bb .im { width:64px; height:64px; border-radius:50%; background:#cfeeff center 18%/190% no-repeat; border:3px solid #4fb2ea; }
-  @keyframes bbpop { 0% { transform:translate(-50%,0) scale(.3); opacity:0 } 12% { transform:translate(-50%,0) scale(1.12); opacity:1 } 22% { transform:translate(-50%,0) scale(1) } 80% { opacity:1 } 100% { transform:translate(-50%,-14px) scale(1); opacity:0 } }
+  /* だれが吹いたかと、塔が実際にどれだけ動いたか。塔の上（いちばんゆれる所）を隠さないよう、左下に出す */
+  #blowfx { position:fixed; left:calc(env(safe-area-inset-left) + 12px); bottom:calc(env(safe-area-inset-bottom) + 18px); pointer-events:none; z-index:30; display:flex; flex-direction:column; gap:8px; align-items:flex-start; }
+  #blowfx.up { bottom:calc(env(safe-area-inset-bottom) + 172px); }
+  #blowfx .bc { display:flex; align-items:center; gap:8px; padding:5px 16px 5px 5px; background:#fff; border:4px solid #4a2e14; border-radius:22px; box-shadow:0 5px 0 #4a2e14;
+    color:#4a2e14; font-family:"M PLUS Rounded 1c",system-ui,sans-serif; white-space:nowrap; animation:bcin .28s ease-out; transition:opacity .25s; }
+  #blowfx .im { width:58px; height:58px; border-radius:16px; background:#cfeeff center 18%/190% no-repeat; border:3px solid #4fb2ea; flex:none; }
+  #blowfx .w { font-size:14px; font-weight:800; } #blowfx .r { font-size:23px; font-weight:900; line-height:1.15; min-height:27px; color:#1f7fc0; }
+  #blowfx .r.big { color:#e2562b; } #blowfx .r.zero { color:#8a7a68; font-size:18px; } #blowfx .r b { font-size:27px; font-variant-numeric:tabular-nums; } #blowfx .r small { font-size:14px; }
+  @keyframes bcin { 0% { transform:scale(.4); opacity:0 } 70% { transform:scale(1.08); opacity:1 } 100% { transform:scale(1) } }
   .toast { position:absolute; left:50%; top:42%; transform:translate(-50%,-50%); background:rgba(10,12,18,.9); padding:12px 18px; border-radius:12px; font-size:15px; white-space:nowrap; pointer-events:none; }
   .big { font-size:30px; font-weight:900; text-align:center; margin:4px 0 10px; }
   .seg { display:flex; gap:6px; }
@@ -277,8 +279,8 @@ function applyDiff(k) {
 }
 const ACTIVE = ["pull", "carry", "place", "settle", "fallen"];
 // ふーっ（じゃま。2026-12-13）: 自分の番でない人が、何度でも（待ち時間あり）タワーに息を吹きかけられる。風は番の人の端末で物理にかける
-const BLOW_CD = 8000, GUST_T = 0.8, GUST_A = 7;   // 待ち時間(ms)・風の長さ(秒)・いちばん上での風の強さ
-let blowReadyAt = 0, gust = null;   // 自分が物理を動かしている間
+const BLOW_CD = 8000, GUST_T = 0.8, GUST_A = 8, GUST_WAIT = 0.3;   // 待ち時間(ms)・風の長さ(秒)・いちばん上での風の強さ（2026-12-22: 7 → 8）・息が塔に届くまで(秒)
+let blowReadyAt = 0, blowAck = true, gusts = [];   // gusts: いま吹いている風（自分が物理を動かしている間）
 
 // ================= 3D 表示 =================
 const canvas = document.getElementById("c");
@@ -302,6 +304,11 @@ const fill = new THREE.DirectionalLight(0xffffff, 0.75);
 scene.add(fill); scene.add(fill.target);
 const table = new THREE.Mesh(new THREE.CylinderGeometry(15, 15, 0.4, 64), new THREE.MeshStandardMaterial({ color: 0x4a3322, roughness: 0.9 }));
 table.position.y = -0.2; table.receiveShadow = true; scene.add(table);
+// 背景の「夜のおもちゃ部屋」（2026-12-22、room3d.js）。読めなかったときは、これまでの暗い背景のまま
+let room = null;
+const loadRoom = n => import("./room3d.js" + (n ? "?r=" + n : "")).then(m => { room = m.buildRoom(); scene.add(room.group); table.material = room.tableMat; scene.background.setHex(m.BG); scene.fog.color.setHex(m.BG); scene.fog.near = 45; scene.fog.far = 130; })
+  .catch(e => { console.warn("room3d", n, e); if (n < 3) setTimeout(loadRoom, 4000, n + 1); });   // 読みこみに失敗したら、少し待ってやり直す
+loadRoom(0);
 
 function woodTexture() {
   const c = document.createElement("canvas"); c.width = 512; c.height = 128;
@@ -361,7 +368,7 @@ function updateCamera() {
   }
   if (cam.goal != null) { cam.ty += (cam.goal - cam.ty) * 0.08; if (Math.abs(cam.goal - cam.ty) < 0.02) cam.goal = null; }
   const cp = Math.cos(cam.pitch);
-  camera.position.set(Math.sin(cam.yaw) * cp * cam.dist, cam.ty + Math.sin(cam.pitch) * cam.dist, Math.cos(cam.yaw) * cp * cam.dist);
+  camera.position.set(Math.sin(cam.yaw) * cp * cam.dist, Math.max(0.8, cam.ty + Math.sin(cam.pitch) * cam.dist), Math.cos(cam.yaw) * cp * cam.dist);   // テーブルより下へは行かない（裏側しか見えないので）
   camera.lookAt(0, cam.ty, 0);
   fill.position.set(camera.position.x + Math.cos(cam.yaw) * 4, camera.position.y + 6, camera.position.z - Math.sin(cam.yaw) * 4);
   fill.target.position.set(0, cam.ty, 0);
@@ -610,7 +617,7 @@ function physStep() {
       b.setRotation({ x: r.x, y: r.y, z: r.z, w: r.w }, true);
     }
   }
-  if (gust) stepGust();
+  if (gusts.length) stepGust();
   world.step();
   phaseT += DT;
 
@@ -986,39 +993,65 @@ function doBlow() {
   const now = performance.now();
   if (!canBlow() || now < blowReadyAt) return;
   blowReadyAt = now + BLOW_CD; setTimeout(renderUI, BLOW_CD + 30);
-  send({ t: "blow", yaw: +cam.yaw.toFixed(3) });
+  blowAck = false; send({ t: "blow", yaw: +cam.yaw.toFixed(3) });
+  setTimeout(() => { if (!blowAck && canBlow()) { blowAck = true; blowReadyAt = 0; toast("ふーっ が届きませんでした。もう一度どうぞ"); } }, 2500);   // 通信が切れていたとき: 待たせずにもう一度押せるように
   renderUI();
 }
-// 風: 吹いた人の立っている所（yaw の向き）からタワーの中心へ。上の段ほど強く、ふわっと強まって弱まる
-function startGust(yaw) {
+// 風: w の向き（吹いた人の、少し横）からタワーの中心へ。上の段ほど強く、ふわっと強まって弱まる
+const windYaw = m => Number.isFinite(m.w) ? m.w : (+m.yaw || 0) + 0.65;   // w が来ないのは、ホストが前の版のとき
+function startGust(w) {
   let top = 0; for (const b of bodies) top = Math.max(top, b.translation().y);
-  const sd = (Math.random() - 0.5) * 0.5;   // 毎回すこし向きがぶれる
-  gust = { t: 0, top, dx: -Math.sin(yaw + sd), dz: -Math.cos(yaw + sd) };
+  gusts.push({ t: -GUST_WAIT, top, dx: -Math.sin(w), dz: -Math.cos(w), e: 0 });
 }
 function stepGust() {
-  const g = gust; g.t += DT;
-  if (g.t > GUST_T) { gust = null; return; }
-  const env = Math.sin(Math.PI * g.t / GUST_T), lo = g.top * 0.3;
-  for (let i = 0; i < N; i++) {
-    if (i === sel || i === held) continue;
-    const b = bodies[i], y = b.translation().y;
-    if (y <= lo) continue;
-    const hf = Math.min(1, (y - lo) / (g.top - lo + 0.01)), dv = GUST_A * env * hf * hf * DT * b.mass();
-    b.applyImpulse({ x: g.dx * dv, y: 0, z: g.dz * dv }, true);
+  let sum = 0;
+  for (const g of gusts) { g.t += DT; g.e = g.t > 0 && g.t < GUST_T ? Math.sin(Math.PI * g.t / GUST_T) : 0; sum += g.e; }
+  gusts = gusts.filter(g => g.t < GUST_T);
+  const cap = sum > 1.3 ? 1.3 / sum : 1;   // 何人かが同時に吹いても、1 人のときの 1.3 倍まで
+  for (const g of gusts) {
+    if (!g.e) continue;
+    const lo = g.top * 0.3;
+    for (let i = 0; i < N; i++) {
+      if (i === sel || i === held) continue;
+      const b = bodies[i], y = b.translation().y;
+      if (y <= lo) continue;
+      const hf = Math.min(1, (y - lo) / (g.top - lo + 0.01)), dv = GUST_A * g.e * cap * hf * hf * DT * b.mass();
+      b.applyImpulse({ x: g.dx * dv, y: 0, z: g.dz * dv }, true);
+    }
   }
 }
-// 見た目: 吹いた人の顔（息を吹く絵）と「〇〇がふーっ！」、画面を横切る風
+// 見た目（2026-12-22 作り直し: 押しても効いたかどうかがわからなかった）
+//   息のかたまりと風のすじを 3D で塔に当てる / 風の当たった段が水色に光る / 吹く前の塔の上の位置を水色で残す / 実際に動いた量を出す
+// 動いた量は、画面に出ているブロックの位置から測る。だれが物理を動かしていても同じように出て、効かなかったときは「びくともしない」になる。
 const blowEl = document.createElement("div"); blowEl.id = "blowfx"; document.body.appendChild(blowEl);
-let blowAc = null;
+let blowAc = null, blows = [], blowTint = false;
+const MM = 25;   // ブロックの長さ 3 = 本物の 75mm
+const PUFF_MAT = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
+  const blob = r => { g.beginPath(); for (const [x, y, q] of [[42, 70, 25], [64, 50, 28], [88, 66, 25], [66, 80, 26]]) { g.moveTo(x + q + r, y); g.arc(x, y, q + r, 0, 7); } g.fill(); };
+  g.fillStyle = "#58b4e6"; blob(7); g.fillStyle = "#ffffff"; blob(0); g.fillStyle = "#d8f1ff"; g.beginPath(); g.arc(70, 88, 15, 0, 7); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false, opacity: 0.95 });
+})();
+const STREAK_GEO = new THREE.BoxGeometry(1, 0.09, 0.09), STREAK_MAT = new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.85, depthWrite: false, fog: false });
+const GHOST_GEO = new THREE.BoxGeometry(BL, 1, BW), GHOST_EDGE = new THREE.EdgesGeometry(GHOST_GEO);
+const sm01 = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 function blowFx(m) {
-  const i = Math.max(0, players.findIndex(p => p.id === m.id)), p = players[i] || { name: "?" };
-  const who = m.id === myId ? "あなた" : esc(p.name);
-  const sx = Math.sin(cam.yaw - m.yaw);   // 画面の上で風が右へ流れるか左へ流れるか
-  blowEl.className = sx < -0.15 ? "rev" : "";
-  let h = `<div class="bb"><div class="im" style="background-image:url(../avatars/e${sceneAv(p, i)}_b.png)"></div>${who}がふーっ！</div>`;
-  for (let k = 0; k < 7; k++) h += `<div class="bw" style="top:${22 + Math.random() * 56}%;width:${22 + Math.random() * 26}vw;animation-delay:${(k * 0.07 + Math.random() * 0.08).toFixed(2)}s"></div>`;
-  blowEl.innerHTML = h;
-  clearTimeout(blowFx.t); blowFx.t = setTimeout(() => { blowEl.innerHTML = ""; }, 1700);
+  const i = Math.max(0, players.findIndex(p => p.id === m.id)), p = players[i] || { name: "?" }, w = windYaw(m);
+  const card = document.createElement("div"); card.className = "bc";
+  card.innerHTML = `<div class="im" style="background-image:url(../avatars/e${sceneAv(p, i)}_b.png)"></div><div><div class="w">${m.id === myId ? "あなた" : esc(p.name)}がふーっ！</div><div class="r"></div></div>`;
+  blowEl.appendChild(card);
+  for (const b of blows) endGhost(b);   // 「吹く前の位置」は、いちばん新しい風の分だけ
+  while (blows.length > 2) endBlow(blows.shift());
+  // 測るブロック（上の 2 段）と、前の位置を残すブロック（上の 3 段）
+  const hl = k => k === sel || k === held || k === viewSel, ids = [...meshes.keys()].filter(k => !hl(k));
+  const top = Math.max(...ids.map(k => meshes[k].position.y)), g = new THREE.Group(), ghost = new THREE.Group();
+  const gm = new THREE.MeshBasicMaterial({ color: 0x6fd0ff, transparent: true, opacity: 0.5, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 }), gl = new THREE.LineBasicMaterial({ color: 0xc8f0ff, transparent: true, opacity: 0.95, fog: false });
+  for (const k of ids) if (meshes[k].position.y > top - 2.6 * BH) { const q = new THREE.Mesh(GHOST_GEO, gm); q.position.copy(meshes[k].position); q.quaternion.copy(meshes[k].quaternion); q.scale.y = heights[k]; q.add(new THREE.LineSegments(GHOST_EDGE, gl)); ghost.add(q); }
+  const puffs = [], streaks = [], rnd = Math.random;
+  for (let k = 0; k < 13; k++) { const o = new THREE.Sprite(PUFF_MAT); o.visible = false; g.add(o); puffs.push({ o, d: k * 0.045, l: (rnd() - 0.5) * 1.6, s: k % 2 ? 1 : -1, e: 2.2 + rnd() * 0.9, y: top * (0.6 + 0.42 * ((k * 0.37) % 1)), z: 0.8 + rnd() * 0.5, r: rnd() * 6 }); }
+  for (let k = 0; k < 12; k++) { const o = new THREE.Mesh(STREAK_GEO, STREAK_MAT); o.visible = false; o.rotation.y = w + Math.PI / 2; g.add(o); streaks.push({ o, d: 0.12 + k * 0.055, l: (k % 2 ? 1 : -1) * (2.3 + rnd() * 1.2), y: top * (0.5 + 0.55 * rnd()), n: 2 + rnd() * 2 }); }
+  scene.add(g, ghost);
+  blows.push({ t0: performance.now(), w, top, card, r: card.querySelector(".r"), g, ghost, gm, gl, puffs, streaks, peak: 0, txt: "", at: ids.filter(k => meshes[k].position.y > top - 1.6 * BH).map(k => [k, meshes[k].position.x, meshes[k].position.z]) });
   // 音: 「ふーっ」という息の音（ノイズ）。音を消しているときは鳴らさない
   try {
     if (window.YkgSfx?.muted) return;
@@ -1032,6 +1065,45 @@ function blowFx(m) {
     g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
     src.connect(f); f.connect(g); g.connect(ac.destination); src.start(t0); src.stop(t0 + len);
   } catch (e) {}
+}
+function endGhost(b) { if (!b.ghost) return; scene.remove(b.ghost); b.gm.dispose(); b.gl.dispose(); b.ghost = null; }
+function endBlow(b) { endGhost(b); scene.remove(b.g); b.card.remove(); }
+function updateBlowFx() {
+  const now = performance.now();
+  if (blowReadyAt > now) { const e = document.querySelector(".blowb .sec"), n = String(Math.ceil((blowReadyAt - now) / 1000)); if (e && e.textContent !== n) e.textContent = n; }
+  if (!blows.length && !blowTint) return;
+  if (screen !== "game" || phase === "over") { blows.forEach(endBlow); blows = []; }
+  blowEl.className = isMine() && phase === "place" ? "up" : "";   // 自分が置いている間は、下のボタンの上に出す
+  blows = blows.filter(b => {
+    const age = (now - b.t0) / 1000, ox = Math.sin(b.w), oz = Math.cos(b.w);
+    if (age > 3.3) { endBlow(b); return false; }
+    // 息のかたまり: 吹いた人の口のあたりから塔の上のほうへ。塔に当たると左右に分かれて、うしろへ抜ける
+    for (const q of b.puffs) {
+      const u = (age - q.d) / 0.8; q.o.visible = u > 0 && u < 1; if (!q.o.visible) continue;
+      const R = 6.4 - 14 * u, k = sm01((3 - R) / 1.8), l = q.l * (1 - k) + q.s * q.e * k, sc = q.z * (0.55 + 1.15 * sm01(u * 2)) * (u > 0.7 ? (1 - u) / 0.3 : 1);
+      q.o.position.set(ox * R + oz * l, 4.4 + (q.y - 4.4) * sm01((6.4 - R) / 4), oz * R - ox * l); q.o.scale.set(sc, sc, 1);
+    }
+    for (const q of b.streaks) {
+      const u = (age - q.d) / 0.5; q.o.visible = u > 0 && u < 1; if (!q.o.visible) continue;
+      const R = 7.5 - 17 * u; q.o.position.set(ox * R + oz * q.l, q.y, oz * R - ox * q.l); q.o.scale.x = q.n * Math.sin(Math.PI * u) + 0.01;
+    }
+    // 動いた量: 上の 2 段のずれの平均。いちばん大きくずれたときの値を出す
+    if (age < 3) { let d = 0, n = 0; for (const [k, x, z] of b.at) if (k !== sel && k !== held && k !== viewSel && meshes[k]) { d += Math.hypot(meshes[k].position.x - x, meshes[k].position.z - z); n++; } if (n) b.peak = Math.max(b.peak, d / n * MM); }
+    if (b.ghost) { const f = age > 2.2 ? Math.max(0, 1 - (age - 2.2) / 0.6) : 1; b.gm.opacity = 0.5 * f; b.gl.opacity = 0.95 * f; b.ghost.visible = age > 0.3 && !crashed; }
+    const mm = Math.round(b.peak);
+    const txt = crashed && age > 0.3 ? ["big", "くずれた！！"] : mm >= 1 && age > 0.35 ? [mm >= 12 ? "big" : "", `${mm >= 20 ? "グラグラ！" : mm >= 7 ? "グラッ！" : "ゆらっ"} <b>${mm}</b><small>mm</small>`] : age > 2.4 ? ["zero", "びくともしない…"] : ["", ""];
+    if (txt[1] !== b.txt) { b.txt = txt[1]; b.r.className = "r " + txt[0]; b.r.innerHTML = txt[1]; }
+    b.card.style.opacity = age > 3 ? 0 : 1;
+    return true;
+  });
+  // 風の当たっている段を水色に光らせる（選んでいるブロックの青はそのまま）
+  blowTint = blows.length > 0;
+  for (let i = 0; i < meshes.length; i++) {
+    if (i === sel || i === held || i === viewSel) continue;
+    let v = 0; const y = meshes[i].position.y;
+    for (const b of blows) { const t = ((now - b.t0) / 1000 - GUST_WAIT) / GUST_T, lo = b.top * 0.3; if (t > 0 && t < 1 && y > lo) v = Math.max(v, Math.sin(Math.PI * t) * Math.min(1, (y - lo) / (b.top - lo)) ** 2); }
+    const mt = meshes[i].material; mt.emissive.setHex(v > 0.01 ? 0x6cc8ff : 0); mt.emissiveIntensity = v * 0.55;
+  }
 }
 function toast(t) { toastMsg = t; toastT = performance.now() + 1500; renderUI(); setTimeout(renderUI, 1600); }
 
@@ -1131,7 +1203,8 @@ function hostHandle(from, m) {
     if (!order.includes(from) || from === cur || cpuOf(from) || (teamMode && teamOf(from) === teamOf(cur))) return;
     if (now - (host.blowAt.get(from) || -1e9) < BLOW_CD - 600) return;
     host.blowAt.set(from, now);
-    bcast({ t: "blow", id: from, yaw: +(+m.yaw || 0).toFixed(3) });
+    // w = 風が来る向き。まっすぐ奥へ吹くと、吹いた本人からは塔の動きが見えないので、左右どちらかのななめから当てる
+    const yaw = +m.yaw || 0; bcast({ t: "blow", id: from, yaw: +yaw.toFixed(3), w: +(yaw + (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.25)).toFixed(3) });
     return;
   }
   if (from !== cur) return;
@@ -1246,16 +1319,17 @@ function onMsg(m) {
       curId = m.cur; moves = m.n; activeInfo = null;
       if (m.d) applySnapshot(m.d);
       turnBase = (m.d || snapshot()).slice(); sentQ = null;
-      cpu = null; crashed = false; gust = null;
+      cpu = null; crashed = false; gusts = [];
       if (simHere()) { beginMyTurn(); if (cpuTurn()) cpuBegin(); } else phase = "watch";
       if (isMine() && !spectating && players.length > 1) sfx("turn");   // 自分の番になった（ひとりで練習は毎回なので鳴らさない。turn は番ごとに 1 回だけ届く）
       break;
     case "look": { const a = avatars.get(m.id); if (a) a.tyaw = m.yaw; return; }
     case "blow": {
       if (screen !== "game") return;
-      const a = avatars.get(m.id); if (a) { a.blowUntil = performance.now() + 1500; a.tyaw = m.yaw; }
+      const a = avatars.get(m.id); if (a) { a.blowUntil = performance.now() + 1500; const w = a.tyaw = windYaw(m); setTimeout(() => { if (a.tyaw === w) a.tyaw = m.yaw; }, 1600); }   // 風の来るほうへ回りこんで吹き、もどる
+      if (m.id === myId) { blowAck = true; blowReadyAt = Math.max(blowReadyAt, performance.now() + BLOW_CD - 1500); }
       blowFx(m);
-      if (simHere() && ACTIVE.includes(phase) && phase !== "fallen") startGust(m.yaw);   // 風は物理を動かしている端末だけでかける（ほかの人には snap で届く）
+      if (simHere() && ACTIVE.includes(phase) && phase !== "fallen") startGust(windYaw(m));   // 風は物理を動かしている端末だけでかける（ほかの人には snap で届く）
       return;
     }
     case "snap": {
@@ -1597,7 +1671,7 @@ function renderUI() {
       <div class="cnt">ターン<b>${moves}</b>倒れやすさ ${DIFFS[diff].label}<div class="snd-slot"></div></div><button class="x" data-a="quit">✕</button></div>`;
     if (canBlow()) {   // ふーっ のボタン（待ち時間のあいだは下から減っていく影）
       const left = blowReadyAt - performance.now();
-      h += `<button class="blowb${left > 0 ? " cd" : ""}" data-a="blow" ${left > 0 ? "disabled" : ""}>ふーっ<small>じゃまする</small>${left > 0 ? `<span class="cdf" style="animation-duration:${BLOW_CD}ms;animation-delay:${-(BLOW_CD - left).toFixed(0)}ms"></span>` : ""}</button>`;
+      h += `<button class="blowb${left > 0 ? " cd" : ""}" data-a="blow" ${left > 0 ? "disabled" : ""}>${left > 0 ? `<span class="sec">${Math.ceil(left / 1000)}</span><small>秒まって</small><span class="cdf" style="animation-duration:${BLOW_CD}ms;animation-delay:${-(BLOW_CD - left).toFixed(0)}ms"></span>` : `ふーっ<small>じゃまする</small>`}</button>`;
     }
     if (mine && phase === "place") {
       h += `<div class="bottom p" style="flex-direction:column">
@@ -2012,6 +2086,7 @@ function frame(now) {
   } else if (screen === "game") { acc = 0; if (!simHere() || phase === "over") lerpMeshes(dt); }
   updateCamera(); updateXray();
   if (screen === "game") { if (!sc3 || !canvas.classList.contains("over")) updateAvatars(); sendLook(now); }
+  updateBlowFx(); room?.tick(now / 1000);
   if (!drawScene3(now, dt)) renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -2030,10 +2105,10 @@ window.__jenga = {
   set: o => { if (o.JITTER != null) JITTER = o.JITTER; if (o.HVAR != null) HVAR = o.HVAR; if (o.FRICTION != null) FRICTION = o.FRICTION; },
   tap: tapBlock, drop: dropHeld, moveSlot, rot: v => { rotHold = v; }, step: n => { for (let i = 0; i < n && ACTIVE.includes(phase); i++) physStep(); syncMeshesFromBodies(true); },
   get place() { return place; }, get cam() { return cam; }, avatars: () => avatars, get diff() { return diff; },
-  render: n => { for (let i = 0; i < (n || 1); i++) { if (!simHere()) lerpMeshes(); updateCamera(); updateXray(); updateAvatars(); } if (!drawScene3(performance.now(), 0.1)) renderer.render(scene, camera); },
+  render: n => { for (let i = 0; i < (n || 1); i++) { if (!simHere()) lerpMeshes(); updateCamera(); updateXray(); updateAvatars(); } updateBlowFx(); if (!drawScene3(performance.now(), 0.1)) renderer.render(scene, camera); },
   raw: n => { for (let i = 0; i < n; i++) world.step(); syncMeshesFromBodies(true); },
   get lastFall() { return lastFall; }, get cpu() { return cpu; }, get curId() { return curId; }, get order() { return order; }, get players() { return players; }, get over() { return overInfo; }, get lobby() { return lobby; }, get teamMode() { return teamMode; },
-  startCpu, hostAddCpu, hostRemoveCpu, lobbyAct, hostStart, startHost, cpuTurn, simHere,
+  get room() { return room; }, renderer, get blows() { return blows; }, get gusts() { return gusts; }, hostHandle, startCpu, hostAddCpu, hostRemoveCpu, lobbyAct, hostStart, startHost, cpuTurn, simHere,
   // 確認用: 画面が隠れていて requestAnimationFrame が動かないときに、物理とループを進める（秒）
   run: sec => { for (let i = 0; i < Math.round(sec / DT); i++) { if (screen !== "game" || !simHere() || !ACTIVE.includes(phase) || (isMine() && phase === "pull" && sel < 0)) break; physStep(); } syncMeshesFromBodies(true); },
   pull: t => { if (sel >= 0) drag = { axis: axisOf(sel), off0: 0, target: t, ty: null, A: { x: 50, y: 0 }, U: { x: 0, y: -50 }, det: 0, sx: 0, sy: 0 }; },
