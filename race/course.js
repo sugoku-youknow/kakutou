@@ -8,10 +8,10 @@
 // しかけはぜんぶ「時計 t と seed」だけで決める（足しこみをしない）。人が変えるもの（開いた扉・割れた風船）は play.js のできごとで伝える
 import { P, HAMMER, rng, fwd, rgt, finish, progress, posOf, local, boxFloor } from "./sim.js";
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, FLAT = { dy: 0, len: 1, f: [0, 1], r: [1, 0] };
-const base = (kind, name, mode, seed, limit, o = {}) => Object.assign({ kind, name, mode, seed, limit, discs: [], pads: [], rolls: [], punch: [], pieces: [], hammers: [], spins: [], coins: [], cps: [], path: [], marks: [], blocks: [], poles: [], pos: posOf }, o);
+export const base = (kind, name, mode, seed, limit, o = {}) => Object.assign({ kind, name, mode, seed, limit, discs: [], pads: [], rolls: [], punch: [], pieces: [], hammers: [], spins: [], coins: [], cps: [], path: [], marks: [], blocks: [], poles: [], pos: posOf }, o);
 const shuffle = (a, rnd) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 // ---------- 道をつなげて作る ----------
-function track(C) {
+export function track(C) {
   const c = { x: 0, y: 0, z: 0, a: 0 }, T = { c,
     go(len, dy = 0) { const f = fwd(c.a); c.x += f[0] * len; c.z += f[1] * len; c.y += dy; },
     // o.u = 横へずらす / o.side = 道のりに入れない（分かれ道のわき道）
@@ -44,11 +44,11 @@ function line(C) { C.cum = [0]; for (let i = 1; i < C.path.length; i++) { const 
 // 広場型のステージの共通: まん中が原点、道のりは使わない
 function arena(C, R) { C.arena = true; C.R = R; C.path = [[0, 0, -R], [0, 0, R]]; line(C); C.goalS = 1e9; C.goal = C.start = null; C.startS = 0; return C; }
 const ring = (n, r) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU + Math.PI, x = Math.sin(a) * r, z = Math.cos(a) * r; return { p: [x, 0, z], a: Math.atan2(-x, -z) }; });
-const box = (q, v, u, len, w, h) => { const p = posOf(q, v, u, h); return { x: p[0], y: p[1], z: p[2], a: q.a, len, dy: 0, w, th: h + 0.4, kind: "wall", f: fwd(q.a), r: rgt(q.a) }; };
+export const box = (q, v, u, len, w, h) => { const p = posOf(q, v, u, h); return { x: p[0], y: p[1], z: p[2], a: q.a, len, dy: 0, w, th: h + 0.4, kind: "wall", f: fwd(q.a), r: rgt(q.a) }; };
 
 // ========== ハンマー坂 ==========
 // 形は毎回同じ（Stage を使い回すため）。変わるのは、ハンマー・棒・玉などのタイミングだけ
-const LOW2 = () => [{ a: 0, h: 0.5 }, { a: Math.PI, h: 0.5 }], MIX = () => [{ a: 0, h: 0.5 }, { a: Math.PI, h: 0.5 }, { a: Math.PI / 2, h: 1.34, high: 1 }];
+export const LOW2 = () => [{ a: 0, h: 0.5 }, { a: Math.PI, h: 0.5 }], MIX = () => [{ a: 0, h: 0.5 }, { a: Math.PI, h: 0.5 }, { a: Math.PI / 2, h: 1.34, high: 1 }];
 function hammer(seed) {
   const C = base("hammer", "ハンマー坂", "race", seed, 150), rnd = rng(seed), T = track(C), b0 = rnd() * TAU, around = (q, v, r, n, big) => { for (let i = 0; i < n; i++) T.coin(q, v + Math.cos(i * TAU / n + 0.785) * r, Math.sin(i * TAU / n + 0.785) * r, big); };
   // 1. スタート → 手すりつきの坂（横ふり3つで練習）

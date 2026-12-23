@@ -12,6 +12,17 @@ export const STAGES = {
   tower: { name: "スライムの塔", kind: "race", limit: 150, how: "上がってくるスライムに飲まれる前に、塔を登れ！" },
   ship: { name: "嵐の甲板", kind: "live", limit: 90, two: 1, how: "旗と矢印の方へ船がかたむく。海に落ちずに残れ！" },
   balloon: { name: "風船わり", kind: "score", limit: 75, how: "続けて跳ぶほど高くなる。高い風船ほど点が大きい！" },
+  // 11〜20: アスレチックコース（course2.js）
+  wind: { name: "かざぐるま峠", kind: "race", limit: 150, how: "羽根が回ったら風が吹く。飛ばされずに登れ！" },
+  press: { name: "プレス工場", kind: "race", limit: 150, how: "ふるえたら落ちてくる。すきを見てかけぬけろ！" },
+  swing: { name: "ブランコ渓谷", kind: "race", limit: 150, how: "ゆれる床が近づいたら、とび移れ！" },
+  seesaw: { name: "シーソー橋", kind: "race", limit: 150, how: "かたむく板を、すべり落ちずに渡れ！" },
+  kinoko: { name: "きのこの森", kind: "race", limit: 150, how: "きのこではねて、次のきのこへ！" },
+  logs: { name: "丸太流し", kind: "race", limit: 150, how: "回る丸太の上を、バランスをとって進め！" },
+  pinball: { name: "ピンボール坂", kind: "race", limit: 150, how: "はじく柱とフリッパーをかわして登れ！" },
+  moon: { name: "月面さんぽ", kind: "race", limit: 150, how: "ふわっと大ジャンプ。光の棒にさわるな！" },
+  ruins: { name: "くずれる遺跡", kind: "race", limit: 150, how: "踏んだ石は落ちる。立ち止まるな！" },
+  ice: { name: "つるつる氷河", kind: "race", limit: 150, how: "急には止まれない。早めに曲がれ！" },
 };
 // two = 2〜3人のときは、2回落ちるまで続けられる（1回で終わると短すぎるため）。0 にすると、いつでも1回で終わり
 export const livesOf = (k, n) => STAGES[k].two && n < 4 ? 2 : 1;
@@ -62,7 +73,7 @@ export class Match {
   setRounds(n) { if (this.S.sc === "lobby" && ROUNDS.includes(n)) { this.S.rounds = n; this.dirty = true; this.flush(); } }
   start(order) {
     if (this.S.sc !== "lobby" || this.active().filter(p => p.on).length < 2) return false; const K = Object.keys(STAGES), o = []; let bag = [];
-    while (o.length < this.S.rounds) { if (!bag.length) bag = [...K]; const c = bag.filter(k => k !== o[o.length - 1]), k = (c.length ? c : K.filter(k => k !== o[o.length - 1]))[Math.floor(this.rnd() * (c.length || K.length - 1))]; o.push(k); bag = bag.filter(x => x !== k); }   // 全部のステージが出るまで同じものは出さない
+    while (o.length < this.S.rounds) { if (!bag.length) bag = [...K]; const run = o.length > 2 && o.slice(-3).every(k => STAGES[k].kind === "race"), c0 = bag.filter(k => k !== o[o.length - 1]), c1 = c0.filter(k => STAGES[k].kind !== "race"), c = run && c1.length ? c1 : c0, k = (c.length ? c : K.filter(k => k !== o[o.length - 1]))[Math.floor(this.rnd() * (c.length || K.length - 1))]; o.push(k); bag = bag.filter(x => x !== k); }   // 全部のステージが出るまで同じものは出さない。レースが3回続いたら、次はちがう遊び
     this.S.order = order || o; for (const p of this.S.P) Object.assign(p, { pts: 0, coins: 0, items: [], rd: false, last: 0 }); this.S.r = 0; this.begin(); return true;
   }
   begin() {

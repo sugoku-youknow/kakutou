@@ -15,6 +15,7 @@ export class Play {
     for (const e of ev) {
       if (e.e === "tile") o && o({ t: "tile", i: e.k, T: e.t }); else if (e.e === "goal") { if (this.stop || this.over) continue; this.over = true; o && o({ t: "fin", T: p.fin, c }); } else if (e.e === "fall" && p.dead) { this.over = true; this.outT = this.t; o && o({ t: "out", T: p.outT ?? this.t, c }); }
       else if (e.e === "door") { if (this.C.open[e.i] <= e.t) continue; this.C.open[e.i] = e.t; o && !this.stop && o({ t: "tile", i: e.i, T: e.t }); }
+      else if (e.e === "crumb") { if (this.C.frozen) continue; Sim.stepCrumb(this.C, e.i, e.t); o && !this.stop && o({ t: "tile", i: e.i, T: e.t }); }
       else if (e.e === "pop") { if (this.stop || this.over || this.C.gone.has(e.i)) continue; this.C.gone.add(e.i); const m = { t: "pop", i: e.i, T: this.t, v: e.v, g: e.g }; if (o) o(m); else this.remote({ ...m, k: "pop", p: p.pid }); }
       else if (e.e === "slip") { this.C.ban = this.C.ban.filter(b => b.id !== e.id); o && o({ t: "banx", id: e.id }); } else if (e.e === "bal" && !this.stop) o && o({ t: "use", k: "bal", T: this.t });
       this.fx(e, p);
@@ -40,7 +41,7 @@ export class Play {
   put(k, m) { this.C[k].push({ id: m.id, by: m.by, t: m.T, x: m.x, y: m.y, z: m.z, a: m.a, k: m.tile ?? -1 }); }
   // ほかの人のできごと
   remote(e) {
-    const p = this.me; if (e.k === "tile") { if (this.C.van && e.i >= 0 && e.i < this.C.van.length) Sim.stepTile(this.C, e.i, e.T); else if (this.C.open && e.i >= 0 && e.i < this.C.open.length) this.C.open[e.i] = Math.min(this.C.open[e.i], e.T); }
+    const p = this.me; if (e.k === "tile") { if (this.C.van && e.i >= 0 && e.i < this.C.van.length) Sim.stepTile(this.C, e.i, e.T); else if (this.C.open && e.i >= 0 && e.i < this.C.open.length) this.C.open[e.i] = Math.min(this.C.open[e.i], e.T); else if (this.C.cr.length) Sim.stepCrumb(this.C, e.i, e.T); }
     else if (e.k === "pop") { if (!this.C.gone) return; this.C.gone.add(e.i); if (e.g) { if (e.p === p.pid) { p.coins += e.g; this.fx({ e: "coin", v: e.g, pop: 1 }, p); } } else this.pts.set(e.p, (this.pts.get(e.p) || 0) + e.v); } else if (e.k === "ban" || e.k === "wall") this.put(e.k, e); else if (e.k === "banx") this.C.ban = this.C.ban.filter(b => b.id !== e.id);
     else if (e.k === "rain") { if (e.to === p.pid) p.rain = P.RAIN_T; } else if (e.k === "fin" || e.k === "out") { this.done.set(e.p, e); if (e.p === p.pid && !this.over) { this.over = true; if (e.k === "out") { p.dead = true; p.st = "out"; p.stT = 9; } } }
     this.fx({ e: "remote", m: e }, p);

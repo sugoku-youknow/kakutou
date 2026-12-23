@@ -2,9 +2,9 @@
 import * as THREE from "three";
 import * as Sim from "./sim.js";
 import { Actor } from "./actor.js";
-import { Stage, Bits, sky, SEE } from "./scene.js";
+import { Stage, Bits, sky, paintSky, SEE } from "./scene.js";
 import { FloorStage, Props, podium } from "./scene2.js";
-import { LOOK, sign } from "./scene3.js";
+import { LOOK as LOOK1, sign } from "./scene3.js"; import { LOOK2 } from "./scene4.js"; const LOOK = { ...LOOK1, ...LOOK2 };
 import { STAGES } from "./match.js";
 import { Play } from "./play.js";
 import { makePad } from "./pad.js";
@@ -22,7 +22,7 @@ const avSrc = i => `../avatars/a${String(i).padStart(2, "0")}.png`;
 // ---------- 3D の土台 ----------
 const canvas = $("c"), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: QS.has("dbg") });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xd8edf6, 55, 190); const domes = { storm: sky(scene, 0x5a6f9e, 0xa9bcd6, 0xd3dce8), day: sky(scene), dusk: sky(scene, 0x7d8ff0, 0xffd3dd, 0xffeacb) }, camera = new THREE.PerspectiveCamera(56, 2, 0.3, 420);
+const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xd8edf6, 55, 190); const domes = { storm: sky(scene, 0x5a6f9e, 0xa9bcd6, 0xd3dce8), day: sky(scene), dusk: sky(scene, 0x7d8ff0, 0xffd3dd, 0xffeacb), own: sky(scene) }, camera = new THREE.PerspectiveCamera(56, 2, 0.3, 420);
 scene.add(new THREE.HemisphereLight(0xffffff, 0xcdbfd8, 2.0)); const sun = new THREE.DirectionalLight(0xfff1dc, 2.0); scene.add(sun, sun.target); sun.castShadow = true; { const s = coarse ? 1024 : 2048; sun.shadow.mapSize.set(s, s); sun.shadow.normalBias = 0.05; Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 17, bottom: -13, near: 1, far: 60 }); }
 const bits = new Bits(scene), props = new Props(scene);
 // 画面の細かさは、重いときだけ自動で下げる
@@ -93,7 +93,7 @@ const stages = {};
 function useStage(C) {
   const k = C.kind; for (const n in stages) if (n !== "plaza" && (n !== k || LOOK[k])) { stages[n].dispose(); delete stages[n]; }   // 前のステージは片づける（10個ぶん持つとスマホには重い）
   let s = stages[k]; if (s) s.reuse(C); else { s = stages[k] = LOOK[k] ? new LOOK[k](C, scene) : k === "floor" ? new FloorStage(C, scene) : new Stage(C, scene); if (k === "podium") { const p = podium(); p.position.z = -3; s.g.add(p); } } for (const n in stages) stages[n].g.visible = n === k;
-  G.stage = s; if (C.mode === "race") drawProg(C); props.clear(); const dusk = C.mode === "live" || k === "podium"; const storm = k === "ship"; domes.day.visible = !dusk; domes.dusk.visible = dusk && !storm; domes.storm.visible = storm; scene.fog.color.set(storm ? 0xbccadd : dusk ? 0xffe0e0 : 0xd8edf6);
+  G.stage = s; if (C.mode === "race") drawProg(C); props.clear(); const dusk = C.mode === "live" || k === "podium"; const storm = k === "ship", sk = s.sky; if (sk && domes.k !== k) { domes.k = k; paintSky(domes.own.geometry, ...sk); } domes.own.visible = !!sk; domes.day.visible = !dusk && !sk; domes.dusk.visible = dusk && !storm; domes.storm.visible = storm; scene.fog.color.set(sk ? sk[3] : storm ? 0xbccadd : dusk ? 0xffe0e0 : 0xd8edf6);
 }
 // 新しいコースに入る（1人でも、みんなとでも）
 function enter(o) { G.pl = new Play({ ...o, fx: onEvent }); useStage(G.pl.C); G.count = 9; G.endT = 0; G.goT = 0; G.stage.setCp(0); cam.yaw = cam.base = G.me.yaw; cam.off = cam.pit = 0; cam.cut = true; cam.fy = undefined; show("prog", G.C.mode === "race"); show("floors", o.kind === "floor"); hearts(); signTick(-9); if (!G.net) show("rk", G.C.mode === "score"); G.extra.forEach(e => e.reset && e.reset()); return G.pl; }
@@ -137,11 +137,11 @@ function tick(inp) { G.pl.step(inp); for (const e of G.extra) e.step(G.t - DT, D
 function onEvent(e, p) {
   if (e.e === "jump") { SE.jump(); G.actor.sq = -0.12; bits.puff(p.x, p.y, p.z, 5); } else if (e.e === "dive") { SE.dive(); bits.puff(p.x, p.y, p.z, 4); }
   else if (e.e === "land") { G.actor.sq = clamp(e.v * 0.028, 0.1, 0.3); if (e.v > 5) SE.land(); bits.puff(p.x, p.y, p.z, 7, 1.2); }
-  else if (e.e === "hit") { bits.stars(p.x, p.y + 0.8, p.z); if (e.k === "hammer") { SE.pico(); G.stage.squeak(e.i); } else SE.bonk(); if (e.k === "roll" || e.k === "log") SE.boing(); if (e.k === "door") G.stage.bump(e.i); cam.shake = 0.3; if (Sfx) Sfx.vibrate(40); }
+  else if (e.e === "hit") { bits.stars(p.x, p.y + 0.8, p.z); if (e.k === "hammer") { SE.pico(); G.stage.squeak(e.i); } else SE.bonk(); if (e.k === "roll" && G.C.rolls.some(b => !b.look) || e.k === "log") SE.boing(); if (e.k === "door") G.stage.bump(e.i); cam.shake = 0.3; if (Sfx) Sfx.vibrate(40); }
   else if (e.e === "coin") { if (Sfx) Sfx.coin(); $("coinT").textContent = p.coins; const c = $("coins"); c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump"); }
   else if (e.e === "load") { SE.load(); if (Sfx) Sfx.vibrate(20); } else if (e.e === "fire") { SE.boom(); G.stage.fire(e.i); cam.shake = 0.35; bits.puff(p.x, p.y, p.z, 14, 2.4); if (Sfx) Sfx.vibrate(50); } else if (e.e === "tramp") { SE.tramp(e.k); if (e.pad) G.stage.parts.tramp(e.i); else G.stage.tramp(e.i); G.actor.sq = -0.2; } else if (e.e === "remote" && e.m.k === "pop") { const b = G.C.bal[e.m.i], me = e.m.p === p.pid; if (b) { bits.confetti(b.p[0], b.p[1], b.p[2], me ? 26 : 12, 0.3); if (me) { SE.pop(); plus(e.m.g ? "コイン +5" : "+" + e.m.v, e.m.g ? 0 : e.m.v); if (!G.net) $("rk").innerHTML = `${G.pl.pts.get(-1) || 0}<small>点</small>`; } } }
   else if (e.e === "boost") { SE.boost(); if (Sfx) Sfx.vibrate(20); } else if (e.e === "cp") { SE.cp(); G.stage.setCp(e.i, true); } else if (e.e === "door") { SE.door(); bits.puff(p.x, p.y + 0.6, p.z, 8, 1.4); } else if (e.e === "fall") { SE.fall(); hearts(); } else if (e.e === "back") { SE.back(); cam.cut = true; cam.off = 0; if (pad.view.auto) cam.pit = 0; cam.yaw = p.yaw; G.prev.x = p.x; G.prev.y = p.y; G.prev.z = p.z; G.actor.fallY = 0; bits.puff(p.x, p.y, p.z, 10); $("fade").style.opacity = 0.9; }
-  else if (e.e === "tile") SE.tile(); else if (e.e === "boing") SE.boing(); else if (e.e === "slip") { SE.slip(); bits.stars(p.x, p.y + 0.4, p.z); } else if (e.e === "bal") { SE.use(); if (Sfx) Sfx.vibrate(30); }
+  else if (e.e === "tile") SE.tile(); else if (e.e === "boing") { SE.boing(); if (e.b) { G.stage.boing(e.i); bits.stars(p.x, p.y + 0.7, p.z); if (Sfx) Sfx.vibrate(20); } } else if (e.e === "crumb") SE.tile(); else if (e.e === "slip") { SE.slip(); bits.stars(p.x, p.y + 0.4, p.z); } else if (e.e === "bal") { SE.use(); if (Sfx) Sfx.vibrate(30); }
   if (G.net) G.net.fx(e, p); else if (e.e === "goal" && G.phase === "run") finish(true); else if (e.e === "fall" && p.dead && G.phase === "run") finish(false);
 }
 function advance(dt) {
@@ -199,7 +199,7 @@ function render(dt) {
   const dead = p.dead && p.stT > 2.2; G.actor.g.visible = !dead; if (dead) G.actor.blob.visible = false; else G.actor.update(G.C, p, x, y, z, yaw, dt); for (const e of G.extra) e.draw(a, dt);
   let v = { p, x, y, z }; if (G.net) v = G.net.draw(dt, v); const q = v.p;
   if (!dead && G.phase === "run" && p.ground && p.st === "run" && Math.hypot(p.vx, p.vz) > 5) { G.dust = (G.dust || 0) + dt; if (G.dust > (p.dash > 0 ? 0.04 : 0.17)) { G.dust = 0; bits.puff(x, y, z, 2, p.dash > 0 ? 0.8 : 0.35); } } if (p.st === "slide") bits.puff(x, y, z, 1, 0.8);
-  const vt = G.phase === "home" ? G.t : G.t - DT * (1 - a); _w = v; moveCam(pad.on ? cdt : dt, v.x, v.y, v.z, q); G.stage.me = q; G.stage.cam = camera; G.stage.puff = puff; G.stage.update(vt, G.now, dt, p.got); props.sync(G.C, vt, G.now); props.over("me", "rain", !dead && p.rain > 0, x, y + 2.5, z, G.now); props.over("me", "bal", p.st === "bal", x, y + 1.5, z, G.now); bits.update(dt); domes.day.position.copy(camera.position); domes.dusk.position.copy(camera.position); domes.storm.position.copy(camera.position);
+  const vt = G.phase === "home" ? G.t : G.t - DT * (1 - a); _w = v; moveCam(pad.on ? cdt : dt, v.x, v.y, v.z, q); G.stage.me = q; G.stage.cam = camera; G.stage.puff = puff; G.stage.update(vt, G.now, dt, p.got); props.sync(G.C, vt, G.now); props.over("me", "rain", !dead && p.rain > 0, x, y + 2.5, z, G.now); props.over("me", "bal", p.st === "bal", x, y + 1.5, z, G.now); bits.update(dt); domes.day.position.copy(camera.position); domes.dusk.position.copy(camera.position); domes.storm.position.copy(camera.position); domes.own.position.copy(camera.position);
   sun.position.set(v.x + 5, v.y + 22, v.z - 7); sun.target.position.set(v.x, v.y, v.z + 2);
   signTick(vt); if (G.C.mode === "race") { const [px, py] = progPt(p.s), i = $("progI").style; i.left = (px * 100).toFixed(1) + "%"; i.top = (py * 100).toFixed(1) + "%"; } else if (G.C.kind === "floor") { const l = p.dead ? -1 : p.lv; if (l !== nowLv && !G.net) { nowLv = l; [...$("floors").children].forEach((e, i) => { e.innerHTML = i === l ? `<i style="background:#f0503c"></i>` : ""; }); } }
   const fd = $("fade").style; if (+fd.opacity > 0) fd.opacity = Math.max(0, fd.opacity - dt * 3.2);
