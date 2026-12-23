@@ -9,7 +9,7 @@ const CACHE = "ykg-v1";
 const CDN_HOSTS = ["cdn.jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com", "www.gstatic.com"];   // gstatic: Firebase の部品（将棋バトル）
 // 入れたときに先に保存しておくもの（取れなかったものは飛ばす。あとで開いたときにも保存される）
 const PRE = [
-  "./", "index.html", "manifest.json", "party-beacon.js?v=12", "ykg-sfx.js?v=1", "icon-192.png?v=3", "apple-touch-icon.png?v=3",
+  "./", "index.html", "manifest.json", "party-beacon.js?v=12", "ykg-sfx.js?v=1", "ykg-ui.js?v=1", "icon-192.png?v=3", "apple-touch-icon.png?v=3",
   "shieldfight/", "shieldfight/icon.png", "shieldfight/fx2.js?v=1", "shieldfight/look3d.js?v=1", "shieldfight/rig3d.js?v=1", "shieldfight/fighters3d.js?v=1", "jenga/", "jenga/chars3d.js", "jenga/room3d.js", "tameru/", "shougi/", "soinsu/", "kaitaku/", "pingpong/", "pingpong/chars3d.js?v=1", "tank/", "bike/", "bike/bikekit.js", "bike/bikes3d.js", "bike/riders3d.js", "bike/chars3d.js", "bike/face3d.js", "bike/stagekit.js", "bike/stages3d.js", "bike/gimmicks3d.js",
   "shogibattle/", "shogibattle/config.js", "shogibattle/rules.js", "shogibattle/store.js",
   "race/", "race/main.js?v=5", "race/sim.js?v=5", "race/scene.js?v=5", "race/scene2.js?v=5", "race/course.js?v=5", "race/scene3.js?v=5", "race/play.js?v=5", "race/pad.js?v=5", "race/client.js?v=5", "race/match.js?v=5", "race/net.js?v=5", "race/online.js?v=5", "race/actor.js?v=5", "race/chars3d.js?v=5", "race/face.js?v=5", "race/icons.js?v=5",

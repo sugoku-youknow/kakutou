@@ -29,15 +29,13 @@
   #shot { position:fixed; right:calc(16px + env(safe-area-inset-right)); bottom:14px; font-size:14px; font-weight:800; pointer-events:none; text-shadow:0 2px 6px rgba(0,0,0,.7); opacity:0; transition:opacity .3s; }
   #hint { position:fixed; left:0; right:0; bottom:12px; text-align:center; font-size:14px; color:#fff; pointer-events:none; text-shadow:0 2px 6px rgba(0,0,0,.8); }
   /* 画面の向きの切り替えボタン（シールドファイトと同じ形）。タイトル・ポーズの上にも出す */
-  #rot { position:fixed; left:calc(62px + env(safe-area-inset-left)); top:calc(8px + env(safe-area-inset-top)); z-index:20; width:44px; height:44px; padding:0; margin:0; border-radius:50%; background:rgba(255,255,255,.16); line-height:0; }
-  #rot svg { width:22px; height:22px; }
   /* キャラの移動速度（×1〜×5）。押すたびに ×1 → ×2 → … → ×5 → ×1。細かくはポーズ画面のスライダー */
   /* キャラの移動速度のバー（試合中だけ。×1.00〜×2.00 を 0.01 きざみで） */
   #spd { position:fixed; left:calc(114px + env(safe-area-inset-left)); top:calc(8px + env(safe-area-inset-top)); z-index:20; height:44px; width:min(210px, 30vw); display:flex; align-items:center; gap:8px; padding:0 12px; border-radius:22px; background:rgba(255,255,255,.16); color:#fff; font-size:12px; font-weight:900; }
   #spd input[type=range] { flex:1; min-width:0; margin:0; }
   #spd .spdV { min-width:3.2em; text-align:right; }
   input[type=range].spdR { width:100%; margin:4px 0 0; padding:0; accent-color:var(--blue); }
-  #pause { position:fixed; left:calc(10px + env(safe-area-inset-left)); top:calc(8px + env(safe-area-inset-top)); width:44px; height:44px; border-radius:12px; border:0; background:rgba(10,12,18,.7); color:#fff; font-size:20px; font-weight:900; }
+
   .screen { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; padding:16px; background:rgba(12,14,20,.82); overflow-y:auto; }
   .screen > * { margin-top:auto; margin-bottom:auto; flex-shrink:0; }
   .card { width:100%; max-width:700px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px; }
@@ -103,9 +101,6 @@
   .hm .play svg { width:40px; height:40px; }
   @media (max-height:340px) { .hm .logo h1 { font-size:34px; } .hm .tile { height:54px; } .hm .mode, .hm .play { height:56px; } }
   @media (max-width:700px) { .hm .nm { width:130px; } .hm .play { width:170px; font-size:26px; } .hm .mode { width:200px; } }
-  #app:has(#vsScr:not([hidden])) #rot { left:calc(110px + env(safe-area-inset-left)); top:calc(11px + env(safe-area-inset-top)); }
-  #app:has(#title:not([hidden])) #rot { left:calc(33px + env(safe-area-inset-left)); top:calc(74px + env(safe-area-inset-top)); }   /* ホームでは ゲーム一覧 の下へ */
-  #app:has(#rules:not([hidden])) #rot, #app:has(#settings:not([hidden])) #rot { display:none; }
 
   /* ===== オンラインの待機画面（2026-11-28 案C: 対戦カード + 観戦席）。パーティの待ち合わせ画面の中では小さく出す ===== */
   .vsp { color:#fff; text-align:center; }
@@ -154,8 +149,8 @@
   .vsscr .vs-ticket { position:absolute; left:50%; top:calc(8px + env(safe-area-inset-top)); transform:translateX(-50%); text-align:center; padding:3px 26px 5px; background:#f6efd8; color:#2a1a05; border-radius:6px; box-shadow:0 6px 16px #000a; }
   .vsscr .vs-ticket::before, .vsscr .vs-ticket::after { content:""; position:absolute; top:50%; width:14px; height:14px; margin-top:-7px; border-radius:50%; background:#06080f; }
   .vsscr .vs-ticket::before { left:-7px; } .vsscr .vs-ticket::after { right:-7px; }
-  .vsscr .vs-ticket small { display:block; font-size:9px; letter-spacing:.3em; }
-  .vsscr .vs-ticket b { font-size:28px; letter-spacing:.2em; }
+  .vsscr .vs-ticket small { display:block; font-size:9px; line-height:1.3; letter-spacing:.3em; }
+  .vsscr .vs-ticket b { font-size:28px; line-height:1.2; display:block; margin-right:-.2em; letter-spacing:.2em; }
   .vsscr .vs-msg { position:absolute; left:50%; top:calc(66px + env(safe-area-inset-top)); transform:translateX(-50%); font-size:11px; font-weight:700; color:#ffd23f; white-space:nowrap; }
   .vsscr #vsSlots { position:absolute; left:calc(24px + env(safe-area-inset-left)); right:calc(24px + env(safe-area-inset-right)); top:calc(84px + env(safe-area-inset-top)); bottom:calc(12px + env(safe-area-inset-bottom)); }
   .vsscr .vsp { height:100%; display:flex; flex-direction:column; }
@@ -165,8 +160,8 @@
   .vsscr .vsp .vs-card { max-width:160px; }
   .vsscr .vsp .vs-mid { font-size:60px; }
   .vsscr .vsp .vs-bench { margin:8px 230px 0 0; min-height:44px; }
-  .vsscr .vsp .vs-fmt { position:absolute; right:0; top:-74px; margin:0; }
-  .vsscr .vsp .vs-back { position:absolute; right:0; top:-34px; margin:0 !important; }
+  .vsscr .vsp .vs-fmt { position:absolute; right:0; top:-34px; margin:0; }
+  .vsscr .vsp .vs-back { position:absolute; left:0; top:-28px; margin:0 !important; }
   .vsscr .vsp > .slotnote { margin:6px 230px 0 0; font-size:11px; }
   .vsscr .vs-go { position:absolute; right:calc(16px + env(safe-area-inset-right)); bottom:calc(12px + env(safe-area-inset-bottom)); width:200px; height:52px; margin:0; padding:0; font-size:18px; font-weight:900; color:#141006; background:linear-gradient(#ffe36a,#ffc21a); border-radius:8px; clip-path:polygon(8% 0,100% 0,92% 100%,0 100%); }
   .vsscr .vs-go:disabled { filter:grayscale(1) brightness(.6); }
@@ -196,7 +191,8 @@
   #app #ykgLobby .yl-status { order:1; flex:1; margin:0; text-align:left; }
   #app #ykgLobby .yl-main { padding:11px; font-size:17px; }
   #app #ykgLobby .yl-wait { padding:8px 0; font-size:14px; }
-  #app:has(#ykgLobby[style*="flex"]) #rot { z-index:2147483001; left:calc(140px + env(safe-area-inset-left)); top:6px; }   /* 向きの切り替えは ← 一覧 の右に */
+  /* 右上の角に 音・上下反対（部屋と待ち合わせの画面） */
+  #rmCorner { display:none; } #app:has(#vsScr:not([hidden])) #rmCorner, #app:has(#ykgLobby[style*="flex"]) #rmCorner { display:flex; z-index:2147483001; top:9px; }
 
   /* ===== パーティの待ち合わせ画面 案B（2026-11-29）: 上に電光掲示板、まん中に紺のフェンス、下に赤い試合場の床、観戦席は木のベンチ ===== */
   #app #ykgLobby { background:linear-gradient(#0a0d16 0 54%, #5a1520 54% 100%); overflow:hidden; }
@@ -205,9 +201,9 @@
   #app #ykgLobby .pp-fence span { flex:1; display:grid; place-items:center; font-size:12px; font-weight:900; font-style:italic; background:#0d2a5a; border-right:2px solid #06080f; color:#fff; white-space:nowrap; overflow:hidden; }
   #app #ykgLobby .pp-fence span:nth-child(even) { color:#ffd23f; }
   #app #ykgLobby .yl-top, #app #ykgLobby .yl-body, #app #ykgLobby .yl-bottom { position:relative; z-index:1; }
-  #app #ykgLobby .yl-top { height:56px; background:#05070c; border-bottom:3px solid #333a4a; }
-  #app #ykgLobby:has(.vs-fmt) .yl-top { padding-right:330px; }
-  #app #ykgLobby .yl-back { background:transparent; color:#ff9a2a; border:1.5px solid #ff9a2a; border-radius:4px; margin-right:62px; white-space:nowrap; }   /* 右に向きの切り替えボタンが入る */
+  #app #ykgLobby .yl-top { height:56px; padding-right:134px; background:#05070c; border-bottom:3px solid #333a4a; }
+  #app #ykgLobby:has(.vs-fmt) .yl-top { padding-right:452px; } #app #ykgLobby:has(.vs-fmt) .yl-code { display:none; } #app #ykgLobby:has(.vs-fmt) .yl-title { font-size:17px; letter-spacing:0; }
+  #app #ykgLobby .yl-back { background:transparent; color:#ff9a2a; border:1.5px solid #ff9a2a; border-radius:4px; white-space:nowrap; }
   #app #ykgLobby .yl-title, #app #ykgLobby .yl-code { font-family:"Courier New",monospace; color:#ff9a2a; text-shadow:0 0 10px #ff7a00; font-weight:900; letter-spacing:.12em; }
   #app #ykgLobby .yl-title { font-size:22px; }
   #app #ykgLobby .yl-code b { color:#ff9a2a; font-size:26px; }
@@ -217,7 +213,7 @@
   #app #ykgLobby .vsp .vs-tm { font-family:"Courier New",monospace; letter-spacing:.1em; }
   #app #ykgLobby .vsp .vs-card:not(.empty) { background:radial-gradient(ellipse at 50% 100%,#ffffff22,transparent 70%) !important; border:0 !important; border-bottom:4px solid #4fa3ff !important; border-radius:10px 10px 4px 4px; }
   #app #ykgLobby .vsp .vs-side.b .vs-card:not(.empty) { border-bottom-color:#ff5a5a !important; }
-  #app #ykgLobby .vsp .vs-card.empty { background:#00000033 !important; }
+  #app #ykgLobby .vsp .vs-card.empty { background:#0a0d16d9 !important; }
   #app #ykgLobby .vsp .vs-mid { font-size:52px; }
   #app #ykgLobby .vsp .vs-bench { background:linear-gradient(#a8743c,#7a4e22); border:0; border-radius:6px; box-shadow:0 4px 0 #4a2e12; margin:6px 0 4px; }
   #app #ykgLobby .vsp .vs-bl { color:#fff6e0; }
@@ -225,10 +221,10 @@
   #app #ykgLobby .vsp .vs-sp.me { color:#ffe36a; }
   #app #ykgLobby .vsp .vs-seat { background:#ffd23f !important; }
   #app #ykgLobby .vsp .vs-seat.on { background:#00000033 !important; color:#ffe36a !important; border-color:#ffe36a !important; }
-  #app #ykgLobby .vsp .vs-fmt { position:absolute; right:14px; top:-46px; margin:0; z-index:2; }
+  #app #ykgLobby .vsp .vs-fmt { position:absolute; right:134px; top:-46px; margin:0; z-index:2; }
   #app #ykgLobby .vsp .vs-fmt button { border-color:#ff9a2a !important; background:#05070c !important; color:#ff9a2a !important; }
   #app #ykgLobby .vsp .vs-fmt button.on { background:#ff9a2a !important; color:#05070c !important; }
-  #app #ykgLobby .vsp .vs-back { position:absolute; right:214px; top:-38px; bottom:auto; z-index:2; color:#ffb060 !important; }
+  #app #ykgLobby .vsp .vs-back { position:absolute; right:334px; top:-38px; bottom:auto; z-index:2; color:#ffb060 !important; }
   #app #ykgLobby .vsp > .slotnote { color:#ffd9c0; }
   #app #ykgLobby .yl-bottom { max-width:none; border-top:0; padding:4px 16px 10px 24px; }
   #app #ykgLobby .yl-act { flex:0 0 210px; }
@@ -236,8 +232,43 @@
   #app #ykgLobby .yl-main:disabled { background:#4a4f5c; color:#aab; }
   #app #ykgLobby .yl-wait { color:#ffd9c0; text-align:right; }
   #app #ykgLobby .yl-status { color:#ffd9c0; font-size:12px; }
+  /* ===== 2026-12-23: 設定・あそびかた・結果を、ホームと同じ「競技場の表示板」にそろえた（紺色のカードと青いボタンをやめた） ===== */
+  #app { font-family:"M PLUS Rounded 1c",system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; }
+  .screen.bdscr { padding:calc(30px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom)); background:#04060cc4; z-index:30; }
+  .bd { position:relative; width:100%; padding:26px 20px 16px; color:#fff; background:radial-gradient(#ffffff0a 1px,#0000 1.3px) 0 0/5px 5px,linear-gradient(#0e1428,#080b15); border:1.5px solid #ffd23f; border-radius:4px; box-shadow:0 0 0 4px #05070d,0 0 0 5px #2a3350,0 18px 36px #000c; }
+  .bd > h2 { position:absolute; left:50%; top:0; transform:translate(-50%,-50%); margin:0; padding:8px 22px; white-space:nowrap; font-size:18px; line-height:1; font-weight:900; letter-spacing:.2em; color:#ff9a2a; text-shadow:0 0 10px #ff7a00; background:radial-gradient(#ffffff0d 1px,#0000 1.3px) 0 0/4px 4px,#05070c; border:2px solid #333a4a; border-radius:3px; }
+  .bd button { margin:0; font-weight:800; }
+  .bd .go { display:block; width:240px; max-width:100%; height:46px; margin:14px auto 0; padding:0; font-size:18px; font-weight:900; letter-spacing:.08em; color:#141006; background:linear-gradient(#ffe36a,#ffc21a); border-radius:0; clip-path:polygon(5% 0,100% 0,95% 100%,0 100%); }
+  .bd .go.sub { color:#fff; background:linear-gradient(#3a4568,#232b45); }
+  .bd .g2 { display:grid; grid-template-columns:1fr 1fr; gap:12px 26px; }
+  .bd .lab, .yu-pp .lab { margin:0 0 5px; font-size:12px; font-weight:900; letter-spacing:.06em; color:#ffd23f; display:flex; align-items:baseline; gap:8px; }
+  .bd .lab b, .yu-pp .lab b { font-family:"Courier New",monospace; font-size:16px; color:#ff9a2a; text-shadow:0 0 8px #ff7a00; }
+  .bd .seg, .yu-pp .seg { gap:0; border:1.5px solid #ffd23f; border-radius:7px; overflow:hidden; }
+  .bd .seg button, .yu-pp .seg button { flex:1; height:40px; margin:0; padding:0 4px; border:0; border-radius:0; font-size:14px; font-weight:900; color:#fff; background:rgba(11,15,28,.86); box-shadow:none; }
+  .bd .seg button + button, .yu-pp .seg button + button { border-left:1px solid #ffd23f66; }
+  .bd .seg button.on, .yu-pp .seg button.on { background:#ffd23f; color:#141006; }
+  .bd .small { color:#c8cde0; min-height:1.5em; }
+  input[type=range].spdR { accent-color:#ffd23f; }
+  .rl { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; }
+  .rl > div { padding:8px 10px 9px; background:rgba(255,255,255,.045); border-top:3px solid var(--c,#ffd23f); font-size:11.5px; line-height:1.42; color:#dfe4f2; }
+  .rl h3 { margin:0 0 3px; font-size:14px; font-weight:900; color:#fff; display:flex; align-items:center; gap:7px; }
+  .rl h3 svg { width:34px; height:30px; flex:none; }
+  .rl b { color:#ffe36a; font-weight:900; }
+  .rl table { border-collapse:collapse; } .rl td { padding:0 7px 0 0; vertical-align:top; } .rl td:first-child { font-size:15px; line-height:1.1; font-weight:900; color:#ffe36a; white-space:nowrap; }
+  #resTitle { font-size:24px; }
+  .resn { font-family:"Courier New",monospace; font-size:40px; font-weight:900; line-height:1.15; color:#ff9a2a; text-shadow:0 0 12px #ff7a00; }
+  .netcode { font-family:"Courier New",monospace; font-size:48px; font-weight:900; letter-spacing:.2em; color:#ff9a2a; text-shadow:0 0 12px #ff7a00; }
+  /* ボタンの場所（全部のゲームで同じ）: 左上 = ゲーム一覧・≡ / 右上の角 = 音、そのとなりに 上下反対・あそびかた */
+  .hm .prof { grid-area:left; align-self:center; justify-self:start; }
+  .hm .corner { grid-area:prof; justify-self:end; align-self:start; } .hm .corner .yu-c { position:static; }
+  .hm .corner .yu-c button { width:62px; height:56px; }
+  #spd { left:calc(64px + env(safe-area-inset-left)); height:44px; border-radius:7px; background:rgba(11,15,28,.7); border:1.5px solid #ffd23f88; }
+  .score { border-radius:4px; background:radial-gradient(#ffffff0d 1px,#0000 1.3px) 0 0/4px 4px,rgba(5,7,12,.88); border:2px solid #333a4a; }
+  .score .you, .score .cpu { font-family:"Courier New",monospace; font-size:26px; line-height:1; text-shadow:0 0 8px currentColor; }
   [hidden] { display:none !important; }
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&display=swap" rel="stylesheet">
 </head>
 <body>
 <div id="app">
@@ -251,8 +282,7 @@
 <div id="msg"></div>
 <div id="shot"></div>
 <div id="hint"></div>
-<button id="pause" data-nosfx hidden>Ⅱ</button>
-<button id="rot" type="button" aria-label="画面の向きの切り替え" hidden></button>
+<button id="pause" class="yu-mb yu-pp" type="button" aria-label="メニュー" data-nosfx hidden></button>
 <div id="spd" hidden aria-label="キャラの移動速度"><input type="range" class="spdR" min="1" max="2" step="0.01"><span class="spdV"></span></div>
 
 <div class="screen home" id="title">
@@ -261,47 +291,39 @@
     <button class="back pl" id="toGames" type="button"><svg viewBox="0 0 40 24"><path d="M3 12L15 2v6h22v8H15v6z" fill="currentColor"/></svg>ゲーム一覧</button>
     <div class="logo"><h1>ゆび卓球</h1><p>回転で勝負する 3D 卓球</p></div>
     <div class="prof"><label class="nm pl"><small>なまえ</small><input id="nameIn" maxlength="12" placeholder="ゲスト" autocomplete="off"></label><div class="av" id="homeAv"></div></div>
-    <div class="left"><button class="tile pl" id="hRules" type="button"><svg viewBox="0 0 32 26"><use href="#i-book"/></svg>あそびかた</button></div>
-    <div class="right"><button class="tile pl" id="hSnd" type="button" data-nosfx></button><button class="tile pl" id="hSet" type="button"><svg viewBox="0 0 32 26"><use href="#i-gear"/></svg>せってい</button></div>
+    <div class="corner" id="hCorner"></div>
+    <div class="right"><button class="tile pl" id="hSet" type="button"><svg viewBox="0 0 32 26"><use href="#i-gear"/></svg>せってい</button></div>
     <div class="opts pl" id="onBox" hidden><span>番号で入る</span><input id="roomIn" inputmode="numeric" maxlength="4" placeholder="4けた" autocomplete="off"><button id="joinRoom" type="button">入る</button></div>
     <div class="mode pl"><button id="tabSolo" type="button" class="on"><svg viewBox="0 0 32 26"><use href="#i-one"/></svg>ひとりで</button><button id="tabOn" type="button"><svg viewBox="0 0 32 26"><use href="#i-many"/></svg>みんなで</button></div>
     <button class="play" id="start" type="button">あそぶ<svg viewBox="0 0 40 40"><use href="#i-paddle"/></svg></button>
   </div>
 </div>
 
-<div class="screen" id="rules" hidden>
-  <div class="card" style="max-width:640px">
+<div class="screen bdscr" id="rules" hidden>
+  <div class="bd" style="max-width:780px">
     <h2>あそびかた</h2>
-    <ul class="how">
-          <li><b>左の指</b>：体を動かす（台の後ろも横も動ける）</li>
-          <li><b>右の指</b>：ボールがラケットに来た<b>瞬間の指のスライド</b>の向きと速さで回転が決まる（ボールが体の近くにある間に指をすべらせると打つ）
-            <br>↑上＝<b>前回転</b>（速く深い・低く伸びる）／↓下＝<b>下回転</b>（遅く短い・止まる）
-            <br>←→横＝<b>横回転</b>（こすった向きに曲がる・横に跳ねる）。速くこするほど強い回転</li>
-          <li><b>オンラインは 1対1・2対1・2対2</b>：3人以上のときは、4つの枠（チームA・B）から自分で選んで入る。ホストが「決定」→ゲーム形式を選んで「スタート」。枠に入らない人は観戦。チームのどちらの人もボールを打てる</li>
-          <li><b>引き付けて打てる</b>（カット戦法）：台から離れて、低い球をぎりぎりまで待ってから打っていい。ただし<b>タイミングを大きく外す</b>と、球が高く<b>ひょろひょろ</b>の山なりになる
-            <br>山なり球が来たときだけ、指を<b>すばやくはじく</b>と<b>スマッシュ</b>で決められる</li>
-          <li><b>遠い球には飛びつく</b>：体から横に遠い球を打つと、飛びついて打つ。起き上がるまで動けないので、<b>次の球におくれる</b></li>
-          <li><b>打つ瞬間に左の指で動いている向き</b>で、球が変わる：前へ＝<b>強打</b>（速く深い）／右へ＝右側へ／左へ＝左側へ／後ろへ＝<b>ゆるい球</b></li>
-          <li>打った球は基本的に入る。でも<b>相手の回転が残るとミス</b>（前回転→オーバー、下回転→ネット、横回転→横へ）</li>
-          <li>右上のボールの<b>矢印と同じ向きにこする</b>と、相手の回転を打ち消せる。</li>
-        </ul>
-    <button class="main" id="rulesClose" type="button">とじる</button>
+    <div class="rl">
+      <div style="--c:#4aa8ff"><h3><svg viewBox="0 0 34 30"><circle cx="17" cy="15" r="12" fill="none" stroke="#4aa8ff" stroke-width="2.4"/><circle cx="21" cy="11" r="6" fill="#4aa8ff"/></svg>左の指で走る</h3>台の後ろも横も動ける。打つ瞬間に動いている向きで球が変わる<table><tr><td>前</td><td><b>強打</b>（速く深い）</td></tr><tr><td>左右</td><td>その側へ</td></tr><tr><td>後ろ</td><td><b>ゆるい球</b></td></tr></table></div>
+      <div style="--c:#ff5a5a"><h3><svg viewBox="0 0 34 30"><circle cx="13" cy="12" r="9" fill="#ff5a5a"/><rect x="18" y="18" width="5" height="11" rx="2" transform="rotate(-42 20 20)" fill="#a86f3a"/><path d="M27 12V3M24 6l3-3.500L30 6" stroke="#fff" stroke-width="2.200" fill="none"/></svg>右の指でこする</h3>球がラケットに来た瞬間に指をすべらせると打つ。速いほど強い回転<table><tr><td>↑</td><td><b>前回転</b>　速く深く伸びる</td></tr><tr><td>↓</td><td><b>下回転</b>　短く止まる</td></tr><tr><td>←→</td><td><b>横回転</b>　その向きへ曲がる</td></tr></table></div>
+      <div style="--c:#ffd23f"><h3><svg viewBox="0 0 34 30"><circle cx="17" cy="15" r="12" fill="#fff"/><path d="M8 15h18M22 10.500l4.500 4.500-4.500 4.500" stroke="#e0533d" stroke-width="3" fill="none"/></svg>回転を打ち消す</h3>相手の回転が残っているとミスになる（前回転→オーバー、下回転→ネット、横回転→横へ）。<b>右上の球の矢印と同じ向き</b>にこすると打ち消せる</div>
+      <div style="--c:#8fd14f"><h3><svg viewBox="0 0 34 30"><path d="M3 26Q17-6 31 22" stroke="#8fd14f" stroke-width="2.600" fill="none" stroke-dasharray="4 4"/><circle cx="17" cy="6" r="4.500" fill="#fff"/></svg>引き付けて打つ</h3>台から離れて、ぎりぎりまで待ってもいい。大きく外すと山なりの球になる</div>
+      <div style="--c:#ff9a2a"><h3><svg viewBox="0 0 34 30"><path d="M4 5l18 18M22 12v11H11" stroke="#ff9a2a" stroke-width="4" fill="none"/><circle cx="27" cy="26" r="3.500" fill="#fff"/></svg>スマッシュ</h3>山なりの球が来たら、指を<b>すばやくはじく</b>。遠い球には飛びつくが、起き上がるまで動けない</div>
+      <div style="--c:#c78bff"><h3><svg viewBox="0 0 34 30"><circle cx="9" cy="9" r="5" fill="#7fc4ff"/><circle cx="25" cy="9" r="5" fill="#ff8a8a"/><path d="M1 27q0-11 8-11t8 11zM17 27q0-11 8-11t8 11z" fill="#c8cde0"/></svg>みんなで</h3>1対1・2対1・2対2。3人以上のときは枠を選んで入る。入らない人は観戦</div>
+    </div>
+    <button class="go" id="rulesClose" type="button">とじる</button>
   </div>
 </div>
 
-<div class="screen" id="settings" hidden>
-  <div class="card" style="max-width:420px">
+<div class="screen bdscr" id="settings" hidden>
+  <div class="bd" style="max-width:620px">
     <h2>せってい</h2>
-    <div class="lab">体の動かし方</div>
-    <div class="seg" data-k="move"><button data-v="stick">スティック</button><button data-v="direct">ダイレクト</button></div>
-    <div class="small" id="moveDesc"></div>
-    <div class="lab">キャラの移動速度 <b class="spdV"></b>（今の速さの 1〜2 倍。試合中も画面の上のバーで変えられる）</div>
-    <input type="range" class="spdR" min="1" max="2" step="0.01">
-    <div class="lab">CPUのつよさ（ひとりで）</div>
-    <div class="seg" data-k="cpu"><button data-v="0">よわい</button><button data-v="1">ふつう</button><button data-v="2">つよい</button></div>
-    <div class="lab">試合</div>
-    <div class="seg" data-k="games"><button data-v="1">1ゲーム</button><button data-v="3">3ゲーム(2本先取)</button></div>
-    <button class="main" id="setClose" type="button">とじる</button>
+    <div class="g2">
+      <div><div class="lab">体の動かし方</div><div class="seg" data-k="move"><button data-v="stick">スティック</button><button data-v="direct">ダイレクト</button></div><div class="small" id="moveDesc"></div></div>
+      <div><div class="lab">走る速さ <b class="spdV"></b></div><input type="range" class="spdR" min="1" max="2" step="0.01"></div>
+      <div><div class="lab">CPUのつよさ</div><div class="seg" data-k="cpu"><button data-v="0">よわい</button><button data-v="1">ふつう</button><button data-v="2">つよい</button></div></div>
+      <div><div class="lab">試合</div><div class="seg" data-k="games"><button data-v="1">1ゲーム</button><button data-v="3">2本先取</button></div></div>
+    </div>
+    <button class="go" id="setClose" type="button">とじる</button>
   </div>
 </div>
 
@@ -316,14 +338,14 @@
   <symbol id="i-pawn" viewBox="0 0 32 32"><circle cx="16" cy="10" r="6" fill="currentColor"/><path d="M7 30q0-13 9-13t9 13z" fill="currentColor"/></symbol>
 </svg>
 
-<div class="screen" id="net" hidden>
-  <div class="card" style="max-width:360px; text-align:center">
+<div class="screen bdscr" id="net" hidden>
+  <div class="bd" style="max-width:380px; text-align:center">
     <h2 id="netTitle"></h2>
-    <div id="netCode" style="font-size:48px; font-weight:800; letter-spacing:.2em; color:var(--accent); margin:4px 0"></div>
-    <div class="small" id="netSub" style="min-height:2.4em"></div>
+    <div id="netCode" class="netcode"></div>
+    <div class="small" id="netSub"></div>
     <div id="netSlots" hidden></div>
-    <button class="main" id="netGo" hidden></button>
-    <button id="netCancel">やめる</button>
+    <button class="go" id="netGo" hidden></button>
+    <button class="go sub" id="netCancel">やめる</button>
   </div>
 </div>
 
@@ -336,26 +358,18 @@
   <button class="vs-go" id="vsGo" type="button" hidden></button>
 </div>
 
-<div class="screen" id="menu" hidden>
-  <div class="card" style="max-width:360px">
-    <h2>ポーズ</h2>
-    <div class="lab">体の動かし方</div>
-    <div class="seg" data-k="move"><button data-v="stick">スティック</button><button data-v="direct">ダイレクト</button></div>
-    <div class="lab">キャラの移動速度 <b class="spdV"></b>（今の速さの 1〜2 倍。0.01 きざみ。試合中も画面の上のバーで変えられる）</div>
-    <input type="range" class="spdR" min="1" max="2" step="0.01">
-    <button class="main" id="resume">つづける</button>
-    <div id="menuSnd"></div>
-    <button id="quit">タイトルへ</button>
-  </div>
+<div id="menuX" hidden>
+  <div class="lab">体の動かし方</div>
+  <div class="seg" data-k="move"><button data-v="stick">スティック</button><button data-v="direct">ダイレクト</button></div>
 </div>
 
-<div class="screen" id="result" hidden>
-  <div class="card" style="max-width:360px; text-align:center">
+<div class="screen bdscr" id="result" hidden>
+  <div class="bd" style="max-width:400px; text-align:center">
     <h2 id="resTitle"></h2>
-    <div id="resScore" style="font-size:20px; font-weight:800; margin:6px 0 4px"></div>
-    <button class="main" id="again">もう一度</button>
-    <div class="small" id="resWait" hidden style="margin:10px 0">ホストが始めるのを待っています…</div>
-    <button id="toTitle">タイトルへ</button>
+    <div id="resScore" class="resn"></div>
+    <button class="go" id="again">もう一度</button>
+    <div class="small" id="resWait" hidden style="margin:12px 0 0">ホストが始めるのを待っています…</div>
+    <button class="go sub" id="toTitle">タイトルへ</button>
   </div>
 </div>
 
@@ -364,6 +378,8 @@
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="../party-beacon.js?v=15"></script>
 <script src="../ykg-sfx.js?v=1"></script>
+<script src="../ykg-ui.js?v=1"></script>
+<script>window.YkgUI||(window.YkgUI={active:false,icon:k=>({menu:"≡",back:"←",snd:"♪",mute:"×",help:"?"}[k]||""),menuButton(o){const b=document.createElement("button");b.type="button";b.className="yu-mb";b.style.cssText="position:absolute;left:8px;top:8px;width:46px;height:44px;z-index:5;pointer-events:auto;color:#222;background:#fff;border:2px solid #222;border-radius:8px;font:900 24px/1 sans-serif";b.textContent="≡";b.onclick=()=>o.onTap();return b},corner(){const d=document.createElement("div");d.refresh=()=>{};return d},open(o){const x=o.items&&o.items.exit;setTimeout(()=>{const y=confirm("退出しますか？");if(o.onClose)o.onClose(y?"move":"resume");if(y&&x)x()},0)},close(){}})</script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
 <script type="module">
 // ゆび卓球（2026-11-18 作成）: 3D の卓球。CPU と対戦。横画面専用。
@@ -523,9 +539,6 @@ document.querySelectorAll(".seg[data-k]").forEach(s => s.addEventListener("click
   moveP.id = null;
 }));
 refreshSeg();
-if (window.YkgSfx) {
-  $("menuSnd").appendChild(YkgSfx.toggleButton(""));
-}
 
 // ===== 3D の場面 =====
 const renderer = new THREE.WebGLRenderer({ canvas: $("c"), antialias: true });
@@ -1020,7 +1033,6 @@ const scrH = () => vvZoomed() ? Math.round(visualViewport.height * visualViewpor
 function applyRot() {
   const app = $("app"), sw = scrW(), sh = scrH();
   rotOn = sh > sw;
-  $("rot").hidden = !(rotOn || (canLock && coarse));
   if (!rotOn) { app.style.width = sw + "px"; app.style.height = sh + "px"; app.style.transform = ""; W = sw; H = sh; return; }
   W = sh; H = sw;
   app.style.width = W + "px"; app.style.height = H + "px";
@@ -1043,17 +1055,16 @@ function setRotDir(d) {
 const coarse = matchMedia("(pointer:coarse)").matches;
 const standalone = matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || navigator.standalone;
 const canLock = !!(screen.orientation && screen.orientation.lock) && (!!document.documentElement.requestFullscreen || standalone);
-$("rot").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 9a9 9 0 0 1 4-5M21 15a9 9 0 0 1-4 5"/><path d="M3 4v5h5M21 20v-5h-5"/></svg>';
 function lockTo(o) {
   const lock = () => { try { const r = screen.orientation.lock(o); if (r && r.catch) r.catch(() => {}); } catch (e) {} };
   if (document.fullscreenElement || standalone || !document.documentElement.requestFullscreen) { lock(); return; }
   try { const r = document.documentElement.requestFullscreen({ navigationUI: "hide" }); if (r && r.then) r.then(lock, () => {}); else lock(); } catch (e) {}
 }
-$("rot").addEventListener("click", () => {
-  $("rot").blur();
+const canFlip = () => rotOn || (canLock && coarse);
+function flipRot() {
   if (rotOn) { setRotDir(-rotDir); return; }
   if (canLock) lockTo((screen.orientation.type || "").includes("secondary") ? "landscape-primary" : "landscape-secondary");
-});
+}
 function resize() {
   applyRot();
   renderer.setSize(W, H, false);
@@ -1136,7 +1147,7 @@ function startMatchCore(need, sv, svp) {
   }
   st.score = [0, 0]; st.games = [0, 0]; st.need = need; st.over = false; st.gameWin = -1;
   resetPositions();
-  $("title").hidden = true; $("result").hidden = true; $("menu").hidden = true; $("pause").hidden = false;
+  $("title").hidden = true; $("result").hidden = true; closeMenu(); $("pause").hidden = false;
   st.paused = false; st.hold = false;
   tryLandscape();
   newPoint(sv, svp);
@@ -1227,13 +1238,13 @@ function afterDead() {
   if (ON) bcast({ t: "np", s: swapIf(st.score), g: swapIf(st.games), sv: wid(st.server), svp: st.serverPid, ng });
 }
 function finish() {
-  st.phase = "over"; st.hold = false; $("pause").hidden = true; $("menu").hidden = true; hint("");
+  st.phase = "over"; st.hold = false; $("pause").hidden = true; closeMenu(); hint("");
   const win = st.games[0] > st.games[1];
   const winW = ON ? (win ? ON.side : 1 - ON.side) : 0;   // 勝ったチーム（世界の A = 0 / B = 1）
   let title, col;
   if (ON && ON.spec) { title = `チーム${winW ? "B" : "A"}（${teamNames(winW).join("・")}）の勝ち`; col = "#ffe27a"; }
-  else if (ON) { title = win ? "🏆 あなたのチームの勝ち！" : "相手のチームの勝ち…"; col = win ? "#7fc4ff" : "#ff8a8a"; }
-  else { title = win ? "🏆 あなたの勝ち！" : "CPUの勝ち…"; col = win ? "#7fc4ff" : "#ff8a8a"; }
+  else if (ON) { title = win ? "あなたのチームの勝ち！" : "相手のチームの勝ち…"; col = win ? "#7fc4ff" : "#ff8a8a"; }
+  else { title = win ? "あなたの勝ち！" : "CPUの勝ち…"; col = win ? "#7fc4ff" : "#ff8a8a"; }
   $("resTitle").textContent = title; $("resTitle").style.color = col;
   $("resScore").textContent = st.need > 1 ? `ゲーム ${st.games[0]} - ${st.games[1]}` : `${st.score[0]} - ${st.score[1]}`;
   $("again").hidden = !!(ON && !ON.host); $("resWait").hidden = !(ON && !ON.host);
@@ -2212,7 +2223,7 @@ function dropConn(c) {
 function stopForLeft() { clearLeft(); ON.playing = false; ON.phase = "slots"; ON.auto = false; bcast({ t: "wait", n: "" }); bcast({ t: "stop" }); matchStop("相手がいなくなりました"); lobbyChanged(false); }
 // 試合をやめて、待ち合わせに戻る
 function matchStop(why) {
-  st.phase = "title"; st.hold = false; $("pause").hidden = true; $("menu").hidden = true; $("result").hidden = true; hint("");
+  st.phase = "title"; st.hold = false; $("pause").hidden = true; closeMenu(); $("result").hidden = true; hint("");
   clearAvatars(); resetPositions();
   if (!ON) return;
   ON.playing = false; if (ON.phase === "playing") ON.phase = "slots";
@@ -2408,16 +2419,28 @@ function tryLandscape() {
     } else lock();
   } catch (e) {}
 }
+// 試合中のメニュー（左上の ≡）。中の並びは全部のゲームで同じ（ykg-ui.js）。2026-12-23
+const menuX = $("menuX"); menuX.remove(); menuX.hidden = false;
+let menuOpen = false;
+function closeMenu() { if (menuOpen) { menuOpen = false; YkgUI.close("move"); } }
+function openMenu() {
+  menuOpen = true;
+  YkgUI.open({ host: $("app"), skin: "pp", extra: menuX, exitNote: PARTY ? "ゲーム一覧へ" : "タイトルへ",
+    items: { sound: true, flip: canFlip() ? flipRot : null, help: () => { $("rules").hidden = false; }, exit: () => (ON || PARTY) ? leaveOnline() : toTitle() },
+    onClose: how => { menuOpen = false; if (how === "resume" && !ON) st.paused = false; } });
+  refreshSeg();
+}
 function togglePause() {
   if (st.phase === "over" || st.phase === "title") return;
-  if (ON) { $("menu").hidden = !$("menu").hidden; moveP.id = null; swP.id = null; return; }   // 通信対戦ではゲームは止まらない（メニューを出すだけ）
-  st.paused = !st.paused; $("menu").hidden = !st.paused;
   moveP.id = null; swP.id = null;
+  if (menuOpen) { YkgUI.close(); return; }
+  if (!ON) st.paused = true;   // 通信対戦ではゲームは止まらない（メニューを出すだけ）
+  openMenu();
 }
 function toTitle() {
   if (ON && !PARTY) closeNet();
   st.phase = "title"; st.paused = false; st.hold = false;
-  $("menu").hidden = true; $("result").hidden = true; $("pause").hidden = true; $("title").hidden = false;
+  closeMenu(); $("result").hidden = true; $("pause").hidden = true; $("title").hidden = false;
   hint(""); updHud();
   ball.p.set(0, TH + 0.4, 0); ball.v.set(0, 0, 0);
   resetPositions();
@@ -2426,12 +2449,11 @@ $("start").onclick = () => { if (homeTab === "on" && !isOffline()) netStartHost(
 $("again").onclick = () => { if (ON && ON.host && !lineupOk()) stopForLeft(); else startMatch(); };   // 相手のチームがいなくなっていたら、待ち合わせにもどって枠を選び直す
 const leaveOnline = () => { if (PARTY) { toGames(); return; } closeNet(); toTitle(); };
 $("toTitle").onclick = () => (ON || PARTY) ? leaveOnline() : toTitle();
-$("quit").onclick = () => (ON || PARTY) ? leaveOnline() : toTitle();
 $("netCancel").onclick = leaveOnline;
 $("vsCancel").onclick = leaveOnline;
 $("joinRoom").onclick = () => { const c = $("roomIn").value.replace(/\D/g, ""); if (c.length !== 4) { $("roomIn").focus(); return; } netJoin(c, false, false); };
-$("resume").onclick = togglePause;
-$("pause").onclick = togglePause;
+$("pause").innerHTML = YkgUI.icon("menu");
+$("pause").onclick = () => { $("pause").blur(); togglePause(); };
 $("toGames").onclick = () => { location.href = "../"; };
 document.addEventListener("visibilitychange", () => { if (!ON && document.hidden && !st.paused && (st.phase === "rally" || st.phase === "serve" || st.phase === "dead")) togglePause(); });
 toTitle();
@@ -2447,14 +2469,15 @@ function setHomeTab(t) {
 $("tabSolo").onclick = () => setHomeTab("solo");
 $("tabOn").onclick = () => setHomeTab("on");
 for (const ev of ["online", "offline"]) addEventListener(ev, () => setHomeTab(homeTab));
-$("hRules").onclick = () => { $("rules").hidden = false; };
-$("rulesClose").onclick = () => { $("rules").hidden = true; };
+const hCorner = YkgUI.corner({ skin: "pp", items: { sound: true, flip: () => flipRot(), help: () => { $("rules").hidden = false; } } });
+$("hCorner").appendChild(hCorner);
+const rmCorner = YkgUI.corner({ skin: "pp", items: { sound: true, flip: () => flipRot() } }); rmCorner.id = "rmCorner"; rmCorner.classList.add("bar"); $("app").appendChild(rmCorner);
+function updCorner() { for (const c of [hCorner, rmCorner]) { const f = c.querySelector("[data-k=flip]"); if (f) f.hidden = !canFlip(); } }
+updCorner(); addEventListener("resize", () => setTimeout(updCorner, 0));
+$("rulesClose").onclick = () => { $("rules").hidden = true; if (st.paused && !ON && st.phase !== "title") openMenu(); };   // メニューから開いたときは、メニューへもどる
 $("hSet").onclick = () => { $("settings").hidden = false; };
 $("setClose").onclick = () => { $("settings").hidden = true; };
-function updSnd() { const m = !!(window.YkgSfx && YkgSfx.muted); $("hSnd").innerHTML = `<svg viewBox="0 0 32 26"><use href="#${m ? "i-mute" : "i-snd"}"/></svg>${m ? "音：オフ" : "音：オン"}`; }
-$("hSnd").onclick = () => { if (window.YkgSfx) YkgSfx.toggle(); updSnd(); };
-if (window.YkgSfx && YkgSfx.onChange) YkgSfx.onChange(updSnd);
-updSnd();
+if (window.YkgSfx && YkgSfx.onChange) YkgSfx.onChange(() => { hCorner.refresh(); updCorner(); });
 $("nameIn").value = store.get("ykg-name") || "";
 $("nameIn").addEventListener("input", () => store.set("ykg-name", $("nameIn").value.trim().slice(0, 12)));
 $("homeAv").innerHTML = ME_AV >= 0 ? `<img src="../avatars/a${String(ME_AV).padStart(2, "0")}.png" alt="">` : `<svg viewBox="0 0 32 32"><use href="#i-pawn"/></svg>`;

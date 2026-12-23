@@ -34,7 +34,11 @@ input{font:inherit}
 
 /* ---- HUD ---- */
 #hud{position:fixed;inset:0;pointer-events:none;touch-action:none}
-#quit{position:absolute;left:calc(var(--sal) + 8px);top:calc(var(--sat) + 8px);pointer-events:auto;padding:5px 12px;font-size:13px;font-weight:900;border-radius:10px;border-width:2px;box-shadow:inset 0 2px 0 #fffb,0 4px 0 #9a6a35,0 6px 8px #0004}
+/* 2026-12-23: 左上の ≡（#menuB）と右上の列（#tools）は、全部のゲームで同じ場所（ykg-ui.js） */
+#menuB,#tools{position:fixed}
+#garage:not(.hidden)~#menuB{display:none}
+#garage:not(.hidden)~#tools{display:flex!important;z-index:41}
+#tools.off{display:none}
 #scorebar{position:absolute;left:50%;top:calc(var(--sat) + 6px);transform:translateX(-50%);display:flex;gap:5px;justify-content:center;max-width:calc(100% - 180px)}
 .sc{border:2px solid var(--edge);border-radius:10px;padding:2px 8px;font-size:12px;font-weight:800;white-space:nowrap;display:flex;align-items:center;gap:4px;min-width:0;color:var(--ink);background:var(--wl) 0 0/300px auto,var(--pine);box-shadow:0 3px 0 #9a6a35,0 5px 8px #0003}
 .sc .nm{overflow:hidden;text-overflow:ellipsis;max-width:6em}
@@ -60,15 +64,7 @@ html.vport #scorebar{top:calc(var(--sat) + 68px);left:8px;right:8px;transform:no
 #screen.toolbar .card{width:auto;padding:6px 10px;display:flex;align-items:center;gap:8px;white-space:nowrap}
 #screen.toolbar .card .btn{width:auto;margin:0;padding:6px 10px;font-size:13px}
 #screen.toolbar input[type=range]{width:min(150px,calc(var(--vw)*24));accent-color:var(--red)}
-.rnd{position:fixed;z-index:2147483200;top:calc(var(--sat) + 8px);width:58px;height:52px;padding:0;border:0;border-radius:12px 12px 6px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#fff;font-size:10px;font-weight:900;white-space:nowrap;box-shadow:inset 0 2px 0 #fff5,0 5px 0 #0004;transition:transform .06s}
-.rnd:active{transform:translateY(4px);box-shadow:inset 0 2px 0 #fff5,0 1px 0 #0004}
-.rnd svg{width:26px;height:22px}
-#rotB{right:calc(var(--sar) + 84px);background:#8a5a2b}
-#rotB svg{fill:none}
-#layB{right:calc(var(--sar) + 150px);background:#2f4f7f}
-#garage~#rotB,#garage~#layB{top:calc(var(--sat) + 6px)}
-#screen.home~#rotB,#screen.home~#layB,#screen.toolbar~#rotB{display:none}
-#hud.editing #quit,#hud.editing #timer,#hud.editing #scorebar,#hud.editing #feed,#hud.editing #hint,#hud.editing #banner,#hud.editing #spec{display:none}
+#hud.editing #timer,#hud.editing #scorebar,#hud.editing #feed,#hud.editing #hint,#hud.editing #banner,#hud.editing #spec{display:none}
 #ask{position:fixed;inset:0;z-index:2147483300;display:flex;align-items:center;justify-content:center;background:#2a180a99;padding:16px}
 #ask .card{text-align:center}
 #ask .row .btn{margin-top:0}
@@ -136,7 +132,8 @@ table.res td:last-child{text-align:right;color:#e39a00;letter-spacing:1px;-webki
 .desk .it{position:absolute;transform:rotate(var(--r,0deg));filter:drop-shadow(4px 8px 6px #000a)}
 .desk .prop svg{display:block;width:100%;height:100%;overflow:visible}
 .dcard{padding:0;border:0;background:none;color:var(--ink);z-index:3;transition:transform .1s}
-.dcard:active{transform:rotate(var(--r)) scale(.96) translateY(3px)}
+.dcard:disabled{opacity:.62}
+.dcard:active:not(:disabled){transform:rotate(var(--r)) scale(.96) translateY(3px)}
 .dcard .face{position:absolute;inset:0;border-radius:3px;background:linear-gradient(90deg,#0000 calc(100% - 9px),var(--c) 0),linear-gradient(115deg,#fff5,#0000 45%,#5a431f2e),var(--pp) 0 0/300px auto,#e3dbc6;overflow:hidden;box-shadow:inset 0 0 0 1px #0002,inset 0 0 22px #6b532a40}
 .dcard.tag .face{--ink:#eef0e6;color:var(--ink);border-radius:4px;clip-path:polygon(13% 0,100% 0,100% 100%,13% 100%,0 50%);background:linear-gradient(115deg,#ffffff24,#0000 50%,#0005),var(--mt) 0 0/300px auto,#4d5349;box-shadow:none;text-shadow:0 1px 2px #000a}
 .dcard .art{position:absolute;left:15%;top:22%;width:27%;height:56%;color:#c9cebf;filter:drop-shadow(0 2px 2px #0009)}
@@ -144,7 +141,6 @@ table.res td:last-child{text-align:right;color:#e39a00;letter-spacing:1px;-webki
 .dcard .pr{position:absolute;left:3%;top:9%;width:33%;height:80%;background:#3b3d31 50% 50%/cover;border:4px solid #f3efe4;box-shadow:0 1px 4px #0008,inset 0 0 12px #0005;transform:rotate(-2deg)}
 .dcard .pr svg{position:absolute;inset:0;width:100%;height:100%}
 .dcard .t{position:absolute;right:9%;top:24%;font-size:clamp(20px,calc(var(--vmin)*4.6),34px);font-weight:900;letter-spacing:2px;line-height:1.05;white-space:nowrap}
-html.vland:not(.vwide700) .dock{gap:5px}
 html.vland .dcard .t{font-size:clamp(15px,min(calc(var(--vmin)*5.2),calc(var(--vw)*2.35)),34px);letter-spacing:.06em}
 .dcard .dots{position:absolute;right:9%;top:60%;width:42%;height:2px;background:var(--c);opacity:.85}
 .dcard .s{position:absolute;right:9%;top:69%;font-size:clamp(10px,calc(var(--vmin)*1.9),13px);font-weight:800;opacity:.75;white-space:nowrap}
@@ -154,21 +150,13 @@ html.vland .dcard .t{font-size:clamp(15px,min(calc(var(--vmin)*5.2),calc(var(--v
 .photo .blks span{font-size:21px}
 .photo .blks span.sm{font-size:16px}
 .photo p{position:absolute;left:0;right:0;bottom:7px;margin:0;text-align:center;font-weight:900;font-size:clamp(11px,calc(var(--vmin)*2),14px)}
-.plogo{position:absolute;right:10px;top:16px;z-index:4}
+.plogo{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:4}
 .plogo .blks span{font-size:24px}
 .plogo .blks span.sm{font-size:18px}
 html.vw380 .plogo .blks span{font-size:21px}
-.dback{left:12px;top:12px;width:96px;height:58px;z-index:9;border-radius:6px;background:linear-gradient(#ffffff14,#0002),var(--mt) 0 0/260px auto,#4d5349;border:2px solid var(--edge);box-shadow:inset 0 1px 0 #ffffff45,0 3px 0 #11140e,0 7px 12px #0009;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:11px;color:var(--ink);text-shadow:0 1px 2px #000a;--r:0deg;padding:0}
+.dback{left:8px;top:8px;width:96px;height:58px;z-index:9;border-radius:6px;background:linear-gradient(#ffffff14,#0002),var(--mt) 0 0/260px auto,#4d5349;border:2px solid var(--edge);box-shadow:inset 0 1px 0 #ffffff45,0 3px 0 #11140e,0 7px 12px #0009;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:11px;color:var(--ink);text-shadow:0 1px 2px #000a;--r:0deg;padding:0}
 .dback svg{width:34px;height:20px}
 .dback:active{transform:translateY(3px);box-shadow:inset 0 2px 5px #0009,0 0 0 #11140e}
-.dock{position:absolute;display:flex;gap:8px;z-index:8}
-.dock.p{left:50%;bottom:10px;transform:translateX(-50%)}
-.dock.l{left:61%;top:8px}
-.dock.l.r5{left:auto;right:calc(var(--sar) + 8px)}   /* 回しているときは「上下反対」が増えて 5 つになるので、右に寄せてはみ出さないようにする */
-.dock button{width:60px;height:54px;border:0;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#eef0e6;font-size:10px;font-weight:900;white-space:nowrap;padding:0;text-shadow:0 1px 2px #000a;background:linear-gradient(#ffffff14,#0002),var(--mt) 0 0/260px auto,#4d5349;box-shadow:inset 0 1px 0 #ffffff45,inset 0 0 0 1px #0006,0 3px 0 #11140e,0 7px 12px #0009;transition:transform .06s}
-.dock button:active{transform:translateY(3px);box-shadow:inset 0 2px 5px #0009,0 0 0 #11140e}
-.dock button:disabled{opacity:.45}
-.dock button svg{width:26px;height:22px;color:var(--c);filter:drop-shadow(0 1px 1px #000a)}
 .derr{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);z-index:9;background:#2a0d08f0;border:1px solid #c8412f;color:#ffb3a4;font-weight:800;font-size:13px;padding:5px 12px;border-radius:5px;white-space:nowrap}
 .blks{display:flex;justify-content:center;align-items:center;gap:1px;flex-wrap:nowrap;padding:3px 16px 7px;border-radius:4px;border:1px solid #0b0d08;white-space:nowrap;background:repeating-linear-gradient(-45deg,#d9a51f 0 8px,#1a1b15 8px 16px) 0 100%/100% 4px no-repeat,radial-gradient(circle at 7px 50%,#c9cec2 0 1.6px,#0009 2px 3px,#0000 3.4px),radial-gradient(circle at calc(100% - 7px) 50%,#c9cec2 0 1.6px,#0009 2px 3px,#0000 3.4px),linear-gradient(#ffffff1c,#0003),var(--mt) 0 0/300px auto,#4d5349;box-shadow:inset 0 1px 0 #ffffff59,0 3px 0 #11140e,0 8px 14px #000a}
 .blks span{font-size:30px;font-weight:900;line-height:1.25;color:#f4f0de;letter-spacing:1px;text-shadow:0 1px 0 #0009,0 2px 5px #000c}
@@ -184,7 +172,7 @@ html.vw380 .plogo .blks span{font-size:21px}
 .stc.on{border-color:#ffb52e;background:linear-gradient(#7d846f,#4b5145);box-shadow:0 0 0 1px #ffb52e,0 0 14px #ffb52e40}
 .mapc.big .mm{width:min(100%,280px)}
 html.vport .mapc.big{flex-direction:column}html.vport .mapc.big .mm{width:min(100%,230px)}
-html.vshort .mapc.big .mm{width:min(100%,170px)}html.vshort .stl{grid-template-columns:repeat(5,1fr)}html.vshort .stc{font-size:11px}
+html.vshort .mapc.big .mm{width:min(100%,170px)}html.vshort .stl{grid-template-columns:repeat(4,1fr)}html.vshort .stc{font-size:11px;white-space:nowrap}html.vshort .stl .btn{font-size:14px;white-space:nowrap;padding-left:4px;padding-right:4px}
 /* ---- ひとりで → 設定画面 / 部屋 ---- */
 #screen.setup{display:block;padding:0}
 .su{min-height:100%;display:flex;flex-direction:column;gap:12px;padding:calc(10px + var(--sat)) calc(12px + var(--sar)) calc(14px + var(--sab)) calc(12px + var(--sal));max-width:900px;margin:0 auto}
@@ -202,7 +190,6 @@ html.vshort .mapc.big .mm{width:min(100%,170px)}html.vshort .stl{grid-template-c
 .mapc .mt{text-align:center}
 .mapc b{font-size:19px;font-weight:900}
 html.vport .mapc{flex-direction:row;justify-content:center;gap:16px}html.vport .mapc .mm{width:136px;flex:none}
-#screen.setup~#rotB,#screen.setup~#layB{display:none}
 .mapc .note{margin:0}
 .rcol{display:flex;flex-direction:column;gap:14px;min-width:0}
 .sufoot{display:flex;justify-content:flex-end}
@@ -213,7 +200,6 @@ html.vshort .sub2{grid-template-columns:1.3fr 1fr}html.vshort .mapc .mm{width:mi
 
 /* ---- オンラインの待機画面（写真）---- */
 #screen.lobbyd{display:block;padding:0;overflow-y:auto;background:radial-gradient(ellipse at 42% 32%,#0000 18%,#080a06b8 100%),linear-gradient(#14170f73,#14170f73),var(--tm) 50% 50%/620px auto,#4a4c38}
-#screen.lobbyd~#rotB,#screen.lobbyd~#layB{display:none}
 .lob{min-height:100%;display:grid;gap:12px;padding:calc(10px + var(--sat)) calc(12px + var(--sar)) calc(12px + var(--sab)) calc(12px + var(--sal))}
 .lob.l{grid-template-columns:1.7fr 1fr;grid-template-rows:auto 1fr auto;grid-template-areas:"back tk" "ph tk" "cd go";height:100%}
 .lob.p{grid-template-columns:1fr 1.4fr;grid-template-rows:auto auto auto 1fr;grid-template-areas:"back tk" "ph ph" "cd cd" "go go"}
@@ -249,13 +235,6 @@ button.pol:active{transform:rotate(var(--r)) scale(.96)}
 .tgn{grid-column:1/-1;font-size:12px;font-weight:800;color:var(--ink2);padding:18px 0;text-align:center}
 .tgin{display:block;width:100%;margin-top:10px;border:1px solid #000a;border-radius:5px;background:linear-gradient(#6a7064,#3f453b);color:var(--ink);font-weight:900;font-size:13px;padding:6px;text-shadow:0 1px 2px #000a;box-shadow:inset 0 1px 0 #ffffff45,0 2px 0 #11140e}
 /* 2026-11-29: 横画面ボタン（黄色いカードを黒いダブルクリップでとめる） */
-.a-back{display:flex;gap:14px;align-items:flex-start}
-.clipb{position:relative;width:66px;margin-top:10px;padding:10px 2px 4px;border:0;border-radius:4px;background:linear-gradient(120deg,#fff5,#0000 60%),#cdb375;color:#26281f;font-size:10.5px;font-weight:900;display:flex;flex-direction:column;align-items:center;gap:1px;transform:rotate(2deg);filter:drop-shadow(3px 6px 4px #000a)}
-.clipb svg{width:24px;height:22px;fill:none}
-.clipb .clip{position:absolute;left:50%;top:-6px;width:30px;height:12px;margin-left:-15px;background:#2b2b2e;border-radius:3px 3px 1px 1px;box-shadow:0 2px 2px #0005}
-.clipb .clip::before{content:"";position:absolute;left:4px;right:4px;top:-11px;height:12px;border:2.4px solid #c9ced4;border-bottom:0;border-radius:3px 3px 0 0}
-.clipb:active{transform:rotate(2deg) translateY(3px)}
-.lob.p .clipb{margin-top:16px}
 .bench{margin-top:14px;border-radius:6px;padding:7px 10px 9px;background:linear-gradient(#ffffff14,#0002),var(--mt) 0 0/260px auto,#4d5349;border:2px solid var(--edge);box-shadow:inset 0 1px 0 #ffffff45,0 10px 18px #000a;color:var(--ink);text-shadow:0 1px 2px #000a}
 .bench .bh{font-size:11px;font-weight:900;letter-spacing:2px}
 .bench .bs{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 6px;min-height:22px}
@@ -272,9 +251,10 @@ button.pol:active{transform:rotate(var(--r)) scale(.96)}
 .lob.p .pol small{font-size:8.5px}
 .lob.p .pol.empty .pic{font-size:9.5px}
 .lob.p .pols.two{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:6px}.lob.p .pols.two .pol{padding:3px 3px 22px}.lob.p .pols.two .pol b{font-size:10px;bottom:10px}.lob.p .pols.two .pol small{display:none}.lob.p .tg{padding:4px 6px 6px}.lob.p .tgh{margin-bottom:4px;font-size:12px}.lob.p .tgin{margin-top:6px;padding:3px;font-size:12px}.lob.p .tgn{padding:10px 0}.lob.p .lnote{margin-top:3px}
-.lob.p .bench{display:flex;align-items:center;gap:8px;margin-top:12px;padding:6px 8px}
-.lob.p .bench .bs{flex:1;margin:0;min-width:0}
-.lob.p .bench .bb{width:auto;flex:none;padding:4px 10px;font-size:12px}
+.lob.l .a-tk{padding-top:34px}.lob.l .ticket{padding:7px 16px}.lob.l .ticket b{font-size:36px}
+.bench{display:flex;align-items:center;gap:8px;margin-top:12px;padding:6px 8px}
+.bench .bs{flex:1;margin:0;min-width:0}
+.bench .bb{width:auto;flex:none;padding:4px 10px;font-size:12px}
 .lob.p .ticket{padding:6px 14px}
 .lob.p .ticket b{font-size:28px}
 .lob.p .lcard{padding:4px 12px 8px}
@@ -301,7 +281,6 @@ button.pol:active{transform:rotate(var(--r)) scale(.96)}
 
 /* ---- 試合の結果（写真と成績表）---- */
 #screen.resultd{display:block;padding:0;overflow-y:auto;background:radial-gradient(ellipse at 42% 32%,#0000 18%,#080a06b8 100%),linear-gradient(#14170f73,#14170f73),var(--tm) 50% 50%/620px auto,#4a4c38}
-#screen.resultd~#rotB,#screen.resultd~#layB{display:none}
 .res{min-height:100%;display:grid;gap:14px;padding:calc(16px + var(--sat)) calc(12px + var(--sar)) calc(12px + var(--sab)) calc(12px + var(--sal))}
 .res.l{grid-template-columns:.8fr 1.4fr;grid-template-rows:1fr auto;grid-template-areas:"ph sh" "ph go";align-items:center;height:100%}
 .res.p{grid-template-rows:auto auto 1fr;grid-template-areas:"ph" "sh" "go"}
@@ -334,15 +313,16 @@ button.pol:active{transform:rotate(var(--r)) scale(.96)}
 .ragain:active{transform:translateY(4px);box-shadow:inset 0 2px 6px #0009,0 0 0 #3a0b06}
 .rbtn{border:2px solid var(--edge);border-radius:6px;background:linear-gradient(#ffffff14,#0002),var(--mt) 0 0/260px auto,#4d5349;color:var(--ink);font-weight:900;font-size:14px;padding:9px 14px;text-shadow:0 1px 2px #000a;box-shadow:inset 0 1px 0 #ffffff45,0 3px 0 #11140e,0 8px 14px #0009;white-space:nowrap}
 .rbtn:active{transform:translateY(3px);box-shadow:inset 0 2px 5px #0009,0 0 0 #11140e}
-.card.rc{position:relative}.card.rc h2{padding:0 66px}
-.hchip{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:3px;padding:4px 8px;font-size:12px;font-weight:900;color:var(--ink);border:2px solid var(--edge);border-radius:9px;background:linear-gradient(#f4dcae,#e2bf85);box-shadow:inset 0 2px 0 #fffb,0 3px 0 #8a5a2b}
-.hchip svg{width:20px;height:12px;color:#ffb52e}
-.hchip:active{transform:translateY(3px);box-shadow:0 0 0 #8a5a2b}
 html.vshort .card.rc{width:min(580px,100%)}html.vshort .card.rc table.res td{padding:4px 10px}html.vshort .card.rc .btn{padding:7px 12px;margin-top:8px}
 /* ---- あそびかた ---- */
 .modal{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:16px;background:#0a0c07b3}
 .modal .card{width:min(560px,100%);max-height:calc(100% - 8px);overflow:auto;margin:0}
-.modal .rules{margin:6px 0 4px}
+#rulesM{z-index:2147483260}
+#rulesM .card{width:min(660px,100%);display:flex;flex-direction:column;overflow:hidden;padding-bottom:12px}
+#rulesM h2,#rulesM .btn{flex:none}#rulesM h2{margin:0 0 8px}#rulesM .btn{margin-top:10px}
+.howto{min-height:0;overflow:auto;display:grid;grid-template-columns:74px 1fr;gap:7px 10px;align-items:start;font-size:13px;line-height:1.55}
+.howto b{padding:2px 0 3px;text-align:center;font-size:12.5px;font-weight:900;color:#1b1e16;text-shadow:none;background:linear-gradient(#ffc95e,#d8921c);border-radius:3px;box-shadow:inset 0 1px 0 #fff8,0 2px 0 #11140e}
+.howto em{font-style:normal;color:#ffc04d;font-weight:900}
 
 /* ---- ガレージ（2026-12-23: 左上 = タブで切り替わるパーツの一覧、左下 = 性能と説明、右 = 戦車に付ける枠。ドラッグでも、押すだけでも付く） ---- */
 #garage{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;color:var(--ink);user-select:none;-webkit-user-select:none;
@@ -454,10 +434,10 @@ html.vland:not(.vwide700) #scorebar.many .sc{font-size:10px;gap:3px;padding:2px 
 /* 試合中に出る板（ラウンド結果・確認・配置の道具） */
 #screen.clear:not(.resultd){background:#0a0c0799}
 #ask{background:#0a0c07b3}
-#ask .card,#screen .card{border:2px solid var(--edge);border-radius:8px;background:var(--mt) 0 0/420px auto,#4d5349;text-shadow:0 1px 2px #000a;box-shadow:inset 0 1px 0 #ffffff4d,inset 0 0 0 1px #ffffff14,inset 0 0 40px #0006,0 16px 34px #000b}
+#ask .card,#rulesM .card,#screen .card{border:2px solid var(--edge);border-radius:8px;background:var(--mt) 0 0/420px auto,#4d5349;text-shadow:0 1px 2px #000a;box-shadow:inset 0 1px 0 #ffffff4d,inset 0 0 0 1px #ffffff14,inset 0 0 40px #0006,0 16px 34px #000b}
 #screen table.res,#screen .rules,#screen .plist li,#screen .rdy span{background:#14160f99;border:1px solid #0009;color:var(--ink)}
 #screen table.res td{border-bottom:1px solid #ffffff1f}
-#screen .hchip{border:2px solid var(--edge);border-radius:6px;color:var(--ink);background:linear-gradient(#6a7064,#3f453b);box-shadow:inset 0 1px 0 #ffffff45,0 3px 0 #11140e;text-shadow:0 1px 2px #000a}
+
 #screen table.res td:last-child{color:#ffc93c;-webkit-text-stroke:0}
 #ask .btn,#screen .btn{border:2px solid #16314f;border-radius:6px;background:linear-gradient(#4a7fae,#2a5279);box-shadow:inset 0 1px 0 #ffffff59,0 3px 0 #11202f,0 6px 10px #0007}
 #ask .btn.red,#screen .btn.red{border-color:#3a0b06;background:linear-gradient(#c8412f,#8a2014);box-shadow:inset 0 1px 0 #ffffff59,0 3px 0 #3a0b06,0 6px 10px #0007}
@@ -470,11 +450,6 @@ html.vland:not(.vwide700) #scorebar.many .sc{font-size:10px;gap:3px;padding:2px 
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-back" viewBox="0 0 40 24"><path d="M3 12L15 2v6h22v8H15v6z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
-<symbol id="i-book" viewBox="0 0 32 28"><path d="M2 4c5-1.5 9-1 14 2v20c-5-3-9-3.5-14-2zM30 4c-5-1.5-9-1-14 2v20c5-3 9-3.5 14-2z" fill="currentColor"/><path d="M5 10c3-.6 5-.3 8 1M5 15c3-.6 5-.3 8 1M27 10c-3-.6-5-.3-8 1M27 15c-3-.6-5-.3-8 1" stroke="#fff9" stroke-width="1.6" fill="none" stroke-linecap="round"/></symbol>
-<symbol id="i-snd" viewBox="0 0 32 28"><path d="M3 10h6l8-7v22l-8-7H3z" fill="currentColor"/><path d="M21 9a7 7 0 0 1 0 10M24.5 5.5a12 12 0 0 1 0 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
-<symbol id="i-mute" viewBox="0 0 32 28"><path d="M3 10h6l8-7v22l-8-7H3z" fill="currentColor"/><path d="M21 9.5l8 9M29 9.5l-8 9" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></symbol>
-<symbol id="i-pad" viewBox="0 0 32 24"><path d="M8 3h16a7 7 0 0 1 7 8l-1 7a4 4 0 0 1-7 1.5L21 17H11l-2 2.5A4 4 0 0 1 2 18l-1-7a7 7 0 0 1 7-8z" fill="currentColor"/><path d="M8 8v6M5 11h6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="22" cy="9" r="1.8" fill="#fff"/><circle cx="25.5" cy="12.5" r="1.8" fill="#fff"/></symbol>
-<symbol id="i-rot" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 9a9 9 0 0 1 4-5M21 15a9 9 0 0 1-4 5"/><path d="M3 4v5h5M21 20v-5h-5"/></g></symbol>
 <symbol id="i-one" viewBox="0 0 32 28"><circle cx="16" cy="8" r="6" fill="currentColor"/><path d="M5 27a11 10 0 0 1 22 0z" fill="currentColor"/></symbol>
 <symbol id="i-many" viewBox="0 0 32 28"><circle cx="22" cy="8" r="5" fill="currentColor" opacity=".75"/><path d="M14 26a9 9 0 0 1 17 0z" fill="currentColor" opacity=".75"/><circle cx="11" cy="9" r="5.5" fill="currentColor"/><path d="M1 27a10 9.5 0 0 1 20 0z" fill="currentColor"/></symbol>
 <symbol id="i-tank" viewBox="0 0 48 32"><rect x="2" y="20" width="42" height="10" rx="5" fill="currentColor"/><g fill="#0003"><circle cx="8" cy="25" r="2.6"/><circle cx="16" cy="25" r="2.6"/><circle cx="24" cy="25" r="2.6"/><circle cx="32" cy="25" r="2.6"/><circle cx="39" cy="25" r="2.6"/></g><path d="M5 19l3-6h30l4 6z" fill="currentColor"/><rect x="13" y="5" width="17" height="9" rx="3" fill="currentColor"/><rect x="27" y="7.5" width="18" height="3.8" rx="1.6" fill="currentColor"/></symbol>
@@ -484,7 +459,6 @@ html.vland:not(.vwide700) #scorebar.many .sc{font-size:10px;gap:3px;padding:2px 
 <canvas id="c"></canvas>
 <div id="hud" class="hidden">
   <div id="fx"></div>
-  <button id="quit" class="blockbtn">退出</button>
   <div id="scorebar"></div>
   <div id="timer">1:30</div>
   <div id="feed"></div>
@@ -498,8 +472,6 @@ html.vland:not(.vwide700) #scorebar.many .sc{font-size:10px;gap:3px;padding:2px 
   <div id="spec" class="hidden">観戦中</div>
 </div>
 <div id="screen"></div>
-<button id="rotB" class="rnd hidden" aria-label="画面の上下を反対にする" data-nosfx><svg viewBox="0 0 24 24"><use href="#i-rot"/></svg><span id="rotL">上下反対</span></button>
-<button id="layB" class="rnd hidden" aria-label="ボタンの配置を変える" data-nosfx><svg viewBox="0 0 32 24"><use href="#i-pad"/></svg><span>ボタン配置</span></button>
 <div id="ask" class="hidden"><div class="card"><h2 id="askT"></h2><div class="row"><button class="btn sub" id="askN">やめる</button><button class="btn red" id="askY">はい</button></div></div></div>
 <div id="garage" class="hidden">
   <div class="gtop"><button class="gback blockbtn" id="gback">← もどる</button><div class="t">戦車をカスタマイズ</div><div class="gokw"><small id="gnext"></small><button class="gforce hidden" id="gforce">待たずに始める</button><button class="gok" id="gok">準備OK</button></div></div>
@@ -515,6 +487,8 @@ html.vland:not(.vwide700) #scorebar.many .sc{font-size:10px;gap:3px;padding:2px 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="../party-beacon.js?v=15"></script>
 <script src="../ykg-sfx.js?v=1"></script>
+<script src="../ykg-ui.js?v=1"></script>
+<script>window.YkgUI||(window.YkgUI={active:false,icon:k=>({menu:"≡",back:"←",snd:"♪",mute:"×",help:"?"}[k]||""),menuButton(o){const b=document.createElement("button");b.type="button";b.className="yu-mb";b.style.cssText="position:absolute;left:8px;top:8px;width:46px;height:44px;z-index:5;pointer-events:auto;color:#222;background:#fff;border:2px solid #222;border-radius:8px;font:900 24px/1 sans-serif";b.textContent="≡";b.onclick=()=>o.onTap();return b},corner(){const d=document.createElement("div");d.refresh=()=>{};return d},open(o){const x=o.items&&o.items.exit;setTimeout(()=>{const y=confirm("退出しますか？");if(o.onClose)o.onClose(y?"move":"resume");if(y&&x)x()},0)},close(){}})</script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
 <script type="module">
 import * as THREE from "three";
@@ -2656,7 +2630,7 @@ function resize() {
   fitCamera(); applyLayout();
   if (layEdit) renderUI();
   if (!$("garage").classList.contains("hidden")) { sizePreview(); updGarage(); }
-  $("rotB").classList.toggle("hidden", !canFlip());   // スマホを回して、回す・回さないが変わったとき
+  updTools();   // スマホを回して、回す・回さないが変わったとき
   if (PARTY && window.ykgLobby && ykgLobby.active) ykgLobby.update({});
 }
 addEventListener("resize", resize);
@@ -2804,7 +2778,7 @@ let wheelT = 0;
 canvas.addEventListener("wheel", e => { const n = performance.now(); if (n - wheelT < 160 || Math.abs(e.deltaY) < 8) return; wheelT = n; const t = myTank(), k = t ? gunsOf(t.load).length : 1; switchLocal(((t && t.cur | 0) + (e.deltaY > 0 ? 1 : k - 1)) % k); }, { passive: true });
 addEventListener("keydown", e => {
   if (!$("garage").classList.contains("hidden")) { garageKey(e); return; }
-  if (layEdit || (e.target && e.target.tagName === "INPUT")) return;
+  if (layEdit || YkgUI.active || (e.target && e.target.tagName === "INPUT")) return;
   IN.keys.add(e.code);
   if (screen === "game" && (e.code === "Space" || e.code === "KeyE")) { mineLocal(); e.preventDefault(); }
   if (screen === "game" && !e.repeat) { if (e.code === "KeyQ") switchLocal(); else if (/^Digit[1-3]$/.test(e.code)) switchLocal(+e.code[5] - 1); }
@@ -2819,7 +2793,32 @@ function ask(title, onYes) {
   $("askY").onclick = () => { $("ask").classList.add("hidden"); onYes(); };
   $("askN").onclick = () => $("ask").classList.add("hidden");
 }
-$("quit").addEventListener("click", () => ask(PARTY ? "ゲーム一覧へ戻りますか？" : "試合をやめますか？", leave));
+// 2026-12-23: 試合中の左上は ≡（メニュー）。右上の列は 角から 音・ボタン配置・上下反対・あそびかた（全部のゲームで同じ。ykg-ui.js）
+const tkTools = { sound: true, get layout() { return spectating ? null : enterLayout; }, get flip() { return canFlip() ? () => { fixName(); rotFlip(); } : null; }, get help() { return screen === "menu" ? () => openRules() : null; } };
+const tools = YkgUI.corner({ skin: "tk", items: tkTools }); tools.id = "tools";
+const menuB = YkgUI.menuButton({ skin: "tk", onTap: openMenu }); menuB.id = "menuB"; menuB.setAttribute("data-nosfx", "");
+$("garage").after(menuB, tools);
+function openMenu() {
+  IN.tl = IN.tr = null; IN.keys.clear(); knob("stL", null); knob("stR", null);
+  YkgUI.open({ skin: "tk", exitNote: PARTY ? "ゲーム一覧へ" : mode === "host" ? "部屋を閉じてホームへ" : "ホームへ", onClose: () => tools.refresh(),
+    items: { sound: true, layout: tkTools.layout, flip: tkTools.flip, help: () => openRules(true), restart: mode === "local" ? () => startPractice() : null, exit: () => { onlineOpen = false; leave(); } } });
+}
+const tkPaused = () => mode === "local" && (layEdit || YkgUI.active || !!$("rulesM"));   // ひとりで遊んでいるときは、メニュー・あそびかた・配置を開いているあいだ試合を止める
+function updTools() {
+  const inMatch = (screen === "game" && !overInfo) || screen === "prep";
+  menuB.hidden = !inMatch || layEdit;
+  tools.classList.toggle("off", layEdit || inMatch || (screen === "menu" && onlineOpen) || !["menu", "setup", "stages", "lobby"].includes(screen));
+  tools.classList.toggle("bar", screen === "lobby");
+  tools.refresh();
+}
+// あそびかた。back = 試合中の ≡ から開いた（とじると ≡ のメニューへもどる）
+function openRules(back) {
+  const m = document.createElement("div"); m.className = "modal"; m.id = "rulesM";
+  m.innerHTML = `<div class="card"><h2>あそびかた</h2>${RULES}<button class="btn red">とじる</button></div>`;
+  m.addEventListener("click", e => { e.stopPropagation(); if (e.target !== m && !e.target.closest(".btn")) return; m.remove(); if (back) openMenu(); });
+  for (const ev of ["pointerdown", "touchstart"]) m.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+  document.body.appendChild(m);
+}
 function mouseAim(t) {
   ray.setFromCamera({ x: IN.mx / VW * 2 - 1, y: -(IN.my / VH) * 2 + 1 }, camera);
   if (ray.ray.intersectPlane(aimPlane, hitP)) IN.aimA = Math.atan2(hitP.z - t.z, hitP.x - t.x);
@@ -2947,9 +2946,8 @@ function keepOrient() {
 }
 if (canLock()) {
   if (standalone) keepOrient();
-  addEventListener("pointerdown", e => { if (!e.target.closest || !e.target.closest("#rotB")) keepOrient(); }, { capture: true });
+  addEventListener("pointerdown", e => { if (!e.target.closest || !e.target.closest("[data-k=flip]")) keepOrient(); }, { capture: true });
 }
-$("rotB").addEventListener("click", e => { e.stopPropagation(); rotFlip(); });
 
 // ================= メニュー・部屋 =================
 let meName = PARTY ? String(PARTY.name || "").slice(0, 12) : "";
@@ -2957,23 +2955,20 @@ function myName() { if (meName) return meName; return (($("name") && $("name").v
 function fixName() { if (PARTY) return; meName = ""; meName = myName(); store.set("tank-name", meName); }
 const urlRoom = (new URLSearchParams(location.search).get("room") || "").replace(/\D/g, "").slice(0, 4);
 function shareUrl() { const u = new URL(location.href); u.search = "?room=" + host.code + "&openExternalBrowser=1"; u.hash = ""; return u.toString(); }
-const RULES = `<div class="rules">
-・<b>スマホ</b>: 左のスティックで移動、右のスティックでねらって<b>離すと発射</b>（タップでも今の向きに撃つ）。「地雷」ボタンで地雷、「切替」ボタンで砲台の切り替え<br>
-・<b>PC</b>: WASDで移動、マウスでねらってクリックで発射、スペースで地雷、Q かホイールで砲台の切り替え<br>
-・弾は<b>壁で跳ね返る</b>。<b>1発当たるとやられる</b>（自分の弾でも！）<br>
-・弾どうしがぶつかると、威力に関係なく<b>両方消える</b><br>
-・地雷（1人2個まで）: 10秒たつか、<b>相手の</b>戦車が近づくか弾が当たると爆発。まわりの戦車・木箱・弾をふきとばす。<b>自分とチームメイトの地雷には近づいても反応しない</b>。地雷は置いた人の戦車と同じ色<br>
-・木箱は弾2発か地雷で壊れる<br>
-・車体によって<b>積める砲台の数</b>がちがう（ヘビー3つ、スタンダード2つ、ライトとスポーツは1つ）。撃つ間隔は全部の砲台で共通<br>
-・砲台の種類: <b>散弾</b>は3発を扇の形に撃つ（遠くまでは届かない）。<b>ボム</b>は当たったところで爆発（近いと自分も巻きこまれる）。<b>リモコン</b>は撃ったあと右スティック（PCはマウス）の向きへ曲がる。<b>ゴースト</b>は壁と木箱をすり抜ける<br>
-・最後まで残った人（チーム）がラウンドの勝ち。<b>3本先取</b>。1ラウンド90秒（時間切れは引き分け）<br>
-・バトルの前とラウンドの合間に、砲台・車体・車輪を変えられる（全員が準備OKを押すと次のバトルが始まる）<br>
-・スティックとボタンの位置・大きさは「ボタンの配置を変える」で変えられる<br>
-・チーム戦: 味方の弾には当たらない。味方の地雷には近づいても反応しないが、爆発には巻き込まれる</div>`;
+const RULES = `<div class="howto">
+<b>スマホ</b><span>左のスティックで移動。右のスティックでねらって<em>離すと発射</em>。「地雷」と「切替」はボタン</span>
+<b>PC</b><span>WASD で移動、マウスでねらってクリック。スペース 地雷、Q かホイール 砲台の切り替え</span>
+<b>弾</b><span><em>壁で跳ね返る</em>。1発当たるとやられる（自分の弾でも）。弾どうしは当たると両方消える</span>
+<b>地雷</b><span>1人2個まで。10秒たつか、<em>相手の</em>戦車が近づくか、弾が当たると爆発。味方の地雷は近づいても反応しないが、爆発には巻き込まれる</span>
+<b>木箱</b><span>弾2発か地雷で壊れる</span>
+<b>車体</b><span><em>積める砲台の数</em>がちがう: ヘビー 3 / スタンダード 2 / ライト・スポーツ 1。撃つ間隔は全部の砲台で共通</span>
+<b>砲台</b><span><em>散弾</em> 扇の形に3発、遠くまでは届かない<br><em>ボム</em> 当たったところで爆発、近いと自分も<br><em>リモコン</em> 撃ったあと、ねらう向きへ曲がる<br><em>ゴースト</em> 壁と木箱をすり抜ける</span>
+<b>勝ち</b><span>最後まで残った人（チーム）がラウンドの勝ち。<em>3本先取</em>、1ラウンド90秒（時間切れは引き分け）</span>
+<b>合間</b><span>ラウンドの間に、砲台・車体・車輪を変えられる。全員が準備OKで次が始まる</span></div>`;
 const segH = (opts, cur, pre) => `<div class="seg">${opts.map(([k, s]) => `<button class="${k === cur ? "on" : ""}" data-a="${pre}-${k}">${s}</button>`).join("")}</div>`;
 let partySet = null, partyGuestSet = null;
 // ================= 2026-11-28: ホーム（木の床・文字の積み木）と、ひとりで遊ぶときの設定画面 =================
-let rulesOpen = false, onlineOpen = !!urlRoom;
+let onlineOpen = !!urlRoom;
 // 2026-11-28: ホームは「机の上に広げたカード」（案A）。カードを押すとすぐその画面へ
 // 置き場所は [left, top, width, height, 回転] を %。縦画面と横画面で別
 const DESK = {
@@ -2992,24 +2987,21 @@ const DESK_PROPS = {   // 机の小物: 薬きょう・認識票・方位磁針�
 const deskPos = P => `left:${P[0]}%;top:${P[1]}%;width:${P[2]}%;height:${P[3]}%;--r:${P[4]}deg`;
 // 書類のカード: 左にクリップでとめた写真、右に名前。tag = 鉄のふだ
 function deskCard(a, c, t, s, pic, P, tag) {
-  return `<button class="it dcard${tag ? " tag" : ""}" data-a="${a}" style="${deskPos(P)};--c:${c}"><span class="face">
-    ${tag ? `<svg class="art" viewBox="0 0 32 24"><use href="#i-pad"/></svg><i class="hole"></i>` : `<i class="pr" style="background-image:${pic}">${a === "go-train" ? `<svg viewBox="-50 -46 100 92"><g fill="none" stroke="#ff4a32" stroke-width="1.600"><circle r="26"/><circle r="12"/><path d="M-36 0H-7M7 0H36M0 -36V-7M0 7V36"/></g><circle r="1.800" fill="#ff4a32"/></svg>` : ""}</i>`}<b class="t">${t}</b><i class="dots"></i><small class="s">${s}</small></span></button>`;
+  return `<button class="it dcard${tag ? " tag" : ""}" data-a="${a}" style="${deskPos(P)};--c:${c}" ${a === "online" && isOffline() ? "disabled" : ""}><span class="face">
+    ${tag ? `<svg class="art" viewBox="0 0 32 28"><use href="#i-many"/></svg><i class="hole"></i>` : `<i class="pr" style="background-image:${pic}">${a === "go-train" ? `<svg viewBox="-50 -46 100 92"><g fill="none" stroke="#ff4a32" stroke-width="1.600"><circle r="26"/><circle r="12"/><path d="M-36 0H-7M7 0H36M0 -36V-7M0 7V36"/></g><circle r="1.800" fill="#ff4a32"/></svg>` : ""}</i>`}<b class="t">${t}</b><i class="dots"></i><small class="s">${s}</small></span></button>`;
 }
-function homeHTML() {
-  const port = vpH() > vpW(), L = port ? DESK.port : DESK.land;
-  const snd = window.YkgSfx && YkgSfx.muted, off = isOffline();
+function homeHTML() {   // 音・ボタン配置・上下反対・あそびかたは右上の列（#tools）
+  const port = vpH() > vpW(), L = port ? DESK.port : DESK.land, off = isOffline();
   const prop = k => `<div class="it prop" style="${deskPos(L[k])}">${DESK_PROPS[k]}</div>`;
-  const dk = (a, ic, vb, lb, col, dis) => `<button data-a="${a}" style="--c:${col}" ${dis ? "disabled" : ""}><svg viewBox="${vb}"><use href="#${ic}"/></svg>${lb}</button>`;
   const logo = `<div class="blks">${[..."タンクファイト"].map(c => `<span class="${c === "ァ" ? "sm" : ""}">${c}</span>`).join("")}</div>`;
   return `<div class="desk">
     ${prop("coin")}${prop("clip")}${prop("pencil")}${prop("eraser")}${prop("toy")}
     ${deskCard("go-train", "#a8321f", "練習", "まとの戦車を撃ってみる", trainPhoto(), L.c1)}
     ${deskCard("go-setup", "#b07a12", "CPUと対戦", "1〜3体のCPUとバトル", vsPhoto(), L.c2)}
     ${deskCard("go-stages", "#54702f", "ステージを見る", "4つのステージ", fieldPhoto(), L.c3)}
-    ${deskCard("layout", "#8cc0ea", "ボタン配置", "スティックを動かす", "", L.c4, true)}
+    ${deskCard("online", "#8cc0ea", "みんなで", off ? "ネットにつながっていません" : "友だちの戦車と対戦", "", L.c4, true)}
     ${port ? `<div class="plogo">${logo}</div>` : `<div class="it photo" style="${deskPos(L.photo)}"><div class="in" style="background-image:${battlePhoto()}"></div>${logo}<p>跳ね返る弾で撃ち合う戦車バトル</p></div>`}
     <button class="it dback" data-a="games" aria-label="ゲーム一覧へもどる"><svg viewBox="0 0 40 24" style="color:#ffb52e"><use href="#i-back"/></svg>ゲーム一覧</button>
-    <div class="dock ${port ? "p" : "l"}">${dk("online", "i-many", "0 0 32 28", "みんなで", "#8cc0ea", off)}${dk("rules", "i-book", "0 0 32 28", "あそびかた", "#ffc04d")}${dk("snd", snd ? "i-mute" : "i-snd", "0 0 32 28", snd ? "音：オフ" : "音：オン", "#a5d184")}${canFlip() ? dk("flip", "i-rot", "0 0 24 24", "上下反対", "#dcc9a2") : ""}</div>
     ${errMsg && !onlineOpen ? `<div class="derr">${esc(errMsg)}</div>` : ""}
   </div>`;
 }
@@ -3072,7 +3064,7 @@ function lobbyHTML() {
   // 観戦席（木のベンチ）。押すと自分が座る／遊ぶ側へもどる
   const bench = `<div class="bench"><div class="bh">観戦席</div><div class="bs">${lobbySpecs.length ? lobbySpecs.map(n => `<span${spectating && n === myName() ? ' class="me"' : ""}>${esc(n)}</span>`).join("") : `<em>だれもいない</em>`}</div>
     ${spectating ? `<button class="bb" data-a="seat-play">遊ぶ側へもどる</button>` : `<button class="bb" data-a="seat-spec">観戦席にすわる</button>`}</div>`;
-  return `<div class="lob ${port ? "p" : "l"}"><div class="a-back">${back}${canFlip() ? `<button class="clipb" data-a="flip" aria-label="画面の上下を反対にする"><i class="clip"></i><svg viewBox="0 0 24 24"><use href="#i-rot"/></svg>上下反対</button>` : ""}</div><div class="a-tk">${ticket}${port ? "" : bench}</div><div class="a-ph">${photos}${port ? bench : ""}</div><div class="a-cd">${card}</div><div class="a-go">${go}</div></div>`;
+  return `<div class="lob ${port ? "p" : "l"}"><div class="a-back">${back}</div><div class="a-tk">${ticket}${port ? "" : bench}</div><div class="a-ph">${photos}${port ? bench : ""}</div><div class="a-cd">${card}</div><div class="a-go">${go}</div></div>`;
 }
 
 // ================= 2026-11-28: 試合の結果（案3: 優勝の写真 ＋ 成績表）=================
@@ -3156,7 +3148,6 @@ function exitLayout() {
   renderUI();
   if (PARTY && window.ykgLobby && ykgLobby.active && ykgLobby.show) ykgLobby.show();
 }
-$("layB").addEventListener("click", e => { e.stopPropagation(); enterLayout(); });
 $("hud").addEventListener("pointerdown", e => {
   if (!layEdit) return;
   const el = e.target.closest && e.target.closest(".lay"); if (!el) return;
@@ -3222,12 +3213,12 @@ function teamCols(isHost) {
     ${spectating || !me ? "" : `<button class="btn sub" style="margin-top:6px" data-a="in-${k}" ${me.tm === k ? "disabled" : ""}>${me.tm === k ? "ここにいます" : "ここに入る"}</button>`}</div>`).join("")}</div>${isHost ? `<div class="note">名前を押すと反対のチームへ動かせる（CPUも）</div>` : ""}`;
 }
 function renderUI() {
+  if (["menu", "connecting", "lobby"].includes(screen)) YkgUI.close("move");   // ホストが抜けてホームに戻ったときに、≡ の小窓を残さない
   const s = $("screen");
   const inGame = screen === "game", lay = layEdit;
   $("hud").classList.toggle("hidden", !inGame && !lay);
   $("hud").classList.toggle("editing", lay);
-  $("rotB").classList.toggle("hidden", !canFlip());
-  $("layB").classList.toggle("hidden", lay || spectating);
+  updTools();
   s.classList.toggle("clear", inGame);
   s.classList.toggle("toolbar", lay);
   s.classList.toggle("home", screen === "menu" && !lay);
@@ -3266,15 +3257,12 @@ function renderUI() {
     const title = r.timeUp ? "時間切れ（引き分け）" : S.team ? (r.wteam < 0 ? "引き分け" : `<span style="color:${TEAM_CSS[r.wteam]}">${TEAM_NAME[r.wteam]}チーム</span>がとった！`) : w ? (w.id === myId ? "あなたがとった！" : `${esc(w.name)} がとった！`) : "引き分け";
     const list = S.team ? [0, 1].map(k => `<tr><td><span class="dot" style="background:${TEAM_CSS[k]}"></span>${TEAM_NAME[k]}チーム</td><td>${stars(S.ts[k] || 0)}</td></tr>`).join("")
       : S.players.filter(p => !p.gone).map(p => `<tr><td><span class="dot" style="background:${css(p.color)}"></span>${esc(p.name)}${p.id === myId ? "（自分）" : ""}</td><td>${stars(S.score.get(p.id) || 0)}</td></tr>`).join("");
-    h = `<div class="card rc">${r.over ? "" : `<button class="hchip" data-a="quitask"><svg viewBox="0 0 40 24"><use href="#i-back"/></svg>${PARTY ? "一覧" : "ホーム"}</button>`}<h2>ラウンド${r.n}: ${title}</h2><table class="res">${list}</table>
+    h = `<div class="card rc"><h2>ラウンド${r.n}: ${title}</h2><table class="res">${list}</table>
       ${r.over ? `<div class="note">決着！</div>` : readyBox() + prepButtons()}</div>`;
   } else if (screen === "prep") {
-    h = `<div class="card"><h2>バトルの準備</h2><div class="note" style="margin-bottom:6px">砲台・車体・車輪を選んで「準備OK」</div>${readyBox()}${prepButtons()}
-      ${spectating ? "" : `<button class="btn sub" data-a="layout">ボタンの配置を変える</button>`}
-      <button class="btn sub" data-a="leave">${PARTY ? "ゲーム一覧へ" : mode === "local" ? "やめる" : "退出"}</button></div>`;
+    h = `<div class="card"><h2>バトルの準備</h2><div class="note" style="margin-bottom:6px">砲台・車体・車輪を選んで「準備OK」</div>${readyBox()}${prepButtons()}</div>`;
   }
   if (onlineOpen && screen === "menu") h += onlineHTML();
-  if (rulesOpen && (screen === "menu" || screen === "setup")) h += `<div class="modal" data-a="rules-x"><div class="card" data-a="noop"><h2>あそびかた</h2>${RULES}<button class="btn red" data-a="rules-x">とじる</button></div></div>`;
   s.innerHTML = h;
 }
 $("screen").addEventListener("input", e => { if (e.target.id === "name" && !PARTY) store.set("tank-name", e.target.value.trim().slice(0, 12)); });
@@ -3286,8 +3274,6 @@ $("screen").addEventListener("click", async e => {
   if (a === "host") { fixName(); startHost(); }
   else if (a === "join") { fixName(); joinRoom($("code").value); }
   else if (a === "practice") { fixName(); startPractice(false); }
-  else if (a === "rot" || a === "flip") { fixName(); rotFlip(); }   // 2026-12-13: 縦横の切り替えはなくなり、どちらも「上下反対」
-  else if (a === "layout") { if (screen === "menu") fixName(); enterLayout(); }
   else if (a === "laydone") exitLayout();
   else if (a === "layone") { const o = layOri(); if (LAY[o]) delete LAY[o][editSel]; store.set("tank-layout", JSON.stringify(LAY)); renderUI(); }
   else if (a === "layreset") { delete LAY[layOri()]; store.set("tank-layout", JSON.stringify(LAY)); renderUI(); }
@@ -3297,17 +3283,13 @@ $("screen").addEventListener("click", async e => {
   else if (a === "force") { if (mode === "host") checkReady(true); }
   else if (a === "games") toGames();
   else if (a === "noop") return;
-  else if (a === "quitask") ask(PARTY ? "ゲーム一覧へ戻りますか？" : "試合をやめて、ホームにもどりますか？", leave);
   else if (a === "go-setup") { fixName(); errMsg = ""; screen = "setup"; renderUI(); }
   else if (a === "go-train") { fixName(); errMsg = ""; startPractice(true); }
   else if (a === "go-stages") { screen = "stages"; renderUI(); }
   else if (a.startsWith("sv-")) { practiceStage = STAGES[a.slice(3)] ? a.slice(3) : "plaza"; store.set("tank-stage", practiceStage); renderUI(); }
   else if (a === "online") { onlineOpen = true; renderUI(); }
   else if (a === "online-x") { onlineOpen = false; errMsg = ""; renderUI(); }
-  else if (a === "home") { screen = "menu"; rulesOpen = false; renderUI(); }
-  else if (a === "rules") { rulesOpen = true; renderUI(); }
-  else if (a === "rules-x") { rulesOpen = false; renderUI(); }
-  else if (a === "snd") { if (window.YkgSfx) YkgSfx.toggle(); renderUI(); }
+  else if (a === "home") { screen = "menu"; renderUI(); }
   else if (/^(pb|ps|pt|pl|pm)-/.test(a)) {
     const nm = $("name") && $("name").value, v = a.slice(3);
     if (a === "pb-" + v && a[1] === "b") { practiceBots = clamp(+v, 1, 3); store.set("tank-bots", practiceBots); }
@@ -3619,7 +3601,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000); watchSpeed(now - lastT); lastT = now;
   if (window.__tank && __tank.hold) { renderer.render(scene, camera); return; }   // 確認用: 止めて見る
   if ((mode === "host" || mode === "local") && G) {
-    if (layEdit && mode === "local") { syncFromG(); renderer.render(scene, camera); return; }   // ひとりで遊んでいるときは、配置を変えているあいだ試合も止める
+    if (tkPaused()) { syncFromG(); renderer.render(scene, camera); return; }
     acc += dt; let n = 0;
     while (acc >= 1 / 60 && n < 5) { hostTick(1 / 60); acc -= 1 / 60; n++; }
     if (n > 0 && G && mode === "host") sendSnap();   // 2026-12-13: 進めたら毎回送る（1 秒に 60 回。前は 30 回）。何コマか進めても 1 回だけ
