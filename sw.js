@@ -13,7 +13,7 @@ const PRE = [
   "shieldfight/", "shieldfight/icon.png", "shieldfight/fx2.js?v=1", "shieldfight/look3d.js?v=1", "shieldfight/rig3d.js?v=1", "shieldfight/fighters3d.js?v=1", "jenga/", "jenga/chars3d.js", "jenga/room3d.js", "tameru/", "shougi/", "soinsu/", "kaitaku/", "pingpong/", "pingpong/chars3d.js?v=1", "tank/", "bike/", "bike/bikekit.js", "bike/bikes3d.js", "bike/riders3d.js", "bike/chars3d.js", "bike/face3d.js", "bike/stagekit.js", "bike/stages3d.js", "bike/gimmicks3d.js",
   "shogibattle/", "shogibattle/config.js", "shogibattle/rules.js", "shogibattle/store.js",
   "race/", "race/main.js?v=5", "race/sim.js?v=5", "race/scene.js?v=5", "race/scene2.js?v=5", "race/course.js?v=5", "race/scene3.js?v=5", "race/play.js?v=5", "race/pad.js?v=5", "race/client.js?v=5", "race/match.js?v=5", "race/net.js?v=5", "race/online.js?v=5", "race/actor.js?v=5", "race/chars3d.js?v=5", "race/face.js?v=5", "race/icons.js?v=5",
-  "plaza/plaza.css?v=1", "plaza/vote.js?v=1", "plaza/plaza.js?v=1", "plaza/world.js?v=1", "plaza/actor.js?v=1", "plaza/kit.js?v=1", "plaza/props.js?v=1", "race/chars3d.js", "race/face.js",
+  "plaza/plaza.css?v=2", "plaza/vote.js?v=1", "plaza/plaza.js?v=2", "plaza/world.js?v=1", "plaza/actor.js?v=1", "plaza/kit.js?v=1", "plaza/props.js?v=1", "race/chars3d.js", "race/face.js",
   "gomu/", "gomu/style.css", "gomu/js/main.js", "gomu/js/game.js", "gomu/js/board.js", "gomu/js/network.js", "gomu/js/physics.js", "gomu/js/cpu.js",
   "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
   "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/geometries/RoundedBoxGeometry.js",
