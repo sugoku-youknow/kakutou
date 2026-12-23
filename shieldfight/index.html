@@ -458,6 +458,8 @@
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>window.ykgAwayOff = true;</script>
 <script src="../party-beacon.js?v=15"></script>
+<script src="fx2.js?v=1"></script>
+<script type="module" src="look3d.js?v=1"></script>
 <script>
 "use strict";
 // LINE の中のブラウザ（アプリ内ブラウザ）は、全画面にも横画面にもできない。LINE は URL に openExternalBrowser=1 が付いていると、
@@ -5800,7 +5802,16 @@ function refreshHud() {
 }
 
 // キャラ選択画面（名前＋キャラ）
+// 一覧・選択画面の絵を 3D で描く（2026-12-23）。まだ読み込めていなければ 2D のまま出しておき、用意ができたら描き直す
+const art3 = [];
+function art3d(cv, idx, col, kind) {
+  if (window.SF3D) return SF3D.portrait(cv, idx, col, { box: SF3D.BOX[kind], first: kind === "panel" });
+  for (let k = art3.length - 1; k >= 0; k--) if (art3[k][0] === cv || !art3[k][0].isConnected) art3.splice(k, 1);
+  art3.push([cv, idx, col, kind]); return false;
+}
+function sf3dReady() { for (const a of art3.splice(0)) if (a[0].isConnected) art3d(...a); }
 function drawPreview(canvas, idx) {
+  if (art3d(canvas, idx, charStd(idx), "chip") === true) return;
   const c = canvas.getContext("2d");
   if ((CHARS[idx] || CHARS[0]).back) c.setTransform(1.1, 0, 0, 1.1, 20, 14);   // 背中の広いキャラ（ゴブG）は、背中が欠けないよう少し小さく
   else if ((CHARS[idx] || CHARS[0]).id === "wizard") c.setTransform(1.15, 0, 0, 1.15, 12, 22);   // 魔法使いは、帽子の先が欠けないよう少し小さく、下げて描く
@@ -6103,10 +6114,11 @@ function showHome() {
 }
 
 // ---------- キャラの絵（一覧・パネル）----------
-function ymCellArt(cv, i) { const c = cv.getContext("2d"); c.setTransform(3, 0, 0, 3, 47, 14); drawChar(c, i, 0, 0, 1, charStd(i), false); }
+function ymCellArt(cv, i) { if (art3d(cv, i, charStd(i), "cell") === true) return; const c = cv.getContext("2d"); c.setTransform(3, 0, 0, 3, 47, 14); drawChar(c, i, 0, 0, 1, charStd(i), false); }
 function ymPanelArt(cv, i, col) {
   const c = cv.getContext("2d");
   if (i < 0) { c.fillStyle = col; c.font = "900 170px sans-serif"; c.fillText("?", 40, 220); return; }
+  if (art3d(cv, i, col, "panel") === true) return;
   c.setTransform(3.6, 0, 0, 3.6, 24, 48); drawChar(c, i, 0, 0, 1, col, false);
 }
 const ymCellsHtml = () => CHARS.map((c, i) => `<div class="ym-cell" data-ch="${i}"><canvas width="232" height="148"></canvas><span${c.name.length > 7 ? ' class="sm"' : ""}>${esc(c.name)}</span></div>`).join("");
@@ -6926,14 +6938,15 @@ function updateFx(dt) {
 }
 const nkBolts = [], tracers = [];                    // tracers: ガンマンの弾の筋（見た目だけ）                                  // キルアのナルカミの落雷（見た目だけ。0.3 秒）
 function drawFx() {
-  for (const q of parts) {
+  if (window.Fx2) { Fx2.parts(cx, parts); Fx2.rings(cx, rings); }
+  else for (const q of parts) {
     cx.globalAlpha = Math.min(1, q.life / (q.max * 0.5));
     cx.fillStyle = q.c; cx.save(); cx.translate(q.x, q.y); cx.rotate(q.rot);
     if (q.round) { cx.beginPath(); cx.arc(0, 0, q.s * (1.3 - 0.5 * q.life / q.max) / 2, 0, 6.2832); cx.fill(); }     // 煙は少しずつふくらむ
     else cx.fillRect(-q.s / 2, -q.s / 2, q.s, q.flat ? q.s * 0.45 : q.s);
     cx.restore();
   }
-  for (const r of rings) {
+  if (!window.Fx2) for (const r of rings) {
     cx.globalAlpha = 1 - r.t / r.max; cx.strokeStyle = r.c; cx.lineWidth = 3;
     const rad = (r.r0 || 8) + r.t * (r.sp || 5.5);
     cx.beginPath(); cx.ellipse(r.x, r.y, rad, rad * (r.sy || 1), 0, 0, Math.PI * 2); cx.stroke();      // sy: 縦のつぶし具合（1 より小さいと平たい輪）
@@ -6953,6 +6966,7 @@ function drawFx() {
 function fxEvent(e) {
   const k = e[0], x = e[1], y = e[2], d = e[3] || 1, f = e[4] || 0;
   const fwd = d > 0 ? -0.3 : Math.PI + 0.3;        // 吹っ飛ばす向き（少し上向き）
+  if (window.Fx2) Fx2.event(e);                    // 2026-12-23: 足したエフェクト（fx2.js）
   if (k === "s") Sfx.swing();
   else if (k === "wp") {                           // ワープ: 入ったゲートと出たゲートに、輪と光
     Sfx.teleport();
@@ -7252,6 +7266,7 @@ function koFx(p) {                                 // 場外に落ちた瞬間: 
   const v = camView, m = 24 / cam.s;
   const kx = clampN(p.x + PLW / 2, v.x0 + m, v.x1 - m), ky = clampN(p.y + PLH / 2, v.y0 + m, v.y1 - m);
   Sfx.ko(); shake(7); flashA = Math.max(flashA, 0.18);
+  if (window.Fx2) Fx2.ko(p, kx, ky);
   burst(kx, ky, 26, { v0: 3, v1: 11, l0: 18, l1: 32, s0: 3, s1: 7, g: 0.05, colors: ["#fde68a", "#fca5a5", "#ffffff"] });
   rings.push({ x: kx, y: ky, t: 0, max: 20, c: "#ffffff" });
 }
@@ -7350,6 +7365,31 @@ function drawShark(p, col, now) {
   cx.fillStyle = col; cx.fillRect(-20, -9, 6, 3); cx.fillRect(-10, -11, 6, 3);   // 体についたインク
   cx.restore();
 }
+// 3D の姿に重ねる印（2026-12-23）: モナドアーツの漢字、ヤニ猫の本数と煙と怒りマーク
+function drawMarks(p, chd, yaniPlay, wd, now) {
+  if (p.isClone || !p.al) return;
+  if (chd.id === "monado" && p.mnA) { const x = p.x - 14, y = p.y + 6, n = MN_NAMES[p.mnA - 1]; cx.save(); cx.font = "900 20px serif"; cx.textAlign = "center"; cx.lineWidth = 4.5; cx.lineJoin = "round"; cx.strokeStyle = "#111"; cx.strokeText(n, x, y); cx.fillStyle = MN_COLS[p.mnA - 1]; cx.fillText(n, x, y); cx.restore(); }
+  if (!yaniPlay) return;
+  if ((p.cs | 0) >= 4) { cx.save(); cx.font = "bold 11px sans-serif"; cx.textAlign = "center"; cx.lineWidth = 3; cx.strokeStyle = "#111"; cx.strokeText("×" + (p.cs | 0), p.x + 20, p.y + 58); cx.fillStyle = "#fde047"; cx.fillText("×" + (p.cs | 0), p.x + 20, p.y + 58); cx.restore(); }
+  cx.save();
+  if (!wd) { const sx = p.x + PLW / 2 + p.f * (15 + 8 * cigLeft(p)); for (let k = 0; k < 3; k++) { const ph = (now / 1100 + k / 3) % 1; cx.globalAlpha = 0.45 * (1 - ph); cx.fillStyle = "#e2e8f0"; cx.beginPath(); cx.arc(sx - p.f * ph * 7 + Math.sin(ph * 6 + k) * 2, p.y + 22 - ph * 26, 1.6 + ph * 3.6, 0, 6.2832); cx.fill(); } }
+  else {
+    const vx = p.x + PLW / 2 - p.f * 13, vy = p.y - 1, pop = 1.6 + 0.25 * Math.sin(now / 90); cx.translate(vx, vy); cx.scale(pop, pop); cx.lineCap = "round";
+    for (const [w, c] of [[3.6, "#fff"], [1.9, "#dc2626"]]) { cx.strokeStyle = c; cx.lineWidth = w; cx.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { cx.moveTo(a * 1.5, b * 5); cx.quadraticCurveTo(a * 1.5, b * 1.5, a * 5, b * 1.5); } cx.stroke(); }
+  }
+  cx.restore();
+}
+// 3D の剣に重ねるもの: 構えの後半に光る刃先と、魔法の剣の雷（刃先の位置は、当たり判定と同じ計算）
+function drawSwordFx(c, p, ak, S3) {
+  const g = S3.A.grip, t = S3.A.tip, fx = p.x + PLW / 2, fy = p.y + PLH, X = v => fx + v[0] * p.f, Y = v => fy - v[1];
+  const magic = chOf(p).id === "wizard" && !p.isClone && (p.a > 0 ? p.msA : p.msw > 0), a = p.a, act = a >= ak.on && a <= ak.off;
+  if (magic) { bolt(c, X(g), Y(g), X(t), Y(t)); if (act) bolt(c, X(g), Y(g), X(t) + (ak.back ? -p.f : p.f) * 10, Y(t)); }
+  if (a > ak.on * 0.5 && a < ak.on && !(p.ach > 0)) {
+    const k = (a - ak.on * 0.5) / (ak.on * 0.5), f = ak.back ? -p.f : p.f, x = (f > 0 ? p.x + PLW : p.x) + f * swordTip(a, ak), y = p.y + 30 + (ak.lowY || 0), L = 7 + 9 * k;
+    c.save(); c.fillStyle = "rgba(253,224,71," + (0.35 + 0.6 * k).toFixed(2) + ")"; c.beginPath(); c.arc(x, y, 5 + 5 * k, 0, 6.2832); c.fill();
+    c.fillStyle = "#ffffff"; c.beginPath(); for (let j = 0; j < 8; j++) { const an = j * Math.PI / 4 + k, r = j % 2 ? L * 0.28 : L; c.lineTo(x + Math.cos(an) * r, y + Math.sin(an) * r); } c.closePath(); c.fill(); c.restore();
+  }
+}
 function drawPlayer(p, i, me, now) {
   const clone = p.isClone;
   // ロビーでは、ほかの人のキャラは見せない
@@ -7370,31 +7410,32 @@ function drawPlayer(p, i, me, now) {
   if (p.rw > 0) alpha = Math.min(alpha, 0.75);                    // 巻き戻し中は少し透ける
   if (p.iv > 0 && Math.floor(now / 70) % 2) alpha *= 0.4;         // 復活直後の無敵は点滅
   if (clone) alpha *= 0.88;
+  const S3 = window.SF3D ? SF3D.get(p) : null, LU = S3 ? 12 : 0;   // S3: 3D の姿がある（四角い枠や剣・盾の 2D の絵は出さない。印は体のふちの光で出す）/ LU: 帽子や髪のぶん、名前などを上げる
   cx.save();
   cx.globalAlpha = alpha;
   const sz = p.gt > 0 ? GIANT_SCALE : 1;                          // 巨大化中は 2 倍（左上の座標を基準に拡大。足もとの中心はホストが保っている）
   if (sz !== 1) { cx.translate(p.x, p.y); cx.scale(sz, sz); cx.translate(-p.x, -p.y); }
   const team = tgOf(i);                                           // チーム戦: 体のまわりに、チームの色の光る縁（分身も持ち主のチーム）
-  if (team && p.al) {
+  if (team && p.al && !S3) {
     cx.save(); cx.shadowColor = TEAM_COLORS[team]; cx.shadowBlur = 18; cx.strokeStyle = TEAM_COLORS[team]; cx.lineWidth = 3.5;
     cx.globalAlpha = alpha * (0.75 + 0.25 * Math.sin(now / 160)); cx.strokeRect(p.x - 4, p.y - 4, PLW + 8, PLH + 8); cx.restore();
   }
 
   // 狂化のオーラ
-  if (p.bz > 0 && p.al) {
+  if (p.bz > 0 && p.al && !S3) {
     const wob = Math.sin(now / 60) * 1.5;
     cx.fillStyle = "rgba(239,68,68,0.28)"; cx.fillRect(p.x - 5 + wob, p.y - 5, PLW + 10, PLH + 10);
     cx.fillStyle = "rgba(249,115,22,0.18)"; cx.fillRect(p.x - 9, p.y - 10, PLW + 18, PLH + 16);
   }
   const upT = Math.max(p.ub | 0, p.ybt | 0);
-  if (upT > 0 && p.al && (upT > 90 || Math.floor(now / 110) % 2)) {   // 注射器・タバコの強化: 体のまわりに金色の光（終わる前の 1.5 秒は点滅）
+  if (upT > 0 && p.al && !S3 && (upT > 90 || Math.floor(now / 110) % 2)) {   // 注射器・タバコの強化: 体のまわりに金色の光（終わる前の 1.5 秒は点滅）
     cx.save(); cx.shadowColor = "#fde047"; cx.shadowBlur = 14; cx.strokeStyle = "rgba(253,224,71,0.85)"; cx.lineWidth = 2.5;
     cx.strokeRect(p.x - 3, p.y - 3, PLW + 6, PLH + 6); cx.restore();
     cx.fillStyle = "#fde047"; for (let k = 0; k < 3; k++) { const a = now / 300 + k * 2.1; cx.fillRect(p.x + PLW / 2 + Math.cos(a) * 26 - 1.5, p.y + PLH / 2 + Math.sin(a) * 34 - 1.5, 3, 3); }
   }
   // 本体（花で動けない間は土下座の形につぶれる）
   const dg = p.dz > 0 && p.al;
-  if (dg) { cx.save(); cx.translate(0, p.y + PLH); cx.scale(1, 0.55); cx.translate(0, -(p.y + PLH)); }
+  if (dg) { cx.save(); cx.translate(0, p.y + PLH); cx.scale(1, S3 ? 1 : 0.55); cx.translate(0, -(p.y + PLH)); }
   const spear = p.a > 0 && (p.ak === 3 || !!(ATKS[p.ak] || {}).spear);           // 槍兵が槍を前へ出している（勝負師のハンマー（4）では出さない）
   const flip = chd.id === "cf" && !clone && p.al && p.msT > 0;   // CF: ムーンサルトの宙返り（体の中心で後ろへ 1 回転）
   if (flip) { const k = 1 - p.msT / CF_FLIP, cxp = p.x + PLW / 2, cyp = p.y + PLH / 2; cx.save(); cx.translate(cxp, cyp); cx.rotate(-p.f * k * Math.PI * 2); cx.translate(-cxp, -cyp); }
@@ -7412,7 +7453,8 @@ function drawPlayer(p, i, me, now) {
   }
   const ride = chd.id === "splat" && !clone && p.al && p.srT > 0;   // スパッタリー: 乗っているサメ（体の下）。乗っている人は少し上に描く（見た目だけ）
   if (ride) { drawShark(p, col, now); cx.save(); cx.translate(0, -16); }
-  drawChar(cx, chIdx, p.x, p.y, p.f, col, p.hf > 0 && p.hf % 4 < 2, { mn: p.mnA, fm: p.fm, atk: spear, gk: p.gk, gq: p.gq, bd: p.bd, left: yaniPlay ? cigLeft(p) : undefined, wd: irr, cs: yaniPlay ? p.cs : 0 });
+  if (S3) { SF3D.blit(cx, p); drawMarks(p, chd, yaniPlay, irr, now); }
+  else drawChar(cx, chIdx, p.x, p.y, p.f, col, p.hf > 0 && p.hf % 4 < 2, { mn: p.mnA, fm: p.fm, atk: spear, gk: p.gk, gq: p.gq, bd: p.bd, left: yaniPlay ? cigLeft(p) : undefined, wd: irr, cs: yaniPlay ? p.cs : 0 });
   if (irr) cx.restore();
   if (ride) cx.restore();
   if (flip) {                                                     // 蹴り上げる足の軌跡（宙返りの前半）
@@ -7427,12 +7469,12 @@ function drawPlayer(p, i, me, now) {
     cx.moveTo(p.x - 2, p.y + 40); cx.lineTo(p.x + PLW + 2, p.y + 54); cx.moveTo(p.x - 2, p.y + 54); cx.lineTo(p.x + PLW + 2, p.y + 40);
     cx.moveTo(p.x - 2, p.y + 47); cx.lineTo(p.x + PLW + 2, p.y + 47); cx.stroke();
   }
-  if (p.gt > 0 && p.al) { cx.strokeStyle = "rgba(251,191,36,0.8)"; cx.lineWidth = 2; cx.strokeRect(p.x - 1, p.y - 1, PLW + 2, PLH + 2); }
+  if (p.gt > 0 && p.al && !S3) { cx.strokeStyle = "rgba(251,191,36,0.8)"; cx.lineWidth = 2; cx.strokeRect(p.x - 1, p.y - 1, PLW + 2, PLH + 2); }
   if (p.st > 0 && p.al) {                                         // 臭い息で動けない: 頭のまわりに緑のもやと、ぐるぐる目
     cx.fillStyle = "rgba(132,204,22,0.35)";
     for (let k = 0; k < 4; k++) { const a = now / 250 + k * 1.57; cx.beginPath(); cx.arc(p.x + PLW / 2 + Math.cos(a) * 16, p.y + 10 + Math.sin(a) * 6, 7, 0, 6.2832); cx.fill(); }
     cx.strokeStyle = "#111827"; cx.lineWidth = 1.2; const ex = p.x + (p.f > 0 ? 28 : 12), ey = p.y + 16;
-    cx.beginPath(); cx.arc(ex, ey, 3.5, now / 80, now / 80 + 5); cx.stroke();
+    if (!S3) { cx.beginPath(); cx.arc(ex, ey, 3.5, now / 80, now / 80 + 5); cx.stroke(); }
   }
   if (chd.id === "vamp" && !clone && p.al && p.vbT > 0) {          // 吸血鬼: 噛みついている間、口もとに赤い牙の印と、吸い取る赤い粒
     const mx = p.f > 0 ? p.x + PLW + 2 : p.x - 2, my = p.y + 22;
@@ -7493,7 +7535,7 @@ function drawPlayer(p, i, me, now) {
     if (p.a >= ak.on && p.a <= ak.on + 2) { cx.strokeStyle = "rgba(255,255,255,0.8)"; cx.lineWidth = 3; cx.beginPath(); cx.arc(hx, hy, L + 14, p.f > 0 ? -1.6 : Math.PI - 1.4, p.f > 0 ? 1.4 : Math.PI + 1.6); cx.stroke(); }   // 振り下ろしの軌跡
   }
   if ((p.hmT > 0 || (role === "client" && p.hmN && p.a > 0 && p.ak === 4)) && (p.hmN | 0) > 0 && p.al) {   // 勝負師: 頭の上に、出目の吹き出し（1 は灰、4・5 は赤い数字）
-    const n = p.hmN | 0, bx = p.x + PLW / 2, by = p.y - 70;
+    const n = p.hmN | 0, bx = p.x + PLW / 2, by = p.y - 70 - LU;
     cx.save(); cx.fillStyle = n === 5 ? "#fef08a" : "#f8fafc"; cx.strokeStyle = "#111827"; cx.lineWidth = 2;
     cx.beginPath(); cx.ellipse(bx, by, 17, 14, 0, 0, 6.2832); cx.fill(); cx.stroke();
     cx.beginPath(); cx.moveTo(bx - 5, by + 12); cx.lineTo(bx + 1, by + 22); cx.lineTo(bx + 5, by + 11); cx.closePath(); cx.fill();
@@ -7518,7 +7560,7 @@ function drawPlayer(p, i, me, now) {
   else if (up) {
     // 盾はダメージが溜まると 白 → 黄 → 赤 に変わる
     cx.fillStyle = p.bf > 0 ? "#ffffff" : p.sh > 0.66 ? "rgba(226,232,240,0.92)" : p.sh > 0.33 ? "#fcd34d" : "#f87171";
-    cx.fillRect(sx, p.y + 4, 8, PLH - 8);
+    if (!S3) cx.fillRect(sx, p.y + 4, 8, PLH - 8);
     // ダメージが溜まるほどヒビが増える
     cx.strokeStyle = "rgba(15,23,42,0.75)"; cx.lineWidth = 1;
     if (p.sh < 0.67) { cx.beginPath(); cx.moveTo(sx + 1, p.y + 12); cx.lineTo(sx + 7, p.y + 20); cx.lineTo(sx + 2, p.y + 28); cx.stroke(); }
@@ -7532,10 +7574,13 @@ function drawPlayer(p, i, me, now) {
     const ak = ATKS[p.ak], act = p.a >= ak.on && p.a <= ak.off, sf = ak.back ? -p.f : p.f;   // sf: 槍を出す向き（空中後ろ攻撃は背中側）
     const len = act ? ak.reach : p.a < ak.on ? 16 : Math.max(16, ak.reach * (1 - (p.a - ak.off) / (ak.total - ak.off)));
     const front = sf > 0 ? p.x + PLW : p.x, tip = front + sf * len, back = sf > 0 ? p.x + 4 : p.x + PLW - 4, sy = p.y + 30 + (ak.lowY || 0);
-    if (act) { cx.fillStyle = p.ak === 3 ? "rgba(254,202,202,0.35)" : "rgba(253,230,138,0.35)"; cx.fillRect(sf > 0 ? front : front - ak.reach, p.y + 18 + (ak.lowY || 0), ak.reach, 22); }
+    if (S3) drawSwordFx(cx, p, ak, S3);
+    if (act && !S3) { cx.fillStyle = p.ak === 3 ? "rgba(254,202,202,0.35)" : "rgba(253,230,138,0.35)"; cx.fillRect(sf > 0 ? front : front - ak.reach, p.y + 18 + (ak.lowY || 0), ak.reach, 22); }
+    if (!S3) {
     cx.strokeStyle = "#92400e"; cx.lineWidth = 3.5; cx.beginPath(); cx.moveTo(back, sy); cx.lineTo(tip - sf * 10, sy); cx.stroke();
     cx.fillStyle = act ? "#ffffff" : "#e5e7eb"; cx.beginPath(); cx.moveTo(tip, sy); cx.lineTo(tip - sf * 12, sy - 5); cx.lineTo(tip - sf * 12, sy + 5); cx.fill();
-    if (p.ak === 3 && p.a < ak.dashFrom) {                        // 突進突きの構え: 橙の枠が締まっていく
+    }
+    if (p.ak === 3 && p.a < ak.dashFrom && !S3) {                        // 突進突きの構え: 橙の枠が締まっていく
       const k = p.a / ak.dashFrom;
       cx.strokeStyle = "rgba(251,146,60," + (0.4 + 0.5 * k).toFixed(2) + ")"; cx.lineWidth = 3;
       cx.strokeRect(p.x - 8 + 6 * k, p.y - 8 + 6 * k, PLW + 16 - 12 * k, PLH + 16 - 12 * k);
@@ -7549,16 +7594,16 @@ function drawPlayer(p, i, me, now) {
       cx.fillStyle = "rgba(255,255,255,0.45)"; cx.beginPath(); cx.arc(front + p.f * 3, p.y + 32 + (p.a % 2) * 10, 4, 0, 6.2832); cx.fill();   // 銃口の光
     }
   } else if (p.al && p.a > 0 && p.ak === AXE_AK) {                  // 村人の斧
-    drawAxe(cx, p, ATKS[AXE_AK]);
+    drawAxe(cx, p, ATKS[AXE_AK], S3);
   } else if (p.al && p.ak !== 4 && ![2, 5].includes(chd.atk | 0) && !(p.nsw > 0)) {   // 剣（2026-11-21。全員が持つ）: ふだんは前の手で下向きに持つ。構え → 振り下ろし → 戻り（ツバメ返しで奪われている間は持っていない）
     const ak = ATKS[p.ak] || ATKS[0];
-    if (p.ach > 0 || (p.a > 0 && (p.ak === IAI_AK || p.ak === KNB_AK))) drawAch(cx, p, chd, now);   // ため攻撃の光
-    if (p.a > 0 && p.ak === 1 && p.a < ak.dashFrom) {           // 居合斬りのため: 赤い枠が締まっていく
+    if (p.ach > 0 || (p.a > 0 && (p.ak === IAI_AK || p.ak === KNB_AK))) { if (S3) cx.globalAlpha = alpha * 0.6; drawAch(cx, p, chd, now); cx.globalAlpha = alpha; }   // ため攻撃の光
+    if (p.a > 0 && p.ak === 1 && p.a < ak.dashFrom && !S3) {           // 居合斬りのため: 赤い枠が締まっていく
       const k = p.a / ak.dashFrom;
       cx.strokeStyle = "rgba(248,113,113," + (0.4 + 0.5 * k).toFixed(2) + ")"; cx.lineWidth = 3;
       cx.strokeRect(p.x - 8 + 6 * k, p.y - 8 + 6 * k, PLW + 16 - 12 * k, PLH + 16 - 12 * k);
     }
-    drawSword(cx, p, ak, col);
+    if (S3) drawSwordFx(cx, p, ak, S3); else drawSword(cx, p, ak, col);
   }
   if (p.al && p.nsw > 0) {                                        // ツバメ返しで剣を奪われている: 手の位置に赤い ×（残りが少ないと点滅）
     if (p.nsw > 40 || Math.floor(now / 100) % 2 === 0) {
@@ -7586,7 +7631,7 @@ function drawPlayer(p, i, me, now) {
     cx.fillStyle = "#fb923c"; cx.fillRect(p.x, p.y - 6, PLW * (1 - p.sbk / SHIELD_BREAK_FRAMES), 3);
   }
   // 騎士のカウンターの構え
-  if (p.cn > 0) {
+  if (p.cn > 0 && !S3) {
     cx.strokeStyle = "rgba(250,204,21," + (0.55 + 0.35 * Math.sin(now / 40)).toFixed(2) + ")"; cx.lineWidth = 3;
     cx.strokeRect(p.x - 4, p.y - 4, PLW + 8, PLH + 8);
   }
@@ -7598,15 +7643,16 @@ function drawPlayer(p, i, me, now) {
     cx.fillStyle = "#f472b6"; cx.beginPath(); cx.arc(p.x + PLW / 2, p.y + 30, 4, 0, 6.2832); cx.fill();
   }
   // 巻き戻し中: 体のまわりに青い枠
-  if (p.rw > 0 && p.al) { cx.strokeStyle = "rgba(147,197,253,0.9)"; cx.lineWidth = 2; cx.strokeRect(p.x - 3, p.y - 3, PLW + 6, PLH + 6); }
+  if (p.rw > 0 && p.al && !S3) { cx.strokeStyle = "rgba(147,197,253,0.9)"; cx.lineWidth = 2; cx.strokeRect(p.x - 3, p.y - 3, PLW + 6, PLH + 6); }
   // レスラー: つかみに行く腕 / 持ち上げている腕
   const gs = grabState(p);
   if (gs && p.al) {
     cx.fillStyle = chd.id === "vamp" ? "#e2e8f0" : "#fdba74";   // 吸血鬼は白い手
-    if (gs === 1) { const ax = p.f > 0 ? p.x + PLW : p.x - 18; cx.fillRect(ax, p.y + 20, 18, 6); cx.fillRect(ax, p.y + 34, 18, 6); }
+    if (S3 && gs !== 3) { /* 腕は 3D の体が動く */ }
+    else if (gs === 1) { const ax = p.f > 0 ? p.x + PLW : p.x - 18; cx.fillRect(ax, p.y + 20, 18, 6); cx.fillRect(ax, p.y + 34, 18, 6); }
     else if (gs === 3) {                       // 構え（予兆）: 腕を後ろへ引き、頭の上に赤い「！」
-      const ax = p.f > 0 ? p.x - 10 : p.x + PLW - 4; cx.fillRect(ax, p.y + 22, 14, 6); cx.fillRect(ax, p.y + 34, 14, 6);
-      cx.save(); cx.fillStyle = "#ef4444"; cx.font = "bold 22px sans-serif"; cx.textAlign = "center"; cx.fillText("！", p.x + PLW / 2, p.y - 26); cx.restore();
+      const ax = p.f > 0 ? p.x - 10 : p.x + PLW - 4; if (!S3) { cx.fillRect(ax, p.y + 22, 14, 6); cx.fillRect(ax, p.y + 34, 14, 6); }
+      cx.save(); cx.fillStyle = "#ef4444"; cx.font = "bold 22px sans-serif"; cx.textAlign = "center"; cx.fillText("！", p.x + PLW / 2, p.y - 26 - LU); cx.restore();
     }
     else {
       cx.fillRect(p.x + 4, p.y - 14, 6, 18); cx.fillRect(p.x + PLW - 10, p.y - 14, 6, 18);
@@ -7614,13 +7660,13 @@ function drawPlayer(p, i, me, now) {
       cx.strokeRect(p.x - 3, p.y - 3, PLW + 6, PLH + 6);
     }
   }
-  if (p.ws > 0 && p.al) { cx.save(); cx.fillStyle = "#ef4444"; cx.font = "bold 22px sans-serif"; cx.textAlign = "center"; cx.fillText("！", p.x + PLW / 2, p.y - 26); cx.restore(); }   // スキルの構え
+  if (p.ws > 0 && p.al) { cx.save(); cx.fillStyle = "#ef4444"; cx.font = "bold 22px sans-serif"; cx.textAlign = "center"; cx.fillText("！", p.x + PLW / 2, p.y - 26 - LU); cx.restore(); }   // スキルの構え
   // 拘束魔法で動けない: 緑の輪が 2 本、体のまわりを回る
   if (p.mb > 0 && p.al) {
     const a = now / 180;
     cx.strokeStyle = "rgba(74,222,128,0.9)"; cx.lineWidth = 2.5;
     for (let k = 0; k < 2; k++) { cx.beginPath(); cx.ellipse(p.x + PLW / 2, p.y + 18 + k * 24, PLW * 0.75, 7, 0, a + k * 3, a + k * 3 + 4.6); cx.stroke(); }
-    cx.fillStyle = "rgba(74,222,128,0.12)"; cx.fillRect(p.x - 4, p.y - 4, PLW + 8, PLH + 8);
+    if (!S3) { cx.fillStyle = "rgba(74,222,128,0.12)"; cx.fillRect(p.x - 4, p.y - 4, PLW + 8, PLH + 8); }
   }
   // 魔法使い: 魔法書の光（段階で色と大きさが変わる: 水色の小さい光 → 黄色の少し大きい光 → 赤紫の大きい光 → 黄色と青の雷をまとう大きい光）。
   // ためが進んでいる間は、次の段階までの円が回る。止まっている間は光が少し暗い。詠唱中は大きく光る
@@ -7641,7 +7687,7 @@ function drawPlayer(p, i, me, now) {
         for (let j = 0; j < 4; j++) { x += Math.cos(a) * 14 + (Math.random() - 0.5) * 16; y += Math.sin(a) * 14 + (Math.random() - 0.5) * 16; cx.lineTo(x, y); }
         cx.stroke();
       }
-      cx.strokeStyle = M.col2; cx.lineWidth = 3; cx.globalAlpha = alpha * 0.6; cx.strokeRect(p.x - 5, p.y - 5, PLW + 10, PLH + 10);
+      cx.strokeStyle = M.col2; cx.lineWidth = 3; cx.globalAlpha = alpha * 0.6; if (!S3) cx.strokeRect(p.x - 5, p.y - 5, PLW + 10, PLH + 10);
     }
     cx.globalAlpha = alpha;
     if (p.mgr && lv < MAGIC.length) {                               // 次の段階までの円（次の段階の色）
@@ -7682,12 +7728,12 @@ function drawPlayer(p, i, me, now) {
   if (p.al) {
     cx.fillStyle = textCol(col); cx.font = "bold 16px sans-serif"; cx.textAlign = "center";
     const label = clone ? "分身" : nameOf(i) + (p.lv > 0 ? " ♥" : "") + (me ? " ▼" : "");
-    cx.lineWidth = 3.5; cx.strokeStyle = "rgba(15,18,28,0.75)"; cx.lineJoin = "round"; cx.strokeText(label, p.x + PLW * sz / 2, p.y - 10);   // 明るい背景でも読めるよう、黒いふち（2026-11-27）
-    cx.fillText(label, p.x + PLW * sz / 2, p.y - 10);
+    cx.lineWidth = 3.5; cx.strokeStyle = "rgba(15,18,28,0.75)"; cx.lineJoin = "round"; cx.strokeText(label, p.x + PLW * sz / 2, p.y - 10 - LU * sz);   // 明るい背景でも読めるよう、黒いふち（2026-11-27）
+    cx.fillText(label, p.x + PLW * sz / 2, p.y - 10 - LU * sz);
     if (game.ph !== "lobby") {                                    // 蓄積ダメージ: 名前の上に「45%」。0% は白で、たまるほど赤くなる（150% でいちばん赤い）
       const d = p.dm | 0, k = Math.min(1, d / 150), g = Math.round(255 - 205 * k), b2 = Math.round(255 - 215 * k);
       cx.font = "bold " + (20 + Math.round(4 * k)) + "px sans-serif"; cx.lineJoin = "round"; cx.lineWidth = 4; cx.strokeStyle = "rgba(15,23,42,0.85)";
-      const tx = p.x + PLW * sz / 2, ty = p.y - 30;
+      const tx = p.x + PLW * sz / 2, ty = p.y - 30 - LU * sz;
       cx.strokeText(d + "%", tx, ty); cx.fillStyle = "rgb(255," + g + "," + b2 + ")"; cx.fillText(d + "%", tx, ty);
     }
   }
@@ -7938,11 +7984,12 @@ function drawCan(b, now) {
   cx.restore();
 }
 // 村人の斧（振っている間だけ。構え → 振り下ろし → 戻り）
-function drawAxe(c, p, ak) {
+function drawAxe(c, p, ak, S3) {
   const f = p.f, a = p.a, sx = p.x + PLW / 2 + f * 10, sy = p.y + 30;
   const k = a < ak.on ? -1.4 * (a / ak.on) : a <= ak.off ? -1.4 + 2.6 * Math.min(1, (a - ak.on + 1) / 4) : 1.2 - 1.0 * Math.min(1, (a - ak.off) / Math.max(1, ak.total - ak.off));
   const L = 46, ex = sx + f * Math.cos(k) * L, ey = sy + Math.sin(k) * L;
   c.save(); c.lineCap = "round";
+  if (S3) { if (a >= ak.on && a <= ak.off + 3) { const q = 1 - Math.max(0, a - ak.off) / 4; c.globalAlpha *= 0.8 * q; for (const [w, col, r0] of [[16, "#c9f08a", L + 4], [7, "#ffffff", L + 8]]) { c.strokeStyle = col; c.lineWidth = w * q; c.beginPath(); c.arc(sx, sy, r0, f > 0 ? -1.3 : Math.PI - k, f > 0 ? k : Math.PI + 1.3); c.stroke(); } } c.restore(); return; }   // 3D: 斧は体の絵にある。振った跡だけ
   c.strokeStyle = "#7c4a24"; c.lineWidth = 6; c.beginPath(); c.moveTo(sx, sy); c.lineTo(ex, ey); c.stroke();
   const nx = Math.cos(k + Math.PI / 2) * f, ny = Math.sin(k + Math.PI / 2);
   c.fillStyle = a >= ak.on && a <= ak.off ? "#ffffff" : "#cbd5e1"; c.strokeStyle = "#15171c"; c.lineWidth = 1.6;
@@ -8473,7 +8520,7 @@ function render() {
   fitCanvas();
   const now = performance.now(), dt = Math.min(3, Math.max(0.2, (now - lastT) / 16.667));   // dt: 60fps を 1 としたときの経過フレーム数
   lastT = now;
-  fxPhase(dt); updateFx(dt); updateSkillUI();
+  fxPhase(dt); updateFx(dt); updateSkillUI(); if (window.Fx2) Fx2.update(dt);
   if (role === "client" && !game.hsf) {              // 参加者側では、飛び道具をスナップショットの合間に先へ進めて滑らかに見せる
     for (const b of game.pj) { b.x += b.vx * dt; b.y += b.vy * dt; b.t += dt; if (b.k === 0) b.vy += 0.5 * dt; }
     for (const m of game.mn) { m.x += m.vx * dt; m.t += dt; }          // 手下は横へ、クロスボウは経過（点滅）だけ先へ進める（y はホストの値のまま）
@@ -8491,6 +8538,7 @@ function render() {
   }
   drawStageBg(cx, cw, ch, game.st | 0, now);                        // 背景の絵（ステージごと。2026-11-27）
   updateCamera(dt);
+  if (window.SF3D) SF3D.frame(dt, now);            // 3D キャラの絵を作る（look3d.js。人が見えない画面では何もしない）
   // 画面の揺れ（強さは毎フレーム減衰する）
   let ox = 0, oy = 0;
   if (shakeAmp > 0.25) { ox = (Math.random() * 2 - 1) * shakeAmp; oy = (Math.random() * 2 - 1) * shakeAmp; shakeAmp *= Math.pow(0.86, dt); }
@@ -8505,6 +8553,7 @@ function render() {
   }
   cx.translate(ox + cw / 2 - cam.x * cam.s, oy + ch / 2 - cam.y * cam.s);
   cx.scale(cam.s, cam.s);
+  if (window.Fx2) { Fx2.zoom(cx); Fx2.back(cx, dt); }
   // ステージ（メイン＋人数に応じた上の台）。サドンデス中は縮んでいく端が赤く点滅する
   const sdOn = game.sd > 0, blink = Math.floor(now / 250) % 2 === 0;
   drawStageBack(now);                              // ゲートの輪・ばね（足場の前に描くと人と重なるので、ここで）
@@ -8542,13 +8591,15 @@ function render() {
   for (const t of game.tr) drawTree(t, now);
   for (const p of game.p) if (p && p.c && p.al && p.ks > 0 && chOf(p).id === "swapper") drawZone(p);
   drawRewindGhosts(dt);
+  if (window.Fx2) Fx2.under(cx, dt);               // 影・砂ぼこり・残像（人の後ろ）
   // プレイヤーと分身（吹っ飛んでいる間は残像を引く。巻き戻し中は、通った場所に青い残像を残す）
   const drawWithTrail = (p, i, me) => {
     if (!p.al && p.yr) { drawYurei(p, i, me, now); return; }
     const h = p.hist || (p.hist = []);
     h.push(p.x, p.y); if (h.length > 14) h.splice(0, 2);
-    if (p.al && p.rw > 0 && rwGhosts.length < 80) rwGhosts.push({ x: p.x, y: p.y, f: p.f, ch: p.ch, t: 0 });
-    if (p.al && (p.s > 0 || p.sp > 0)) {                                 // 吹っ飛び中と、スパッタリーのステップ中
+    const g3 = window.SF3D && window.Fx2 && SF3D.get(p);
+    if (p.al && p.rw > 0 && !g3 && rwGhosts.length < 80) rwGhosts.push({ x: p.x, y: p.y, f: p.f, ch: p.ch, t: 0 });
+    if (p.al && !g3 && (p.s > 0 || p.sp > 0)) {                          // 吹っ飛び中と、スパッタリーのステップ中
       cx.save(); cx.fillStyle = p.isClone ? CLONE_COLOR : colOf(i);
       const tz = p.gt > 0 ? GIANT_SCALE : 1;
       for (let k = 0; k < h.length - 2; k += 2) { cx.globalAlpha = 0.05 + 0.2 * (k / h.length); cx.fillRect(h[k], h[k + 1], PLW * tz, PLH * tz); }
@@ -8562,7 +8613,7 @@ function render() {
   for (const d of game.dw) drawDwarf(d, now);
   for (const b of game.pj) { if (b.k === 0) drawBomb(b, now); else if (b.k === 2) drawThrownShield(b); else if (b.k === 3) drawYureiBomb(b, now); else if (b.k === 4) drawSpear(b); else if (b.k === 5) drawMagic(b, now); else if (b.k === 6) drawBeam(b, now); else if (b.k === 7) drawHadou(b, now); else if (b.k === 8) drawUmbrella(b.x, b.y, Math.sign(b.pw) || 1, 1, b.t > UMB_LIFE - 40 && Math.floor(now / 80) % 2 === 0, UMB_HP * (1 - (b.dm || 0) / UMB_DMG_MAX)); else if (b.k === 9) drawUltra(b, now); else if (b.k === 10) drawCan(b, now)
 ; else drawArrow(b); }
-  drawFx();
+  drawFx(); if (window.Fx2) Fx2.front(cx);
   cx.restore();
   if (drug) { cx.fillStyle = "rgba(168,85,247," + ((0.12 + 0.08 * Math.sin(now / 150)) * drug).toFixed(3) + ")"; cx.fillRect(0, 0, cw, ch); }
   if (flashA > 0.02) { cx.fillStyle = "rgba(255,255,255," + flashA.toFixed(3) + ")"; cx.fillRect(0, 0, cw, ch); flashA *= Math.pow(0.8, dt); }
