@@ -10,7 +10,7 @@ const CDN_HOSTS = ["cdn.jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com", "www
 // 入れたときに先に保存しておくもの（取れなかったものは飛ばす。あとで開いたときにも保存される）
 const PRE = [
   "./", "index.html", "manifest.json", "party-beacon.js?v=12", "ykg-sfx.js?v=1", "icon-192.png?v=3", "apple-touch-icon.png?v=3",
-  "shieldfight/", "shieldfight/icon.png", "jenga/", "jenga/chars3d.js", "jenga/room3d.js", "tameru/", "shougi/", "soinsu/", "kaitaku/", "pingpong/", "pingpong/chars3d.js?v=1", "tank/", "bike/",
+  "shieldfight/", "shieldfight/icon.png", "jenga/", "jenga/chars3d.js", "jenga/room3d.js", "tameru/", "shougi/", "soinsu/", "kaitaku/", "pingpong/", "pingpong/chars3d.js?v=1", "tank/", "bike/", "bike/bikekit.js", "bike/bikes3d.js", "bike/riders3d.js", "bike/chars3d.js", "bike/face3d.js", "bike/stagekit.js", "bike/stages3d.js", "bike/gimmicks3d.js",
   "shogibattle/", "shogibattle/config.js", "shogibattle/rules.js", "shogibattle/store.js",
   "race/", "race/main.js?v=4", "race/sim.js?v=4", "race/scene.js?v=4", "race/scene2.js?v=4", "race/play.js?v=4", "race/pad.js?v=4", "race/client.js?v=4", "race/match.js?v=4", "race/net.js?v=4", "race/online.js?v=4", "race/actor.js?v=4", "race/chars3d.js?v=4", "race/face.js?v=4", "race/icons.js?v=4",
   "gomu/", "gomu/style.css", "gomu/js/main.js", "gomu/js/game.js", "gomu/js/board.js", "gomu/js/network.js", "gomu/js/physics.js", "gomu/js/cpu.js",
