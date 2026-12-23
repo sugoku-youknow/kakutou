@@ -1,0 +1,106 @@
+/* 広場（オンラインの待合い）2026-12-23。#pz はいつも横向き。スマホが縦のままのときは JS が 90° 回す */
+#pz { --ink:#33254a; --amb:#ffc46b; --glass:rgba(43,30,64,.62);
+  --sat:env(safe-area-inset-top); --sar:env(safe-area-inset-right); --sab:env(safe-area-inset-bottom); --sal:env(safe-area-inset-left);
+  position:fixed; left:0; top:0; width:100vw; height:100vh; z-index:60; overflow:hidden; transform-origin:0 0; color:#fff; touch-action:none;
+  user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; background:linear-gradient(#3a3168,#a4699a 48%,#ffb383); font-weight:800; }
+#pz.rd1 { --sat:env(safe-area-inset-right); --sar:env(safe-area-inset-bottom); --sab:env(safe-area-inset-left); --sal:env(safe-area-inset-top); }
+#pz.rdm1 { --sat:env(safe-area-inset-left); --sar:env(safe-area-inset-top); --sab:env(safe-area-inset-right); --sal:env(safe-area-inset-bottom); }
+#pz[hidden], #pz [hidden] { display:none !important; }
+html.pz-on, html.pz-on body { overflow:hidden; overscroll-behavior:none; height:100%; }
+html.pz-on main { display:none; }
+#pz canvas.pz-c { position:absolute; inset:0; width:100%; height:100%; display:block; opacity:0; transition:opacity .5s; }
+#pz.ready canvas.pz-c { opacity:1; }
+#pz .pz-touch, #pz .pz-labs { position:absolute; inset:0; }
+#pz .pz-labs { pointer-events:none; overflow:hidden; }
+:where(#pz) button { font:inherit; color:inherit; border:0; padding:0; margin:0; cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+
+/* 名前 */
+#pz .lab { position:absolute; left:0; top:0; display:flex; flex-direction:column; align-items:center; gap:3px; will-change:transform; transform-origin:50% 100%; }
+#pz .lab b { display:flex; align-items:center; gap:4px; padding:2px 10px 3px; border-radius:99px; background:var(--glass); font-size:14px; line-height:1.3; font-weight:900; white-space:nowrap; text-shadow:0 1px 2px rgba(20,8,40,.6); }
+#pz .lab.me b { background:#fff3df; color:var(--ink); text-shadow:none; }
+#pz .lab b::after { content:""; display:none; width:13px; height:13px; border-radius:50%; background:#57c98a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.300l2.700 2.700L12 5.600' fill='none' stroke='%23fff' stroke-width='2.400' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100%; }
+#pz .lab.voted b::after { display:block; }
+#pz .lab.away { opacity:.5; }
+#pz .lab .bub { width:56px; height:56px; border-radius:50%; background:#fff; display:grid; place-items:center; position:relative; box-shadow:0 4px 12px rgba(30,10,50,.35); animation:pzPop .3s cubic-bezier(.2,1.7,.4,1); }
+#pz .lab .bub::after { content:""; position:absolute; left:50%; bottom:-6px; width:14px; height:14px; background:#fff; transform:translateX(-50%) rotate(45deg); border-radius:0 0 4px 0; }
+#pz .lab .bub svg, #pz .lab .bub img { width:40px; height:40px; object-fit:contain; position:relative; z-index:1; animation:pzBob .55s ease-in-out infinite alternate; }
+#pz .lab .bub img { width:46px; height:46px; }
+@keyframes pzPop { from { transform:scale(.2); opacity:0; } }
+@keyframes pzBob { from { transform:translateY(1.5px) rotate(-3deg); } to { transform:translateY(-1.5px) rotate(3deg); } }
+/* 展示台の上に、投票した人の顔 */
+#pz .vc { position:absolute; left:0; top:0; display:flex; padding:3px; border-radius:99px; background:rgba(255,248,236,.94); box-shadow:0 3px 10px rgba(30,10,50,.35); will-change:transform; }
+#pz .vc img { width:30px; height:30px; object-fit:contain; border-radius:50%; background:#ffe2b8; border:2px solid #fff; animation:pzPop .3s cubic-bezier(.2,1.7,.4,1); }
+#pz .vc img + img { margin-left:-9px; }
+
+/* 上の段: 左 = メニューと、いる人 / 右 = 音・上下反対・（ホスト）ゲームを決める */
+#pz .pz-l, #pz .pz-r { position:absolute; top:calc(var(--sat) + 10px); display:flex; gap:8px; align-items:center; }
+#pz .pz-l { left:max(12px,var(--sal)); } #pz .pz-r { right:max(12px,var(--sar)); flex-direction:row-reverse; }
+#pz .gb { height:44px; min-width:46px; border-radius:15px; background:var(--glass); display:flex; align-items:center; justify-content:center; gap:7px; box-shadow:inset 0 0 0 1.5px rgba(255,226,190,.3); }
+#pz .gb svg { width:24px; height:24px; display:block; }
+#pz .gb:active { background:rgba(43,30,64,.85); transform:translateY(1px); }
+#pz .pz-host { padding:0 15px 0 12px; font-size:14px; font-weight:900; background:linear-gradient(#ffd88f,#ffb14d); color:var(--ink); box-shadow:0 3px 0 #b8722b; }
+#pz .pz-host:active { background:#ffb14d; box-shadow:0 1px 0 #b8722b; }
+#pz .pz-who { --step:37px; display:flex; align-items:center; height:44px; padding:0 8px 0 6px; border-radius:15px; background:var(--glass); box-shadow:inset 0 0 0 1.5px rgba(255,226,190,.3); }
+#pz .pz-who span { position:relative; width:34px; height:34px; border-radius:50%; background:rgba(255,240,220,.9); display:grid; place-items:center; }
+#pz .pz-who span + span { margin-left:calc(var(--step) - 34px); }
+#pz .pz-who img { width:29px; height:29px; object-fit:contain; }
+#pz .pz-who i { position:absolute; right:max(-3px, 34px - var(--step)); bottom:-2px; width:16px; height:16px; border-radius:50%; background:#6d6188; box-shadow:0 0 0 2px #3f3158; display:grid; place-items:center; }
+#pz .pz-who i svg { width:12px; height:12px; }
+#pz .pz-who .ok i { background:#57c98a; } #pz .pz-who .away { opacity:.45; }
+#pz .pz-note { position:absolute; left:50%; top:calc(var(--sat) + 14px); transform:translateX(-50%); padding:7px 16px 8px; border-radius:99px; background:var(--glass); font-size:14px; white-space:nowrap; display:flex; align-items:center; gap:9px; pointer-events:none; }
+#pz .pz-note::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--amb); animation:pzBlink 1.1s ease-in-out infinite alternate; }
+@keyframes pzBlink { from { opacity:.25; transform:scale(.8); } }
+
+/* 下の段 */
+#pz .pz-stk { position:absolute; left:0; top:0; width:116px; height:116px; margin:-58px 0 0 -58px; border-radius:50%; background:rgba(43,30,64,.32); box-shadow:inset 0 0 0 2.5px rgba(255,240,220,.6); pointer-events:none; }
+#pz .pz-stk i { position:absolute; left:50%; top:50%; width:52px; height:52px; margin:-26px 0 0 -26px; border-radius:50%; background:rgba(255,243,223,.92); box-shadow:0 3px 8px rgba(30,10,50,.35); }
+#pz .pz-stk.idle { opacity:.55; }
+#pz .pz-emo { position:absolute; right:calc(max(12px,var(--sar)) + 8px); bottom:calc(var(--sab) + 18px); width:66px; height:66px; border-radius:50%; background:var(--glass); box-shadow:inset 0 0 0 2px rgba(255,226,190,.45); display:grid; place-items:center; }
+#pz .pz-emo svg { width:38px; height:38px; }
+#pz .pz-emo.on { background:#fff3df; color:var(--ink); }
+#pz .pz-vote { position:absolute; right:calc(max(12px,var(--sar)) + 88px); bottom:calc(var(--sab) + 18px); height:66px; padding:0 22px 0 8px; border-radius:22px; display:flex; align-items:center; gap:11px; background:linear-gradient(#ffe0a3,#ffb14d); color:var(--ink); box-shadow:0 5px 0 #b8722b,0 10px 20px rgba(30,10,50,.35); animation:pzUp .22s cubic-bezier(.2,1.5,.4,1); }
+@keyframes pzUp { from { transform:translateY(26px); opacity:0; } }
+#pz .pz-vote:active { translate:0 4px; box-shadow:0 1px 0 #b8722b; }
+#pz .pz-vote .ic, #pz .pz-pick .ic, #pz .pz-big .ic, #pz .pz-cover .ic { flex:none; width:50px; height:50px; border-radius:14px; overflow:hidden; background:#fff; box-shadow:0 0 0 2.5px #fff; }
+#pz .ic svg, #pz .ic img { width:100%; height:100%; display:block; }
+#pz .pz-vote div:last-child { text-align:left; line-height:1.25; } #pz .pz-vote small { display:block; font-size:12px; font-weight:800; opacity:.8; } #pz .pz-vote b { font-size:20px; font-weight:900; }
+#pz .pz-vote.done { background:linear-gradient(#c5f0d4,#7fd6a3); box-shadow:0 5px 0 #3d8f64,0 10px 20px rgba(30,10,50,.35); }
+#pz .pz-emos { position:absolute; right:calc(max(12px,var(--sar)) + 4px); bottom:calc(var(--sab) + 94px); padding:9px; border-radius:22px; background:rgba(43,30,64,.8); display:grid; grid-template-columns:repeat(4,60px); gap:7px; box-shadow:0 8px 24px rgba(30,10,50,.4); animation:pzUp .16s ease-out; }
+#pz .pz-emos button { height:64px; border-radius:15px; background:#fff6e8; color:var(--ink); display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:11px; font-weight:900; gap:1px; }
+#pz .pz-emos button svg, #pz .pz-emos button img { width:38px; height:38px; object-fit:contain; } #pz .pz-emos button:active { background:#ffd99a; }
+
+/* 決まったとき・移るとき */
+#pz .pz-big { position:absolute; left:50%; bottom:calc(var(--sab) + 26px); transform:translateX(-50%); display:flex; align-items:center; gap:18px; padding:13px 34px 13px 16px; border-radius:28px; background:#fff6e8; color:var(--ink); box-shadow:0 7px 0 #d99a52,0 16px 40px rgba(30,10,50,.5); font-size:32px; font-weight:900; white-space:nowrap; animation:pzBig .45s cubic-bezier(.2,1.7,.4,1); }
+#pz .pz-big .ic { width:74px; height:74px; border-radius:20px; }
+@keyframes pzBig { from { transform:translateX(-50%) scale(.3); opacity:0; } }
+#pz .pz-cover { position:absolute; inset:0; z-index:8; display:grid; place-content:center; justify-items:center; gap:18px; background:linear-gradient(#3a3168,#8a5a94 60%,#e08f86); font-size:24px; font-weight:900; animation:pzFade .2s; }
+#pz .pz-cover .ic { width:92px; height:92px; border-radius:24px; } #pz .pz-cover .dots { display:flex; gap:9px; }
+#pz .pz-cover .dots i { width:12px; height:12px; border-radius:50%; background:#ffd99a; animation:pzBlink .5s ease-in-out infinite alternate; } #pz .pz-cover .dots i:nth-child(2) { animation-delay:.17s; } #pz .pz-cover .dots i:nth-child(3) { animation-delay:.34s; }
+@keyframes pzFade { from { opacity:0; } }
+
+/* ホスト: ゲームを決める一覧 */
+#pz .pz-pick { position:absolute; inset:0; z-index:5; display:grid; place-items:center; background:rgba(35,22,56,.6); padding:calc(var(--sat) + 8px) max(12px,var(--sar)) calc(var(--sab) + 8px) max(12px,var(--sal)); animation:pzFade .15s; }
+#pz .pz-pick > div { position:relative; max-width:min(780px,100%); max-height:100%; overflow-y:auto; touch-action:pan-y; padding:18px 18px 16px; border-radius:26px; background:#fff6e8; color:var(--ink); box-shadow:0 14px 40px rgba(20,8,40,.5); }
+#pz .pz-pick h2 { margin:0 48px 12px 4px; font-size:19px; font-weight:900; }
+#pz .pz-pick .x { position:absolute; right:12px; top:11px; width:42px; height:38px; border-radius:13px; background:#eaddcb; display:grid; place-items:center; } #pz .pz-pick .x svg { width:20px; height:20px; }
+#pz .pz-pick .g { display:grid; grid-template-columns:repeat(6,1fr); gap:10px 10px; }
+#pz .pz-pick .g button { display:flex; flex-direction:column; align-items:center; gap:6px; padding:8px 2px 7px; border-radius:17px; background:#f6e6cf; font-size:12px; font-weight:900; line-height:1.25; min-width:0; width:104px; word-break:keep-all; overflow-wrap:anywhere; }
+#pz .pz-pick .g button:active { background:#ffd08a; } #pz .pz-pick .g .ic { width:58px; height:58px; }
+@media (max-width:760px) { #pz .pz-pick .g button { width:auto; } }
+
+/* メニュー（ゲーム一覧の「みんなで遊ぶ」の中身を、横向きの 2 列にして使う） */
+#pz .sheet { position:absolute; inset:0; z-index:6; overflow-y:auto; touch-action:pan-y; background:rgba(35,22,56,.6); padding:calc(var(--sat) + 26px) max(16px,var(--sar)) calc(var(--sab) + 14px) max(16px,var(--sal)); }
+#pz .sheet .sheetbox { position:relative; max-width:760px; }
+#pz .sheet .sheetclose { position:absolute; right:14px; top:-15px; padding:6px 20px; font-size:14px; }
+#pz .sheet .avpick { grid-template-columns:repeat(5,1fr); }
+#pz .sheet .party .row button { font-size:14px; }
+#pz .sheet .party .members span { font-size:12px; padding:3px 9px; }
+#pz .sheet .party input { font-size:16px; padding:8px 12px; } #pz .sheet .party { color:#4a4f8f; margin-bottom:12px; user-select:text; }
+#pz .sheet .party button { padding:9px 12px; }
+#pz .sheet .cols { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.05fr); gap:4px 18px; align-items:start; }
+#pz .sheet .party .row:first-child, #pz .sheet .party .avlabel:first-child { margin-top:0; }
+#pz .toast { position:absolute; }
+
+/* 「ホストの応答がありません」の帯も、画面に合わせて回す */
+html.pz-rot #ykgNetBanner { top:50% !important; left:auto !important; right:52px !important; max-width:84vh !important; transform:translate(50%,-50%) rotate(90deg) !important; }
+html.pz-rot.pz-rotm #ykgNetBanner { right:auto !important; left:52px !important; transform:translate(-50%,-50%) rotate(-90deg) !important; }

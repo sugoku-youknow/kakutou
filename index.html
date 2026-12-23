@@ -12,8 +12,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=3">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
 <title>you know games</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","./plaza/world.js":"./plaza/world.js?v=1","./plaza/actor.js":"./plaza/actor.js?v=1","./plaza/kit.js":"./plaza/kit.js?v=1","./plaza/props.js":"./plaza/props.js?v=1"}}</script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="party-beacon.js?v=12"></script>
+<script src="party-beacon.js?v=15"></script>
+<script src="plaza/vote.js?v=1"></script>
 <script>
 // 招待リンクの読みかえ。前からの「?zone=」（シールドファイト）と「?room=」（ジェンガ）は、そのゲームのページへそのまま送る
 (function () {
@@ -168,8 +170,10 @@
     .partybtn { margin-top:16px; padding:10px; } button.install { margin-top:10px; } .foot { margin-top:10px; }
   }
 </style>
+<link rel="stylesheet" href="plaza/plaza.css?v=1">
 </head>
 <body>
+<div id="pz" hidden><div class="pz-cover"><div class="dots"><i></i><i></i><i></i></div></div></div>
 <main>
   <div class="head"><div class="ribbon"><div class="stars"><i></i><i></i><i></i></div><h1>you know <span>games</span></h1></div>
   <p class="lead">友だちとあそべるミニゲーム集</p></div>
@@ -298,6 +302,8 @@ if (/iPhone|iPad/.test(navigator.userAgent) && !standalone)
 // ================= パーティ =================
 // 最初に 1 回だけ、ホストが部屋を作り、ゲストは「入室」を押すだけで入る（2026-11-29: 友達だけで使うので番号は 1 つに固定。画面には出さない）。そのあとはホストがゲームを選ぶと、
 // みんなの画面も同じゲームへ移って自動で部屋に入る（番号を入れ直さない）。ゲームから戻ってきても、パーティはそのまま。
+// 2026-12-23: パーティのあいだは「広場」（plaza/）に入る。みんなが歩いて投票し、全員がそろうと抽選でゲームが決まる（判定はホストの plaza/vote.js）。
+//   ホストだけは広場の「ゲームを決める」ですぐ決められる。3D が動かない端末では、前と同じ「ホストが一覧からえらぶ」やり方になる。
 // 状態は sessionStorage の ykg-party（{ role: "host" | "guest", code, name, spec }）に置き、ゲームのページもこれを読む。
 //   name: パーティの中での名前（ホストが重ならないようにする。途中で変えられる）/ spec: 観戦する（ゲストだけ）
 // 成績（勝ち・負け）はホストの端末の sessionStorage ykg-stats（{ 名前: { w, l } }）。パーティを解散すると消える。
@@ -315,7 +321,7 @@ const sjson = {
 const partyStore = { get: () => sjson.get("ykg-party", null), set: v => sjson.set("ykg-party", v) };
 let party = partyStore.get();
 let peer = null, hostConn = null, members = [], status = "", errMsg = "", tries = 0, stats = {}, showStats = false;
-const guests = new Map();   // ホスト: 相手の PeerJS の ID → { conn, name, spec }
+const guests = new Map();   // ホスト: 相手の PeerJS の ID → { conn, name, spec, av, id, tab, v: 投票, pz: 広場にいる, away: 応答がない, seen, u: 位置の通り道 }
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const cleanName = v => String(v || "").trim().slice(0, 12) || "ゲスト";
 const myName = () => cleanName(document.getElementById("pname")?.value ?? store.get("ykg-name"));
@@ -375,7 +381,7 @@ function statsHtml() {
 const FORCE_OFF = /[?&]offline=1/.test(location.search);
 const OFFLINE = () => FORCE_OFF || !navigator.onLine;
 const sheetEl = document.getElementById("sheet");
-document.getElementById("partybtn").onclick = () => { sheetEl.hidden = false; render(); };
+document.getElementById("partybtn").onclick = () => { sheetEl.hidden = false; render(); if (!OFFLINE()) loadCode().catch(() => {}); };   // 広場の部品を先に取り寄せておく
 document.getElementById("sheetclose").onclick = () => { sheetEl.hidden = true; };
 sheetEl.addEventListener("click", e => { if (e.target === sheetEl) sheetEl.hidden = true; });
 function partyBtnLabel() {
@@ -383,10 +389,14 @@ function partyBtnLabel() {
   t.textContent = party ? (party.role === "host" ? "パーティ中（ホスト）" : "パーティ中") : "みんなで遊ぶ";
 }
 function render() {
+  if (pzOn() && !party) leavePlaza();   // 解散した・部屋を作れなかった
+  renderPanel(); if (pzOn() && PZ) PZ.sync();
+}
+function renderPanel() {
   partyBtnLabel();
   const el = document.getElementById("party");
   document.body.classList.toggle("offline", OFFLINE());
-  if (OFFLINE()) {
+  if (OFFLINE() && !pzOn()) {
     el.innerHTML = `<h2>オフライン</h2><div class="note">ネットにつながっていないので、みんなで遊ぶ（パーティ・オンライン対戦）は使えません。下のゲームの CPU 戦・練習で遊べます。</div>`;
     for (const a of document.querySelectorAll("a.game")) a.classList.remove("locked");
     return;
@@ -397,14 +407,20 @@ function render() {
       ${avPickHtml()}
       <div class="row"><button class="main" data-p="host">ホスト（部屋を作る）</button></div>
       <div class="row"><button class="blue" data-p="join">入室</button></div>
-      <div class="note">だれか 1 人が「ホスト」、ほかの人は「入室」を押します。あとはホストがゲームを選ぶと、みんな一緒にそのゲームへ移ります。ひとりで遊ぶときは、下のゲームをそのまま選んでください。</div>
+      <div class="note">だれか 1 人が「ホスト」、ほかの人は「入室」を押します。みんなで広場に集まって、遊びたいゲームの前で投票します。ひとりで遊ぶときは、下のゲームをそのまま選んでください。</div>
       ${errMsg ? `<div class="err">${esc(errMsg)}</div>` : ""}`;
     const n = document.getElementById("pname"); n.oninput = () => store.set("ykg-name", n.value);
   } else {
     const host = party.role === "host";
     const nameBox = document.getElementById("pname");
     const typing = nameBox && document.activeElement === nameBox ? nameBox.value : null;   // 名前を入力中なら消さない
-    el.innerHTML = `<h2>${host ? "あなたがホスト" : "パーティに参加中"}</h2>
+    if (pzOn()) el.innerHTML = `<h2>メニュー</h2><div class="cols"><div>
+      <div class="members" style="margin-top:0">${members.map(m => `<span class="${m.name === party.name ? "me" : ""}">${m.av != null ? avImg(m.av) : ""}${esc(m.name)}${m.host ? "（ホスト）" : m.spec ? "（観戦）" : ""}</span>`).join("")}</div>
+      <div class="row"><input id="pname" maxlength="12" value="${esc(typing ?? party.name)}"><button data-p="rename" style="flex:0 0 auto">名前を変える</button></div>
+      ${host ? "" : `<div class="row"><button data-p="spec" class="${party.spec ? "main" : ""}">${party.spec ? "観戦する（オン）" : "観戦する（オフ）"}</button></div>`}
+      <div class="row"><button data-p="stats">成績</button><button data-p="leave">${host ? "パーティを解散" : "パーティをぬける"}</button></div>
+      ${showStats ? statsHtml() : ""}</div><div>${avPickHtml()}</div></div>`;
+    else el.innerHTML = `<h2>${host ? "あなたがホスト" : "パーティに参加中"}</h2>
       <div class="note" style="margin:0">${host ? (party.code === "…" ? "部屋を作っています…" : "みんなに「入室」を押してもらってください") : status === "joined" ? "ホストがゲームを選ぶのを待っています" : "ホストを探しています…（ホストが部屋を作るまで待ちます）"}</div>
       <div class="members">${members.map(m => `<span class="${m.name === party.name ? "me" : ""}">${m.av != null ? avImg(m.av) : ""}${esc(m.name)}${m.host ? "（ホスト）" : m.spec ? "（観戦）" : ""}</span>`).join("")}</div>
       ${avPickHtml()}
@@ -421,7 +437,7 @@ function render() {
   for (const a of document.querySelectorAll("a.game")) a.classList.toggle("locked", !!party && party.role === "guest");
 }
 function toast(t) {
-  const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d);
+  const d = document.createElement("div"); d.className = "toast"; d.textContent = t; (pzOn() ? pzEl : document.body).appendChild(d);
   setTimeout(() => d.remove(), 2200);
 }
 
@@ -450,15 +466,16 @@ function takeResults() {
 }
 // ホスト: 部屋を作る（ゲームから戻ってきたときは同じ番号で作り直す。前の接続が残っていると少し待つ）
 let goingTo = null;   // ホストが選んだゲーム（移る途中）
+let hostReady = false;   // 部屋ができて、入ってこられる
 function hostParty(code, again) {
   if (typeof Peer !== "function") { errMsg = "通信の部品を読み込めませんでした（ネットを確かめて開き直してください）"; party = null; partyStore.set(null); render(); return; }
   const name = party ? party.name : myName();
-  code = CODE;
+  code = CODE; hostReady = false;
   peer = new Peer(PP + code);
   peer.on("open", () => {
     tries = 0; errMsg = "";
     party = { role: "host", code, name: party && party.code !== "…" ? party.name : name }; saveParty();
-    sendMembers();
+    hostReady = true; sendMembers(); enterPlaza();
   });
   peer.on("error", e => {
     if (e.type === "unavailable-id" && ++tries < (again ? 120 : 4)) {   // 戻ってきたとき: ゲームのページの待ち受けが残っていることがあるので長めに待つ
@@ -472,33 +489,110 @@ function hostParty(code, again) {
       return;
     }
     try { peer.destroy(); } catch (x) {} peer = null;
-    party = null; partyStore.set(null); members = [];
+    party = null; partyStore.set(null); members = []; VOTE.close(); myVote = null;
     errMsg = "もうほかの人がホストになっています。「入室」を押してください"; render();
   });
   peer.on("connection", conn => {
     conn.on("data", m => {
       if (!m) return;
-      const g = guests.get(conn.peer);
+      const g = guests.get(conn.peer); if (g) g.seen = Date.now();
       if (m.t === "hi") {
-        const name = uniqueName(cleanName(m.name), conn.peer);
-        guests.set(conn.peer, { conn, name, spec: !!m.spec, av: clampAv(m.av) });
-        conn.send({ t: "you", name }); sendMembers();
+        // 切れて入り直した人（同じタブ）は、前の接続が残っていても同じ人としてあつかう
+        const tab = typeof m.tab === "string" ? m.tab.slice(0, 20) : "", old = tab ? [...guests].find(([k, q]) => k !== conn.peer && q.tab === tab) : null;
+        if (old) { guests.delete(old[0]); try { old[1].conn.send({ t: "dup" }); } catch (x) {} setTimeout(() => { try { old[1].conn.close(); } catch (x) {} }, 300); }
+        const name = uniqueName(cleanName(m.name), conn.peer), id = g ? g.id : tabIds.get(tab) ?? nextId++; if (tab) tabIds.set(tab, id);
+        const me = { conn, name, spec: !!m.spec, av: clampAv(m.av), id, tab, pz: !!m.pz, v: m.spec ? null : voteKey(m.v), seen: Date.now(), away: false };
+        guests.set(conn.peer, me); if (me.pz) me.u = lossy(conn, a => guestPos(me, a));
+        conn.send({ t: "you", name, id }); sendMembers(); if (goingTo) conn.send({ t: "go", game: goingTo });
       } else if (m.t === "name" && g) {
         const name = uniqueName(cleanName(m.name), conn.peer);
         renameStats(g.name, name); g.name = name;
         conn.send({ t: "you", name }); sendMembers();
       } else if (m.t === "av" && g) { g.av = clampAv(m.av); sendMembers(); }
-      else if (m.t === "spec" && g) { g.spec = !!m.spec; sendMembers(); }
+      else if (m.t === "spec" && g) { g.spec = !!m.spec; if (g.spec) g.v = null; sendMembers(); }
+      else if (m.t === "vote" && g) { if (VOTE.ph !== "draw" && !g.spec) { g.v = voteKey(m.g); sendMembers(); } }
+      else if (m.t === "pz" && g) { g.pz = !!m.v; if (!g.pz) g.v = null; sendMembers(); }
+      else if (m.t === "ps" && g) guestPos(g, m.p);
       else if (m.t === "where") { try { conn.send({ t: "at", game: goingTo, list: true }); } catch (x) {} }   // ゲームの中のゲスト: ホストは一覧にいる（移る途中ならそのゲーム）
     });
     conn.on("close", () => { if (guests.get(conn.peer)?.conn === conn) { guests.delete(conn.peer); sendMembers(); } });
   });
 }
 function sendMembers() {
-  const list = [{ name: party.name, host: true, av: myAv() }, ...[...guests.values()].map(g => ({ name: g.name, spec: g.spec, av: g.av }))];
-  for (const g of guests.values()) { try { g.conn.send({ t: "members", list, stats }); } catch (e) {} }
+  const list = [{ id: 0, name: party.name, host: true, av: myAv(), v: myVote, pz: !pzDead }, ...[...guests.values()].map(g => ({ id: g.id, name: g.name, spec: g.spec, av: g.av, v: g.v, pz: g.pz, away: g.away }))];
+  toGuests({ t: "members", list, stats });
   members = list;
-  render();
+  render(); VOTE.update(list);
+}
+const toGuests = m => { for (const g of guests.values()) { try { g.conn.send(m); } catch (e) {} } };
+// ゲームを始める: みんなにも同じゲームへ移ってもらう
+function startGame(game) {
+  if (goingTo || !party || party.role !== "host" || party.code === "…") return;
+  const a = [...document.querySelectorAll("a.game")].find(x => x.getAttribute("href") === game), auto = !!(a && a.dataset.party); if (!a) return;
+  if (!auto) toast("このゲームはまだパーティの自動参加に対応していません（ゲームの中で部屋に入ってください）");
+  goingTo = game; toGuests({ t: "go", game }); if (pzOn() && PZ) PZ.go(game);
+  setTimeout(() => { location.replace(game + (auto ? "?party=1" : "")); }, auto ? 400 : 1500);
+}
+
+// ---------- 広場（2026-12-23） ----------
+// ホストは、投票・抽選の判定と、みんなの位置の中継をする。位置は「落としてよい通り道」で送る（届かなくても次がすぐ来る）
+const pzEl = document.getElementById("pz"), pzOn = () => !pzEl.hidden;
+let PZ = null, pzLoad = null, pzDead = false, myId = null, myVote = null, voteAt = 0, nextId = 1; const tabIds = new Map();   // ホスト: タブの印 → 番号（入り直しても同じ番号）
+const partyGames = () => { const f = (q, sub) => [...document.querySelectorAll(q + " a.game[data-party]")].map(a => ({ key: a.getAttribute("href"), name: a.querySelector(".name").textContent.trim(), label: a.querySelector(".name").innerHTML, html: a.querySelector(".icon").innerHTML, sub })); return [...f(".store", false), ...f("#foldergames", true)]; };
+const voteKey = k => typeof k === "string" && partyGames().some(g => g.key === k) ? k : null;
+const VOTE = new PlazaVote({ send: m => { toGuests(m); plazaMsg(m); }, go: startGame });
+function plazaMsg(m) { if (!PZ || !pzOn()) return; if (m.t === "draw") PZ.draw(m); else if (m.t === "vs") PZ.vs(m.ph); }
+function lossy(conn, onMsg) {
+  try { const ch = conn.peerConnection.createDataChannel("plaza-u", { negotiated: true, id: 9, ordered: false, maxRetransmits: 0 }); ch.onmessage = e => { let a; try { a = JSON.parse(e.data); } catch (x) { return; } onMsg(a); }; return ch; } catch (e) { return null; }
+}
+const sendLossy = (ch, conn, a, wrapMsg) => { if (ch && ch.readyState === "open") { if (ch.bufferedAmount < 4000) try { ch.send(JSON.stringify(a)); } catch (e) {} } else if (conn && conn.open) try { conn.send(wrapMsg); } catch (e) {} };
+const fresh = new Map();   // ホスト: まだ配っていない新しい位置（id → [id, 時刻, x, z, 向き, エモート, 回数]）
+function guestPos(g, a) { if (!Array.isArray(a) || a.length !== 6 || !a.every(Number.isFinite)) return; g.seen = Date.now(); const r = [g.id, ...a]; fresh.set(g.id, r); if (PZ && pzOn()) PZ.pos([r]); }
+setInterval(() => {
+  if (!fresh.size) return;
+  for (const g of guests.values()) { if (!g.pz) continue; const l = [...fresh.values()].filter(r => r[0] !== g.id); if (l.length) sendLossy(g.u, g.conn, l, { t: "ps", l }); }
+  fresh.clear();
+}, 50);
+// 応答がない人（アプリを閉じた・電波が切れた）は、投票の人数に数えない。もどってきたら数えなおす
+setInterval(() => {
+  if (!party) return;
+  if (party.role === "guest") { if (status === "joined" && hostConn && hostConn.open) try { hostConn.send({ t: "hb" }); } catch (e) {} return; }
+  let ch = false; for (const g of guests.values()) { const a = !!g.pz && Date.now() - g.seen > 9000; if (a !== g.away) { g.away = a; ch = true; } }
+  if (ch) sendMembers();
+}, 2000);
+function sendPos(a) {
+  if (!party) return;
+  if (party.role === "host") fresh.set(0, [0, ...a]); else if (status === "joined" && hostConn) sendLossy(hostConn.u, hostConn, a, { t: "ps", p: a });
+}
+function castVote(k) {
+  if (!party || party.spec || VOTE.ph === "draw") return;
+  myVote = k; voteAt = Date.now();
+  if (party.role === "host") { sendMembers(); return; }
+  try { hostConn?.send({ t: "vote", g: k }); } catch (e) {} members = members.map(m => m.id === myId ? { ...m, v: k } : m); render();
+}
+const loadCode = () => import("./plaza/plaza.js?v=1");
+async function loadPlaza() {
+  if (!window.YkgSfx) await new Promise(r => { const s = document.createElement("script"); s.src = "ykg-sfx.js?v=1"; s.onload = s.onerror = r; document.head.appendChild(s); });
+  const { createPlaza } = await loadCode();
+  return createPlaza({ root: pzEl, games: partyGames(), sheet: sheetEl, dbg: /[?&]pzdbg/.test(location.search),
+    me: () => ({ id: party && party.role === "host" ? 0 : myId, name: party ? party.name : "", av: myAv(), spec: !!(party && party.spec), host: !!party && party.role === "host", v: myVote }),
+    members: () => members, pos: sendPos, vote: castVote, force: k => { if (party && party.role === "host") VOTE.force(k); }, menu: on => { sheetEl.hidden = !on; if (on) { sheetEl.scrollTop = 0; render(); } },
+    netNote: () => !party ? "" : !navigator.onLine ? "ネットにつながっていません" : party.role === "host" ? (hostReady ? "" : "部屋を準備しています…") : status === "joined" ? "" : "ホストを探しています…" });
+}
+async function enterPlaza() {
+  if (pzDead || pzOn() || !party || OFFLINE()) return;
+  sheetEl.hidden = true; document.getElementById("foldersheet").hidden = true; showStats = false; pzEl.querySelector(".pz-cover").innerHTML = '<div class="dots"><i></i><i></i><i></i></div>'; pzEl.querySelector(".pz-cover").hidden = false;
+  pzEl.hidden = false; pzEl.appendChild(sheetEl); document.documentElement.classList.add("pz-on"); document.body.removeAttribute("data-nosfx"); renderPanel();
+  try { PZ = await (pzLoad ||= loadPlaza()); if (pzOn()) { await PZ.open(); render(); } }
+  catch (e) {   // 3D が動かない端末: 前と同じやり方（ホストが一覧からえらぶ）
+    console.warn("plaza", e); pzDead = true; leavePlaza(); sheetEl.hidden = false; render();
+    if (party && party.role === "guest") { try { hostConn?.send({ t: "pz", v: 0 }); } catch (x) {} } else if (party) sendMembers();
+  }
+}
+function leavePlaza() {
+  if (!pzOn()) return;
+  pzEl.hidden = true; document.body.appendChild(sheetEl); document.documentElement.classList.remove("pz-on"); document.body.setAttribute("data-nosfx", "");   // 音は広場だけ
+  if (PZ) PZ.close(); sheetEl.hidden = !errMsg;
 }
 
 // ---------- ゲスト ----------
@@ -517,7 +611,7 @@ function joinParty(code) {
   });
 }
 // PeerJS は 2 回目以降の「相手が見つからない」を知らせないことがあるので、2.5 秒たってもつながらなければつなぎ直す
-let lookTries = 0;
+let lookTries = 0, myTab = window.ykgTabId;
 function connectHost() {
   if (!party || party.role !== "guest" || !peer || peer.destroyed) return;
   if (peer.disconnected) { try { peer.destroy(); } catch (e) {} joinParty(party.code); return; }
@@ -528,16 +622,24 @@ function connectHost() {
     if (++lookTries % 3 === 0) { try { peer.destroy(); } catch (e) {} joinParty(party.code); }   // ときどき peer から作り直す
     else connectHost();
   }, 2500);
-  c.on("open", () => { c.opened = true; lookTries = 0; status = "joined"; errMsg = ""; c.send({ t: "hi", name: party.name, spec: !!party.spec, av: myAv() }); render(); });
+  c.on("open", () => { c.opened = true; lookTries = 0; status = "joined"; errMsg = ""; c.u = lossy(c, l => { if (hostConn === c && PZ && pzOn() && Array.isArray(l)) PZ.pos(l); }); c.send({ t: "hi", name: party.name, spec: !!party.spec, av: myAv(), tab: myTab, pz: pzDead ? 0 : 1, v: myVote }); render(); });
   c.on("data", m => {
     if (!m) return;
-    if (m.t === "you") { party.name = m.name; saveParty(); render(); }                 // ホストが決めた名前（重なったときは番号つき）
-    else if (m.t === "members") { members = m.list; stats = m.stats || {}; render(); }
-    else if (m.t === "go") location.replace(m.game + "?party=1");   // ホストがゲームを選んだ（履歴を積まない）
+    if (m.t === "you") { party.name = m.name; if (m.id != null) myId = m.id; saveParty(); render(); enterPlaza(); }                 // ホストが決めた名前（重なったときは番号つき）
+    else if (m.t === "members") {
+      members = m.list; stats = m.stats || {}; const mine = members.find(q => q.id != null && q.id === myId);
+      if (mine && (mine.v ?? null) !== myVote) { if (Date.now() - voteAt < 1500) mine.v = myVote; else myVote = mine.v ?? null; }   // 投票した直後は、まだ前の一覧が届くことがある
+      render();
+    }
+    else if (m.t === "vs" || m.t === "draw") plazaMsg(m);
+    else if (m.t === "ps") { if (PZ && pzOn() && Array.isArray(m.l)) PZ.pos(m.l); }
+    else if (m.t === "dup") { if (hostConn === c) { myTab = Math.random().toString(36).slice(2, 10); try { sessionStorage.setItem("ykg-tab", myTab); } catch (e) {} } }   // タブを複製したとき: 別の人としてつなぎ直す
+    else if (m.t === "go") { if (PZ && pzOn()) PZ.go(m.game); location.replace(m.game + "?party=1"); }   // ホストがゲームを選んだ（履歴を積まない）
   });
-  c.on("close", () => { if (hostConn !== c || !party || !c.opened) return; status = "looking"; members = []; render(); setTimeout(connectHost, 1500); });
+  c.on("close", () => { if (hostConn !== c || !party || !c.opened) return; status = "looking"; members = []; plazaMsg({ t: "vs", ph: "open" }); render(); setTimeout(connectHost, 1500); });
 }
 function leaveParty() {
+  VOTE.close(); myVote = myId = null; nextId = 1; tabIds.clear(); hostReady = false; fresh.clear(); errMsg = "";
   party = null; partyStore.set(null); members = []; status = ""; errMsg = ""; guests.clear(); stats = {}; showStats = false;
   sjson.set("ykg-stats", null); sjson.set("ykg-results", null);
   try { peer?.destroy(); } catch (e) {} peer = null; hostConn = null;
@@ -568,7 +670,7 @@ document.getElementById("party").addEventListener("click", e => {
     else { party.name = n; saveParty(); try { hostConn?.send({ t: "name", name: n }); } catch (x) {} render(); }
     document.activeElement?.blur?.(); toast("名前を変えました");
   }
-  else if (a === "spec") { party.spec = !party.spec; saveParty(); try { hostConn?.send({ t: "spec", spec: party.spec }); } catch (x) {} render(); }
+  else if (a === "spec") { party.spec = !party.spec; if (party.spec) myVote = null; saveParty(); try { hostConn?.send({ t: "spec", spec: party.spec }); } catch (x) {} render(); }
   else if (a === "stats") { showStats = !showStats; render(); }
   else if (a === "leave") leaveParty();
 });
@@ -589,11 +691,7 @@ document.addEventListener("click", e => {
   e.preventDefault();
   if (party.role === "guest") { toast("ゲームはホストが選びます"); return; }
   if (party.code === "…") return;
-  const game = a.getAttribute("href");
-  if (!a.dataset.party) toast("このゲームはまだパーティの自動参加に対応していません（ゲームの中で部屋に入ってください）");
-  goingTo = game;
-  for (const g of guests.values()) { try { g.conn.send({ t: "go", game }); } catch (x) {} }
-  setTimeout(() => { location.replace(game + (a.dataset.party ? "?party=1" : "")); }, a.dataset.party ? 400 : 1500);
+  VOTE.stop(); startGame(a.getAttribute("href"));
 });
 
 // 戻る・進むでページが凍ったまま戻ってきたら読み込み直す（古い接続のままだと、次のゲーム選びがみんなに届かない）
@@ -601,7 +699,7 @@ addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
 if (OFFLINE()) { if (party && party.role === "host") { stats = sjson.get("ykg-stats", {}); takeResults(); } }   // つながったら読み込み直してパーティを続ける
 else if (party && party.role === "host") { stats = sjson.get("ykg-stats", {}); takeResults(); hostParty(party.code, true); }
 else if (party && party.role === "guest") joinParty(CODE);
-render();
+render(); enterPlaza();   // ゲームからもどってきたとき: つながるのを待たずに広場へ
 addEventListener("online", () => { if (!FORCE_OFF) location.reload(); });
 addEventListener("offline", render);
 
