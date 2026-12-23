@@ -280,6 +280,7 @@
           <li><b>オンラインは 1対1・2対1・2対2</b>：3人以上のときは、4つの枠（チームA・B）から自分で選んで入る。ホストが「決定」→ゲーム形式を選んで「スタート」。枠に入らない人は観戦。チームのどちらの人もボールを打てる</li>
           <li><b>引き付けて打てる</b>（カット戦法）：台から離れて、低い球をぎりぎりまで待ってから打っていい。ただし<b>タイミングを大きく外す</b>と、球が高く<b>ひょろひょろ</b>の山なりになる
             <br>山なり球が来たときだけ、指を<b>すばやくはじく</b>と<b>スマッシュ</b>で決められる</li>
+          <li><b>ギリギリで打つと転ぶ</b>：体から遠い球や、落ちる寸前の球を打つと、飛びこんで転ぶ。起き上がるまで動けないので、<b>次の球におくれる</b></li>
           <li><b>打つ瞬間に左の指で動いている向き</b>で、球が変わる：前へ＝<b>強打</b>（速く深い）／右へ＝右側へ／左へ＝左側へ／後ろへ＝<b>ゆるい球</b></li>
           <li>打った球は基本的に入る。でも<b>相手の回転が残るとミス</b>（前回転→オーバー、下回転→ネット、横回転→横へ）</li>
           <li>右上のボールの<b>矢印と同じ向きにこする</b>と、相手の回転を打ち消せる。</li>
@@ -768,16 +769,17 @@ function myAv() { try { const j = JSON.parse(sessionStorage.getItem("ykg-party")
 const ME_AV = myAv();
 // 3D のキャラ（2026-12-22。前は絵の板だった）: 人形の部品はかくして、chars3d.js のモデルを立てる。ラケットは少し大きくして、手に持たせる
 const BACK3 = 0.2;   // 体の中心を少し後ろへ（太いキャラでも、ラケットの面が体の前に出るように）
+const SIZE = { own: 0.95, far: 1.22 };   // キャラの背の高さのめやす（m）。自分とチームの相方は小さめ
 function put3d(ch, av, own) {
   drop3d(ch);
   let rig;
   try { rig = make3d(av, { free: av === 3 ? ["armL", "armR"] : ["armL"], arms: true }); } catch (e) { console.warn("3D キャラを作れませんでした", e); return; }   // 作れないときは、人形のまま
   for (const o of ch.doll) o.visible = false;
-  const K3 = own ? 1.06 : clamp(1.5 / rig.top, 1.06, 1.25);   // 向こう側の背の低いキャラは、台で顔がかくれないように、少し大きく立たせる（自分は、じゃまにならないように、そのまま）
+  const K3 = own ? clamp(SIZE.own / rig.top, 0.6, 0.85) : clamp(SIZE.far / rig.top, 0.74, 1.15);   // 2026-12-22: 大きすぎて台やボールがかくれたので、小さくした（前は 1.06〜1.25）。向こう側は、台で顔がかくれない高さにする
   rig.root.scale.setScalar(K3); rig.root.rotation.y = Math.PI; rig.root.position.z = BACK3;   // モデルは +z、選手は -z が前
   rig.root.traverse(o => { if (o.isMesh && o.material.transparent) o.renderOrder = -1; });    // 顔の絵は、ネットや影より先にかく（ネットの向こうでも消えないように）
-  ch.g.add(rig.root); ch.racket.scale.setScalar(1.35);
-  ch.m3 = { rig, av, h: ch.hand, sv: 0, rp: null, ph: Math.random() * 9, rx: rig.girth.x * K3 + 0.1, rz: rig.girth.z * K3 + 0.1 };
+  ch.g.add(rig.root); ch.racket.scale.setScalar(own ? 1.15 : 1.25);
+  ch.m3 = { rig, av, hs: clamp(rig.top * K3 / 1.35, 0.72, 1), h: ch.hand, sv: 0, rp: null, ph: Math.random() * 9, rx: rig.girth.x * K3 + 0.1, rz: rig.girth.z * K3 + 0.1 };
   const w = (rig.girth.x * K3 + 0.04) / 0.34; ch.shadow.scale.setScalar(w); ch.shadow.position.z = BACK3; if (ch.ring) { ch.ring.scale.setScalar(w); ch.ring.position.z = BACK3; }
 }
 function drop3d(ch) { if (ch.m3) { ch.m3.rig.dispose(); ch.m3 = null; for (const o of ch.doll) o.visible = true; } }
@@ -824,7 +826,8 @@ function makeChar(shirt, av = -1, own = false) {
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.3, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.004; shadow.userData.keep = true; g.add(shadow);
   scene.add(g);
-  const ch = { g, doll: [...legs, hip, torso, head, hair, lArm, arm], shadow, arm, racket, legs, torso, head, hip, hair, lArm, crouch: 0, mv: V(), pos: V(), vel: V(), walk: 0, swingT: 9, swingDir: 1, swingKind: "drive", hand: 1, fing: V() };
+  const ch = { g, doll: [...legs, hip, torso, head, hair, lArm, arm], shadow, arm, racket, legs, torso, head, hip, hair, lArm, crouch: 0, mv: V(), pos: V(), vel: V(), walk: 0, swingT: 9, swingDir: 1, swingKind: "drive", hand: 1, fing: V(), fallT: 9, fallD: V(), fallP: V(), fallBack: false };
+  ch.dollBase = ch.doll.map(o => [o.position.clone(), o.quaternion.clone()]);
   if (clampAv(av) >= 0) put3d(ch, clampAv(av), own);
   return ch;
 }
@@ -854,17 +857,45 @@ const C = makeChar(0xe03a3a);   // CPU
 setRing(C, 0xff4a4a);
 C.g.rotation.y = Math.PI;
 
+// ===== ギリギリで打つと転ぶ（2026-12-22）=====
+// 届く範囲のいちばん外がわ・大きくおくれたとき・床に落ちる寸前に打つと、ボールのほうへ飛びこんで転ぶ。
+// 転んでいるあいだ（down まで）は、動けない・打てない。そのあと end までは、起き上がりながらゆっくり動く。時間の単位は ball と同じゲームの時間（実際の秒 = ÷ TS）
+const FALL = { slide: 0.16, slideD: 0.3, down: 0.7, end: 1.25 };
+const REACH = { x: 0.6, low: 0.72, fallX: 0.42, fallLow: 0.52 };   // 横に届く距離（ラケットの位置から。low = 低い球）。前は 0.7 / 0.85。fallX・fallLow より外がわで打つと転ぶ
+const smooth = (a, b, t) => { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const isDown = ch => ch.fallT < FALL.down;
+const fallMove = ch => ch.fallT >= FALL.end ? 1 : isDown(ch) ? 0 : lerp(0.15, 0.8, (ch.fallT - FALL.down) / (FALL.end - FALL.down));   // 動ける速さの割合
+const fallAmt = ch => ch.fallT >= FALL.end ? 0 : ch.fallT < FALL.slide ? (ch.fallT / FALL.slide) ** 1.6 : 1 - smooth(FALL.down - 0.04, FALL.end - 0.06, ch.fallT);   // たおれ具合（0 = 立っている、1 = 寝ている）
+// p: 打った場所、d: 飛びこむ向き（世界。通信で届いたときだけ渡す）
+function startFall(ch, p, d) {
+  const f = ch.pos.z >= 0 ? -1 : 1;   // 台のほうの向き
+  if (d) ch.fallD.copy(d); else {
+    ch.fallD.set(p.x - ch.pos.x, 0, p.z - ch.pos.z); if (ch.fallD.length() < 0.05) ch.fallD.set(0, 0, -f); ch.fallD.normalize();
+    if (ch.fallD.z * f > 0.6 && Math.abs(ch.pos.x) < HW + 0.3 && Math.abs(ch.pos.z) < HL + 1.4) ch.fallD.set(ch.fallD.x, 0, -ch.fallD.z);   // 台にぶつかる向きには飛びこまず、うしろに転ぶ
+  }
+  ch.fallBack = ch.fallD.z * f < -0.6;   // うしろ向き → しりもち、横・前 → 飛びこむ
+  ch.fallP.copy(p); ch.fallT = 0; ch.fallSnd = false; setFace(ch, "p", 1.5);
+}
+// 転んでいる時間を進める。飛びこむあいだは、その向きに体がすべる
+function stepFall(ch, dt, move) {
+  if (ch.fallT >= FALL.end) return;
+  if (move && ch.fallT < FALL.slide) ch.pos.addScaledVector(ch.fallD, FALL.slideD * Math.min(dt, FALL.slide - ch.fallT) / FALL.slide);
+  ch.fallT += dt;
+  if (!ch.fallSnd && ch.fallT >= FALL.slide) { ch.fallSnd = true; Sfx.place(); if (ch === P) { Sfx.vibrate(35); shake = Math.max(shake, 0.02); } }
+}
+
 // 選手のポーズ: ラケットの位置（選手の向きを前 = -z とした座標）
 const _hw = V();
 function poseChar(ch, dt) {
-  ch.g.position.set(ch.pos.x, 0, ch.pos.z);
+  ch.g.position.set(ch.pos.x, 0, ch.pos.z); ch.g.scale.setScalar(ch.m3 ? 1 : 0.8);   // 人形も小さめに
   // 歩き
   const sp = Math.hypot(ch.vel.x, ch.vel.z);
   ch.walk += dt * sp * 9;
   const sw = Math.sin(ch.walk) * Math.min(1, sp) * 0.5;
   ch.legs[0].rotation.x = sw; ch.legs[1].rotation.x = -sw;
-  const cr = clamp(ch.crouch || 0, 0, 1);
-  if (ch.m3) { pose3d(ch, dt, sp, cr); return; }
+  const fk = fallAmt(ch), cr = clamp(ch.crouch || 0, 0, 1) * (1 - fk);
+  if (ch.m3) { pose3d(ch, dt, sp, cr, fk); return; }
+  if (ch.tilted) { ch.doll.forEach((o, i) => { o.position.copy(ch.dollBase[i][0]); o.quaternion.copy(ch.dollBase[i][1]); }); ch.tilted = false; ch.legs[0].rotation.x = sw; ch.legs[1].rotation.x = -sw; }
   // かがむ姿勢（低い球を追うとき）: 腰を落として、体を前にたおし、ひざを曲げる（足を縮める）
   for (const lg of ch.legs) { lg.scale.y = 1 - 0.5 * cr; lg.position.y = 0.39 * (1 - 0.5 * cr); }
   // 腰を支点に、上半身をまっすぐのまま前（-z）にたおす。腰からの距離: 胴の中心 0.34 / 肩 0.50 / 頭 0.76
@@ -887,17 +918,23 @@ function poseChar(ch, dt) {
   } else {
     rest.add(ch.fing);
   }
+  if (fk > 0) rest.lerp(V(0.3, 1.9, -0.05), fk);   // 転ぶとき: ラケットを頭の先へのばす
   ch.racket.position.copy(rest); ch.racket.rotation.set(rot.x, rot.y, rot.z);
   ch.g.updateMatrixWorld(true);
   ch.racket.getWorldPosition(_hw);
   ch.arm.lookAt(_hw);
   ch.arm.scale.z = Math.max(0.1, ch.arm.position.distanceTo(ch.racket.position) - 0.06);
   ch.torso.rotation.y = (hand > 0 ? -0.25 : 0.35) * (s < 1 ? 1 - s : 0.6);
+  if (fk > 0) {   // 全部の部品を、足もとを中心に、転ぶ向きへたおす
+    const b = Math.abs(ch.g.rotation.y) > 1 ? -1 : 1, a = fk * 1.42; ch.tilted = true;
+    _qa.setFromAxisAngle(_g3.set(ch.fallD.z * b, 0, -ch.fallD.x * b), a);
+    for (const o of [...ch.doll, ch.racket]) { o.position.applyQuaternion(_qa); o.position.x -= ch.fallD.x * b * 0.6 * fk; o.position.z -= ch.fallD.z * b * 0.6 * fk; o.position.y += 0.17 * Math.sin(a); o.quaternion.premultiply(_qa); }
+  }
 }
 // 3D のキャラのポーズ（2026-12-22）。ラケットの動きは人形と同じ考え方で、体が太い分だけ外がわ・前へ出す。手はラケットの柄までのばす
 const FLIP_Y = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI), _g3 = V(), _e3 = new THREE.Euler(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
-function pose3d(ch, dt, sp, cr) {
-  const m = ch.m3, c = m.rig, p = c.parts, B = c.body, now = performance.now() / 1000 + m.ph, go = Math.min(1, sp);
+function pose3d(ch, dt, sp, cr, fk) {
+  const m = ch.m3, c = m.rig, p = c.parts, B = c.body, now = performance.now() / 1000 + m.ph, go = Math.min(1, sp) * (1 - fk);
   c.setExpr(moodOf(ch));
   for (const k in c.fx) if (c.fx[k].visible) c.fx[k].children.forEach((f, i) => { if (f.userData.s == null) { f.userData.s = f.scale.x; f.userData.y = f.position.y; } const w = Math.sin(now * 5 + i * 2); f.scale.setScalar(f.userData.s * (k === "h" ? 0.8 + 0.25 * w : 1)); if (k === "p") f.position.y = f.userData.y - 0.05 * ((now * 1.2 + i * 0.5) % 1); });
   c.pose("idle", now);   // 全部をもとの形にもどす（息・羽・しっぽ）
@@ -914,7 +951,7 @@ function pose3d(ch, dt, sp, cr) {
   // ラケット（いつものキャラは顔が低いので、バックのときは少し下げて、腕で顔がかくれないようにする）: 体のまわりのだ円の上を、フォア（右前）⇔ バック（左前）と回る
   m.h += (ch.hand - m.h) * (1 - Math.exp(-dt * 22));
   const s = ch.swingT / 0.24, sw = s < 1 ? (s < 0.25 ? -s / 0.25 * 0.4 : (s - 0.25) / 0.75) : 0, cut = ch.swingKind === "cut", f = (m.h + 1) / 2;
-  const ph = lerp(-0.55, 1.05, f), y = lerp(m.av >= 15 ? 0.82 : 0.94, 0.98, f) * (1 - 0.53 * cr), t = V(Math.sin(ph) * m.rx, y, BACK3 - Math.cos(ph) * m.rz - 0.12 * cr);
+  const ph = lerp(-0.55, 1.05, f), y = lerp(m.av >= 15 ? 0.82 : 0.94, 0.98, f) * m.hs * (1 - 0.53 * cr), t = V(Math.sin(ph) * m.rx, y, BACK3 - Math.cos(ph) * m.rz - 0.12 * cr);
   t.z -= sw * 0.42; t.y += sw * (cut ? -0.18 : 0.24); t.x -= sw * 0.24 * ch.hand * ch.swingDir;
   if (s >= 1) t.add(ch.fing);
   _e3.set(lerp(0.2, -0.2, f) + sw * (cut ? 0.9 : -0.9), lerp(0.5, -0.35, f) - sw * 0.6 * ch.hand, lerp(0.5, -0.45, f)); _qa.setFromEuler(_e3);
@@ -922,12 +959,34 @@ function pose3d(ch, dt, sp, cr) {
   const wait = st.phase === "serve" && !st.tossed && serverChar(st.server) === ch;
   m.sv += ((wait ? 1 : 0) - m.sv) * (1 - Math.exp(-dt * (wait ? 12 : 30)));
   if (m.sv > 0.01) { _g3.copy(ball.p); ch.g.updateMatrixWorld(true); ch.g.worldToLocal(_g3); _g3.y -= 0.05; if (wait) t.lerp(_g3, m.sv); _qb.setFromEuler(_e3.set(-Math.PI / 2, 0, 0.8)); _qa.slerp(_qb, m.sv); }
-  if (!m.rp) m.rp = t.clone(); else m.rp.lerp(t, 1 - Math.exp(-dt * (s < 1 ? 60 : 24)));
+  if (fk > 0) fallRacket(ch, t, back, fk);
+  if (!m.rp) m.rp = t.clone(); else m.rp.lerp(t, 1 - Math.exp(-dt * (s < 1 || fk > 0 ? 60 : 24)));
   ch.racket.position.copy(m.rp); ch.racket.quaternion.copy(_qa); if (back > 0) ch.racket.quaternion.multiply(FLIP_Y);   // 向こう側の人は、赤い面をこちらに見せる（黒い面だと見えにくい）
   c.root.rotation.y = Math.PI + lerp(0.5, -0.2, f) + sw * 0.35 * ch.hand;   // 打つほうへ体をひねる
   if (p.head) p.head.g.rotation.y = -lerp(0.5, -0.2, f) * 0.6;
+  if (fk > 0) fallBody(ch, c, p, B, now, back, fk);
   // 手をラケットの柄へ
   ch.g.updateMatrixWorld(true); _g3.set(0, -0.11, 0); ch.racket.localToWorld(_g3); c.reach("armL", _g3);
+}
+// 転ぶとき: モデルの「飛びこむ（dive）」「うしろにたおれる（fall）」の形へ、立っている形から fk の割合でつなぐ。体は飛びこむ向きへ回す
+const _keep = {};
+function fallBody(ch, c, p, B, now, back, fk) {
+  const up = [B.position.x, B.position.y, B.position.z, B.rotation.x, B.rotation.y, B.rotation.z, B.scale.x, B.scale.y, B.scale.z];
+  for (const n in p) { const r = p[n].g.rotation; (_keep[n] || (_keep[n] = V())).set(r.x, r.y, r.z); }
+  c.pose(ch.fallBack ? "fall" : "dive", now);
+  const q = (i, v) => lerp(up[i], v, fk), air = ch.fallT < FALL.slide ? Math.sin(ch.fallT / FALL.slide * Math.PI) * 0.16 : 0;
+  B.position.set(q(0, B.position.x), q(1, B.position.y) + air, q(2, B.position.z)); B.rotation.set(q(3, B.rotation.x), q(4, B.rotation.y), q(5, B.rotation.z)); B.scale.set(q(6, B.scale.x), q(7, B.scale.y), q(8, B.scale.z));
+  for (const n in p) { const r = p[n].g.rotation, k = _keep[n]; r.set(lerp(k.x, r.x, fk), lerp(k.y, r.y, fk), lerp(k.z, r.z, fk)); }
+  for (const [n, s] of [["legL", 1], ["legR", -1]]) if (p[n]) p[n].g.rotation.x += Math.sin(now * 15) * 0.35 * s * fk;   // 足をばたばた
+  const sg = ch.fallBack ? back : -back, want = Math.atan2(ch.fallD.x * sg, ch.fallD.z * sg), yk = ch.fallT < FALL.down ? Math.min(1, ch.fallT / 0.08) : fk;
+  let d = want - c.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); c.root.rotation.y += d * yk;
+}
+// 転ぶときのラケット: はじめは打った場所へのばし、そのあと、体の先の床の近くへ
+function fallRacket(ch, t, back, fk) {
+  const b = -back, m = ch.m3, L = m.rig.top * m.rig.root.scale.x * 0.5 + 0.34, side = m.rx + 0.18, x = ch.fallD.x * b, z = ch.fallD.z * b;
+  const lie = ch.fallBack ? V(z * side + x * 0.35, 0.4, BACK3 - x * side + z * 0.35) : V(x * L - z * 0.16, 0.24, BACK3 + z * L + x * 0.16);
+  if (ch.fallT < FALL.slide) { _g3.copy(ch.fallP); ch.g.updateMatrixWorld(true); ch.g.worldToLocal(_g3); if (ch.fallBack) _g3.x = Math.max(_g3.x, side); const far = _g3.distanceTo(lie); if (far > 1.2) _g3.lerp(lie, 1 - 1.2 / far); lie.lerpVectors(_g3, lie, smooth(0.05, FALL.slide, ch.fallT)); t.copy(lie); }
+  else t.lerp(lie, ch.fallT < FALL.down ? 1 : fk);
 }
 
 // ===== 画面の大きさ =====
@@ -983,7 +1042,7 @@ function resize() {
   applyRot();
   renderer.setSize(W, H, false);
   camera.aspect = W / H;
-  camera.fov = W / H > 1.6 ? 46 : 54;
+  camera.fov = W / H > 1.6 ? 42 : 50;
   camera.updateProjectionMatrix();
   const d = Math.min(devicePixelRatio, 2);
   ov.width = W * d; ov.height = H * d; octx.setTransform(d, 0, 0, d, 0, 0);
@@ -1037,7 +1096,7 @@ let cpuPlan = null;   // CPU がどこで打つか
 function resetPositions() {
   P.pos.set(0.15, 0, HL + 0.75); C.pos.set(-0.15, 0, -HL - 0.75);
   P.vel.set(0, 0, 0); C.vel.set(0, 0, 0); P.tgt = null; C.tgt = null;
-  for (const c of [P, C, ...(ON && ON.av ? ON.av.values() : [])]) c.exUntil = 0;   // 表情をふつうにもどす
+  for (const c of [P, C, ...(ON && ON.av ? ON.av.values() : [])]) { c.exUntil = 0; c.fallT = 9; }   // 表情をふつうにもどす・起き上がる
   if (ON && ON.phase === "playing") {   // 通信対戦: 枠（チームの人数）に合わせた、はじめの立ち位置
     const me = mePl();
     if (me && me.slot >= 0) P.pos.copy(wv(startWorldPos(ON.pid)));
@@ -1075,6 +1134,7 @@ function serverFor() {
 function newPoint(sv, svp) {
   st.server = sv != null ? sv : serverFor();
   st.phase = "serve"; st.serveT = 0; st.rallyT = 0; st.hits = 0;
+  for (const c of [P, C, ...(ON && ON.av ? ON.av.values() : [])]) c.fallT = 9;
   cpuPlan = null; st.lob = false; st.smash = false; st.hold = false; st.over = false; st.gameWin = -1; st.tossed = false; st.tossT = 0; st.missWait = 0;
   if (ON) { ON.claimed = -1; ON.pending = -1; st.serverPid = svp != null ? svp : (ON.host ? hostPickServer(st.server) : null); } else st.serverPid = null;
   st.lastShot = null;
@@ -1433,6 +1493,8 @@ function checkPlayerHit() {
   // 右の指をすべらせた瞬間に打つ（指が止まっていれば打たない）。
   // ボールが落ちる（床につく）ぎりぎりまで打てる。キャラクターの位置とボールの位置がラケットの届く範囲に合っていれば、かならず相手に返る。
   // ラケットの面から 0.8 m 後ろまでが「ちょうどいいタイミング」。それより遅い（0.8〜1.1 m 後ろ）と、大きなタイミングミスで山なり球になる。
+  // 横に大きくはなれている・大きくおくれた・床に落ちる寸前（ギリギリ）で打つと、転びながら打つ（2026-12-22）
+  if (isDown(P)) return;   // 転んでいるあいだは打てない
   const z = playerZone();
   if (ball.v.z <= 0) return;
   const vz = Math.max(ball.v.z, 1.0), u = ball.p.z - z.c.z;
@@ -1440,12 +1502,17 @@ function checkPlayerHit() {
   if (u < -Math.max(low ? 0.55 : 0.3, vz * (low ? 0.16 : 0.1))) return;   // まだ来ていない
   if (u > 1.1 + vz * 0.06) { st.pTried = true; return; }      // 通りすぎた（空振り）
   const dx = ball.p.x - z.c.x, dy = ball.p.y - z.c.y;
-  if (!(Math.abs(dx) <= (low ? 0.85 : 0.7) && dy >= -1.05 && dy <= (st.lob ? 1.7 : 0.85))) return;
+  const out = z.fh ? dx : -dx, gap = P.gap; P.gap = out;       // out: ラケットの位置から外がわへ、どれだけはなれているか
+  if (!(Math.abs(dx) <= (low ? REACH.low : REACH.x) && dy >= -1.05 && dy <= (st.lob ? 1.7 : 0.85))) return;
   const brush = brushFromFinger();
   if (brush.length() < 0.05) { st.swingT0 = 0; return; }   // 指が止まっている・ふれていない
-  if (!swingReady(brush, ball.p.y < 0.13 || (st.missWait > 0 && st.missWait < 0.1) || u > 0.95 + vz * 0.05)) return;   // スライドの速さのピークを待つ
+  const last = ball.p.y < 0.13 || (st.missWait > 0 && st.missWait < 0.1) || u > 0.95 + vz * 0.05;
+  if (!swingReady(brush, last)) return;   // スライドの速さのピークを待つ
+  const edge = out > (low ? REACH.fallLow : REACH.fallX);
+  if (edge && !last && u < 0.7 && out < gap - 0.004 && brush.age < 110) return;   // 走って追いついている途中なら、届くところまで少し待つ（早めにすべらせただけで転ばないように）
   st.pTried = true;
   const p0 = ball.p.clone(), late = u > 0.8;
+  if (edge || late || st.missWait > 0) startFall(P, p0);
   let s;
   if (st.lob && ball.p.y >= TH) s = makeSmash(0, p0, brush, P.mv);            // 山なり球は、台の上の高さならいつ打ってもスマッシュ
   else if (late) s = makeLob(0, p0);                                    // 大きくタイミングを外した → 山なり球
@@ -1511,7 +1578,7 @@ function planCpu() {
     if (bounced && ((b.v.y < 0 && b.p.y < TH + 0.28) || b.p.z < -HL - 0.15)) { plan = { p: b.p.clone(), t: t / BTS }; break; }   // t: ボールの時間 → ゲームの時間（CPU の動きと同じ単位）にそろえる
   }
   // rush: 打つ場所までの距離 ÷ 間に合う時間（1 を超えるとぎりぎり）
-  const rush = plan ? Math.hypot(plan.p.x + 0.36 - C.pos.x, plan.p.z - 0.3 - C.pos.z) / Math.max(0.1, (plan.t - lv.react) * lv.move) : 0;
+  const rush = plan ? Math.hypot(plan.p.x + 0.36 - C.pos.x, plan.p.z - 0.3 - C.pos.z) / Math.max(0.1, (plan.t - Math.max(lv.react, FALL.down - C.fallT)) * lv.move) : 0;   // 転んでいたら、起きるまでは動けない
   cpuPlan = plan ? { ...plan, age: 0, done: false, rush } : { p: null, age: 0, done: true };
 }
 function cpuHome() { return V(clamp(ball.p.x * 0.4, -0.6, 0.6) + 0.2, 0, -HL - 0.8); }
@@ -1524,11 +1591,12 @@ function updateCpu(dt) {
     target = cpuPlan.age > lv.react ? V(cpuPlan.p.x + 0.36, 0, cpuPlan.p.z - 0.3) : V(C.pos.x, 0, C.pos.z);
   } else target = cpuHome();
   const d = V(target.x - C.pos.x, 0, target.z - C.pos.z), dist = d.length();
-  const mv = Math.min(dist, lv.move * dt);
+  const mv = Math.min(dist, lv.move * fallMove(C) * dt);
   if (dist > 1e-4) d.multiplyScalar(mv / dist); else d.set(0, 0, 0);
   C.pos.add(d); C.vel.copy(d).divideScalar(Math.max(dt, 1e-4));
+  stepFall(C, dt, true);
   C.pos.x = clamp(C.pos.x, -1.9, 1.9); C.pos.z = clamp(C.pos.z, -HL - 2.4, -HL - 0.25);
-  C.hand = ball.p.x <= C.pos.x + 0.06 ? 1 : -1;
+  if (!isDown(C)) C.hand = ball.p.x <= C.pos.x + 0.06 ? 1 : -1;
   { const incoming = st.phase === "rally" && st.hitter === 0 && ball.v.z < 0 && Math.abs(ball.p.z - C.pos.z) < 2.4;
     C.crouch += ((incoming ? clamp((1.0 - ball.p.y) / 0.8, 0, 1) : 0) - C.crouch) * Math.min(1, dt * 20 / TS); }
   C.swingT += dt;
@@ -1541,7 +1609,7 @@ function updateCpu(dt) {
       const dx = Math.abs(ball.p.x - rc.x), dy = ball.p.y - rc.y;
       // ぎりぎり間に合った球は、空振りすることもある
       const whiff = st.smash ? 1 - lv.smashRet : clamp((cpuPlan.rush - 0.8) * 0.6, 0, 0.6);   // スマッシュはほとんど返せない
-      if (dx < lv.reach && dy > -0.38 && dy < 0.6 && Math.random() >= whiff) cpuHit();
+      if (!isDown(C) && dx < lv.reach && dy > -0.38 && dy < 0.6 && Math.random() >= whiff) { if (dx > lv.reach * 0.45 || cpuPlan.rush > 1.3) startFall(C, ball.p); cpuHit(); }   // CPU も、ギリギリなら転ぶ
     }
   }
   // サーブ
@@ -1656,6 +1724,9 @@ function updatePlayer(dt) {
     P.pos.x += ix * 3.2 * cfg.speed * dt; P.pos.z += iz * 3.2 * cfg.speed * dt;
     stickDir = V(ix, 0, iz);
   }
+  const fm = fallMove(P);
+  if (fm < 1) { P.pos.x = lerp(prev.x, P.pos.x, fm); P.pos.z = lerp(prev.z, P.pos.z, fm); if (stickDir) stickDir.multiplyScalar(fm); }   // 転んでいるあいだは動けない・起き上がるときはゆっくり
+  stepFall(P, dt, true);
   // コート全体を動ける（2026-11-19 夜）。台（と、その分の余白）の中にだけは入れず、ふちにそってすべる
   P.pos.x = clamp(P.pos.x, -3.3, 3.3); P.pos.z = clamp(P.pos.z, -5.7, 5.7);
   const BX = HW + 0.3, BZ = HL + 0.25;
@@ -1672,7 +1743,7 @@ function updatePlayer(dt) {
   // 動いている向き（スティックはたおした向き、ダイレクトは実際の動き）。ごく短い間の平均にして、打つ瞬間に使う
   { const iv = stickDir || V(P.vel.x / (3.2 * cfg.speed), 0, P.vel.z / (3.2 * cfg.speed)); if (iv.length() > 1) iv.normalize();
     P.mv.lerp(iv, 1 - Math.exp(-(dt / TS) / 0.08)); }
-  P.hand = playerZone().fh ? 1 : -1;
+  if (!isDown(P)) P.hand = playerZone().fh ? 1 : -1;
   // 右の指の位置でラケットが動く（構え）
   if (swP.id !== null) P.fing.set(clamp((swP.x - swP.sx) * 0.0016, -0.22, 0.22), clamp(-(swP.y - swP.sy) * 0.0014, -0.2, 0.22), 0);
   else P.fing.multiplyScalar(0.8);
@@ -1720,6 +1791,7 @@ function update(dt, rdt) {
     if (st.phase === "dead") { st.deadT += rdt; if (st.deadT > 1.4 && (!ON || ON.host)) afterDead(); }
   }
 }
+const CAM = { px: 0.6, y: 2.7, dy: 0.5, z: 2.15, dz: 0.2, lx: 0.3, ly: 0.74, lz: 0.72, lk: 0.85, bx: 0.08 };
 const camPos = V(0, 1.9, HL + 2.6), camLook = V(0, 0.8, -0.8);
 function render(rdt) {
   if ($("spd").hidden !== $("pause").hidden) $("spd").hidden = $("pause").hidden;   // 試合中だけ出す（ポーズボタンと同じ）
@@ -1743,19 +1815,14 @@ function render(rdt) {
   const arr = trailGeo.attributes.position.array;
   for (let i = 0; i < TRAIL; i++) { const p = trailPts[Math.max(0, trailPts.length - 1 - i)] || ball.p; arr[i * 3] = p.x + (wob ? Math.sin(i * 0.9 + tnow * 20) * 0.04 : 0); arr[i * 3 + 1] = p.y; arr[i * 3 + 2] = p.z; }
   trailGeo.attributes.position.needsUpdate = true;
-  // カメラ: 自分の後ろから
-  // 後ろに下がるほど、カメラは近づいて（自分の後ろ 1.7 m → 最大 0.7 m）高くなる（遠くなりすぎてボールが小さい・フェンスにかくれる、を防ぐ）
-  const deep = clamp((P.pos.z - 3.0) / 2.7, 0, 1);
-  const tp = st.phase === "title" ? V(2.6, 2.2, HL + 2.6) : V(P.pos.x * 0.7 + 0.2, 2.5 + 0.9 * deep, P.pos.z + 1.7 - 1.0 * deep);
-  const tl = st.phase === "title" ? V(0, TH, 0) : V(P.pos.x * 0.3, 0.55, Math.min(-0.85, P.pos.z - 0.5));   // 台の向こう側に立っても、向いている先を見る
-  if (st.phase === "rally" || st.phase === "dead" || (st.phase === "serve" && st.tossed)) {
-    // ボールを追う（低い球・高い球のどちらも画面に入るように、見る先をボールのほうへ寄せ、低いときはカメラも少し下げる）
-    const b = ball.p;
-    tl.x = lerp(tl.x, b.x * 0.85, 0.6); tl.y = lerp(tl.y, Math.max(0.2, b.y * 0.85), 0.6); tl.z = lerp(tl.z, clamp(b.z * 0.75, -2.2, Math.max(1.6, P.pos.z - 0.8)), 0.5 + 0.4 * clamp(1 - Math.abs(b.z - P.pos.z) / 3, 0, 1));   // 自分の近くに来たボールほど、しっかり見る
-    tp.x += (b.x - P.pos.x * 0.7) * 0.45; tp.y -= (clamp((1.0 - b.y) * 0.5, 0, 0.45) + P.crouch * 0.1) * (1 - 0.7 * deep);
-  }
+  // カメラ（2026-12-22 作り直し）: 自分の後ろの高い所から、いつも台を画面の真ん中に見る。
+  // 前は、ボールの高さや横の位置に合わせて大きく動いたので、台が画面の中で上下・左右にゆれて、打ちにくかった。今は、自分の位置に合わせてゆっくり動き、ボールには少しだけ合わせる
+  const deep = clamp((P.pos.z - 3.0) / 2.7, 0, 1), base = Math.max(P.pos.z, 1.2);   // deep: 後ろに下がるほど、近づいて高くなる。台の横や向こうへ歩いても、カメラは台の手前に残る
+  const tp = st.phase === "title" ? V(2.6, 2.2, HL + 2.6) : V(P.pos.x * CAM.px, CAM.y + CAM.dy * deep, base + CAM.z - CAM.dz * deep);
+  const tl = st.phase === "title" ? V(0, TH, 0) : V(P.pos.x * CAM.lx, CAM.ly, CAM.lz + (base - 2.1) * CAM.lk);
+  if (st.phase === "rally" || (st.phase === "serve" && st.tossed)) { const q = ball.p; tl.x += clamp(q.x, -2, 2) * CAM.bx; tl.y += clamp((q.y - 1.6) * 0.5, 0, 0.6) - clamp((0.7 - q.y) * 0.3, 0, 0.15); }   // 高い球は少し上、低い球は少し下を見る
   const following = st.phase === "rally" || (st.phase === "serve" && st.tossed);
-  const k = 1 - Math.pow(following ? 0.00004 : 0.002, rdt);   // ボールを追うときは、すばやく
+  const k = 1 - Math.pow(0.004, rdt);
   camPos.lerp(tp, k); camLook.lerp(tl, k);
   // ボールが近くにあるとき・低いときは、自分のからだをさらに透けさせる（打つ瞬間に球が見えるように）
   { const near = following && st.hitter === 1 && ball.p.z > P.pos.z - 2.6 && ball.p.z < P.pos.z + 0.6, to = P.m3 ? (near ? 0.28 : following ? 0.5 : 0.75) : (near ? 0.2 : 0.55);   // 3D のキャラは、手前の面だけがすけるので、少し濃くても球が見える
@@ -2255,7 +2322,7 @@ function applyShot(m) {
   // 同じ瞬間に 2 人が打ったとき: 通し番号 n が同じなら、番号（pid）の小さい人の球を残す。古い知らせは捨てる
   if (m.n < st.hits) return;
   if (m.n === st.hits && st.lastShot && st.lastShot.n === m.n && m.pid >= st.lastShot.pid) return;
-  const a = ON.av.get(m.pid); if (a) { a.swingT = 0; a.swingKind = m.sk; a.swingDir = m.sd; }
+  const a = ON.av.get(m.pid); if (a) { a.swingT = 0; a.swingKind = m.sk; a.swingDir = m.sd; if (m.fl) startFall(a, wv(fromArr(m.p)), wv(fromArr(m.fl))); }
   launch(lid(m.h), wv(fromArr(m.p)), wv(fromArr(m.v)), wv(fromArr(m.w)), !!m.sv, m.k || undefined, { pid: m.pid, n: m.n });
   // 2026-12-13: 打った人の画面ではボールはもう飛んでいる。届くまでにかかった時間（打った人とホスト・ホストと自分の片道）ぶん、ボールを先へ進めて追いつく。
   // こうすると、打った人の画面で「返球が届くまでボールが止まる」時間が、往復ぶんから片道ぶんに縮む（上限 0.12 秒）
@@ -2285,7 +2352,7 @@ function applyToss(m) {
   st.tossed = true; st.tossT = 0; ball.p.copy(wv(fromArr(m.p))); ball.v.copy(wv(fromArr(m.v))); ball.w.set(0, 0, 0);
 }
 function sendShot(p0, v, w, serve, kind, n) {
-  const m = { t: "shot", pid: ON.pid, n, h: wid(0), p: arr3(wv(p0)), v: arr3(wv(v)), w: arr3(wv(w)), sv: serve ? 1 : 0, k: kind || "", sk: P.swingKind, sd: P.swingDir, dl: ON.host ? 0 : Math.round(ON.rtt / 2) };
+  const m = { t: "shot", pid: ON.pid, n, h: wid(0), p: arr3(wv(p0)), v: arr3(wv(v)), w: arr3(wv(w)), sv: serve ? 1 : 0, k: kind || "", sk: P.swingKind, sd: P.swingDir, fl: P.fallT === 0 ? arr3(wv(P.fallD)) : undefined, dl: ON.host ? 0 : Math.round(ON.rtt / 2) };
   bcast(m); bcast(m, true);   // 2026-12-13: 落としてよい道でも送る（ふつうの道が送り直しで遅れたときも早く届く。2 回目は受け取る側で捨てる）
 }
 function sendPos(now) {
@@ -2300,7 +2367,7 @@ function updateRemote(dt, rdt) {
   const k = 1 - Math.pow(0.000004, rdt);   // 2026-12-13: 届いた位置へ 0.08 秒ほどで追いつく（前は 0.14 秒）
   for (const ch of ON.av.values()) {
     if (ch.tgt) { const px = ch.pos.x, pz = ch.pos.z; ch.pos.x += (ch.tgt.x - px) * k; ch.pos.z += (ch.tgt.z - pz) * k; ch.vel.set((ch.pos.x - px) / Math.max(rdt, 1e-3), 0, (ch.pos.z - pz) / Math.max(rdt, 1e-3)); }
-    ch.swingT += dt;
+    ch.swingT += dt; stepFall(ch, dt, false);   // 場所は「位置」の知らせで届くので、すべらせない
   }
 }
 // 打った側（と観戦）の画面: ボールは、受ける側がまだ打てるあいだ（ラケットの面から 1.1 m ほど後ろまで）そのまま飛びつづける。
@@ -2412,7 +2479,7 @@ if (PARTY) {
 }
 
 // 動作確認用
-window.__pp = { put3d, scene, renderer, poseChar, ghostify, makeChar, camPos, THREE, get camLook() { return camLook; }, get VENUE() { return VENUE; }, brushFromFinger, camera, onNet, applyShot, hostConfirm, get ON() { return ON; }, netStartHost, netJoin, hostStartMatch, bcast, st, ball, P, C, cfg, stepBall, brushFromFinger, makeLob, makeSmash, shotOutcome, launch, makeShot, playerServe, surfaceVel, faceN, swP, toPhys, run(sec, fast) { for (let i = 0; i < sec * 60; i++) { if (!st.paused && st.phase !== "title" && st.phase !== "over") update(TS / 60, 1 / 60); if (!fast) render(1 / 60); } if (fast) render(1 / 60); }, startMatch, solveShot, shotOutcome, flightSim, makeSpin, V, get cpuPlan() { return cpuPlan; } };
+window.__pp = { CAM, SIZE, FALL, REACH, startFall, put3d, scene, renderer, poseChar, ghostify, makeChar, camPos, THREE, get camLook() { return camLook; }, get VENUE() { return VENUE; }, brushFromFinger, camera, onNet, applyShot, hostConfirm, get ON() { return ON; }, netStartHost, netJoin, hostStartMatch, bcast, st, ball, P, C, cfg, stepBall, brushFromFinger, makeLob, makeSmash, shotOutcome, launch, makeShot, playerServe, surfaceVel, faceN, swP, toPhys, run(sec, fast) { for (let i = 0; i < sec * 60; i++) { if (!st.paused && st.phase !== "title" && st.phase !== "over") update(TS / 60, 1 / 60); if (!fast) render(1 / 60); } if (fast) render(1 / 60); }, startMatch, solveShot, shotOutcome, flightSim, makeSpin, V, get cpuPlan() { return cpuPlan; } };
 </script>
 </body>
 </html>
