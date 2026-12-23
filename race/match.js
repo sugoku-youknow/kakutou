@@ -4,7 +4,17 @@
 export const STAGES = {
   hammer: { name: "ハンマー坂", kind: "race", limit: 90, how: "ハンマーをよけて、先にゴール！" },
   floor: { name: "消える床", kind: "live", limit: 90, how: "踏んだ床は消える。最後まで残れ！" },
+  doors: { name: "はずれ扉", kind: "race", limit: 90, how: "ときどき光る扉が当たり。はずれは、はね返される！" },
+  rope: { name: "ぐるぐる縄跳び", kind: "live", limit: 75, two: 1, how: "低い棒は跳ぶ、高い棒はダイブ。落ちずに残れ！" },
+  panels: { name: "絵合わせパネル", kind: "live", limit: 75, two: 1, how: "床の絵を覚えて、出された絵の上に立て！" },
+  snow: { name: "雪玉すべり台", kind: "race", limit: 60, how: "木と、後ろから来る雪玉をよけて、すべりおりろ！" },
+  cannon: { name: "大砲アイランド", kind: "race", limit: 90, how: "大砲に入って、次の島を向いたらジャンプで発射！" },
+  tower: { name: "スライムの塔", kind: "race", limit: 90, how: "上がってくるスライムに飲まれる前に、塔を登れ！" },
+  ship: { name: "嵐の甲板", kind: "live", limit: 75, two: 1, how: "旗と矢印の方へ船がかたむく。海に落ちずに残れ！" },
+  balloon: { name: "風船わり", kind: "score", limit: 60, how: "続けて跳ぶほど高くなる。高い風船ほど点が大きい！" },
 };
+// two = 2〜3人のときは、2回落ちるまで続けられる（1回で終わると短すぎるため）。0 にすると、いつでも1回で終わり
+export const livesOf = (k, n) => STAGES[k].two && n < 4 ? 2 : 1;
 export const ptsOf = r => [10, 7, 5, 3, 2][r - 1] || 1;
 export const ITEMS = {
   ban: { n: "バナナの皮", c: 4, d: "後ろに置く。踏んだ人は転ぶ" },
@@ -57,7 +67,7 @@ export class Match {
   }
   begin() {
     const S = this.S, ids = this.active().map(p => p.pid); for (const p of S.P) p.rd = false; this.log = []; this.rec.clear(); this.endAt = 0;
-    for (const i of ids) this.rec.set(i, { fin: 0, out: 0, s: 0, c: 0, T: 0, at: 0 }); S.R = { kind: S.order[S.r], seed: 1 + Math.floor(this.rnd() * 1e6), ids, T0: 0 }; S.rank = null; S.sc = "load"; S.until = this.now() + LOADMAX; this.dirty = true; this.flush();
+    for (const i of ids) this.rec.set(i, { fin: 0, out: 0, s: 0, c: 0, T: 0, at: 0, pt: 0 }); this.pops = new Set(); S.R = { kind: S.order[S.r], seed: 1 + Math.floor(this.rnd() * 1e6), ids, T0: 0, lives: livesOf(S.order[S.r], ids.length) }; S.rank = null; S.sc = "load"; S.until = this.now() + LOADMAX; this.dirty = true; this.flush();
   }
   raceT() { return (this.now() - this.S.R.T0) / 1000; }
   // 人からの知らせ
@@ -69,6 +79,7 @@ export class Match {
       if (m.t === "fin" && live && STAGES[S.R.kind].kind === "race") { c.fin = Math.max(T, 0.01); this.relay({ k: "fin", p: pid, T: c.fin }); }
       else if (m.t === "out" && live && STAGES[S.R.kind].kind === "live") { c.out = Math.max(T, 0.01); this.relay({ k: "out", p: pid, T: c.out }); }
       else if (m.t === "tile" && live) this.relay({ k: "tile", i: m.i | 0, T }, pid);
+      else if (m.t === "pop" && live && STAGES[S.R.kind].kind === "score") { const i = m.i | 0; if (this.pops.has(i)) return; this.pops.add(i); const g = m.g ? 5 : 0, v = g ? 0 : clamp(m.v | 0, 1, 3); c.pt += v; this.relay({ k: "pop", i, p: pid, T, v, g }); }   // 早い者勝ち: 先にホストへ届いた人のもの
       else if (m.t === "banx") this.relay({ k: "banx", id: String(m.id).slice(0, 12) }, pid);
       else if (m.t === "use" && live) this.use(p, m, T);
     } else if (S.sc === "shop" && !p.spec) {
@@ -95,7 +106,7 @@ export class Match {
       const st = STAGES[S.R.kind], t = this.raceT(), L = [...this.rec].map(([pid, c]) => ({ p: this.p(pid), c })).filter(x => x.p);
       if (st.kind === "live" && t > 0) for (const { p, c } of L) if (!c.out && now - c.at > SILENT) { c.out = Math.max(0.01, c.T || t - SILENT / 1000); this.relay({ k: "out", p: p.pid, T: c.out }); }   // 画面を離れた・切れた人は、最後に動いていた時刻で終わり
       const left = L.filter(({ p, c }) => p.on && !c.fin && !c.out).length, fin = L.filter(x => x.c.fin).length, solo = L.length < 2;
-      const done = st.kind === "race" ? left === 0 || (fin > 0 && left <= 1 && !solo) : left <= (solo ? 0 : 1);
+      const done = st.kind === "score" ? left === 0 : st.kind === "race" ? left === 0 || (fin > 0 && left <= 1 && !solo) : left <= (solo ? 0 : 1);
       if (!done) this.endAt = 0; else if (!this.endAt) this.endAt = now + GRACE;   // 決まる直前のゴールが、おくれて届くのを少し待つ
       if ((this.endAt && now >= this.endAt) || t >= st.limit + GRACE / 1000) this.close();
     } else if (S.sc === "result" && now >= S.until) { if (S.r + 1 >= S.order.length) this.final(); else { S.sc = "shop"; S.until = now + SHOP; for (const p of S.P) { p.rd = false; p.fresh = 0; } this.dirty = true; } }
@@ -103,8 +114,8 @@ export class Match {
     this.flush();
   }
   close() {
-    const S = this.S, st = STAGES[S.R.kind], L = [...this.rec].map(([pid, c]) => ({ pid, ...c })).filter(c => this.p(c.pid)), key = st.kind === "race" ? c => c.fin ? 1e6 - c.fin : c.s : c => c.out ? c.out : 1e6; L.sort((a, b) => key(b) - key(a)); let rk = 0;
-    S.rank = L.map((c, i) => { if (!i || Math.abs(key(L[i - 1]) - key(c)) > 0.0005) rk = i + 1; const p = this.p(c.pid), add = ptsOf(rk); p.pts += add; p.coins += c.c; p.last = rk; return { pid: c.pid, rk, add, c: c.c, fin: c.fin, out: c.out, s: c.s }; }); S.sc = "result"; S.until = this.now() + RESULT; this.log = []; this.dirty = true; this.flush();
+    const S = this.S, st = STAGES[S.R.kind], L = [...this.rec].map(([pid, c]) => ({ pid, ...c })).filter(c => this.p(c.pid)), key = st.kind === "score" ? c => c.pt : st.kind === "race" ? c => c.fin ? 1e6 - c.fin : c.s : c => c.out ? c.out : 1e6; L.sort((a, b) => key(b) - key(a)); let rk = 0;
+    S.rank = L.map((c, i) => { if (!i || Math.abs(key(L[i - 1]) - key(c)) > 0.0005) rk = i + 1; const p = this.p(c.pid), add = ptsOf(rk); p.pts += add; p.coins += c.c; p.last = rk; return { pid: c.pid, rk, add, c: c.c, fin: c.fin, out: c.out, s: c.s, pt: c.pt }; }); S.sc = "result"; S.until = this.now() + RESULT; this.log = []; this.dirty = true; this.flush();
   }
   final() { const S = this.S, L = this.active().sort((a, b) => b.pts - a.pts || a.last - b.last); let rk = 0; S.rank = L.map((p, i) => { if (!i || L[i - 1].pts !== p.pts || L[i - 1].last !== p.last) rk = i + 1; return { pid: p.pid, rk, pts: p.pts }; }); S.sc = "final"; S.until = 0; this.dirty = true; }
   // ホストが試合をやめる
