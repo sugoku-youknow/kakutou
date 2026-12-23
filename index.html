@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -114,9 +114,14 @@
   button.install { margin:0; width:100%; padding:10px; border:3px solid #fff; border-radius:99px; font:inherit; font-weight:900; font-size:16px; color:#fff; background:linear-gradient(#6fdb55,#44b832); box-shadow:0 4px 0 #2f8a20; text-shadow:0 2px 0 rgba(0,0,0,.2); }
 
   /* 2026-12-22: ホームは横4×縦3（2026-12-23 に3行目を追加）。スクロールしなくても 1 画面に全部おさまるように、画面の高さに合わせて余白と大きさを決める */
-  :root { --vh:1vh; --padt:12px; --padb:16px; --padx:14px; --over:538px; --tile:min(180px,calc((var(--vh) * 100 - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--over)) / 3)); }   /* --tile = アイコン 1 つの大きさ / --over = アイコン以外で使う高さ */
+  :root { --vh:1vh; --padt:12px; --padb:16px; --padx:14px; --over:538px; --tile:clamp(30px,calc((var(--vh) * 100 - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--over) - var(--fit,0px)) / 3),180px); }   /* --tile = アイコン 1 つの大きさ / --over = アイコン以外で使う高さ */
   @supports (height:1dvh) { :root { --vh:1dvh; } }   /* ブラウザの上下のバーを引いた、いま見えている高さ */
-  body { display:flex; flex-direction:column; min-height:calc(var(--vh) * 100); padding:calc(env(safe-area-inset-top) + var(--padt)) max(var(--padx),env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + var(--padb)) max(var(--padx),env(safe-area-inset-left)); }
+  /* 2026-12-23: iPhone では、横画面のゲームから戻ったあとなどに 100dvh と本当に見えている高さがずれて、そのぶんスクロールできてしまう。
+     ページは画面に貼りつけて動かないようにし、高さ（--vh）は下の fit() が実際に測って入れる（--fit = それでもはみ出すとき、アイコンを小さくして減らす高さ / --cut = 下の見えない部分） */
+  html { min-height:0; touch-action:pan-x pan-y; overscroll-behavior:none; }
+  body { position:fixed; top:0; right:0; bottom:0; left:0; min-height:0; overflow:hidden; overscroll-behavior:none; display:flex; flex-direction:column; padding:calc(env(safe-area-inset-top) + var(--padt)) max(var(--padx),env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + var(--padb) + var(--cut,0px)) max(var(--padx),env(safe-area-inset-left)); }
+  .ribbon::before, .ribbon::after { content:none; }   /* これまで背景に隠れて見えていなかった飾り。body を固定すると出てくるので、見た目を変えないよう消しておく */
+  html.tall body { overflow-y:auto; }   /* アイコンをいちばん小さくしても入らない小さな画面だけ、スクロールできるようにする */
   main { width:100%; max-width:480px; margin:0 auto; flex:1; display:flex; flex-direction:column; justify-content:space-evenly; gap:8px; }
   .foot:empty { display:none; }
   .store .games { grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px 8px; }
@@ -291,6 +296,45 @@
   <button class="install" id="install" hidden>アプリとして入れる</button>
   <p class="foot" id="foot"></p>
 </main>
+<script>
+// ホームを、いま本当に見えている高さにぴったり合わせる（2026-12-23）。ゲームから戻ったとき・向きを変えたとき・アプリに戻ったときに測り直す
+(function () {
+  const root = document.documentElement, body = document.body, main = document.querySelector("main"), vv = window.visualViewport;
+  const zoomed = () => !!vv && Math.abs(vv.scale - 1) > 0.01;
+  const typing = () => /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || "");   // キーボードが出ているあいだは測らない
+  const set = (k, v) => { if (root.style.getPropertyValue(k) !== v) root.style.setProperty(k, v); };
+  function fit() {
+    if (typing() || root.classList.contains("pz-on")) return;
+    const full = body.clientHeight, seen = Math.floor(Math.min(full, !vv ? innerHeight : zoomed() ? vv.height * vv.scale : Math.min(innerHeight, vv.height)));
+    if (full < 50 || seen < 50) return;
+    set("--vh", seen / 100 + "px"); set("--cut", full - seen + "px");
+    let cut = 0, over = 0; set("--fit", "0px");
+    for (let i = 0; i < 8; i++) {
+      over = Math.ceil(main.offsetTop + main.offsetHeight + parseFloat(getComputedStyle(body).paddingBottom) - full);
+      if (over <= 0) break;
+      cut += over; set("--fit", cut + "px");
+    }
+    root.classList.toggle("tall", over > 0);
+    if (over <= 0) body.scrollTop = 0;
+    if (!zoomed() && (scrollX || scrollY)) scrollTo(0, 0);
+  }
+  let raf = 0; const soon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; fit(); }); };
+  const later = () => { soon(); for (const t of [150, 600, 1500]) setTimeout(soon, t); };   // 向きを変えた直後は、少しおくれて正しい高さになる
+  fit();
+  for (const n of ["resize", "orientationchange", "pageshow", "load"]) addEventListener(n, later);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) later(); });
+  document.addEventListener("focusout", () => setTimeout(later, 250));
+  if (vv) vv.addEventListener("resize", soon);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(soon);
+  if (window.ResizeObserver) { const ro = new ResizeObserver(soon); ro.observe(body); for (const e of [main, ...main.children]) ro.observe(e); }
+  // 指で引っぱっても画面が動かないようにする（中身が長いときの「みんなで遊ぶ」などの窓は、そのままスクロールできる）
+  document.addEventListener("touchmove", e => {
+    if (!e.cancelable || zoomed() || root.classList.contains("pz-on")) return;
+    const sh = e.target.closest && e.target.closest(".sheet");
+    if (e.touches.length > 1 || (sh ? sh.scrollHeight <= sh.clientHeight + 1 : !root.classList.contains("tall") && !typing())) e.preventDefault();
+  }, { passive: false });
+})();
+</script>
 <script>
 // アプリとして入れる（Android の Chrome など）。iPhone は共有ボタンから
 let installEvt = null;
