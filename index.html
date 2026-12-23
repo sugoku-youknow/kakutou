@@ -111,33 +111,36 @@
   .toast { z-index:99; position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 24px); transform:translateX(-50%); background:#fff; color:var(--ink); border:3px solid var(--edge); padding:10px 18px; border-radius:99px; font-size:14px; box-shadow:0 4px 0 var(--edge); }
   button.install { margin:0; width:100%; padding:10px; border:3px solid #fff; border-radius:99px; font:inherit; font-weight:900; font-size:16px; color:#fff; background:linear-gradient(#6fdb55,#44b832); box-shadow:0 4px 0 #2f8a20; text-shadow:0 2px 0 rgba(0,0,0,.2); }
 
-  /* 2026-12-22: ホームは横4×縦2。スクロールしなくても 1 画面に全部おさまるように、画面の高さに合わせて余白と大きさを決める */
-  :root { --vh:1vh; --padt:12px; --padb:16px; --padx:14px; }
+  /* 2026-12-22: ホームは横4×縦3（2026-12-23 に3行目を追加）。スクロールしなくても 1 画面に全部おさまるように、画面の高さに合わせて余白と大きさを決める */
+  :root { --vh:1vh; --padt:12px; --padb:16px; --padx:14px; --over:538px; --tile:min(180px,calc((var(--vh) * 100 - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--over)) / 3)); }   /* --tile = アイコン 1 つの大きさ / --over = アイコン以外で使う高さ */
   @supports (height:1dvh) { :root { --vh:1dvh; } }   /* ブラウザの上下のバーを引いた、いま見えている高さ */
   body { display:flex; flex-direction:column; min-height:calc(var(--vh) * 100); padding:calc(env(safe-area-inset-top) + var(--padt)) max(var(--padx),env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + var(--padb)) max(var(--padx),env(safe-area-inset-left)); }
   main { width:100%; max-width:480px; margin:0 auto; flex:1; display:flex; flex-direction:column; justify-content:space-evenly; gap:8px; }
   .foot:empty { display:none; }
   .store .games { grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px 8px; }
   .store .game, .store .game.folder { gap:6px; }
-  .store .icon { border-width:3px; }
+  .store .icon { border-width:3px; width:min(100%,var(--tile)); }
   .store .name { font-size:clamp(10px,2.9vw,14px); padding:3px 2px; min-height:calc(2.5em + 6px); }
   .store .yourturn { font-size:9px; padding:2px 5px; top:-8px; }
-  @media (min-width:600px) { main { max-width:640px; } .store .games { gap:18px 14px; } .store .yourturn { font-size:11px; padding:3px 9px; } }
+  @media (min-width:600px) { :root { --over:626px; } main { max-width:640px; } .store .games { gap:18px 14px; } .store .yourturn { font-size:11px; padding:3px 9px; } }
   /* 縦画面で背が低いとき（小さいスマホ）と、ブラウザのタブで開いているスマホ（バーのぶん、見える高さが画面の条件より低いことがある） */
   @media (max-height:680px), (max-height:880px) and (max-width:599px) and (orientation:portrait) and (display-mode:browser) {
-    :root { --padt:8px; --padb:10px; }
+    :root { --padt:8px; --padb:10px; --over:436px; }
     main { gap:6px; }
     .ribbon { margin-top:22px; padding:10px 12px 10px; }
     .stars { top:-24px; } .stars i { width:28px; height:28px; } .stars i:nth-child(2) { width:36px; height:36px; }
-    h1 { font-size:28px; }
+    h1 { font-size:min(28px,8vw); }
     .lead { display:none; }
     .store { margin-top:30px; padding:38px 8px 12px; }
     .store::before { top:-18px; height:36px; }
     .signboard { top:-32px; font-size:14px; padding:3px 18px; }
-    .store .games { row-gap:10px; }
+    .store .games { row-gap:10px; } .store .name { min-height:0; flex:1; }
     .partybtn { padding:10px; font-size:18px; }
     button.install { padding:6px; font-size:14px; }
     .foot { font-size:10px; line-height:1.4; }
+  }
+  @media (max-height:600px) and (orientation:portrait) {   /* 小さいスマホのブラウザ: 星をしまって、そのぶんアイコンを大きく */
+    :root { --over:404px; } .stars { display:none; } .ribbon { margin-top:4px; padding:7px 12px 8px; } .store .games { row-gap:7px; } .store .game, .store .game.folder { gap:3px; }
   }
   @media (max-height:500px) {
     .ribbon { margin-top:14px; padding:5px 12px 6px; } .stars { top:-18px; } h1 { font-size:22px; }
@@ -146,21 +149,22 @@
     .store .games { row-gap:8px; } .store .game, .store .game.folder { gap:4px; }
     .partybtn { padding:7px; font-size:16px; } button.install { padding:3px; }
   }
-  /* 横画面・パソコン: 左にタイトルとボタン、右にゲーム。--tile はアイコン 1 つの大きさ（--over = アイコン以外で使う高さ） */
+  /* 横画面・パソコン: 左にタイトルとボタン、右にゲーム。 */
   @media (orientation:landscape) and (min-width:500px) {
-    :root { --over:250px; --tile:min(180px,calc((var(--vh) * 100 - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--over)) / 2)); }
+    :root { --over:328px; --col:max(var(--tile),92px); }
     main { max-width:1200px; display:grid; gap:0 clamp(14px,3vw,48px); justify-content:center; grid-template-columns:minmax(0,clamp(190px,30vw,380px)) minmax(0,auto);
       grid-template-areas:". store" "title store" "btn store" "inst store" "foot store" "x store"; grid-template-rows:1fr auto auto auto auto 1fr; }
     .head { grid-area:title; } .ribbon { margin-left:0; margin-right:0; padding-left:4px; padding-right:4px; } .partybtn { grid-area:btn; margin-top:24px; align-self:start; }
     button.install { grid-area:inst; margin-top:14px; } .foot { grid-area:foot; margin-top:14px; }
     h1 { font-size:clamp(18px,3vw,40px); white-space:nowrap; }
     .store { grid-area:store; align-self:center; }
-    .store .games { grid-template-columns:repeat(4,minmax(0,var(--tile))); justify-content:center; }
+    .store .games { grid-template-columns:repeat(4,minmax(0,var(--col))); justify-content:center; }
     .store .name { font-size:clamp(10px,1.2vw,15px); }
   }
-  @media (orientation:landscape) and (min-width:500px) and (max-height:680px) { :root { --over:210px; } }
+  @media (orientation:landscape) and (min-width:500px) and (max-width:600px) and (max-height:500px) { :root:root { --over:186px; } .store .games { column-gap:4px; } .store .name { padding-left:0; padding-right:0; letter-spacing:-.08em; } }
+  @media (orientation:landscape) and (min-width:500px) and (max-height:680px) { :root { --over:278px; } }
   @media (orientation:landscape) and (min-width:500px) and (max-height:500px) {
-    :root { --over:178px; } .store .games { gap:8px 10px; } .store .name { font-size:10px; }
+    :root { --over:180px; } .store .games { gap:6px 8px; } .store .name { font-size:10px; min-height:0; }   /* 名前は1行 */
     .partybtn { margin-top:16px; padding:10px; } button.install { margin-top:10px; } .foot { margin-top:10px; }
   }
 </style>
@@ -267,6 +271,17 @@
         <text x="46" y="21" text-anchor="middle" font-family="'Yu Mincho','Hiragino Mincho ProN',serif" font-weight="900" font-size="15" fill="#c02a1a" transform="rotate(180 46 19)">龍</text>
       </svg></div><div class="name">将棋<wbr>バトル</div></a>
     <button class="game folder" id="folderbtn" type="button"><div class="icon"><div class="fgrid" id="fgrid"></div></div><div class="name">その他</div></button>
+    <a class="game" href="race/" data-party="1"><div class="icon"><svg viewBox="0 0 72 72" aria-hidden="true">
+        <rect width="72" height="72" fill="#7cc8f2"/>
+        <path d="M0 60 72 42v30H0z" fill="#b9a8f2"/><path d="M0 60 72 42v5L0 65z" fill="#fff6e2"/>
+        <g stroke="#3b3029" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M60 2 45 24" stroke="#3b3029" stroke-width="7"/><path d="M60 2 45 24" stroke="#ffcf33" stroke-width="3.4"/>
+          <g transform="rotate(-56 42 28)"><rect x="29" y="20" width="26" height="17" rx="3.500" fill="#f0503c"/><path d="M38 20v17M46 20v17" /><rect x="38" y="20" width="8" height="17" fill="#ffcf33"/></g>
+          <circle cx="13.500" cy="36" r="3.800" fill="#3b3029"/><circle cx="26.500" cy="36" r="3.800" fill="#3b3029"/>
+          <ellipse cx="20" cy="53" rx="7.500" ry="8" fill="#fff"/><circle cx="20" cy="43" r="9.500" fill="#fff"/>
+        </g>
+        <circle cx="16.800" cy="43" r="2" fill="#3b3029"/><circle cx="23.200" cy="43" r="2" fill="#3b3029"/><path d="M18.200 47q1.800 1.600 3.600 0" stroke="#3b3029" stroke-width="1.600" fill="none" stroke-linecap="round"/>
+      </svg></div><div class="name">障害物<wbr>レース</div></a>
   </div></div>
   <button class="partybtn" id="partybtn"><span id="partybtnt">みんなで遊ぶ</span></button>
   <button class="install" id="install" hidden>アプリとして入れる</button>

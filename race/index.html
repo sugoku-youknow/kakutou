@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@700;800;900&display=swap" rel="stylesheet">
 <style>
-  /* 2026-12-22 障害物レース（仮）: 1人の練習でハンマー坂を走る版。オンライン・ポイント・お店は次の段階 */
+  /* 2026-12-22 障害物レース（仮）: 1人の練習（ハンマー坂・消える床）と、パーティでの試合（ポイント・コイン・お店） */
   :root { --ink:#3b3029; --paper:#fffaf0; --red:#f0503c; --yel:#ffcf33; --sky:#8fd0f0; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { margin:0; height:100%; background:#8fd0f0; overflow:hidden; overscroll-behavior:none; touch-action:none;
@@ -62,12 +62,34 @@
   #fade { position:absolute; inset:0; background:#fffaf0; opacity:0; pointer-events:none; }
   #fps { position:absolute; left:calc(12px + env(safe-area-inset-left)); top:60px; font:700 12px/1.45 monospace; background:rgba(255,255,255,.85); padding:4px 8px; border-radius:6px; white-space:pre; pointer-events:none; }
 
+  /* 消える床: いま何階にいるか（上から3階・2階・1階）。みんなの色の丸 */
+  #floors { position:absolute; left:50%; top:9px; transform:translateX(-50%); display:flex; flex-direction:column; gap:4px; }
+  #floors div { width:150px; height:15px; border:2.5px solid var(--ink); border-radius:8px; display:flex; align-items:center; justify-content:center; gap:3px; }
+  #floors div:nth-child(1) { background:#ff9f8c; } #floors div:nth-child(2) { background:#ffd966; margin:0 auto; } #floors div:nth-child(3) { background:#82d6c8; }
+  #floors i { width:12px; height:12px; border-radius:50%; border:2px solid var(--ink); }
+  #floors i.me { width:18px; height:18px; margin:-3px 0; }
+  /* 今の順位・のこり人数 */
+  #rk { position:absolute; left:calc(16px + env(safe-area-inset-left)); top:62px; font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:44px; line-height:1; color:#fff; -webkit-text-stroke:9px var(--ink); paint-order:stroke fill; }
+  #rk small { font-size:21px; }
+  .item { width:62px; height:62px; bottom:138px; background:var(--paper); }
+  .item svg { width:44px; height:44px; }
+  .item b { position:absolute; right:-4px; top:-7px; font-size:12px; background:var(--ink); color:#fff; border-radius:8px; padding:0 6px; line-height:19px; }
+  #it0 { right:calc(100px + env(safe-area-inset-right)); } #it1 { right:calc(26px + env(safe-area-inset-right)); }
+  #hud.see :is(#stk, #knob, .act) { display:none; }   /* 見ているだけのとき */
+  #who { position:absolute; left:50%; bottom:20px; transform:translateX(-50%); pointer-events:auto; display:flex; align-items:center; gap:10px; }
+  #who div { height:44px; border:3px solid var(--ink); border-radius:14px; background:var(--paper); display:flex; align-items:center; gap:8px; padding:0 14px 0 6px; font-size:15px; white-space:nowrap; }
+  #who img { width:32px; height:32px; border-radius:9px; background:#dff1fb; }
+  #stg { position:absolute; left:0; right:0; bottom:34px; text-align:center; color:#fff; }
+  #stg h1 { margin:0; font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:58px; line-height:1.15; -webkit-text-stroke:12px var(--ink); paint-order:stroke fill; }
+  #stg p { margin:4px 0 0; font-size:20px; -webkit-text-stroke:6px var(--ink); paint-order:stroke fill; }
+  #stg em { font-style:normal; font-size:15px; display:inline-block; color:var(--ink); background:var(--yel); border:3px solid var(--ink); border-radius:10px; padding:1px 12px; }
+
   /* ===== はじめの画面 ===== */
   .scr { position:absolute; inset:0; }
   #home { pointer-events:none; }
   #home button { pointer-events:auto; }
   .top { position:absolute; left:calc(14px + env(safe-area-inset-left)); right:calc(14px + env(safe-area-inset-right)); top:12px; display:flex; gap:8px; }
-  .top .sp { flex:1; }
+  .top .sp { flex:1; min-width:0; } .top .btn { flex:none; }
   #avB { padding:0 12px 0 5px; }
   #avB img { width:32px; height:32px; border-radius:9px; background:#dff1fb; object-fit:cover; }
   .title { position:absolute; left:calc(24px + env(safe-area-inset-left)); bottom:26px; }
@@ -75,6 +97,61 @@
   .title p { margin:0 0 6px; font-size:14px; display:inline-block; background:var(--paper); border:3px solid var(--ink); border-radius:10px; padding:2px 10px; }
   .title .best { margin:10px 0 0; font-size:15px; background:none; border:0; padding:0; color:#fff; -webkit-text-stroke:5px var(--ink); paint-order:stroke fill; }
   .start { position:absolute; right:calc(24px + env(safe-area-inset-right)); bottom:28px; display:flex; flex-direction:column; align-items:flex-end; gap:12px; }
+
+  #tabs { display:flex; gap:7px; margin-bottom:8px; }
+  #tabs button, .seg button { border:3px solid var(--ink); border-radius:12px; background:var(--paper); height:38px; padding:0 13px; font-size:14px; }
+  #tabs button.on, .seg button.on { background:var(--yel); }
+
+  /* ===== みんなで遊ぶ: 待合室・ラウンドの結果・お店・表彰 ===== */
+  #lobby, #shop { pointer-events:none; }
+  #lobby button, #shop button { pointer-events:auto; }
+  .faces { display:flex; gap:6px; justify-content:center; }
+  .face { flex:0 1 46px; min-width:0; width:46px; text-align:center; font-size:10.5px; line-height:1.15; color:#fff; -webkit-text-stroke:3.5px var(--ink); paint-order:stroke fill; overflow:hidden; white-space:nowrap; }
+  .face img { display:block; width:min(38px,100%); height:auto; aspect-ratio:1; margin:0 auto 2px; border-radius:11px; border:3px solid var(--c,#3b3029); background:#dff1fb; }
+  .face.off { opacity:.45; }
+  .lb { position:absolute; right:calc(14px + env(safe-area-inset-right)); top:72px; display:flex; flex-direction:column; align-items:flex-end; gap:10px; }
+  .seg { display:flex; gap:6px; align-items:center; background:rgba(255,250,240,.92); border:3px solid var(--ink); border-radius:16px; padding:6px 8px 6px 12px; font-size:14px; }
+  .seg button { min-width:42px; padding:0 8px; font-size:17px; font-weight:900; }
+  @media (max-height:345px) and (orientation:landscape) { .lb { top:64px; gap:7px; } .lb .btn.go { height:48px; font-size:22px; } }
+  .note { background:var(--paper); border:3px solid var(--ink); border-radius:14px; padding:9px 16px; font-size:15px; }
+  .btn:disabled { background:#d9d2c5; color:#8d857a; }
+  #board .box, #fin .box { width:392px; padding:12px 14px 14px; }
+  #fin .box { width:300px; } #fin .rowb { margin-top:10px; } #fin .rowb .btn { padding:0 10px; }
+  #board h2, #fin h2 { font-size:23px; margin-bottom:8px; }
+  .rows { position:relative; }
+  .row { position:absolute; left:0; right:0; height:var(--h,33px); display:flex; align-items:center; gap:7px; border-radius:10px; padding:0 8px 0 4px; font-size:15px; transition:transform .55s cubic-bezier(.4,1.3,.5,1); }
+  .row.me { background:#ffe9a6; }
+  .row .n { width:24px; text-align:center; font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:19px; }
+  .row img { width:calc(var(--h,33px) - 5px); height:calc(var(--h,33px) - 5px); border-radius:8px; border:2.5px solid var(--c); background:#dff1fb; flex:none; }
+  .row .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row .v { font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .row .k { width:34px; font-size:13px; color:#a86a00; white-space:nowrap; text-align:right; }
+  .row .a { width:35px; text-align:right; color:var(--red); font-weight:900; }
+  .row .t { width:44px; text-align:right; font-size:20px; font-weight:900; font-variant-numeric:tabular-nums; }
+  .cn { display:inline-block; width:.95em; height:.95em; border-radius:50%; background:#ffc928; border:2.5px solid #b97a05; vertical-align:-.12em; }
+  #shop { background:rgba(59,48,41,.46); display:flex; flex-direction:column; justify-content:center; align-items:center; gap:9px; padding:8px calc(14px + env(safe-area-inset-right)) 8px calc(14px + env(safe-area-inset-left)); }
+  #shop > div { width:min(780px,100%); display:flex; align-items:center; gap:10px; }
+  #shop h2 { margin:0; font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:30px; color:#fff; -webkit-text-stroke:8px var(--ink); paint-order:stroke fill; line-height:1.1; }
+  #shop .nx { flex:1; min-width:0; color:#fff; font-size:14px; line-height:1.3; -webkit-text-stroke:4px var(--ink); paint-order:stroke fill; }
+  #shop .nx b { font-size:18px; font-weight:900; }
+  #shop .pl { height:42px; border:3px solid var(--ink); border-radius:13px; background:var(--paper); display:flex; align-items:center; gap:7px; padding:0 13px; font-size:21px; font-weight:900; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #shop .pl.low { background:var(--red); color:#fff; }
+  #goods { display:grid !important; grid-template-columns:repeat(4,1fr); gap:9px !important; align-items:stretch !important; }
+  .good { position:relative; border:3px solid var(--ink); border-radius:15px; background:var(--paper); box-shadow:0 4px 0 var(--ink); text-align:left; padding:6px 8px 7px; min-height:96px; display:grid; grid-template-columns:42px 1fr; column-gap:7px; align-content:start; align-items:center; }
+  .good svg { width:42px; height:42px; }
+  .good b { font-size:13.5px; line-height:1.2; }
+  .good span { font-size:16px; font-weight:900; display:block; }
+  .good p { grid-column:1/3; margin:4px 0 0; font-size:11.5px; line-height:1.3; }
+  .good.no { background:#e4ddd0; color:#8d857a; } .good.no svg { opacity:.5; }
+  @media (max-width:740px) and (min-aspect-ratio:1/1), (max-height:740px) and (max-aspect-ratio:1/1) { .good { grid-template-columns:34px 1fr; column-gap:5px; padding:5px 5px 6px; min-height:90px; } .good svg { width:34px; height:34px; } .good b { font-size:12px; letter-spacing:-.02em; } .good p { font-size:11px; } }
+  .good:active { transform:translateY(3px); box-shadow:0 1px 0 var(--ink); }
+  .slot { width:52px; height:52px; border:3px dashed var(--paper); border-radius:14px; display:grid; place-items:center; flex:none; background:none; color:#fff; font-size:11px; position:relative; }
+  .slot.has { border:3px solid var(--ink); background:var(--paper); }
+  .slot svg { width:40px; height:40px; }
+  .slot.rt::after { content:"×"; position:absolute; right:-8px; top:-9px; width:20px; height:20px; border-radius:50%; background:var(--red); border:2.5px solid var(--ink); color:#fff; font-size:15px; line-height:14px; text-align:center; }
+  #shop .faces { flex:1; }
+  #shop .face { flex-basis:36px; width:36px; font-size:0; } #shop .face img { width:32px; height:32px; margin:0 auto; opacity:.5; } #shop .face.rd img { opacity:1; box-shadow:0 0 0 3px #7ee08a; }
+  #tst { z-index:6; position:absolute; left:50%; top:66px; transform:translateX(-50%); background:var(--paper); border:3px solid var(--ink); border-radius:12px; padding:5px 14px; font-size:15px; white-space:nowrap; pointer-events:none; }
 
   /* ===== 重ねて出す箱（ポーズ・結果・キャラ・そうさ） ===== */
   .veil { position:absolute; inset:0; background:rgba(59,48,41,.38); display:grid; place-items:center; }
@@ -90,7 +167,7 @@
   .rt small { font-size:18px; }
   .rb { text-align:center; font-size:14px; min-height:20px; margin:4px 0 10px; }
   .rb.new { color:var(--red); }
-  .st { display:grid; grid-template-columns:repeat(3,1fr); gap:0; border-top:3px dashed #d8ccb8; padding-top:10px; text-align:center; font-size:13px; }
+  .st { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:0; border-top:3px dashed #d8ccb8; padding-top:10px; text-align:center; font-size:13px; }
   .st b { display:block; font-size:23px; font-weight:900; line-height:1.2; }
   #avGrid { display:grid; grid-template-columns:repeat(10,1fr); gap:6px; }
   #avGrid button { width:54px; height:54px; border:3px solid transparent; border-radius:14px; background:#e3f2fa; overflow:hidden; }
@@ -110,13 +187,32 @@
     <button class="btn sq" id="pauseB" aria-label="ポーズ"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg></button>
     <div class="pill" id="clock"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 1.8h5"/></svg><span id="clockT">90</span></div>
     <div id="prog"><svg viewBox="0 0 300 50" preserveAspectRatio="none"><path id="progB" fill="none" stroke="#3b3029" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><path id="progF" fill="none" stroke="#fffaf0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><img id="progI" alt=""></div>
+    <div id="floors" hidden><div></div><div></div><div></div></div>
+    <div id="rk" hidden></div>
     <div class="pill" id="coins"><i></i><span id="coinT">0</span></div>
     <div id="big"></div>
     <div id="stk" class="idle"></div><div id="knob" class="idle"></div>
     <button class="act" id="diveB" data-nosfx aria-label="ダイブ"><svg viewBox="0 0 24 24" fill="none" stroke="#3b3029" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7c5-3 11-1 15 8"/><path d="M19.5 7.5 18.4 16 10 14.6"/></svg>ダイブ</button>
     <button class="act" id="jumpB" data-nosfx aria-label="ジャンプ"><svg viewBox="0 0 24 24" fill="none" stroke="#3b3029" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11 12 4.5 18.5 11"/></svg>ジャンプ</button>
+    <button class="act item" id="it0" data-nosfx hidden></button><button class="act item" id="it1" data-nosfx hidden></button>
+    <div id="who" hidden><button class="btn sq" id="whoP" aria-label="前の人">◀</button><div><img alt=""><span></span></div><button class="btn sq" id="whoN" aria-label="次の人">▶</button></div>
   </div>
   <div id="fade"></div>
+  <div id="stg" hidden><em></em><h1></h1><p></p></div>
+  <div id="tst" hidden></div>
+
+  <div id="lobby" class="scr" hidden>
+    <div class="top">
+      <button class="btn" id="ykgBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5 7.5 12l7 7"/></svg>ゲーム一覧</button>
+      <span class="sp"><span class="faces" id="lbF"></span></span>
+      <button class="btn sq" id="rot2" aria-label="画面の向き"></button>
+      <button class="btn" id="howB2">そうさ</button>
+    </div>
+    <div class="lb" id="lbB"></div>
+  </div>
+  <div id="board" class="veil clear" hidden><div class="box"><h2></h2><div class="rows"></div></div></div>
+  <div id="shop" class="scr" hidden></div>
+  <div id="fin" class="veil clear" hidden><div class="box"><h2>けっか発表</h2><div class="rows"></div><div class="rowb"></div></div></div>
 
   <div id="home" class="scr" hidden>
     <div class="top">
@@ -126,19 +222,22 @@
       <button class="btn" id="howB">そうさ</button>
       <button class="btn" id="avB"><img alt=""><span>キャラ</span></button>
     </div>
-    <div class="title"><p>練習コース</p><h1>ハンマー坂</h1><div class="best" id="bestT"></div></div>
+    <div class="title"><p>1人で練習</p><div id="tabs"><button data-k="hammer">ハンマー坂</button><button data-k="floor">消える床</button></div><h1 id="homeH">ハンマー坂</h1><div class="best" id="bestT"></div></div>
     <div class="start"><button class="btn go" id="goB">スタート</button></div>
   </div>
 
   <div id="pause" class="veil" hidden><div class="box"><h2>ひとやすみ</h2><div class="col"><button class="btn yel" id="resumeB">つづける</button><button class="btn" id="againB">はじめから</button><button class="btn" id="quitB">やめる</button><span id="sndSlot" style="display:contents"></span></div></div></div>
-  <div id="res" class="veil clear" hidden><div class="box"><h2 id="resH"></h2><div class="rt" id="resT"></div><div class="rb" id="resB"></div><div class="st"><div>コイン<b id="resC"></b></div><div>ころんだ<b id="resK"></b></div><div>落ちた<b id="resF"></b></div></div><div class="rowb"><button class="btn" id="resHome">もどる</button><button class="btn yel" id="resAgain">もう1回</button></div></div></div>
+  <div id="res" class="veil clear" hidden><div class="box"><h2 id="resH"></h2><div class="rt" id="resT"></div><div class="rb" id="resB"></div><div class="st"><div>コイン<b id="resC"></b></div><div id="resKB">ころんだ<b id="resK"></b></div><div id="resFB">落ちた<b id="resF"></b></div></div><div class="rowb"><button class="btn" id="resHome">もどる</button><button class="btn yel" id="resAgain">もう1回</button></div></div></div>
   <div id="avs" class="veil" hidden><div class="box"><h2>キャラをえらぶ</h2><div id="avGrid"></div><div class="rowb"><button class="btn yel" id="avOk">これにする</button></div></div></div>
   <div id="how" class="veil" hidden><div class="box"><h2>そうさ</h2><div class="how" id="howT"></div><div class="rowb"><button class="btn yel" id="howOk">とじる</button></div></div></div>
   <div id="load" class="scr">読みこみ中…</div>
   <div id="fps" hidden></div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../party-beacon.js?v=15"></script>
 <script src="../ykg-sfx.js?v=1"></script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="main.js"></script>
+<!-- 中の部品の番号（?v=）: 部品を変えて公開するときは、全部まとめて 1 つ上げる（古い部品と新しい部品が混ざらないように） -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","./sim.js":"./sim.js?v=2","./scene.js":"./scene.js?v=2","./scene2.js":"./scene2.js?v=2","./play.js":"./play.js?v=2","./client.js":"./client.js?v=2","./match.js":"./match.js?v=2","./net.js":"./net.js?v=2","./online.js":"./online.js?v=2","./actor.js":"./actor.js?v=2","./chars3d.js":"./chars3d.js?v=2","./face.js":"./face.js?v=2","./icons.js":"./icons.js?v=2","./dev.js":"./dev.js?v=2"}}</script>
+<script type="module" src="main.js?v=2"></script>
 </body>
 </html>
