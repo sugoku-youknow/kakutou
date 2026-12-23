@@ -769,16 +769,16 @@ function myAv() { try { const j = JSON.parse(sessionStorage.getItem("ykg-party")
 const ME_AV = myAv();
 // 3D のキャラ（2026-12-22。前は絵の板だった）: 人形の部品はかくして、chars3d.js のモデルを立てる。ラケットは少し大きくして、手に持たせる
 const BACK3 = 0.2;   // 体の中心を少し後ろへ（太いキャラでも、ラケットの面が体の前に出るように）
-const SIZE = { own: 0.95, far: 1.22 };   // キャラの背の高さのめやす（m）。自分とチームの相方は小さめ
+const SIZE = { own: 1.06, far: 1.49 };   // キャラの背の高さのめやす（m）。自分とチームの相方は、台にかぶらないように小さめ（2026-12-23: 0.95 / 1.22 から大きくした）
 function put3d(ch, av, own) {
   drop3d(ch);
   let rig;
   try { rig = make3d(av, { free: av === 3 ? ["armL", "armR"] : ["armL"], arms: true }); } catch (e) { console.warn("3D キャラを作れませんでした", e); return; }   // 作れないときは、人形のまま
   for (const o of ch.doll) o.visible = false;
-  const K3 = own ? clamp(SIZE.own / rig.top, 0.6, 0.85) : clamp(SIZE.far / rig.top, 0.74, 1.15);   // 2026-12-22: 大きすぎて台やボールがかくれたので、小さくした（前は 1.06〜1.25）。向こう側は、台で顔がかくれない高さにする
+  const K3 = own ? clamp(SIZE.own / rig.top, 0.67, 0.95) : clamp(SIZE.far / rig.top, 0.9, 1.4);   // 2026-12-22: 大きすぎて台やボールがかくれたので、小さくした（前は 1.06〜1.25）。向こう側は、台で顔がかくれない高さにする
   rig.root.scale.setScalar(K3); rig.root.rotation.y = Math.PI; rig.root.position.z = BACK3;   // モデルは +z、選手は -z が前
   rig.root.traverse(o => { if (o.isMesh && o.material.transparent) o.renderOrder = -1; });    // 顔の絵は、ネットや影より先にかく（ネットの向こうでも消えないように）
-  ch.g.add(rig.root); ch.racket.scale.setScalar(own ? 1.15 : 1.25);
+  ch.g.add(rig.root); ch.racket.scale.setScalar(own ? 1.2 : 1.35);
   ch.m3 = { rig, av, hs: clamp(rig.top * K3 / 1.35, 0.72, 1), h: ch.hand, sv: 0, rp: null, ph: Math.random() * 9, rx: rig.girth.x * K3 + 0.1, rz: rig.girth.z * K3 + 0.1 };
   const w = (rig.girth.x * K3 + 0.04) / 0.34; ch.shadow.scale.setScalar(w); ch.shadow.position.z = BACK3; if (ch.ring) { ch.ring.scale.setScalar(w); ch.ring.position.z = BACK3; }
 }
