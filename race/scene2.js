@@ -15,13 +15,16 @@ function cushion(w, h, b) {
   // 上の面は平らに見えるように、上向きの面だけ別の頂点にする
   const f = g.toNonIndexed(), p = f.attributes.position, m = f.attributes.normal; for (let i = 0; i < p.count; i += 3) if (p.getY(i) === 0 && p.getY(i + 1) === 0 && p.getY(i + 2) === 0) for (let j = 0; j < 3; j++) m.setXYZ(i + j, 0, 1, 0); return f;
 }
-const FC = [[0xff8f7a, 0xffb19f], [0xffd257, 0xffe28d], [0x6fcfc0, 0x9be2d6]], WHITE = new THREE.Color(0xffffff), HOT = new THREE.Color(0xfff3c4);
+const FC = [[0xff8f7a, 0xffb19f], [0xffd257, 0xffe28d], [0x6fcfc0, 0x9be2d6], [0xa895f0, 0xc6b9f8]], WHITE = new THREE.Color(0xffffff), HOT = new THREE.Color(0xfff3c4);
 export class FloorStage extends Stage {
   constructor(C, scene) {
-    super({ ...C, pieces: [], start: null, goal: null, path: C.path, total: 60, cum: [0, 60], marks: [] }, scene); this.kind = "floor"; const N = 640, m = new THREE.MeshLambertMaterial({ color: 0xffffff }); this.til = new THREE.InstancedMesh(cushion(TILE.S - 0.07, 0.62, 0.17), m, N); this.til.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.til.receiveShadow = true; this.til.frustumCulled = false; for (let i = 0; i < N; i++) this.til.setColorAt(i, WHITE); this.g.add(this.til); this.c = new THREE.Color(); this.reuse(C);
+    super({ ...C, pieces: [], start: null, goal: null, path: C.path, total: 60, cum: [0, 60], marks: [] }, scene); this.kind = "floor"; const N = 960, m = new THREE.MeshLambertMaterial({ color: 0xffffff }); this.til = new THREE.InstancedMesh(cushion(TILE.S - 0.07, 0.62, 0.17), m, N); this.til.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.til.receiveShadow = true; this.til.frustumCulled = false; for (let i = 0; i < N; i++) this.til.setColorAt(i, WHITE); this.g.add(this.til); this.c = new THREE.Color();
+    // ばねの床: 緑の板と白い上矢印
+    { const b = new Bag().add(cyl(0.72, 0.76, 0.14, 24), 0x35b36b, M4(0, 0.03, 0)), h = new THREE.Shape(); [[0, 0.55], [0.5, 0.02], [0.2, 0.02], [0.2, -0.5], [-0.2, -0.5], [-0.2, 0.02], [-0.5, 0.02]].forEach(([x, z], i) => h[i ? "lineTo" : "moveTo"](x, -z)); b.add(new THREE.ShapeGeometry(h).rotateX(-Math.PI / 2), 0xffffff, M4(0, 0.115, 0)); const g = b.geo(), k = this.sp = new THREE.InstancedMesh(g, mat({ side: THREE.DoubleSide }), 40), l = new THREE.InstancedMesh(g, lineMat(0.03), 40); l.instanceMatrix = k.instanceMatrix; k.frustumCulled = l.frustumCulled = false; this.sp2 = l; this.g.add(k, l); } this.reuse(C);
   }
+  tramp(k) { this.bo.set(k, 1); }
   reuse(C) {
-    if (!this.til) return; this.C = C; this.pico.fill(0); const n = C.coins.length; this.coinA.fill(0); this.coin.count = this.coin2.count = n; this.til.count = C.tiles.length; const M = new THREE.Matrix4(); this.busy = new Set(); this.gone = new Uint8Array(C.tiles.length);
+    if (!this.til) return; this.C = C; this.pico.fill(0); const n = C.coins.length; this.coinA.fill(0); this.coin.count = this.coin2.count = n; this.til.count = C.tiles.length; const M = new THREE.Matrix4(); this.sl = C.tiles.map((q, i) => i).filter(i => C.tiles[i].sp); this.sp.count = this.sp2.count = this.sl.length; this.bo = new Map(); this.busy = new Set(); this.gone = new Uint8Array(C.tiles.length);
     C.tiles.forEach((q, i) => { M.makeTranslation(q.x, q.y, q.z); this.til.setMatrixAt(i, M); this.til.setColorAt(i, this.c.set(FC[q.L][(q.i + (q.j & 1 ? 1 : 0) + q.j * 2 & 3) === 0 ? 1 : 0])); }); this.til.instanceMatrix.needsUpdate = this.til.instanceColor.needsUpdate = true;
   }
   update(t, now, dt, got) {
@@ -30,6 +33,7 @@ export class FloorStage extends Stage {
       if (f > 0.5) { this.gone[i] = 1; M.makeScale(0, 0, 0); M.setPosition(0, -999, 0); this.til.setMatrixAt(i, M); return; }
       const s = f ? Math.max(0.01, 1 - f * 1.5) : 1, sh = f ? 0 : Math.sin(now * 60 + i) * 0.035 * a; M.makeScale(s, s, s); M.setPosition(q.x + sh, q.y - Math.min(0.13, e * 1.6) - 11 * f * f, q.z + sh); this.til.setMatrixAt(i, M);
       this.c.set(FC[q.L][0]).lerp(Math.sin(e * (18 + 26 * a)) > 0 ? WHITE : HOT, Math.min(1, 0.35 + a * 0.65)); this.til.setColorAt(i, this.c); });
+    this.sl.forEach((k, i) => { const q = C.tiles[k], v = C.van[k], e = v === Infinity ? -1 : t - (v - P.VAN), f = Math.max(0, e - P.VAN), b = Math.max(0, (this.bo.get(k) || 0) - dt * 2), s = this.gone[k] || f > 0.4 ? 1e-5 : 1 - f * 1.5; this.bo.set(k, b); M.makeScale(s, s, s); M.setPosition(q.x, q.y - (e > 0 ? Math.min(0.13, e * 1.6) : 0) - 11 * f * f + Math.abs(Math.sin(now * 3 + i)) * 0.05 + Math.sin(b * 12) * b * 0.3, q.z); this.sp.setMatrixAt(i, M); }); this.sp.instanceMatrix.needsUpdate = true;
     if (ch) this.til.instanceMatrix.needsUpdate = this.til.instanceColor.needsUpdate = true;
   }
 }

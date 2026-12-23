@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { build } from "./chars3d.js";
 import { face } from "./face.js";
-import { P, floorAt } from "./sim.js";
+import { P, floorAt, surf } from "./sim.js";
 const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion(), _v = new THREE.Vector3();
 const blobTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), r = g.createRadialGradient(32, 32, 8, 32, 32, 31); r.addColorStop(0, "rgba(40,30,50,.62)"); r.addColorStop(0.7, "rgba(40,30,50,.4)"); r.addColorStop(1, "rgba(40,30,50,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 export class Actor {
@@ -25,7 +25,7 @@ export class Actor {
       _v.set(x, y + 0.7, z).applyMatrix4(cam.matrixWorldInverse); const d = -_v.z, wide = Math.tan(cam.fov * Math.PI / 360) * d, seen = d > -1.5 && Math.abs(_v.x) < wide * cam.aspect + 1.6 && Math.abs(_v.y) < wide + 1.8; if (seen !== this.g.visible) this.g.visible = seen; const near = d < 13; if (near !== this.near) { this.near = near; for (const l of this.lines) l.visible = near; }
       this.late = (this.late || 0) + dt; const skip = !seen ? 8 : d > 24 ? 3 : d > 13 ? 2 : 1; if (++this.k % skip && p.st === this.pst) { this.shade(C, p, x, y, z); return; } this.pst = p.st; dt = this.late; this.late = 0;
     }
-    const sp = Math.hypot(p.vx, p.vz); let m = "idle"; if (!!C.ride !== !!this.tube) this.ride(C.ride); if (this.tube) this.tube.visible = p.st !== "out";
+    const fv = p.sf && p.ground ? surf(p) : null, sp = fv ? Math.hypot(p.vx - fv[0], p.vz - fv[1]) : Math.hypot(p.vx, p.vz); let m = "idle"; if (!!C.ride !== !!this.tube) this.ride(C.ride); if (this.tube) this.tube.visible = p.st !== "out";
     if (p.st === "can") m = p.ground ? "idle" : "dive"; else if (p.st === "dive" || p.st === "slide") m = "dive"; else if (p.st === "tumble" || p.st === "out") m = "fall"; else if (p.st === "up") m = "idle"; else if (!p.ground) m = "jump"; else if (p.cheer) m = "jump"; else if (sp > 0.6 && !C.ride) m = "run";
     this.set(m); this.t += m === "run" ? dt * (0.25 + sp / P.RUN * 0.95) : dt; this.bl = Math.min(1, this.bl + dt / (this.len || 0.12));
     this.rig.pose(m, this.t, true);

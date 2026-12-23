@@ -2,16 +2,16 @@
 // 待合室 lobby → 準備 load → ラウンド round → 結果 result → お店 shop → …（ラウンド数だけくり返し）→ 表彰 final
 // 変わるたびに、全部の状態 S をみんなに送る（入り直した人にも S と、そのラウンドのできごと log を送るだけですむ）
 export const STAGES = {
-  hammer: { name: "ハンマー坂", kind: "race", limit: 90, how: "ハンマーをよけて、先にゴール！" },
-  floor: { name: "消える床", kind: "live", limit: 90, how: "踏んだ床は消える。最後まで残れ！" },
-  doors: { name: "はずれ扉", kind: "race", limit: 90, how: "ときどき光る扉が当たり。はずれは、はね返される！" },
-  rope: { name: "ぐるぐる縄跳び", kind: "live", limit: 75, two: 1, how: "低い棒は跳ぶ、高い棒はダイブ。落ちずに残れ！" },
-  panels: { name: "絵合わせパネル", kind: "live", limit: 75, two: 1, how: "床の絵を覚えて、出された絵の上に立て！" },
-  snow: { name: "雪玉すべり台", kind: "race", limit: 60, how: "木と、後ろから来る雪玉をよけて、すべりおりろ！" },
-  cannon: { name: "大砲アイランド", kind: "race", limit: 90, how: "大砲に入って、次の島を向いたらジャンプで発射！" },
-  tower: { name: "スライムの塔", kind: "race", limit: 90, how: "上がってくるスライムに飲まれる前に、塔を登れ！" },
-  ship: { name: "嵐の甲板", kind: "live", limit: 75, two: 1, how: "旗と矢印の方へ船がかたむく。海に落ちずに残れ！" },
-  balloon: { name: "風船わり", kind: "score", limit: 60, how: "続けて跳ぶほど高くなる。高い風船ほど点が大きい！" },
+  hammer: { name: "ハンマー坂", kind: "race", limit: 150, how: "ハンマーをよけて、先にゴール！" },
+  floor: { name: "消える床", kind: "live", limit: 120, how: "踏んだ床は消える。最後まで残れ！" },
+  doors: { name: "はずれ扉", kind: "race", limit: 150, how: "ときどき光る扉が当たり。はずれは、はね返される！" },
+  rope: { name: "ぐるぐる縄跳び", kind: "live", limit: 90, two: 1, how: "低い棒は跳ぶ、高い棒はダイブ。落ちずに残れ！" },
+  panels: { name: "絵合わせパネル", kind: "live", limit: 90, two: 1, how: "床の絵を覚えて、出された絵の上に立て！" },
+  snow: { name: "雪玉すべり台", kind: "race", limit: 120, how: "木と、後ろから来る雪玉をよけて、すべりおりろ！" },
+  cannon: { name: "大砲アイランド", kind: "race", limit: 150, how: "大砲に入って、次の島を向いたらジャンプで発射！" },
+  tower: { name: "スライムの塔", kind: "race", limit: 150, how: "上がってくるスライムに飲まれる前に、塔を登れ！" },
+  ship: { name: "嵐の甲板", kind: "live", limit: 90, two: 1, how: "旗と矢印の方へ船がかたむく。海に落ちずに残れ！" },
+  balloon: { name: "風船わり", kind: "score", limit: 75, how: "続けて跳ぶほど高くなる。高い風船ほど点が大きい！" },
 };
 // two = 2〜3人のときは、2回落ちるまで続けられる（1回で終わると短すぎるため）。0 にすると、いつでも1回で終わり
 export const livesOf = (k, n) => STAGES[k].two && n < 4 ? 2 : 1;
@@ -91,7 +91,7 @@ export class Match {
     }
   }
   use(p, m, T) {
-    const i = p.items.indexOf(m.k); if (i < 0) return; p.items.splice(i, 1); p.fresh = 0; const n = v => clamp(+v || 0, -400, 400), at = { x: n(m.x), y: n(m.y), z: n(m.z), a: +m.a || 0, tile: Number.isInteger(m.tile) ? m.tile : -1 };
+    const i = p.items.indexOf(m.k); if (i < 0) return; p.items.splice(i, 1); p.fresh = 0; const n = v => clamp(+v || 0, -650, 650), at = { x: n(m.x), y: n(m.y), z: n(m.z), a: +m.a || 0, tile: Number.isInteger(m.tile) ? m.tile : -1 };
     if (m.k === "ban") this.relay({ k: "ban", id: String(m.id).slice(0, 12), by: p.pid, T, ...at }, p.pid); else if (m.k === "wall") this.relay({ k: "wall", by: p.pid, T, ...at }, p.pid);
     else if (m.k === "rain") { const o = this.S.R.ids.map(q => [this.p(q), this.rec.get(q)]).filter(([q, c]) => q && q.on && q !== p && !c.fin && !c.out).sort((a, b) => b[0].pts - a[0].pts || b[1].s - a[1].s || a[0].pid - b[0].pid)[0]; if (o) this.relay({ k: "rain", by: p.pid, to: o[0].pid, T }); }
     else this.relay({ k: "use", i: m.k, by: p.pid, T }, p.pid);
