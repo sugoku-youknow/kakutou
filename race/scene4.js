@@ -45,12 +45,7 @@ export class Athletic extends Stage {
   boing(i) { this.p2.boing(i); }
   update(t, now, dt, got) { super.update(t, now, dt, got); this.p2.update(this.C, t, now, dt); for (const f of this.an) f(t, now, dt); }
   scenery(C, th) {
-    this.an = []; const b = new Bag(), S = { spin: [], gear: [], neon: new Bag() }, P = []; if (C.arena) this.around(C, b, S); else this.along(C, b, S);
-    this.build(C, b, S);
-  }
-  // 広場のまわりに、輪のように置く
-  around(C, b, S) {
-    const fn = DECO[C.kind], n = 26, lake = C.kind === "logs"; let k = 0; for (let i = 0; i < n; i++) { const a = (i + 0.5 + (R(i, 6) - 0.5) * 0.6) / n * TAU, d = C.R + (lake ? 20 : 17) + (i % 3) * 9 + R(i, 3) * 5, x = Math.sin(a) * d, z = Math.cos(a) * d; if (C.kind === "press" && Math.abs(x) < C.hx + 13) continue; fn(b, x, lake ? -14.1 : -9 + R(i, 4) * 9, z, 0.85 + R(i, 2) * 0.6, k++, S); }
+    this.an = []; const b = new Bag(), S = { spin: [], gear: [], neon: new Bag() }; this.along(C, b, S); this.build(C, b, S);
   }
   // コースにそって、両わきに置く
   along(C, b, S) {
@@ -64,7 +59,13 @@ export class Athletic extends Stage {
     if (S.spin.length) { const f = new Bag(); for (let i = 0; i < 4; i++) { const g = box(0.8, 3, 0.1, 0.05, 1); g.translate(0.2, 1.9, 0); f.add(g, i % 2 ? 0xffffff : 0xffe3a8, M4(0, 0, 0, 0, 0, i * TAU / 4)); const h = box(0.14, 3.6, 0.14, 0.04, 1); h.translate(0, 1.8, 0.02); f.add(h, 0x9a6a42, M4(0, 0, 0, 0, 0, i * TAU / 4)); } f.add(sph(0.36, 12, 8), 0x9a6a42); const q = inst(f.geo(), mat({ side: D2 }), S.spin.length); this.an.push((t, now) => { S.spin.forEach(([x, y, z, s, i], j) => { const a = i * 1.3; M.makeRotationFromEuler(new THREE.Euler(0, a, now * (0.7 + (i % 3) * 0.25), "YXZ")); M.multiply(Z.makeScale(s, s, s)); M.setPosition(x + Math.sin(a) * 1.25 * s, y, z + Math.cos(a) * 1.25 * s); q.setMatrixAt(j, M); }); q.instanceMatrix.needsUpdate = true; }); }
     // 歯車
     if (S.gear.length) { const sh = new THREE.Shape(), N = 10; for (let i = 0; i < N; i++) for (const [d, r] of [[0, 0.8], [0.22, 1.02], [0.5, 1.02], [0.72, 0.8]]) { const a = (i + d) / N * TAU; sh[i || d ? "lineTo" : "moveTo"](Math.sin(a) * r, Math.cos(a) * r); } const ho = new THREE.Path(); ho.absarc(0, 0, 0.3, 0, TAU, true); sh.holes.push(ho); const g = new THREE.ExtrudeGeometry(sh, { depth: 0.22, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: 10 }), q = inst(g, new THREE.MeshLambertMaterial({ color: 0xffffff }), S.gear.length * 2); this.an.push((t, now) => { S.gear.forEach(([x, y, z, s, i], j) => { for (let k = 0; k < 2; k++) { M.makeRotationFromEuler(new THREE.Euler(0, i * 0.9, (k ? -1.37 : 1) * now * 0.35 + k, "YXZ")); const e = k ? s * 0.72 : s; M.multiply(Z.makeScale(e, e, e)); M.setPosition(x + (k ? Math.cos(i * 0.9) * s * 1.68 : 0), y + (k ? s * 0.4 : 0), z - (k ? Math.sin(i * 0.9) * s * 1.68 : 0)); q.setMatrixAt(j * 2 + k, M); } }); q.instanceMatrix.needsUpdate = true; }); S.gear.forEach((g, j) => { q.setColorAt(j * 2, new THREE.Color([0xffb03a, 0x8fa3c4, 0xe07a5a][j % 3])); q.setColorAt(j * 2 + 1, new THREE.Color([0x8fa3c4, 0xe07a5a, 0xffb03a][j % 3])); }); }
-    if (C.kind === "moon") this.space(C); if (C.kind === "pinball") this.an.push((t, now) => { const k = 0.82 + Math.sin(now * 3) * 0.18; this.neon.material.color.setRGB(k, k, k); });
+    if (C.kind === "logs") this.river(C); if (C.kind === "moon") this.space(C); if (C.kind === "pinball") this.an.push((t, now) => { const k = 0.82 + Math.sin(now * 3) * 0.18; this.neon.material.color.setRGB(k, k, k); });
+  }
+  // ぐるぐるドラム: コースの下を流れる川
+  river(C) {
+    const y0 = -5.5, W = 15, seg = [], L = []; for (const q of C.pieces) if (!q.side && q.kind !== "rail" && q.w > 2.5) L.push(q); const step = 4; for (let s = 0; s <= C.total; s += step) { const g = pathAt(C, s); seg.push([g.p[0], g.p[2], g.a, g.p[1]]); }
+    const b = new Bag(), low = seg.map((_, i) => Math.min(...seg.slice(Math.max(0, i - 2), i + 3).map(q => q[3])) + y0); for (let i = 0; i < seg.length; i++) { const [x, z, a] = seg[i], y = low[i] - i * 0.0015; b.add(new THREE.CylinderGeometry(W, W - 1.2, 0.8, 22), i % 2 ? 0x59bdea : 0x5fc3ee, M4(x, y - 0.4, z)); }
+    const m = new THREE.Mesh(b.geo(), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x1c5a78 })); m.receiveShadow = true; this.g.add(m); const n = 90, q = new THREE.InstancedMesh(new RoundedBoxGeometry(0.35, 0.08, 2.6, 1, 0.04), new THREE.MeshBasicMaterial({ color: 0xe9fbff, transparent: true, opacity: 0.75 }), n); q.frustumCulled = false; this.g.add(q); const M = new THREE.Matrix4(), Z = new THREE.Matrix4(); this.an.push((t, now) => { for (let i = 0; i < n; i++) { const e = (R(i, 1) + now * 0.012 * (0.8 + R(i, 2) * 0.4)) % 1, s = (1 - e) * C.total, g = pathAt(C, s), r = rgt(g.a), u = (R(i, 3) - 0.5) * 24, j = Math.min(low.length - 1, Math.max(0, Math.round(s / step))), k = Math.min(1, e * 12, (1 - e) * 12) + 1e-4; M.makeRotationY(g.a); M.multiply(Z.makeScale(k, 1, k)); M.setPosition(g.p[0] + r[0] * u, Math.max(low[j], low[Math.min(low.length - 1, j + 1)], low[Math.max(0, j - 1)]) + 0.06, g.p[2] + r[1] * u); q.setMatrixAt(i, M); } q.instanceMatrix.needsUpdate = true; });
   }
   // UFOライト: 星と、遠くの地球
   space(C) {

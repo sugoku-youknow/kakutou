@@ -143,7 +143,7 @@ function onEvent(e, p) {
   else if (e.e === "load") { SE.load(); if (Sfx) Sfx.vibrate(20); } else if (e.e === "fire") { SE.boom(); G.stage.fire(e.i); cam.shake = 0.35; bits.puff(p.x, p.y, p.z, 14, 2.4); if (Sfx) Sfx.vibrate(50); } else if (e.e === "tramp") { SE.tramp(e.k); if (e.pad) G.stage.parts.tramp(e.i); if (!e.pad || G.stage.p2) G.stage.tramp(e.i, e.hi); if (e.hi) bits.stars(p.x, p.y + 0.3, p.z); G.actor.sq = -0.2; } else if (e.e === "remote" && e.m.k === "pop") { const b = G.C.bal && G.C.bal[e.m.i], me = e.m.p === p.pid; if (G.C.ufo && me) { SE.lit(e.m.v); plus("+" + e.m.v, e.m.v); if (!G.net) $("rk").innerHTML = `${G.pl.pts.get(-1) || 0}<small>点</small>`; } if (b) { bits.confetti(b.p[0], b.p[1], b.p[2], me ? 26 : 12, 0.3); if (me) { SE.pop(); plus(e.m.g ? "コイン +5" : "+" + e.m.v, e.m.g ? 0 : e.m.v); if (!G.net) $("rk").innerHTML = `${G.pl.pts.get(-1) || 0}<small>点</small>`; } } }
   else if (e.e === "boost") { SE.boost(); if (Sfx) Sfx.vibrate(20); } else if (e.e === "cp") { SE.cp(); G.stage.setCp(e.i, true); } else if (e.e === "door") { SE.door(); bits.puff(p.x, p.y + 0.6, p.z, 8, 1.4); } else if (e.e === "fall") { SE.fall(); hearts(); } else if (e.e === "back") { SE.back(); cam.cut = true; cam.off = 0; if (pad.view.auto) cam.pit = 0; cam.yaw = p.yaw; G.prev.x = p.x; G.prev.y = p.y; G.prev.z = p.z; G.actor.fallY = 0; bits.puff(p.x, p.y, p.z, 10); $("fade").style.opacity = 0.9; }
   else if (e.e === "step") { if (e.lie) SE.crack(); else SE.step(); if (Sfx && e.lie) Sfx.vibrate(20); } else if (e.e === "lock") { SE.lock(); G.stage.p2.lock(e.i); if (Sfx) Sfx.vibrate(20); }
-  else if (e.e === "tile") SE.tile(); else if (e.e === "boing") { SE.boing(); if (e.b) { G.stage.boing(e.i); bits.stars(p.x, p.y + 0.7, p.z); if (Sfx) Sfx.vibrate(20); } } else if (e.e === "slip") { SE.slip(); bits.stars(p.x, p.y + 0.4, p.z); } else if (e.e === "bal") { SE.use(); if (Sfx) Sfx.vibrate(30); }
+  else if (e.e === "tile") SE.tile(); else if (e.e === "boing") { SE.boing(); if (e.b) { G.stage.boing(e.i); bits.stars(p.x, p.y + 0.7, p.z); if (Sfx) Sfx.vibrate(20); } } else if (e.e === "crumb") SE.tile(); else if (e.e === "slip") { SE.slip(); bits.stars(p.x, p.y + 0.4, p.z); } else if (e.e === "bal") { SE.use(); if (Sfx) Sfx.vibrate(30); }
   if (G.net) G.net.fx(e, p); else if (e.e === "goal" && G.phase === "run") finish(true); else if (e.e === "fall" && p.dead && G.phase === "run") finish(false);
 }
 function advance(dt) {
@@ -187,7 +187,8 @@ function moveCam(dt, x, y, z, p) {
   } else if (ar) {   // 広場と消える床: 横へ走ると、その方向へゆっくり回る
     if (cam.cut) { cam.base = p.yaw; cam.off = 0; } cam.base += cam.off; cam.off = 0; if (IN.cid === null && cam.idle > 0.7 && sp > 2 && !out && pad.view.auto) { const r = Sim.rgt(cam.base); cam.base -= clamp((p.vx * r[0] + p.vz * r[1]) * 0.17, -1.25, 1.25) * dt; }
   } else {
-    camS(dt, p.s, sp); const g = lookWay(C, cam.s, x, z); if (cam.cut) cam.k = g.k; slope = cam.k += (g.k - cam.k) * k(5); if (IN.cid === null && cam.idle > 0.9 && sp > 2 && pad.view.auto) { cam.off *= 1 - k(1.8); cam.pit *= 1 - k(1.8); }
+    const ci = C.camIn && !out ? C.camIn(p) : null; if (C.camIn && !out) { cam.sh = cam.cut ? +!!ci : clamp((cam.sh || 0) + (ci ? 1.4 : -1.4) * dt, 0, 1); if (ci) cam.shot = ci.shot; }   // 迷路の中など、ここだけ見方を変える所（ゆっくり切りかえる）
+    camS(dt, p.s, sp); const g = ci || lookWay(C, cam.s, x, z); if (cam.cut) cam.k = g.k || 0; slope = cam.k += ((g.k || 0) - cam.k) * k(5); if (IN.cid === null && cam.idle > 0.9 && sp > 2 && pad.view.auto) { cam.off *= 1 - k(1.8); cam.pit *= 1 - k(1.8); }
     if (cam.cut && !out) cam.base = g.a; cam.base += clamp(wrap(g.a - cam.base) * k(4), -2.4 * dt, 2.4 * dt);
   }
   cam.yaw = cam.base + cam.off;
@@ -195,8 +196,8 @@ function moveCam(dt, x, y, z, p) {
   // 標準の場所（後ろ B・上 U）を、キャラの高さ py を中心に、設定（高さ el・遠さ dist）と指の分（pit）だけ動かす
   const B = ar ? 6.6 : 5.5, py = ar ? 0.5 : 1.05, U = ar ? 4 : 1.85, e0 = Math.atan2(U, B), V = pad.view; let el = clamp(e0 + V.el + cam.pit, 0.04, 1.36); cam.pit = el - e0 - V.el; let r = Math.hypot(B, U) * V.dist;
   if ((C.roof && !(y < 1.5 && z < -7)) || (C.kind === "floor" && y < C.lv[0].y - 1.5)) r = Math.min(r, (C.roof || 5.4) / Math.sin(el));   // 上の階の床にカメラがめりこまないように（見ている相手にも効くよう、高さで決める）
-  if (C.shot) { el = Math.max(0.04, el + C.shot.el); r *= C.shot.d; } if (C.camMax) r = Math.min(r, C.camMax(x, z, G.t)); if (p.st === "can" && p.ground) r *= 1.3;
-  const dist = r * Math.cos(el), k2 = Math.cos(el) / Math.cos(e0) * V.dist, look = (ar ? 2.2 : 3) * k2; _t.set(x - f[0] * dist, cam.y + Math.max(0.5, py + r * Math.sin(el) - up * 1.6), z - f[1] * dist); _l.set(x + f[0] * look, cam.y + py + up * 5.2 * k2 + (C.shot ? C.shot.up : p.st === "can" && p.ground ? 1.7 : 0), z + f[1] * look);
+  const sh = C.shot || (C.camIn && cam.sh > 0 && cam.shot), sk = C.shot ? 1 : sh ? cam.sh * cam.sh * (3 - 2 * cam.sh) : 0; if (sh) { el = Math.max(0.04, el + sh.el * sk); r *= 1 + (sh.d - 1) * sk; } if (C.camMax) r = Math.min(r, C.camMax(x, z, G.t)); if (p.st === "can" && p.ground) r *= 1.3;
+  const dist = r * Math.cos(el), k2 = Math.cos(el) / Math.cos(e0) * V.dist, look = (ar ? 2.2 : 3) * k2; _t.set(x - f[0] * dist, cam.y + Math.max(0.5, py + r * Math.sin(el) - up * 1.6), z - f[1] * dist); _l.set(x + f[0] * look, cam.y + py + up * 5.2 * k2 + (sh ? sh.up * sk : p.st === "can" && p.ground ? 1.7 : 0), z + f[1] * look);
   if (!ar && !C.noLift) { const g = Sim.floorAt(C, _t.x, _t.z, _t.y + (p.sf && p.sf.whl ? 1 : 3), 0), n = g && !g.q.whl && !g.q.fan ? Math.max(0, g.h + 0.7 - _t.y) : 0, l = cam.lf || 0; cam.lf = cam.cut ? n : l + clamp(n - l, -9 * dt, 9 * dt); _t.y += cam.lf; }   // 坂にもぐらない。動く足場では持ち上げず、急に上げ下げもしない
   if (out) { _t.copy(cam.pos); _l.set(x, C.kind === "plaza" ? Math.max(y, cam.fy ?? y) + 0.5 : y + 0.5, z); }
   if (C.camLow) { const y = C.camLow(G.t); if (_t.y < y) _t.y = y; if (cam.pos.y < y) cam.pos.y = y; }   // スライムの中に入らない

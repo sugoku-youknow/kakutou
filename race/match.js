@@ -2,9 +2,9 @@
 // 待合室 lobby → 準備 load → ラウンド round → 結果 result → お店 shop → …（ラウンド数だけくり返し）→ 表彰 final
 // 変わるたびに、全部の状態 S をみんなに送る（入り直した人にも S と、そのラウンドのできごと log を送るだけですむ）
 export const STAGES = {
-  hammer: { name: "ハンマー坂", kind: "race", limit: 150, how: "ハンマーをよけて、先にゴール！" },
+  hammer: { name: "ハンマー坂", kind: "race", limit: 180, how: "ハンマーをよけて、先にゴール！" },
   floor: { name: "消える床", kind: "live", limit: 120, how: "踏んだ床は消える。最後まで残れ！" },
-  doors: { name: "はずれ扉", kind: "race", limit: 150, how: "ときどき光る扉が当たり。はずれは、はね返される！" },
+  doors: { name: "はずれ扉", kind: "race", limit: 180, how: "ときどき光る扉が当たり。はずれは、はね返される！" },
   rope: { name: "ぐるぐる縄跳び", kind: "live", limit: 90, two: 1, how: "低い棒は跳ぶ、高い棒はダイブ。落ちずに残れ！" },
   panels: { name: "絵合わせパネル", kind: "live", limit: 90, two: 1, how: "床の絵を覚えて、出された絵の上に立て！" },
   snow: { name: "雪玉すべり台", kind: "race", limit: 120, how: "木と、後ろから来る雪玉をよけて、すべりおりろ！" },
@@ -13,16 +13,16 @@ export const STAGES = {
   ship: { name: "嵐の甲板", kind: "live", limit: 90, two: 1, how: "旗と矢印の方へ船がかたむく。海に落ちずに残れ！" },
   balloon: { name: "風船わり", kind: "score", limit: 75, how: "続けて跳ぶほど高くなる。高い風船ほど点が大きい！" },
   // 11〜20（1 ハンマー坂・3 はずれ扉 といっしょに course2.js）
-  wind: { name: "大風車", kind: "race", limit: 150, how: "回る羽根に乗って、まん中を通って、つぎの羽根へ！" },
-  press: { name: "ブロック工場", kind: "live", limit: 90, two: 1, how: "流れてくる壁のすき間へ。低い壁は跳ぶ、下があいた壁はダイブ！" },
-  swing: { name: "見えない道", kind: "race", limit: 150, how: "本物の床は1本道だけ。にせものは、近づくとゆれる！" },
-  seesaw: { name: "シーソー橋", kind: "race", limit: 150, how: "乗った人の重さでかたむく。みんなの反対がわを通れ！" },
-  kinoko: { name: "きのこジャンプ", kind: "race", limit: 150, how: "はねつづけて進め。着地に合わせてジャンプを押すと、もっと高い！" },
-  logs: { name: "ぐるぐるドラム", kind: "live", limit: 90, two: 1, how: "回る筒の上に残れ。穴が来たら、となりの輪へ！" },
-  pinball: { name: "ピンボール坂", kind: "race", limit: 150, how: "はじく柱と玉をかわして、坂の上へ！" },
-  moon: { name: "UFOライト", kind: "score", limit: 75, how: "UFOの光の中にいると点が入る。金色は2倍！" },
-  ruins: { name: "迷路の遺跡", kind: "race", limit: 150, how: "扉を押して道をさがせ。行き止まりにはコイン！" },
-  ice: { name: "氷のサーキット", kind: "race", limit: 150, how: "つるつるのコースを2周。早めに曲がれ！" },
+  wind: { name: "大風車", kind: "race", limit: 180, how: "回る羽根に乗って、まん中を通って、つぎの羽根へ！" },
+  press: { name: "ブロック工場", kind: "race", limit: 180, how: "流れてくる壁と、落ちてくるプレスを、すきを見てかけぬけろ！" },
+  swing: { name: "見えない道", kind: "race", limit: 180, how: "本物の床は1本道だけ。ゆれるつり床は、近づいたら乗れ！" },
+  seesaw: { name: "シーソー橋", kind: "race", limit: 180, how: "乗った人の重さでかたむく。みんなの反対がわを通れ！" },
+  kinoko: { name: "きのこジャンプ", kind: "race", limit: 180, how: "きのこではねて進め。着地に合わせてジャンプを押すと、もっと高い！" },
+  logs: { name: "ぐるぐるドラム", kind: "race", limit: 180, how: "回る筒と丸太の上を、穴をよけて走りぬけろ！" },
+  pinball: { name: "ピンボール坂", kind: "race", limit: 180, how: "はじく柱・玉・フリッパーをかわして、坂の上へ！" },
+  moon: { name: "UFOライト", kind: "race", limit: 180, how: "ふわっと大ジャンプ。見回るUFOの光に入ると、うしろへ飛ばされる！" },
+  ruins: { name: "迷路の遺跡", kind: "race", limit: 180, how: "踏んだ石は落ちる。迷路では、扉を押して道をさがせ！" },
+  ice: { name: "氷のサーキット", kind: "race", limit: 180, how: "つるつるのコースを2周。早めに曲がって、つららと石をよけろ！" },
 };
 // two = 2〜3人のときは、2回落ちるまで続けられる（1回で終わると短すぎるため）。0 にすると、いつでも1回で終わり
 export const livesOf = (k, n) => STAGES[k].two && n < 4 ? 2 : 1;
