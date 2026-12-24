@@ -62,13 +62,14 @@ export async function createPlaza(X) {
     root.addEventListener("pointerup", e => { if (e.pointerId !== SC.id) return; const b = SC.el, go = SC.on && performance.now() - SC.t < 90; let v = SC.v, l = performance.now(), y = b.scrollTop; end(); if (!go) return; const f = t => { const dt = Math.min(40, Math.max(0, t - l)); l = t; v *= Math.exp(-dt / 260); y += v * dt; b.scrollTop = y; if (Math.abs(v) > 0.02 && y > 0 && y < b.scrollHeight - b.clientHeight) SC.raf = requestAnimationFrame(f); }; SC.raf = requestAnimationFrame(f); }, true); }
 
   // ---------- 操作: 左半分をなぞる（スティック） / 矢印・WASD ----------
+  // スティックの中心は、最初に触った位置のまま動かさない（指が離れても追いかけない。2026-12-24）
   const IN = { id: null, ox: 0, oy: 0, x: 0, y: 0, keys: new Set(), tch: coarse }, SR = 46;
   const atStk = (x, y, kx = 0, ky = 0) => { stk.style.transform = `translate(${x}px,${y}px)`; knob.style.transform = `translate(${kx}px,${ky}px)`; };
   function restStick() { if (IN.id !== null) return; stk.className = "pz-stk idle"; stk.hidden = !IN.tch || !!D; atStk(Math.max(96, W * 0.13), H - 92); }
   function letGo() { IN.id = null; IN.x = IN.y = 0; IN.keys.clear(); restStick(); }
   const busy = () => !pick.hidden || (X.sheet && !X.sheet.hidden && X.sheet.parentNode === root);
   touch.addEventListener("pointerdown", e => { IN.tch = e.pointerType !== "mouse"; closeEmos(); const p = toLocal(e); if (IN.id !== null || p.x > W * 0.56 || busy()) { restStick(); return; } IN.id = e.pointerId; IN.ox = p.x; IN.oy = p.y; stk.hidden = false; stk.className = "pz-stk"; atStk(p.x, p.y); try { touch.setPointerCapture(e.pointerId); } catch (x) {} });
-  touch.addEventListener("pointermove", e => { if (e.pointerId !== IN.id) return; const p = toLocal(e); let dx = p.x - IN.ox, dy = p.y - IN.oy; const l = Math.hypot(dx, dy), m = SR * 1.3; if (l > m) { IN.ox = p.x - dx / l * m; IN.oy = p.y - dy / l * m; dx *= m / l; dy *= m / l; } atStk(IN.ox, IN.oy, dx, dy); const d = Math.hypot(dx, dy), k = clamp((d / SR - 0.14) / 0.6, 0, 1); IN.x = d ? dx / d * k : 0; IN.y = d ? -dy / d * k : 0; });
+  touch.addEventListener("pointermove", e => { if (e.pointerId !== IN.id) return; const p = toLocal(e); let dx = p.x - IN.ox, dy = p.y - IN.oy; const l = Math.hypot(dx, dy); if (l > SR) { dx *= SR / l; dy *= SR / l; } atStk(IN.ox, IN.oy, dx, dy); const d = Math.hypot(dx, dy), k = clamp((d / SR - 0.14) / 0.6, 0, 1); IN.x = d ? dx / d * k : 0; IN.y = d ? -dy / d * k : 0; });
   for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) touch.addEventListener(n, e => { if (e.pointerId === IN.id) { IN.id = null; IN.x = IN.y = 0; restStick(); } });
   // 遊んでいる最中のボタンは、触れた時点で反応させる（スティックを押したままだと click が来ないことがある）
   const press = (b, f) => { b.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); f(e); }); b.addEventListener("click", e => { if (!e.detail) f(e); }); };

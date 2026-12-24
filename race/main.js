@@ -61,8 +61,8 @@ function useTouch(v) { if (touchUI !== v) { touchUI = v; restStick(); padNames()
 addEventListener("pointerdown", e => useTouch(e.pointerType !== "mouse"), true);
 function letGo() { IN.sid = IN.cid = null; IN.x = IN.y = 0; IN.keys.clear(); for (const b of ["jumpB", "diveB"]) $(b).classList.remove("on"); restStick(); }
 const T = $("touch"), playing = () => G.ctl && !G.paused && !pad.on;
-// スティックを固定していないとき: 指を置いた所が中心になり、大きくなぞると中心もついてくる
-function moveStick(p) { const R = SR * IN.sk; let dx = p.x - IN.ox, dy = p.y - IN.oy; const l = Math.hypot(dx, dy), m = R * 1.35; if (l > m) { if (!pad.fix) { IN.ox = p.x - dx / l * m; IN.oy = p.y - dy / l * m; at($("stk"), IN.ox, IN.oy); } dx *= m / l; dy *= m / l; } at($("knob"), IN.ox + dx, IN.oy + dy); const k = clamp((Math.hypot(dx, dy) / R - 0.14) / 0.62, 0, 1), d = Math.hypot(dx, dy) || 1; IN.x = dx / d * k; IN.y = -dy / d * k; }
+// 中心は、指を置いた所（「スティックを固定」のときは決めた場所）。指をはなすまで動かない
+function moveStick(p) { const R = SR * IN.sk; let dx = p.x - IN.ox, dy = p.y - IN.oy; const l = Math.hypot(dx, dy), m = R * 1.35; if (l > m) { dx *= m / l; dy *= m / l; } at($("knob"), IN.ox + dx, IN.oy + dy); const k = clamp((Math.hypot(dx, dy) / R - 0.14) / 0.62, 0, 1), d = Math.hypot(dx, dy) || 1; IN.x = dx / d * k; IN.y = -dy / d * k; }
 T.addEventListener("pointerdown", e => { audio(); if (!playing()) return; const p = toLocal(e), s = pad.stick(), mine = pad.fix ? Math.hypot(p.x - s.x, p.y - s.y) < s.w * 0.75 : p.x < W * 0.5 === s.left; if (e.pointerType !== "mouse" && mine) { if (IN.sid !== null) return; IN.sid = e.pointerId; IN.sk = s.s; IN.ox = pad.fix ? s.x : p.x; IN.oy = pad.fix ? s.y : p.y; IN.x = IN.y = 0; at($("stk"), IN.ox, IN.oy); $("stk").className = $("knob").className = ""; moveStick(p); } else { if (IN.cid !== null) return; IN.cid = e.pointerId; IN.cx = p.x; IN.cy = p.y; } try { T.setPointerCapture(e.pointerId); } catch (er) {} });
 T.addEventListener("pointermove", e => { const p = toLocal(e);
   if (e.pointerId === IN.sid) moveStick(p);
