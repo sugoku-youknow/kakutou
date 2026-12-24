@@ -1,6 +1,7 @@
 // 障害物レース（仮）: 画面・操作・カメラ・1人の練習の流れ（みんなで遊ぶときの流れは online.js）
 import * as THREE from "three";
 import * as Sim from "./sim.js";
+import { lookWay } from "./way.js";
 import { Actor } from "./actor.js";
 import { Stage, Bits, sky, paintSky, SEE } from "./scene.js";
 import { FloorStage, Props, podium } from "./scene2.js";
@@ -86,7 +87,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { if 
 // ---------- 流れ ----------
 // pl = いまのコースと自分の動き（play.js）。ctl = 操作できるとき。net = みんなで遊んでいるときの進行（online.js）
 const KINDS0 = new Set(Object.keys(STAGES)), G = { phase: "load", paused: false, ctl: false, pl: null, net: null, stage: null, actor: null, endT: 0, count: 9, now: 0, extra: [], kind: KINDS0.has(store.get("race-kind")) ? store.get("race-kind") : "hammer", get C() { return this.pl.C; }, get me() { return this.pl.me; }, get prev() { return this.pl.prev; }, get t() { return this.pl.t; }, set t(v) { this.pl.t = v; }, get acc() { return this.pl.acc; } };
-const cam = { yaw: 0, base: 0, off: 0, pit: 0, idle: 9, y: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), shake: 0, cut: true, orbit: 0 }, KINDS = Object.fromEntries(Object.entries(STAGES).map(([k, s]) => [k, s.name])), TYPE = { race: "レース", live: "生き残り", score: "点取り" };
+const cam = { yaw: 0, base: 0, off: 0, pit: 0, idle: 9, y: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), shake: 0, cut: true, orbit: 0, k: 0, s: 0, gy: 0, vy: 0 }, KINDS = Object.fromEntries(Object.entries(STAGES).map(([k, s]) => [k, s.name])), TYPE = { race: "レース", live: "生き残り", score: "点取り" };
 const pad = makePad({ $, store, size: () => [W, H], toLocal, cam, touchUI: () => touchUI, letGo, rest: restStick, Sfx }), title = () => G.phase === "home" && !pad.on;   // title = はじめの画面（自分を前から映す）
 pad.onOpen = () => { show("how", false); if (G.phase === "home") cam.cut = true; }; pad.onClose = () => { cam.off = 0; };
 const stages = {};
@@ -163,6 +164,16 @@ const _t = new THREE.Vector3(), _l = new THREE.Vector3();
 // 終わったあと、顔の側へ回りこむ角度。柱のあるステージでは、柱と反対の側から映す
 const turnTo = (x, z) => { const L = G.C.arena ? G.C.poles : []; if (!L.length) return Math.PI * 0.86; const q = L.reduce((a, b) => Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a); return wrap(Math.atan2(q.x - x, q.z - z) - cam.yaw); };
 // p = 追いかける人（自分か、見ている相手）
+// @cam
+// カメラの高さ: ふつうのジャンプでは動かさない（とび石をわたっても、画面が上下にゆれない）。足場が変わったら、ばねのようになめらかに追う
+const HOLD = 1.7; function camY(dt, y, p, ar, out) {
+  if (cam.cut) { cam.y = cam.gy = y; cam.vy = 0; return; } if (ar) { cam.y += (y - cam.y) * (1 - Math.exp(-dt * (p.ground ? 12 : p.vy < -9 ? 11 : 5))); return; } if (out) { cam.vy = 0; return; }
+  const h = p.st === "can" ? 0 : y + p.vy * p.vy / (2 * Sim.P.G * (G.C.grav || 1)) - cam.gy > HOLD + 0.6 ? 0.4 : HOLD; let up = 0; if (p.ground || y < cam.gy) cam.gy = y; else if (y > cam.gy + h) { cam.gy = y - h; up = Math.max(0, p.vy); }   // ジャンプ台などで高くはね上がるときは、はじめからついていく
+  const d = cam.y - cam.gy, w = 9 + 9 * clamp(Math.abs(d) - 1, 0, 1), v = cam.vy - up, m = (v + w * d) * dt, e = Math.exp(-w * dt); cam.vy = (v - w * m) * e + up; cam.y = cam.gy + (d + m) * e;
+}
+// 角の内がわを曲がると、道のりが一気に先へ飛ぶ。カメラは少しずつ追いかけて、急に回らないようにする
+function camS(dt, s, sp) { const d = s - cam.s, m = Math.max(12, sp * 1.7) * dt; cam.s = cam.cut || Math.abs(d) > 30 ? s : cam.s + clamp(d, -m, m); }
+// @end
 function moveCam(dt, x, y, z, p) {
   const k = r => 1 - Math.exp(-dt * r), C = G.C, ar = !!C.arena;
   if (title()) { const a = G.me.yaw, f = Sim.fwd(a), r = Sim.rgt(a), s = Math.sin(G.now * 0.35) * 0.35, u = ar ? 1.5 : 0; camera.position.set(x - f[0] * (4 + u * 0.4) + r[0] * (1.0 + s), y + 1.05 + u, z - f[1] * (4 + u * 0.4) + r[1] * (1.0 + s)); camera.lookAt(x + f[0] * 6 + r[0] * 0.55, y + 2.45 - u * 1.55, z + f[1] * 6 + r[1] * 0.55); return; }
@@ -173,11 +184,11 @@ function moveCam(dt, x, y, z, p) {
   if (ar) {   // 広場と消える床: 横へ走ると、その方向へゆっくり回る
     if (cam.cut) { cam.base = p.yaw; cam.off = 0; } cam.base += cam.off; cam.off = 0; if (IN.cid === null && cam.idle > 0.7 && sp > 2 && !out && pad.view.auto) { const r = Sim.rgt(cam.base); cam.base -= clamp((p.vx * r[0] + p.vz * r[1]) * 0.17, -1.25, 1.25) * dt; }
   } else {
-    const g = Sim.pathAt(C, p.s + 4.5); slope = g.k; if (IN.cid === null && cam.idle > 0.9 && sp > 2 && pad.view.auto) { cam.off *= 1 - k(1.8); cam.pit *= 1 - k(1.8); }
-    if (cam.cut && !out) cam.base = Sim.pathAt(C, p.s + 1).a; cam.base += wrap(g.a - cam.base) * k(2.6);
+    camS(dt, p.s, sp); const g = lookWay(C, cam.s, x, z); if (cam.cut) cam.k = g.k; slope = cam.k += (g.k - cam.k) * k(5); if (IN.cid === null && cam.idle > 0.9 && sp > 2 && pad.view.auto) { cam.off *= 1 - k(1.8); cam.pit *= 1 - k(1.8); }
+    if (cam.cut && !out) cam.base = g.a; cam.base += clamp(wrap(g.a - cam.base) * k(4), -2.4 * dt, 2.4 * dt);
   }
   cam.yaw = cam.base + cam.off;
-  const f = Sim.fwd(cam.yaw), up = clamp(slope, -0.3, 0.3) * Math.cos(cam.off); cam.y = cam.cut ? y : cam.y + (y - cam.y) * k(p.ground ? 12 : p.vy < -9 ? 11 : 5); if (out) cam.y = Math.max(cam.y, cam.fy ?? y); else cam.fy = y;
+  const f = Sim.fwd(cam.yaw), up = clamp(slope, -0.3, 0.3) * Math.cos(cam.off); camY(dt, y, p, ar, out); if (out) cam.y = Math.max(cam.y, cam.fy ?? y); else cam.fy = y;
   // 標準の場所（後ろ B・上 U）を、キャラの高さ py を中心に、設定（高さ el・遠さ dist）と指の分（pit）だけ動かす
   const B = ar ? 6.6 : 5.5, py = ar ? 0.5 : 1.05, U = ar ? 4 : 1.85, e0 = Math.atan2(U, B), V = pad.view; let el = clamp(e0 + V.el + cam.pit, 0.04, 1.36); cam.pit = el - e0 - V.el; let r = Math.hypot(B, U) * V.dist;
   if ((C.roof && !(y < 1.5 && z < -7)) || (C.kind === "floor" && y < C.lv[0].y - 1.5)) r = Math.min(r, (C.roof || 5.4) / Math.sin(el));   // 上の階の床にカメラがめりこまないように（見ている相手にも効くよう、高さで決める）

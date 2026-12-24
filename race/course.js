@@ -66,7 +66,7 @@ function hammer(seed) {
   // 5. 回る円盤2枚。間の橋にハンマー、2枚目には棒
   const I = T.road(6, 0, 9); T.cp(I, 1.8); T.disc(6.2, 0.85); const J = T.road(6.4, 0, 6); T.hammer(J, 3.2, { A: 0.58, T: 2.9, ph: rnd() * TAU }); const K = T.disc(6.2, -1.0); C.spins.push({ p: [K.x, K.y, K.z], w: 1.15, ph: rnd() * TAU, arms: LOW2(), R: 5.2, pole: 0.45, h: 2 }); C.coins.push({ p: [K.x + 1.4, K.y + 0.7, K.z], v: 1 });
   // 6. 分かれ道: 右 = 細い一本橋（大きいコイン）/ 左 = ハンマーが4つの広い道
-  const L = T.road(11, 0, 17); T.cp(L, 2.5); const M = T.road(28, 0, 7, { u: -4.5, side: 1 }), N = T.road(28, 0, 1.5, { u: 5.2, side: 1, kind: "stone" }); C.path.push([T.c.x, T.c.y, T.c.z], posOf(M, 1), posOf(M, 27)); T.go(28); [5, 11.5, 18, 24.5].forEach((v, i) => T.hammer(M, v, { A: 0.56, T: 2.8 - i * 0.08, ph: b0 + i * 1.5 + rnd() })); T.coin(N, 14, 0, true);
+  const L = T.road(11, 0, 17); T.cp(L, 2.5); const M = T.road(28, 0, 7, { u: -4.5, side: 1 }), N = T.road(28, 0, 1.5, { u: 5.2, side: 1, kind: "stone" }); C.path.push([T.c.x, T.c.y, T.c.z], posOf(M, 1), posOf(M, 27)); C.fks = [{ x: T.c.x, z: T.c.z, a: T.c.a, len: 28, i0: C.path.length - 3, i1: C.path.length }]; T.go(28); [5, 11.5, 18, 24.5].forEach((v, i) => T.hammer(M, v, { A: 0.56, T: 2.8 - i * 0.08, ph: b0 + i * 1.5 + rnd() })); T.coin(N, 14, 0, true);
   const O = T.road(16, 0, 16.5); T.cp(O, 2.5); T.turn(O, 90);
   // 7. 横に動く床
   T.movers(3, { gap: 2.1, len: 5, w: 5.2, side: 2.6, T: 5.6, ph: rnd() * TAU, step: 1.2 }).forEach((q, i) => i === 1 && C.coins.push({ p: posOf(q, 2.5, 0, 0.7), v: 1 }));
