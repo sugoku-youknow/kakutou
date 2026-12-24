@@ -27,6 +27,9 @@ export const lathe = (pts, s = 20) => new THREE.LatheGeometry(pts.map(p => new T
 // 2点を結ぶ棒
 export const rod = (a, b, r, s = 12) => { const A = v3(...a), B = v3(...b), g = cyl(r, r, A.distanceTo(B), s); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v3(0, 1, 0), B.clone().sub(A).normalize())); g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); return g; };
 
+// 門の札（START・GOAL など）
+export const labelTex = label => { const c = document.createElement("canvas"); c.width = 512; c.height = 128; const x = c.getContext("2d"); x.fillStyle = "#fff6e2"; x.strokeStyle = "#3b3029"; x.lineWidth = 12; x.beginPath(); x.roundRect(8, 8, 496, 112, 40); x.fill(); x.stroke(); x.fillStyle = "#f0503c"; x.font = '92px "Dela Gothic One", sans-serif'; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(label, 256, 70); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+
 export class Stage {
   constructor(C, scene, o = {}) {
     this.C = C; this.g = new THREE.Group(); scene.add(this.g); this.scene = scene; const bag = new Bag(), flat = new Bag(); this.bag = bag;
@@ -50,12 +53,12 @@ export class Stage {
     // 門: 横ふりは道の両わきに柱、縦ふり3連は1つの大きな門
     const doneAlong = new Set(), gate = new Bag();
     for (const h of C.hammers) {
-      const q = h.road, f = fwd(q.a), r = rgt(q.a), post = q.w / 2 + 0.85; let bv = 1.6, P = h.p;
-      if (h.along) { if (doneAlong.has(q)) continue; doneAlong.add(q); bv = 0; P = (C.hammers.find(k => k.road === q && k.along && k.u === 0) || { p: C.pos(q, h.v, 0, h.p[1] - q.y) }).p; }
-      const at = (u, y, v) => [P[0] + r[0] * u + f[0] * v, y, P[2] + r[1] * u + f[1] * v], low = P[1] - HAMMER.L - 3.4;
-      for (const s of [-1, 1]) { const n = 6, y1 = P[1] + 0.1, H = (y1 - low) / n; for (let i = 0; i < n; i++) gate.add(rod(at(s * post, low + H * i, bv), at(s * post, low + H * (i + 1), bv), 0.27, 10), i % 2 ? CREAM : BLUE); gate.add(sph(0.42, 12, 8), YEL, M4(...at(s * post, y1 + 0.25, bv))); }
-      gate.add(rod(at(-post, P[1], bv), at(post, P[1], bv), 0.24, 10), BLUE);
-      for (const k of h.along ? C.hammers.filter(k => k.road === q && k.along) : [h]) gate.add(rod([k.p[0], k.p[1], k.p[2]], [k.p[0] + f[0] * bv, k.p[1], k.p[2] + f[1] * bv], 0.2, 10), YEL).add(sph(0.38, 12, 8), YEL, M4(...k.p));
+      const q = h.road, f = fwd(q.a), r = rgt(q.a), z = h.s || 1, post = q.w / 2 + 0.85, row = h.along ? C.hammers.filter(k => k.road === q && k.along && k.v === h.v) : [h]; let bv = 1.6 * z, P = h.p;
+      if (h.along) { const id = C.pieces.indexOf(q) + "," + h.v; if (doneAlong.has(id)) continue; doneAlong.add(id); bv = 0; P = [0, 1, 2].map(i => row.reduce((a, k) => a + k.p[i], 0) / row.length); }
+      const at = (u, y, v) => [P[0] + r[0] * u + f[0] * v, y, P[2] + r[1] * u + f[1] * v], low = P[1] - HAMMER.L * z - 3.4;
+      for (const s of [-1, 1]) { const n = 6, y1 = P[1] + 0.1, H = (y1 - low) / n; for (let i = 0; i < n; i++) gate.add(rod(at(s * post, low + H * i, bv), at(s * post, low + H * (i + 1), bv), 0.27 * z, 10), i % 2 ? CREAM : BLUE); gate.add(sph(0.42 * z, 12, 8), YEL, M4(...at(s * post, y1 + 0.25, bv))); }
+      gate.add(rod(at(-post, P[1], bv), at(post, P[1], bv), 0.24 * z, 10), BLUE);
+      for (const k of row) gate.add(rod([k.p[0], k.p[1], k.p[2]], [k.p[0] + f[0] * bv, k.p[1], k.p[2] + f[1] * bv], 0.2 * z, 10), YEL).add(sph(0.38 * z, 12, 8), YEL, M4(...k.p));
     }
     for (const s of C.spins) if (s.pole > 0.2 && !s.flip) gate.add(lathe([[0, 0], [1.0, 0], [1.0, 0.1], [0.5, 0.22], [0.42, 0.5], [0.42, 1.85], [0.5, 2.0], [0.42, 2.25], [0, 2.4]], 18), YEL, M4(s.p[0], s.p[1] + 0.01, s.p[2]));
     if (C.goal) { this.arch(gate, C.start.q, C.startLine + 0.2, 5.4, [RED, CREAM], "START", C.startH || 4.6); this.arch(gate, C.goal.q, C.goal.v + 0.8, 6.4, [0x3b3029, 0xffffff], "GOAL", 5.2);
@@ -69,8 +72,7 @@ export class Stage {
   }
   arch(bag, q, v, w, cs, label, h) {
     const N = 13, K = 5, pt = a => { const p = this.C.pos(q, v, Math.cos(a) * w); return v3(p[0], q.y + Math.sin(a) * h + 0.1, p[2]); }; for (let i = 0; i < N; i++) { const c = new THREE.CatmullRomCurve3(Array.from({ length: K + 1 }, (_, j) => pt(Math.PI * (i + j / K) / N))); bag.add(new THREE.TubeGeometry(c, K, 0.42, 14), cs[i % 2]); }
-    const c = document.createElement("canvas"); c.width = 512; c.height = 128; const x = c.getContext("2d"); x.fillStyle = "#fff6e2"; x.strokeStyle = "#3b3029"; x.lineWidth = 12; x.beginPath(); x.roundRect(8, 8, 496, 112, 40); x.fill(); x.stroke(); x.fillStyle = "#f0503c"; x.font = '92px "Dela Gothic One", sans-serif'; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(label, 256, 70);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 1.2), seeThrough(new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, forceSinglePass: true }))); const p = this.C.pos(q, v - 0.5, 0); m.position.set(p[0], q.y + h, p[2]); m.rotation.y = q.a + Math.PI; this.g.add(m);
+    const t = labelTex(label), m = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 1.2), seeThrough(new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, forceSinglePass: true }))); const p = this.C.pos(q, v - 0.5, 0); m.position.set(p[0], q.y + h, p[2]); m.rotation.y = q.a + Math.PI; this.g.add(m);
   }
   makeHammers() {
     const n = this.C.hammers.length, L = HAMMER.L, bar = new Bag(), hd = new Bag();
@@ -104,7 +106,7 @@ export class Stage {
   // t = レースの時計、now = 見た目用の時計
   update(t, now, dt, got) {
     const X = v3(), Y = v3(), Z = v3(), M = this._m || (this._m = new THREE.Matrix4()), S = this._s || (this._s = new THREE.Matrix4());
-    this.C.hammers.forEach((h, i) => { const q = hammerAngle(h, t), s = Math.sin(q), c = Math.cos(q); X.set(h.d[0] * c + h.n[0] * s, h.d[1] * c + h.n[1] * s, h.d[2] * c + h.n[2] * s); Y.set(-(h.d[0] * s - h.n[0] * c), -(h.d[1] * s - h.n[1] * c), -(h.d[2] * s - h.n[2] * c)); Z.crossVectors(X, Y); M.makeBasis(X, Y, Z); M.setPosition(...h.p); this.hb.setMatrixAt(i, M); const L = HAMMER.L, k = this.pico[i]; this.pico[i] = Math.max(0, k - dt * 3.2); const w = k > 0 ? Math.sin(k * Math.PI * 3) * k * 0.34 : 0; S.makeScale(1 - Math.abs(w), 1 + w * 0.35, 1 + w * 0.35); S.setPosition(0, -L, 0); M.multiply(S); this.hh.setMatrixAt(i, M); }); this.hb.instanceMatrix.needsUpdate = this.hh.instanceMatrix.needsUpdate = true;
+    this.C.hammers.forEach((h, i) => { const q = hammerAngle(h, t), s = Math.sin(q), c = Math.cos(q); X.set(h.d[0] * c + h.n[0] * s, h.d[1] * c + h.n[1] * s, h.d[2] * c + h.n[2] * s); Y.set(-(h.d[0] * s - h.n[0] * c), -(h.d[1] * s - h.n[1] * c), -(h.d[2] * s - h.n[2] * c)); Z.crossVectors(X, Y); M.makeBasis(X, Y, Z); if (h.s !== 1) { const z = h.s || 1; X.setScalar(z); M.scale(X); } M.setPosition(...h.p); this.hb.setMatrixAt(i, M); const L = HAMMER.L, k = this.pico[i]; this.pico[i] = Math.max(0, k - dt * 3.2); const w = k > 0 ? Math.sin(k * Math.PI * 3) * k * 0.34 : 0; S.makeScale(1 - Math.abs(w), 1 + w * 0.35, 1 + w * 0.35); S.setPosition(0, -L, 0); M.multiply(S); this.hh.setMatrixAt(i, M); }); this.hb.instanceMatrix.needsUpdate = this.hh.instanceMatrix.needsUpdate = true;
     const te = Math.min(t, this.C.tEnd ?? Infinity); this.C.spins.forEach((s, i) => { const g = this.spins[i]; g.rotation.y = spinAngle(s, te); if (s.lift) g.position.y = s.p[1] + s.lift(te); });
     if (this.gate) { this.gateT += ((t >= 0 ? 1 : 0) - this.gateT) * Math.min(1, dt * 9); this.gate.position.y = this.gateY + this.gateT * 5.6; this.gate.visible = !this.noGate && this.gateT < 0.98; }
     this.C.coins.forEach((k, i) => { const on = got && got.has(i); this.coinA[i] = on ? Math.min(1, this.coinA[i] + dt * 4) : 0; const a = this.coinA[i], s = (k.v > 1 ? 2.0 : 1) * (a ? Math.max(0, 1 - a) * (1 + a) : 1) * (k.t0 === undefined || a ? 1 : t < k.t0 || t >= k.t1 ? 0 : Math.min(1, (t - k.t0) * 4) * (k.t1 - t < 1.6 && Math.sin(t * 22) < -0.2 ? 0.6 : 1)) || 0.0001; if (k.at) k.p = k.at(te); M.makeRotationY(now * 2.6 + i + a * 14); S.makeScale(s, s, s); M.multiply(S); M.setPosition(k.p[0], k.p[1] + Math.sin(now * 2.4 + i) * 0.07 + a * 1.5, k.p[2]); this.coin.setMatrixAt(i, M); }); this.coin.instanceMatrix.needsUpdate = true;
@@ -112,7 +114,7 @@ export class Stage {
     this.cloud.position.x = Math.sin(now * 0.03) * 6; if (this.C.dyn && this.C.pt !== te) setParts(this.C, te); this.parts.update(this.C, t, now, dt);
   }
   setCp(n, pop) { this.flags.forEach((f, i) => { if (!f) return; const on = i <= n; if (on && !f.on && pop) f.t = 0.7; f.on = on; f.fl.forEach(k => k.material.color.set(on ? YEL : 0xcfd6dc)); }); }
-  dispose() { this.scene.remove(this.g); this.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const m of [].concat(o.material)) { if (m.map) m.map.dispose(); m.dispose(); } if (o.isInstancedMesh) o.dispose(); }); }
+  dispose() { if (this.p2) this.p2.dispose(); this.scene.remove(this.g); this.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const m of [].concat(o.material)) { if (m.map) m.map.dispose(); m.dispose(); } if (o.isInstancedMesh) o.dispose(); }); }
 }
 // 空（上が青、地平線がクリーム色）
 export function paintSky(g, c0, c1, c2) { const p = g.attributes.position, c = [], a = new THREE.Color(c0), b = new THREE.Color(c1), d = new THREE.Color(c2), k = new THREE.Color(); for (let i = 0; i < p.count; i++) { const h = p.getY(i) / 300; k.copy(b).lerp(h > 0 ? a : d, Math.min(1, Math.abs(h) * (h > 0 ? 1.7 : 3.2))); c.push(k.r, k.g, k.b); } g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); return g; }

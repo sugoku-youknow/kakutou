@@ -12,17 +12,17 @@ export const STAGES = {
   tower: { name: "スライムの塔", kind: "race", limit: 150, how: "上がってくるスライムに飲まれる前に、塔を登れ！" },
   ship: { name: "嵐の甲板", kind: "live", limit: 90, two: 1, how: "旗と矢印の方へ船がかたむく。海に落ちずに残れ！" },
   balloon: { name: "風船わり", kind: "score", limit: 75, how: "続けて跳ぶほど高くなる。高い風船ほど点が大きい！" },
-  // 11〜20: アスレチックコース（course2.js）
-  wind: { name: "かざぐるま峠", kind: "race", limit: 150, how: "羽根が回ったら風が吹く。飛ばされずに登れ！" },
-  press: { name: "プレス工場", kind: "race", limit: 150, how: "ふるえたら落ちてくる。すきを見てかけぬけろ！" },
-  swing: { name: "ブランコ渓谷", kind: "race", limit: 150, how: "ゆれる床が近づいたら、とび移れ！" },
-  seesaw: { name: "シーソー橋", kind: "race", limit: 150, how: "かたむく板を、すべり落ちずに渡れ！" },
-  kinoko: { name: "きのこの森", kind: "race", limit: 150, how: "きのこではねて、次のきのこへ！" },
-  logs: { name: "丸太流し", kind: "race", limit: 150, how: "回る丸太の上を、バランスをとって進め！" },
-  pinball: { name: "ピンボール坂", kind: "race", limit: 150, how: "はじく柱とフリッパーをかわして登れ！" },
-  moon: { name: "月面さんぽ", kind: "race", limit: 150, how: "ふわっと大ジャンプ。光の棒にさわるな！" },
-  ruins: { name: "くずれる遺跡", kind: "race", limit: 150, how: "踏んだ石は落ちる。立ち止まるな！" },
-  ice: { name: "つるつる氷河", kind: "race", limit: 150, how: "急には止まれない。早めに曲がれ！" },
+  // 11〜20（1 ハンマー坂・3 はずれ扉 といっしょに course2.js）
+  wind: { name: "大風車", kind: "race", limit: 150, how: "回る羽根に乗って、まん中を通って、つぎの羽根へ！" },
+  press: { name: "ブロック工場", kind: "live", limit: 90, two: 1, how: "流れてくる壁のすき間へ。低い壁は跳ぶ、下があいた壁はダイブ！" },
+  swing: { name: "見えない道", kind: "race", limit: 150, how: "本物の床は1本道だけ。にせものは、近づくとゆれる！" },
+  seesaw: { name: "シーソー橋", kind: "race", limit: 150, how: "乗った人の重さでかたむく。みんなの反対がわを通れ！" },
+  kinoko: { name: "きのこジャンプ", kind: "race", limit: 150, how: "はねつづけて進め。着地に合わせてジャンプを押すと、もっと高い！" },
+  logs: { name: "ぐるぐるドラム", kind: "live", limit: 90, two: 1, how: "回る筒の上に残れ。穴が来たら、となりの輪へ！" },
+  pinball: { name: "ピンボール坂", kind: "race", limit: 150, how: "はじく柱と玉をかわして、坂の上へ！" },
+  moon: { name: "UFOライト", kind: "score", limit: 75, how: "UFOの光の中にいると点が入る。金色は2倍！" },
+  ruins: { name: "迷路の遺跡", kind: "race", limit: 150, how: "扉を押して道をさがせ。行き止まりにはコイン！" },
+  ice: { name: "氷のサーキット", kind: "race", limit: 150, how: "つるつるのコースを2周。早めに曲がれ！" },
 };
 // two = 2〜3人のときは、2回落ちるまで続けられる（1回で終わると短すぎるため）。0 にすると、いつでも1回で終わり
 export const livesOf = (k, n) => STAGES[k].two && n < 4 ? 2 : 1;

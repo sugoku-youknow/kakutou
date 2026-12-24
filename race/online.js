@@ -5,7 +5,7 @@ import { packMe } from "./client.js";
 import { Actor } from "./actor.js";
 import { Tag, COLS, css, PODIUM } from "./scene2.js";
 import { ICON } from "./icons.js";
-import { floorAt, fwd, rgt, pathAt } from "./sim.js"; import { lookWay } from "./way.js";
+import { floorAt, fwd, rgt, pathAt, seeY } from "./sim.js"; import { lookWay } from "./way.js";
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]), CN = '<i class="cn"></i>';
 
 export async function online(X) {
@@ -19,7 +19,7 @@ export async function online(X) {
   class Other {
     constructor(p) { this.pid = p.pid; this.av = p.av; this.tag = new Tag(scene, p.name, COLS[p.col], false); this.key = p.name + p.col + p.av; this.p = { x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, st: "run", ground: true, stT: 0 }; this.on = false; this.pst = "run"; Actor.make(p.av, scene, true).then(a => { if (this.dead) a.dispose(); else { this.actor = a; a.show(false); } }); }
     draw(C, o, dt, now, camera, podium) {
-      const a = this.actor; this.on = !!o && !o.hide && !(o.st === "out" && o.stT > 1.3); if (!a) return; if (!this.on) { a.show(false); this.tag.at(0, 0, 0, camera, false); this.fx(false, 0, 0, 0, now); return; } const p = this.p; Object.assign(p, o); let y = o.y; if (C.tilt && o.ground && o.st !== "out" && o.st !== "bal") y = C.hAt(o.x, o.z, C.t); if (o.st === "out") y += o.vy * o.stT - 11 * o.stT * o.stT; if (o.st !== this.pst) { if (o.st === "tumble" && camera.position.distanceToSquared(a.g.position) < 900) bits.stars(o.x, y + 0.8, o.z); if (this.pst === "tumble" || this.pst === "dive") a.sq = 0.16; this.pst = o.st; }
+      const a = this.actor; this.on = !!o && !o.hide && !(o.st === "out" && o.stT > 1.3); if (!a) return; if (!this.on) { a.show(false); this.tag.at(0, 0, 0, camera, false); this.fx(false, 0, 0, 0, now); return; } const p = this.p; Object.assign(p, o); let y = o.y; if (C.tilt && o.ground && o.st !== "out" && o.st !== "bal") y = C.hAt(o.x, o.z, C.t); else if (C.sees && C.sees.length && o.ground && o.st !== "out" && o.st !== "bal") { const h = seeY(C, o.x, o.y, o.z); if (h !== null) y = h; } if (o.st === "out") y += o.vy * o.stT - 11 * o.stT * o.stT; if (o.st !== this.pst) { if (o.st === "tumble" && camera.position.distanceToSquared(a.g.position) < 900) bits.stars(o.x, y + 0.8, o.z); if (this.pst === "tumble" || this.pst === "dive") a.sq = 0.16; this.pst = o.st; }
       const f = p.ground && !podium ? floorAt(C, p.x, p.z, p.y + 0.3) : null; p.slope = f && f.q.dy ? f.q : null; a.show(true); a.update(C, p, p.x, y, p.z, p.yaw, dt, camera); this.tag.at(p.x, y + 1.72, p.z, camera, true); this.fx(true, p.x, y, p.z, now, p);
     }
     fx(on, x, y, z, now, p) { props.over(this.pid, "rain", on && p.rain, x, y + 2.7, z, now); props.over(this.pid, "bal", on && p.st === "bal", x, y + 1.5, z, now); if (on && p.dash && p.ground && Math.random() < 0.3) bits.puff(x, y, z, 1, 0.8); }

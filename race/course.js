@@ -1,4 +1,4 @@
-// 3〜10 番目のステージの「動き」（画面なしで動く）。見た目は scene3.js
+// 道をつなげて作る道具と、縄跳び・パネル・雪・大砲・風船・塔・船の「動き」（画面なしで動く）。見た目は scene3.js。のこり12ステージは course2.js
 // 決まり（sim.js が使う差しこみ口）:
 //   C.mode = race（ゴールの早い順）/ live（最後まで残る）/ score（点取り）。C.arena = カメラが自由に回る広場型
 //   C.fl(x,z,y,m) = 足もとの床 {h,q,k}（q.dy/q.len = かたむき、q.f = 登る向き）。なければ C.pieces の箱
@@ -6,10 +6,10 @@
 //   C.drive・C.drag = すべり台の動き。C.drift = 床のかたむきで流される速さ。C.blocks = 見えない所も含む壁、C.poles = 柱
 //   C.spot(p,t) = 落ちたあとにもどる場所（まだなら null）。C.save(p,t) = 復活バルーンの行き先。C.outAt(t) = 落ちた時刻のまとめ方
 // しかけはぜんぶ「時計 t と seed」だけで決める（足しこみをしない）。人が変えるもの（開いた扉・割れた風船）は play.js のできごとで伝える
-import { P, HAMMER, rng, fwd, rgt, finish, progress, posOf, local, boxFloor } from "./sim.js";
+import { P, HAMMER, rng, fwd, rgt, finish, progress, posOf, boxFloor } from "./sim.js";
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, FLAT = { dy: 0, len: 1, f: [0, 1], r: [1, 0] };
 export const base = (kind, name, mode, seed, limit, o = {}) => Object.assign({ kind, name, mode, seed, limit, discs: [], pads: [], rolls: [], punch: [], pieces: [], hammers: [], spins: [], coins: [], cps: [], path: [], marks: [], blocks: [], poles: [], pos: posOf }, o);
-const shuffle = (a, rnd) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+export const shuffle = (a, rnd) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 // ---------- 道をつなげて作る ----------
 export function track(C) {
   const c = { x: 0, y: 0, z: 0, a: 0 }, T = { c,
@@ -20,8 +20,8 @@ export function track(C) {
     turn(q, deg) { const m = posOf(q, q.len / 2); C.path.push(m); c.a += deg * Math.PI / 180; [c.x, c.y, c.z] = m; T.go(q.w / 2); },
     // ハンマー: 横ふり（道を横切る）/ along = 縦ふり（坂にまっすぐ立てる）
     hammer(q, v, o) {
-      const k = q.dy / q.len, s = Math.hypot(1, k), f = fwd(q.a), r = rgt(q.a), g = posOf(q, v, o.u || 0), al = o.along, n = al ? [-f[0] * k / s, 1 / s, -f[1] * k / s] : [0, 1, 0], d = al ? [f[0] / s, k / s, f[1] / s] : [r[0], 0, r[1]], h = HAMMER.L + HAMMER.R + HAMMER.CLEAR;
-      C.hammers.push({ p: [g[0] + n[0] * h, g[1] + n[1] * h, g[2] + n[2] * h], n, d, a: q.a, along: !!al, A: o.A, w: TAU / o.T, ph: o.ph, road: q, v, u: o.u || 0 }); C.marks.push({ q, v, u: o.u || 0, w: al ? 2.4 : q.w - (q.rail ? 0.8 : 0), len: al ? 5.6 : 2.4 });
+      const k = q.dy / q.len, s = Math.hypot(1, k), f = fwd(q.a), r = rgt(q.a), g = posOf(q, v, o.u || 0), al = o.along, n = al ? [-f[0] * k / s, 1 / s, -f[1] * k / s] : [0, 1, 0], d = al ? [f[0] / s, k / s, f[1] / s] : [r[0], 0, r[1]], z = o.s || 1, h = (HAMMER.L + HAMMER.R) * z + HAMMER.CLEAR;
+      C.hammers.push({ p: [g[0] + n[0] * h, g[1] + n[1] * h, g[2] + n[2] * h], n, d, a: q.a, along: !!al, A: o.A, w: TAU / o.T, ph: o.ph, road: q, v, u: o.u || 0, s: z }); C.marks.push({ q, v, u: o.u || 0, w: al ? 2.4 : q.w - (q.rail ? 0.8 : 0), len: (al ? 5.6 : 2.4) * z });
     },
     // 回る円盤: 前後の道は、ふちの下に少しもぐらせる
     disc(R, dw) { const f = fwd(c.a), q = { x: c.x + f[0] * (R - 0.8), y: c.y + 0.06, z: c.z + f[1] * (R - 0.8), R, dw, a: c.a }; C.discs.push(q); C.path.push([c.x, c.y, c.z], [q.x, c.y, q.z]); T.go(2 * R - 1.6); return q; },
@@ -42,86 +42,11 @@ export function track(C) {
 }
 function line(C) { C.cum = [0]; for (let i = 1; i < C.path.length; i++) { const a = C.path[i - 1], b = C.path[i]; C.cum.push(C.cum[i - 1] + Math.hypot(b[0] - a[0], b[2] - a[2])); } C.total = C.cum[C.cum.length - 1]; }
 // 広場型のステージの共通: まん中が原点、道のりは使わない
-function arena(C, R) { C.arena = true; C.R = R; C.path = [[0, 0, -R], [0, 0, R]]; line(C); C.goalS = 1e9; C.goal = C.start = null; C.startS = 0; return C; }
-const ring = (n, r) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU + Math.PI, x = Math.sin(a) * r, z = Math.cos(a) * r; return { p: [x, 0, z], a: Math.atan2(-x, -z) }; });
+export function arena(C, R) { C.arena = true; C.R = R; C.path = [[0, 0, -R], [0, 0, R]]; line(C); C.goalS = 1e9; C.goal = C.start = null; C.startS = 0; return C; }
+export const ring = (n, r) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU + Math.PI, x = Math.sin(a) * r, z = Math.cos(a) * r; return { p: [x, 0, z], a: Math.atan2(-x, -z) }; });
 export const box = (q, v, u, len, w, h) => { const p = posOf(q, v, u, h); return { x: p[0], y: p[1], z: p[2], a: q.a, len, dy: 0, w, th: h + 0.4, kind: "wall", f: fwd(q.a), r: rgt(q.a) }; };
 
-// ========== ハンマー坂 ==========
-// 形は毎回同じ（Stage を使い回すため）。変わるのは、ハンマー・棒・玉などのタイミングだけ
-export const LOW2 = () => [{ a: 0, h: 0.5 }, { a: Math.PI, h: 0.5 }], MIX = () => [{ a: 0, h: 0.5 }, { a: Math.PI, h: 0.5 }, { a: Math.PI / 2, h: 1.34, high: 1 }];
-function hammer(seed) {
-  const C = base("hammer", "ハンマー坂", "race", seed, 150), rnd = rng(seed), T = track(C), b0 = rnd() * TAU, around = (q, v, r, n, big) => { for (let i = 0; i < n; i++) T.coin(q, v + Math.cos(i * TAU / n + 0.785) * r, Math.sin(i * TAU / n + 0.785) * r, big); };
-  // 1. スタート → 手すりつきの坂（横ふり3つで練習）
-  const st = T.road(13, 0, 12); C.startLine = 9.5; C.start = { q: st, v: 6.2 }; T.cp(st, 6.2);
-  const A = T.road(31, 6, 9, { rail: true }); [[8, 3.6], [16.5, 3.4], [25, 3.2]].forEach(([v, per], i) => { T.hammer(A, v, { A: 0.6, T: per, ph: b0 + i * 1.9 + rnd() * 1.2 }); T.coin(A, v, [2.9, -2.9, 2.9][i]); });
-  // 2. 踊り場: 低い棒 → 手すりのない坂
-  const B = T.road(15, 0, 13); T.cp(B, 1.2); T.spin(B, 8.6, { R: 5.3, w: 1.45, ph: rnd() * TAU, arms: LOW2() }); around(B, 8.6, 1.35, 2);
-  const D = T.road(28, 5.4, 8); T.cp(D, 1.2); [[8, 3.1], [15, 2.9], [22.5, 2.6]].forEach(([v, per], i) => T.hammer(D, v, { A: 0.58, T: per, ph: b0 + 1 + i * 2.3 + rnd() * 1.4 })); T.coin(D, 15, 2.8); T.coin(D, 22.5, -2.6);
-  // 3. 曲がり角: 低い棒と高い棒 → とび石
-  const E = T.road(15, 0, 15); T.cp(E, 1.2); T.spin(E, 7.5, { R: 5.6, w: -1.3, ph: rnd() * TAU, arms: MIX() }); around(E, 7.5, 1.35, 2); T.turn(E, 90);
-  const S0 = T.road(4, 0, 8); T.cp(S0, 1.6); const Q = [[2.2, 4], [2.3, 5], [2.2, 4]].map(([g, l]) => { T.go(g, 0.35); return T.road(l, 0, 5, { kind: "stone" }); }); T.hammer(Q[1], 2.9, { A: 0.55, T: 3.1, ph: b0 + rnd() * TAU }); T.coin(Q[1], 2.9, 1.9); T.go(2.3, 0.35);
-  const F = T.road(12, 0, 12); T.cp(F, 2); T.turn(F, -90);
-  // 4. 下へ流れるベルトの坂
-  const H = T.road(27, 4.2, 9, { belt: -2.3, rail: true }); [[7, 3.3], [14, 3.0], [21, 2.8]].forEach(([v, per], i) => T.hammer(H, v, { A: 0.58, T: per, ph: b0 + 2 + i * 1.7 + rnd() * 1.2 })); T.coin(H, 14, 3); T.coin(H, 7, -3);
-  // 5. 回る円盤2枚。間の橋にハンマー、2枚目には棒
-  const I = T.road(6, 0, 9); T.cp(I, 1.8); T.disc(6.2, 0.85); const J = T.road(6.4, 0, 6); T.hammer(J, 3.2, { A: 0.58, T: 2.9, ph: rnd() * TAU }); const K = T.disc(6.2, -1.0); C.spins.push({ p: [K.x, K.y, K.z], w: 1.15, ph: rnd() * TAU, arms: LOW2(), R: 5.2, pole: 0.45, h: 2 }); C.coins.push({ p: [K.x + 1.4, K.y + 0.7, K.z], v: 1 });
-  // 6. 分かれ道: 右 = 細い一本橋（大きいコイン）/ 左 = ハンマーが4つの広い道
-  const L = T.road(11, 0, 17); T.cp(L, 2.5); const M = T.road(28, 0, 7, { u: -4.5, side: 1 }), N = T.road(28, 0, 1.5, { u: 5.2, side: 1, kind: "stone" }); C.path.push([T.c.x, T.c.y, T.c.z], posOf(M, 1), posOf(M, 27)); C.fks = [{ x: T.c.x, z: T.c.z, a: T.c.a, len: 28, i0: C.path.length - 3, i1: C.path.length }]; T.go(28); [5, 11.5, 18, 24.5].forEach((v, i) => T.hammer(M, v, { A: 0.56, T: 2.8 - i * 0.08, ph: b0 + i * 1.5 + rnd() })); T.coin(N, 14, 0, true);
-  const O = T.road(16, 0, 16.5); T.cp(O, 2.5); T.turn(O, 90);
-  // 7. 横に動く床
-  T.movers(3, { gap: 2.1, len: 5, w: 5.2, side: 2.6, T: 5.6, ph: rnd() * TAU, step: 1.2 }).forEach((q, i) => i === 1 && C.coins.push({ p: posOf(q, 2.5, 0, 0.7), v: 1 }));
-  const R = T.road(12, 0, 12); T.cp(R, 2); T.turn(R, -90);
-  // 8. 玉が転がってくる坂
-  const U = T.road(34, 6.4, 9.6, { rail: true }); T.rolls(U, { sp: 7.2, r: 1.0, every: 1.55, rnd }); T.coin(U, 17, -3.2);
-  // 9. 最後の坂: 横ふり3つの波 → 縦ふり3連（空いている列を選ぶ）
-  const V = T.road(10, 0, 11); T.cp(V, 2); const G = T.road(42, 9.5, 8.4), wv = rnd() * TAU, lv = rnd() * TAU; [9, 15.5, 22].forEach((v, i) => T.hammer(G, v, { A: 0.58, T: 2.8, ph: wv - i * 1.35 })); [-2.75, 0, 2.75].forEach((u, i) => T.hammer(G, 33, { u, along: true, A: 0.6, T: 2.7, ph: lv + i * TAU / 3 })); T.coin(G, 33, 2.75, true);
-  return T.end(T.road(16, 0, 14), 4.5);
-}
-
-// ========== はずれ扉 ==========
-// 1列に5枚。通れるのは2枚、列によっては1枚がコイン部屋（行き止まり）、のこりはかべ。通れる扉は、ときどき一瞬だけすき間が光る
-// 列と列の間は、毎回ちがうしかけ。向きはまっすぐのまま（扉の見た目と自動操作が、まっすぐの前提）
-export const DOOR = { W: 2.2, POST: 0.4, H: 3.9, T: 0.4, N: 5, ROOM: 3.2 };
-function doors(seed) {
-  const C = base("doors", "はずれ扉", "race", seed, 150), rnd = rng(seed), T = track(C), D = DOOR, W = D.N * D.W + (D.N + 1) * D.POST;
-  const st = T.road(13, 0, 13); C.startLine = 9.5; C.start = { q: st, v: 6.2 }; T.cp(st, 6.2); C.doors = []; let row = 0;
-  // coin = コイン部屋の中身（0 = 部屋なし）、bar = 扉の前の回る棒
-  const doorRow = (coin, bar) => {
-    const len = bar ? 17 : 12, q = T.road(len, 0, W); T.cp(q, 1.4); const v = len - D.ROOM - D.T - 1.1, y = q.y;
-    if (bar) { T.spin(q, v - 6.2, { R: 4.4, w: (row % 2 ? -1 : 1) * (1.25 + row * 0.04), ph: rnd() * TAU, arms: bar === "low" ? LOW2() : [{ a: 0, h: 0.5 }, { a: Math.PI, h: 1.34, high: 1 }] }); T.coin(q, v - 6.2, (row % 2 ? 1 : -1) * 1.4); }
-    const type = shuffle([1, 1, coin ? 2 : 0, 0, 0], rnd), per = 3.1 + rnd() * 0.5, ph = rnd() * per; let k = 0;
-    for (let i = 0; i < D.N; i++) { const u = (i - 2) * (D.W + D.POST), p = posOf(q, v, u); C.doors.push({ x: p[0], y, z: p[2], a: q.a, f: fwd(q.a), r: rgt(q.a), len: D.T, w: D.W, h: D.H, type: type[i], row, i, T: per, ph: type[i] === 1 ? ph + per / 2 * k++ : 0, q, v, u });
-      if (type[i] === 2) { for (const s of [-1, 1]) C.blocks.push({ ...box(q, v + D.T, u + s * (D.W + 0.2) / 2, D.ROOM, 0.2, D.H * 0.62), room: 1 }); C.blocks.push({ ...box(q, v + D.T + D.ROOM - 0.2, u, 0.4, D.W + 0.4, D.H * 0.62), room: 1 }); if (coin > 2) T.coin(q, v + 2.3, u, true); else for (const s of [-1, 1]) T.coin(q, v + 2.4, u + s * 0.5); } }
-    for (let i = 0; i <= D.N; i++) C.blocks.push({ ...box(q, v, (i - 2.5) * (D.W + D.POST), D.T, D.POST, D.H + 0.5), post: 1 });
-    for (const s of [-1, 1]) C.blocks.push({ ...box(q, v, s * (W / 2 + 1.5), D.T, 3, D.H + 0.5), wing: 1 });   // はみ出して回りこめないように
-    row++; return q;
-  };
-  doorRow(0); T.road(7, 1.5, W); doorRow(2, "low");
-  { const q = T.road(17, 0, 7.4); T.punches(q, [[3.5, 1], [7, -1], [10.5, 1], [14, -1]], { T: 2.8, ph: rnd(), step: 0.27 }); }   // パンチ通り
-  doorRow(2);
-  T.movers(2, { gap: 2.1, len: 5, w: 5.2, side: 2.6, T: 5.6, ph: rnd() * TAU, step: 1.2 }); doorRow(5, "both");   // 横に動く床
-  { const q = T.road(15, 2.4, 9, { belt: -2.5, rail: true }); }   // 逆向きのベルト
-  doorRow(0); { const c = T.blinks(4, { ph: rnd() }); C.coins.push({ p: posOf(c[4], 1.5, 0, 0.7), v: 1 }); }   // 点滅する橋
-  doorRow(2, "low");
-  { const d = (T.road(3, 0, 8), T.disc(6.6, 0.95)); T.road(3, 0, 8); C.spins.push({ p: [d.x, d.y, d.z], w: -1.1, ph: rnd() * TAU, arms: LOW2(), R: 5.6, pole: 0.45, h: 2 }); C.coins.push({ p: [d.x + 1.4, d.y + 0.7, d.z], v: 1 }); }   // 回る円盤
-  doorRow(0); { const q = T.road(20, 3, 8.4), p = rnd() * TAU; T.hammer(q, 6.5, { A: 0.57, T: 3, ph: p }); T.hammer(q, 14, { A: 0.57, T: 2.8, ph: p + 2 }); }   // ハンマー
-  doorRow(2, "both"); { const q = T.road(17, 0, 7.4, { belt: 2.6 }); T.punches(q, [[4.5, -1], [9, 1], [13.5, -1]], { T: 2.6, ph: rnd(), step: 0.36 }); }   // 前へ流れるベルト＋パンチ
-  doorRow(5); { const q = T.road(26, 4.4, 10, { rail: true }); T.rolls(q, { sp: 6.6, r: 1.0, every: 1.7, rnd }); }   // 玉の坂
-  doorRow(0, "low"); { const q = T.road(6, 0, 10.6); T.cp(q, 1.4); for (const u of [-3.9, -1.3, 1.3, 3.9]) T.pad(q, 4.7, u, 15.2, 1.28); T.go(4.8, 1.0); }   // ジャンプ台で大きなすき間をこえる
-  doorRow(0); C.rows = row;
-  C.open = new Float64Array(C.doors.length).fill(Infinity);   // 開いた時刻（みんな同じ。後ろの人は開いた扉を通れる）
-  C.glint = (d, t) => d.type !== 1 ? 0 : (((t + d.ph) % d.T) + d.T) % d.T < 0.42 ? 1 : 0;
-  C.touch = (p, t) => {
-    let hit = -1; for (let i = 0; i < C.doors.length; i++) {
-      const d = C.doors[i]; if (d.z < p.z - 5) continue; if (d.z > p.z + 5) break; if (C.open[i] <= t || Math.abs(d.z - p.z) + Math.abs(d.x - p.x) > 6) continue; const [v, u] = local(d, p.x, p.z); if (Math.abs(u) > d.w / 2 || v < -P.R - 0.04 || v > d.len + P.R || p.y > d.y + d.h || p.y < d.y - 1) continue;
-      if (d.type) { hit = i; if (p.door !== i) { if (p.door < 0) { p.vx *= 0.62; p.vz *= 0.62; } p.ev.push({ e: "door", i, t, k: d.type }); } continue; }
-      const vn = p.vx * d.f[0] + p.vz * d.f[1], front = v < d.len / 2, k = (front ? -P.R : d.len + P.R) - v; p.x += d.f[0] * k; p.z += d.f[1] * k; if (front ? vn <= 0 : vn >= 0) continue; p.vx -= d.f[0] * vn; p.vz -= d.f[1] * vn;
-      if (front && vn > 0.5 && p.safe <= 0 && p.st !== "tumble") { p.vx = -d.f[0] * 4.6; p.vz = -d.f[1] * 4.6; p.vy = 4.2; p.ground = false; p.slope = null; p.st = "tumble"; p.stT = 0; p.dived = false; p.yaw = Math.atan2(d.f[0], d.f[1]); p.hits++; p.ev.push({ e: "hit", k: "door", i, v: 6 }); }
-    }
-    p.door = hit;
-  };
-  const Z = T.road(16, 0, 14); return T.end(Z, 4.5);
-}
+export const LOW2 = () => [{ a: 0, h: 0.5 }, { a: Math.PI, h: 0.5 }];
 
 // ========== ぐるぐる縄跳び ==========
 // 丸い台。低い棒（跳ぶ）と高い棒（ダイブ）が反対向きに回り、だんだん速くなる。外側の輪は、とちゅうで落ちていく
@@ -389,4 +314,4 @@ function ship(seed, n = 4) {
   C.spot = (p, t) => { const x = (p.slot % 4 - 1.5) * 1.6, z = p.slot % 2 ? 1.2 : -1.2; return { p: [x, C.hAt(x, z, t), z], a: 0 }; }; C.save = (p, t) => C.spot(p, t).p; for (const c of C.coins) c.p = c.at(c.t0); return finish(C);
 }
 
-export const BUILD = { hammer, doors, rope, panels, snow, cannon, balloon, tower, ship };
+export const BUILD = { rope, panels, snow, cannon, balloon, tower, ship };

@@ -1,8 +1,8 @@
-// 11〜20 番目のコースの世界: 床の色・空・まわりの景色。しかけの絵は parts2.js
+// 11〜20 番目のステージの世界: 床の色・空・まわりの景色。しかけの絵は parts2.js
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { Bag, INK, mat, lineMat, M4, chunks, cyl, sph, lathe as lathe0, rod, Stage, v3 } from "./scene.js";
-import { pathAt, rgt, fwd, posOf } from "./sim.js";
+import { Bag, mat, M4, chunks, cyl, sph, lathe as lathe0, rod, Stage, v3 } from "./scene.js";
+import { pathAt, rgt } from "./sim.js";
 import { Parts2 } from "./parts2.js";
 const lathe = (p, s) => lathe0(p[0][1] > p[p.length - 1][1] ? [...p].reverse() : p, s);   // いつも下から上へ（面の向きをそろえる）
 const CREAM = 0xfff6e2, RED = 0xf0503c, YEL = 0xffcf33, BLUE = 0x3f9fe0, TAU = Math.PI * 2, D2 = THREE.DoubleSide;
@@ -41,27 +41,32 @@ export class Athletic extends Stage {
   constructor(C, scene) {
     const th = TH[C.kind]; C.pal = th.pal; C.deco = 1; C.noCloud = th.cloud === 0; super(C, scene); this.sky = th.sky; this.p2 = new Parts2(this, th); this.scenery(C, th);
   }
-  tramp(i) { this.parts.tramp(i); this.p2.tramp(i); }
+  tramp(i, hi) { this.p2.tramp(i, hi); }
   boing(i) { this.p2.boing(i); }
   update(t, now, dt, got) { super.update(t, now, dt, got); this.p2.update(this.C, t, now, dt); for (const f of this.an) f(t, now, dt); }
   scenery(C, th) {
-    this.an = []; const b = new Bag(), S = { spin: [], gear: [], neon: new Bag() }, P = []; for (let s = 0; s <= C.total; s += 4) P.push(pathAt(C, s).p); const free = (x, y, z, r) => P.every(p => (p[0] - x) ** 2 + (p[2] - z) ** 2 > r * r || Math.abs(p[1] - y) > 26);
-    const n = Math.min(58, Math.round(C.total / 7)), fn = DECO[C.kind], used = []; let k = 0; for (let i = 0; i < n * 2 && k < n; i++) { const s = (i + R(i, 1) * 0.8) / (n * 2) * C.total, g = pathAt(C, s), r = rgt(g.a), side = i % 2 ? 1 : -1, z = 0.8 + R(i, 2) * 0.6, d = side * (17 + R(i, 3) * 26), x = g.p[0] + r[0] * d, zz = g.p[2] + r[1] * d, y = g.p[1] - 8 + R(i, 4) * 9; if (!free(x, y, zz, 15.5) || used.some(q => Math.hypot(q[0] - x, q[1] - zz) < 9)) continue; used.push([x, zz]); fn(b, x, y, zz, z, k++, S); }
+    this.an = []; const b = new Bag(), S = { spin: [], gear: [], neon: new Bag() }, P = []; if (C.arena) this.around(C, b, S); else this.along(C, b, S);
+    this.build(C, b, S);
+  }
+  // 広場のまわりに、輪のように置く
+  around(C, b, S) {
+    const fn = DECO[C.kind], n = 26, lake = C.kind === "logs"; let k = 0; for (let i = 0; i < n; i++) { const a = (i + 0.5 + (R(i, 6) - 0.5) * 0.6) / n * TAU, d = C.R + (lake ? 20 : 17) + (i % 3) * 9 + R(i, 3) * 5, x = Math.sin(a) * d, z = Math.cos(a) * d; if (C.kind === "press" && Math.abs(x) < C.hx + 13) continue; fn(b, x, lake ? -14.1 : -9 + R(i, 4) * 9, z, 0.85 + R(i, 2) * 0.6, k++, S); }
+  }
+  // コースにそって、両わきに置く
+  along(C, b, S) {
+    const P = [], wide = C.mz ? 14 : 0; for (let s = 0; s <= C.total; s += 4) P.push(pathAt(C, s).p); const free = (x, y, z, r) => P.every(p => (p[0] - x) ** 2 + (p[2] - z) ** 2 > r * r || Math.abs(p[1] - y) > 26);
+    const n = Math.min(58, Math.round(C.total / 7)), fn = DECO[C.kind], used = []; let k = 0; for (let i = 0; i < n * 2 && k < n; i++) { const s = (i + R(i, 1) * 0.8) / (n * 2) * C.total, g = pathAt(C, s), r = rgt(g.a), side = i % 2 ? 1 : -1, z = 0.8 + R(i, 2) * 0.6, d = side * (17 + wide + R(i, 3) * 26), x = g.p[0] + r[0] * d, zz = g.p[2] + r[1] * d, y = g.p[1] - 8 + R(i, 4) * 9; if (!free(x, y, zz, 15.5 + wide) || used.some(q => Math.hypot(q[0] - x, q[1] - zz) < 9)) continue; used.push([x, zz]); fn(b, x, y, zz, z, k++, S); }
+  }
+  build(C, b, S) {
     const add = (bag, m, sh) => { const k = new THREE.Mesh(bag.geo(), m); k.castShadow = false; k.receiveShadow = !!sh; this.g.add(k); return k; }; if (b.n) { const m = mat({ side: D2 }); for (const g of chunks(b.geo(), 60)) { const k = new THREE.Mesh(g, m); k.receiveShadow = true; this.g.add(k); } } /* 見えない方は描かない */ if (S.neon.n) this.neon = add(S.neon, new THREE.MeshBasicMaterial({ vertexColors: true, side: D2 }));
     const inst = (g, m, n) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; this.g.add(q); return q; }, M = new THREE.Matrix4(), Z = new THREE.Matrix4();
     // 風車の羽根
     if (S.spin.length) { const f = new Bag(); for (let i = 0; i < 4; i++) { const g = box(0.8, 3, 0.1, 0.05, 1); g.translate(0.2, 1.9, 0); f.add(g, i % 2 ? 0xffffff : 0xffe3a8, M4(0, 0, 0, 0, 0, i * TAU / 4)); const h = box(0.14, 3.6, 0.14, 0.04, 1); h.translate(0, 1.8, 0.02); f.add(h, 0x9a6a42, M4(0, 0, 0, 0, 0, i * TAU / 4)); } f.add(sph(0.36, 12, 8), 0x9a6a42); const q = inst(f.geo(), mat({ side: D2 }), S.spin.length); this.an.push((t, now) => { S.spin.forEach(([x, y, z, s, i], j) => { const a = i * 1.3; M.makeRotationFromEuler(new THREE.Euler(0, a, now * (0.7 + (i % 3) * 0.25), "YXZ")); M.multiply(Z.makeScale(s, s, s)); M.setPosition(x + Math.sin(a) * 1.25 * s, y, z + Math.cos(a) * 1.25 * s); q.setMatrixAt(j, M); }); q.instanceMatrix.needsUpdate = true; }); }
     // 歯車
     if (S.gear.length) { const sh = new THREE.Shape(), N = 10; for (let i = 0; i < N; i++) for (const [d, r] of [[0, 0.8], [0.22, 1.02], [0.5, 1.02], [0.72, 0.8]]) { const a = (i + d) / N * TAU; sh[i || d ? "lineTo" : "moveTo"](Math.sin(a) * r, Math.cos(a) * r); } const ho = new THREE.Path(); ho.absarc(0, 0, 0.3, 0, TAU, true); sh.holes.push(ho); const g = new THREE.ExtrudeGeometry(sh, { depth: 0.22, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: 10 }), q = inst(g, new THREE.MeshLambertMaterial({ color: 0xffffff }), S.gear.length * 2); this.an.push((t, now) => { S.gear.forEach(([x, y, z, s, i], j) => { for (let k = 0; k < 2; k++) { M.makeRotationFromEuler(new THREE.Euler(0, i * 0.9, (k ? -1.37 : 1) * now * 0.35 + k, "YXZ")); const e = k ? s * 0.72 : s; M.multiply(Z.makeScale(e, e, e)); M.setPosition(x + (k ? Math.cos(i * 0.9) * s * 1.68 : 0), y + (k ? s * 0.4 : 0), z - (k ? Math.sin(i * 0.9) * s * 1.68 : 0)); q.setMatrixAt(j * 2 + k, M); } }); q.instanceMatrix.needsUpdate = true; }); S.gear.forEach((g, j) => { q.setColorAt(j * 2, new THREE.Color([0xffb03a, 0x8fa3c4, 0xe07a5a][j % 3])); q.setColorAt(j * 2 + 1, new THREE.Color([0x8fa3c4, 0xe07a5a, 0xffb03a][j % 3])); }); }
-    if (C.kind === "logs") this.river(C); if (C.kind === "moon") this.space(C); if (C.kind === "pinball") this.an.push((t, now) => { const k = 0.82 + Math.sin(now * 3) * 0.18; this.neon.material.color.setRGB(k, k, k); });
+    if (C.kind === "moon") this.space(C); if (C.kind === "pinball") this.an.push((t, now) => { const k = 0.82 + Math.sin(now * 3) * 0.18; this.neon.material.color.setRGB(k, k, k); });
   }
-  // 丸太流し: コースの下を流れる川
-  river(C) {
-    const y0 = -5.5, W = 15, seg = [], L = []; for (const q of C.pieces) if (!q.side && q.kind !== "rail" && q.w > 2.5) L.push(q); const step = 4; for (let s = 0; s <= C.total; s += step) { const g = pathAt(C, s); seg.push([g.p[0], g.p[2], g.a, g.p[1]]); }
-    const b = new Bag(), low = seg.map((_, i) => Math.min(...seg.slice(Math.max(0, i - 2), i + 3).map(q => q[3])) + y0); for (let i = 0; i < seg.length; i++) { const [x, z, a] = seg[i], y = low[i] - i * 0.0015; b.add(new THREE.CylinderGeometry(W, W - 1.2, 0.8, 22), i % 2 ? 0x59bdea : 0x5fc3ee, M4(x, y - 0.4, z)); }
-    const m = new THREE.Mesh(b.geo(), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x1c5a78 })); m.receiveShadow = true; this.g.add(m); const n = 90, q = new THREE.InstancedMesh(new RoundedBoxGeometry(0.35, 0.08, 2.6, 1, 0.04), new THREE.MeshBasicMaterial({ color: 0xe9fbff, transparent: true, opacity: 0.75 }), n); q.frustumCulled = false; this.g.add(q); const M = new THREE.Matrix4(), Z = new THREE.Matrix4(); this.an.push((t, now) => { for (let i = 0; i < n; i++) { const e = (R(i, 1) + now * 0.012 * (0.8 + R(i, 2) * 0.4)) % 1, s = (1 - e) * C.total, g = pathAt(C, s), r = rgt(g.a), u = (R(i, 3) - 0.5) * 24, j = Math.min(low.length - 1, Math.max(0, Math.round(s / step))), k = Math.min(1, e * 12, (1 - e) * 12) + 1e-4; M.makeRotationY(g.a); M.multiply(Z.makeScale(k, 1, k)); M.setPosition(g.p[0] + r[0] * u, Math.max(low[j], low[Math.min(low.length - 1, j + 1)], low[Math.max(0, j - 1)]) + 0.06, g.p[2] + r[1] * u); q.setMatrixAt(i, M); } q.instanceMatrix.needsUpdate = true; });
-  }
-  // 月面さんぽ: 星と、遠くの地球
+  // UFOライト: 星と、遠くの地球
   space(C) {
     const n = 420, p = new Float32Array(n * 3), c = new Float32Array(n * 3), K = [new THREE.Color(0xffffff), new THREE.Color(0xffe9a8), new THREE.Color(0xbfd8ff)]; for (let i = 0; i < n; i++) { const a = R(i, 1) * TAU, h = R(i, 2) * 1.5 - 0.35, r = 250; p[i * 3] = Math.sin(a) * Math.cos(h) * r; p[i * 3 + 1] = Math.sin(h) * r; p[i * 3 + 2] = Math.cos(a) * Math.cos(h) * r; K[i % 3].toArray(c, i * 3); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("color", new THREE.BufferAttribute(c, 3)); const st = new THREE.Points(g, new THREE.PointsMaterial({ size: 2.6, sizeAttenuation: false, vertexColors: true, fog: false, depthWrite: false })); st.frustumCulled = false; st.renderOrder = -9; this.g.add(st);
     const e = new Bag().add(sph(30, 40, 26), 0x4aa8ea); for (let i = 0; i < 9; i++) { const f = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(R(i, 4) * 2 - 1, R(i, 5) * TAU, 0)); for (let j = 0; j < 4; j++) e.add(sph(5 + R(i, j) * 5, 12, 8), 0x7fcf7a, f.clone().multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(j * 0.14, j * 0.17, 0))).multiply(M4(0, 0, 25.5).scale(v3(1, 1, 0.55)))); } for (let i = 0; i < 12; i++) e.add(sph(4 + R(i, 6) * 4, 12, 8), 0xffffff, new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(R(i, 7) * 2.4 - 1.2, R(i, 8) * TAU, 0)).multiply(M4(0, 0, 29.4).scale(v3(1.7, 0.6, 0.3)))); const E = new THREE.Mesh(e.geo(), mat({ fog: false, emissive: 0x223044 })); E.renderOrder = -8; this.g.add(E); this.an.push((t, now) => { const q = this.cam; if (q) { st.position.copy(q.position); E.position.set(q.position.x + 105, q.position.y + 62, q.position.z + 190); } E.rotation.y = now * 0.03; });

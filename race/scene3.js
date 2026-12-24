@@ -1,9 +1,9 @@
 // 3〜10 番目のステージの見た目（動きは course.js）。1ラウンドごとに作り直す
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { Bag, INK, v3, mat, lineMat, depthI, M4, cyl, sph, lathe, rod, Stage, seeThrough, chunks } from "./scene.js";
+import { Bag, v3, mat, lineMat, depthI, M4, cyl, sph, lathe, rod, Stage, seeThrough, chunks } from "./scene.js";
 import { fwd, rgt } from "./sim.js";
-import { DOOR, PANEL, SNOW, CAN, POP, TOWER } from "./course.js";
+import { PANEL, SNOW, CAN, POP, TOWER } from "./course.js"; import { DOOR } from "./course2.js";
 const CREAM = 0xfff6e2, RED = 0xf0503c, YEL = 0xffcf33, BLUE = 0x3f9fe0, TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const rbox = (w, h, d, r = 0.12, s = 2) => new RoundedBoxGeometry(w, h, d, s, r);
 class Course extends Stage {
@@ -24,10 +24,10 @@ class DoorStage extends Course {
     super(C, scene); const D = DOOR, wall = new Bag(), at = (q, v, u, h) => C.pos({ ...q, len: q.len, dy: 0 }, v, u, h);
     for (const q of C.blocks) { const y0 = q.y - q.th + 0.4, H = q.y - y0; if (q.post) { const n = 5; for (let i = 0; i < n; i++) { const g = rbox(q.w + 0.04, H / n, q.len + 0.24, 0.07, 1); wall.add(g, i % 2 ? CREAM : RED, M4(q.x, y0 + H * (i + 0.5) / n, q.z + q.len / 2)); } wall.add(sph(0.3, 12, 8), YEL, M4(q.x, q.y + 0.18, q.z + q.len / 2)); }
       else if (q.wing) for (let i = 0; i < 2; i++) wall.add(rbox(q.w, H / 2 - 0.04, q.len, 0.12), i ? 0xcabdf8 : 0xb9a8f2, M4(q.x, y0 + H * (0.25 + i * 0.5), q.z + q.len / 2)); else wall.add(rbox(q.w, H, q.len, 0.08), 0x7a5fc0, M4(q.x, y0 + H / 2, q.z + q.len / 2)); }
-    for (let r = 0; r < C.rows; r++) { const d = C.doors[r * D.N + 2], w = D.N * (D.W + D.POST) + D.POST; for (let i = 0; i < 9; i++) wall.add(rbox(w / 9 + 0.01, 0.62, D.T + 0.3, 0.1, 1), i % 2 ? CREAM : BLUE, M4(d.x + (i - 4) * w / 9, d.y + D.H + 0.3, d.z + D.T / 2)); for (const m of C.doors.slice(r * D.N, r * D.N + D.N)) if (m.type === 2) { for (let i = 0; i < 3; i++) wall.add(rbox(D.W + 0.1, 0.02, 0.9, 0.01, 1), i % 2 ? 0x9a7fe0 : 0x8b6fd2, M4(m.x, m.y + 0.02, m.z + D.T + 0.6 + i * 1.0)); } }
+    for (let r = 0; r < C.rows; r++) { const L = C.doors.filter(d => d.row === r), d = L[0], x0 = (d.x + L[L.length - 1].x) / 2, w = L.length * (D.W + D.POST) + D.POST, n = L.length * 2 + 1; for (let i = 0; i < n; i++) wall.add(rbox(w / n + 0.01, 0.62, D.T + 0.3, 0.1, 1), i % 2 ? CREAM : BLUE, M4(x0 + (i - (n - 1) / 2) * w / n, d.y + D.H + 0.3, d.z + D.T / 2)); for (const m of L) if (m.type === 2) { for (let i = 0; i < 3; i++) wall.add(rbox(D.W + 0.1, 0.02, 0.9, 0.01, 1), i % 2 ? 0x9a7fe0 : 0x8b6fd2, M4(m.x, m.y + 0.02, m.z + D.T + 0.6 + i * 1.0)); } }
     this.mesh(wall, seeThrough(mat()), { chunk: 40 });
     // 扉: 本体（色つき）＋ かざり（板・取っ手）。当たりもはずれも同じ見た目
-    const n = C.doors.length, body = new Bag().add(rbox(D.W - 0.08, D.H - 0.06, D.T * 0.6, 0.1), 0xffffff, M4(0, D.H / 2, 0)), trim = new Bag(); for (const s of [-1, 1]) { trim.add(rbox(D.W * 0.66, D.H * 0.34, 0.06, 0.03, 1), CREAM, M4(0, D.H * 0.72, s * D.T * 0.31)).add(rbox(D.W * 0.66, D.H * 0.3, 0.06, 0.03, 1), CREAM, M4(0, D.H * 0.27, s * D.T * 0.31)).add(sph(0.13, 8, 6), YEL, M4(-D.W * 0.36, D.H * 0.49, s * D.T * 0.42)); }
+    const n = C.doors.length, body = new Bag().add(rbox(D.W - 0.08, D.H - 0.06, D.T * 0.6, 0.1, 1), 0xffffff, M4(0, D.H / 2, 0)), trim = new Bag(); for (const s of [-1, 1]) { trim.add(new THREE.BoxGeometry(D.W * 0.66, D.H * 0.34, 0.06), CREAM, M4(0, D.H * 0.72, s * D.T * 0.31)).add(new THREE.BoxGeometry(D.W * 0.66, D.H * 0.3, 0.06), CREAM, M4(0, D.H * 0.27, s * D.T * 0.31)).add(sph(0.13, 8, 6), YEL, M4(-D.W * 0.36, D.H * 0.49, s * D.T * 0.42)); }
     const see = () => seeThrough(mat()); this.dA = this.inst(body.geo(), see(), n, { line: 0.03, lineM: seeThrough(lineMat(0.03)) }); this.dB = this.inst(trim.geo(), see(), n, { shadow: false }); this.dB.instanceMatrix = this.dA.instanceMatrix; const c = [0x5aa9f0, 0xff8f6b, 0x6fcfa6, 0xffc94d, 0xf590b8]; C.doors.forEach((d, i) => this.dA.setColorAt(i, _C.set(d.type === 2 ? 0x5b43a8 : c[(d.i + d.row * 2) % 5])));
     // コイン部屋の扉のしるし
     const em = new Bag(); for (const s of [-1, 1]) em.add(cyl(0.62, 0.62, 0.1, 24), 0xffc928, M4(0, D.H * 0.5, s * D.T * 0.4, Math.PI / 2)).add(cyl(0.44, 0.44, 0.12, 24), 0xffe58a, M4(0, D.H * 0.5, s * D.T * 0.4, Math.PI / 2)); this.cd = C.doors.filter(d => d.type === 2); this.dC = this.inst(em.geo(), see(), this.cd.length, { line: 0.03, lineM: seeThrough(lineMat(0.03)) });
@@ -243,6 +243,7 @@ const sv = s => `<svg viewBox="0 0 24 24">${s}</svg>`, SVG = { right: sv('<path 
 export function sign(C, t, p, yaw = 0) {
   if (t < 0) return null; if (C.warn) { const w = p ? C.warn(p, t) : 0; return w ? { t: w > 0 ? SVG.ball + SVG.right : SVG.left + SVG.ball, k: 0, hot: 1 } : null; }
   if (C.cans) return p && p.st === "can" && p.ground && t < C.tEnd ? { t: SVG.jump, k: Math.max(0, 1 - p.stT / CAN.AUTO) } : null;
+  if (C.kind === "ice") return p && !p.fin ? { t: `<b class="lap">${Math.min(2, 1 + Math.floor(Math.max(0, p.s - C.goalV) / C.S))}<small>/2周</small></b>`, k: 0 } : null;
   if (C.next) { const q = t < C.tEnd ? C.next(t) : null; return q ? { t: `<svg viewBox="0 0 24 24"><path d="M12 2l9 10h-5v10H8V12H3z"/></svg>`, rot: yaw - q.T.a, k: q.k, hot: !q.on } : null; }
   if (C.lava) { const d = p && p.st !== "out" && !p.fin ? p.y - C.lava(t) : 99; return d < 3.6 ? { t: SVG.slime + SVG.up, k: 0, hot: 1 } : null; }
   if (C.kind !== "panels") return null; const c = C.cycAt(t); return t < c.t0 || t >= c.t3 ? null : t < c.t1 ? { t: SVG.eye, k: (c.t1 - t) / (c.t1 - c.t0) } : { img: picURL(c.target), k: t < c.t2 ? (c.t2 - t) / (c.t2 - c.t1) : 0 }; }

@@ -2,8 +2,8 @@
 // - しかけの位置は「レースの時計 t」だけで決まる（足しこみをしない）。オンラインでは時計と seed を合わせるだけでそろう
 // - 当たり判定の大きさと速さは、どのキャラも同じ
 // 単位は m と秒。y が上。向き a のとき、前 = (sin a, cos a)、右 = (-cos a, sin a)
-import { BUILD } from "./course.js"; import { BUILD2 } from "./course2.js"; import { gimInit, gimParts, gimMov, gimTouch, windAt, SLIDE, CRUMB } from "./gim.js";   // 3〜10 番目のステージ（たがいに読みこむが、使うのは make() の中だけなので問題ない）
-export { stepCrumb, windAt } from "./gim.js";
+import { BUILD } from "./course.js"; import { BUILD2 } from "./course2.js"; import { gimInit, gimParts, gimTouch, SLIDE, BOUNCE, EARLY, LATE } from "./gim.js";   // たがいに読みこむが、使うのは make() の中だけなので問題ない
+export { seeTick, seeY } from "./gim.js";
 export const DT = 1 / 120;
 export const P = {
   R: 0.4, H: 1.35, LOW: 0.8,          // 当たり判定（立っているとき / ダイブ・ころび中の高さ）
@@ -28,16 +28,15 @@ const mod1 = v => v - Math.floor(v);
 export function setParts(C, t) {
   t = Math.min(t, C.tEnd); if (C.pt === t) return; C.pt = t;
   for (const q of C.mvs) {
-    if (q.mv && q.mv.L) { const m = q.mv, w = 2 * Math.PI / m.T, a = w * t + m.ph, o = m.A * Math.sin(a), c = t < C.tEnd ? Math.cos(a) * w * m.A : 0, s = Math.sin(o) * m.L; q.x = q.bx + m.n[0] * s; q.z = q.bz + m.n[1] * s; q.y = q.by + m.L * (1 - Math.cos(o)); q.vel[0] = m.n[0] * m.L * Math.cos(o) * c; q.vel[1] = m.n[1] * m.L * Math.cos(o) * c; }   // つり床: 長さ L のひもで、角 A までゆれる
-    else if (q.mv) { const m = q.mv, w = 2 * Math.PI / m.T, a = w * t + m.ph, s = Math.sin(a), c = t < C.tEnd ? Math.cos(a) * w : 0; q.x = q.bx + m.d[0] * s; q.y = q.by + m.d[1] * s; q.z = q.bz + m.d[2] * s; q.vel[0] = m.d[0] * c; q.vel[1] = m.d[2] * c; }
+    if (q.mv) { const m = q.mv, w = 2 * Math.PI / m.T, a = w * t + m.ph, s = Math.sin(a), c = t < C.tEnd ? Math.cos(a) * w : 0; q.x = q.bx + m.d[0] * s; q.y = q.by + m.d[1] * s; q.z = q.bz + m.d[2] * s; q.vel[0] = m.d[0] * c; q.vel[1] = m.d[2] * c; }
     if (q.blink) { const e = mod1(t / q.blink.T + q.blink.ph) * q.blink.T; q.off = e >= q.blink.on; q.left = q.off ? e - q.blink.T : q.blink.on - e; }   // left = 消えるまで（消えている間は、出るまでを負で）
   }
   gimParts(C, t);
 }
 // 立っている床が動いている速さ
-export const surf = p => { const q = p.sf; if (!q) return null; if (q.vel) return q.vel; if (q.belt) return [q.f[0] * q.belt, q.f[1] * q.belt]; if (q.cross) return [q.r[0] * q.cross, q.r[1] * q.cross]; if (q.see) { const k = -q.dy / q.len * SLIDE; return [q.f[0] * k, q.f[1] * k]; } return [q.dw * (p.z - q.z), -q.dw * (p.x - q.x)]; };
-// 転がる玉: 坂 q を上から下へ。us = 1個ごとの横の場所
-export function rollAt(C, b, t) { t = Math.min(t, C.tEnd); const q = b.q, e = t / b.T + b.ph, n = Math.floor(e), d = (e - n) * b.T * b.sp, k = Math.max(0, Math.min(1, d / 1.2, (q.len - d) / 0.9)), u = b.us[((n % b.us.length) + b.us.length) % b.us.length], v = q.len - d; return { on: k > 0.02, k, d, p: posOf(q, v, u, b.r * k) }; }
+export const surf = p => { const q = p.sf; if (!q) return null; if (q.vel) return q.vel; if (q.belt) return [q.f[0] * q.belt, q.f[1] * q.belt]; if (q.see) { const k = -q.dy / q.len * SLIDE; return [q.f[0] * k, q.f[1] * k]; } const o = q.fan || q; return [q.dw * (p.z - o.z), -q.dw * (p.x - o.x)]; };
+// 転がる玉: 坂 q を上から下へ。us = 1個ごとの横の場所 / zig = { A, k, us } 左右のかべではね返りながら（vu = 横の速さ）
+export function rollAt(C, b, t) { t = Math.min(t, C.tEnd); const q = b.q, e = t / b.T + b.ph, n = Math.floor(e), d = (e - n) * b.T * b.sp, k = Math.max(0, Math.min(1, d / 1.2, (q.len - d) / 0.9)), L = b.us || b.zig.us, o = L[((n % L.length) + L.length) % L.length], v = q.len - d; let u = o, vu = 0; if (b.zig) { const e = (o + d * b.zig.k / b.zig.A) % 4, w = b.zig.k * b.sp; if (e < 1) { u = e; vu = w; } else if (e < 3) { u = 2 - e; vu = -w; } else { u = e - 4; vu = w; } u *= b.zig.A; } return { on: k > 0.02, k, d, u, vu, p: posOf(q, v, u, b.r * k) }; }
 // 横から出るパンチ: 出る前にふるえる。k = 0〜1 出ぐあい
 export function punchAt(C, q, t) { t = Math.min(t, C.tEnd); const e = mod1(t / q.T + q.ph), s = (e - 0.8) / 0.2; return { k: e < 0.6 ? 0 : e < 0.67 ? (e - 0.6) / 0.07 : e < 0.8 ? 1 : 1 - s * s * (3 - 2 * s), v: e >= 0.6 && e < 0.67 ? 1 / (0.07 * q.T) : 0, warn: e > 0.38 && e < 0.6 }; }
 export const posOf = (q, v, u = 0, h = 0) => { const f = fwd(q.a), r = rgt(q.a); return [q.x + f[0] * v + r[0] * u, q.y + q.dy * v / q.len + h, q.z + f[1] * v + r[1] * u]; };
@@ -92,17 +91,17 @@ const still = [0, 0, 0];
 export function movers(C, t, out = []) {
   out.length = 0; const over = t > C.tEnd; if (over) t = C.tEnd;
   C.hammers.forEach((h, i) => {
-    const q = hammerAngle(h, t), w = h.A * h.w * Math.cos(h.w * t + h.ph), s = Math.sin(q), c = Math.cos(q), L = HAMMER.L, e = HAMMER.HALF, { p, n, d } = h;
+    const q = hammerAngle(h, t), w = h.A * h.w * Math.cos(h.w * t + h.ph), s = Math.sin(q), c = Math.cos(q), z = h.s || 1, L = HAMMER.L * z, e = HAMMER.HALF * z, { p, n, d } = h;
     const tan = [d[0] * c + n[0] * s, d[1] * c + n[1] * s, d[2] * c + n[2] * s], dn = [d[0] * s - n[0] * c, d[1] * s - n[1] * c, d[2] * s - n[2] * c];
     const at = (l, k) => [p[0] + dn[0] * l + tan[0] * k, p[1] + dn[1] * l + tan[1] * k, p[2] + dn[2] * l + tan[2] * k], ve = (l, k) => [w * (tan[0] * l - dn[0] * k), w * (tan[1] * l - dn[1] * k), w * (tan[2] * l - dn[2] * k)];
-    out.push({ k: "hammer", i, a: at(L, -e), b: at(L, e), va: ve(L, -e), vb: ve(L, e), r: HAMMER.R });
-    out.push({ k: "shaft", i, a: at(L * 0.35, 0), b: at(L - 0.6, 0), va: ve(L * 0.35, 0), vb: ve(L - 0.6, 0), r: HAMMER.SHAFT });
+    out.push({ k: "hammer", i, a: at(L, -e), b: at(L, e), va: ve(L, -e), vb: ve(L, e), r: HAMMER.R * z });
+    out.push({ k: "shaft", i, a: at(L * 0.35, 0), b: at(L - 0.6, 0), va: ve(L * 0.35, 0), vb: ve(L - 0.6, 0), r: HAMMER.SHAFT * z });
   });
   C.wall.forEach((w, i) => { const e = t - w.t; if (e < 0 || e > P.WALL_T || (w.k >= 0 && C.van[w.k] <= t)) return; const r = P.WALL_R * Math.min(1, 0.25 + e * 4) * Math.min(1, (P.WALL_T - e) * 5 + 0.05), g = rgt(w.a); out.push({ k: "wall", i, a: [w.x - g[0] * P.WALL_W, w.y + 1.1, w.z - g[1] * P.WALL_W], b: [w.x + g[0] * P.WALL_W, w.y + 1.1, w.z + g[1] * P.WALL_W], va: [0, 0, 0], vb: [0, 0, 0], r }); });
-  C.spins.forEach((s, i) => { const q = spinAngle(s, t), sw = s.wt ? s.wt(t) : s.w, up = s.lift ? s.lift(t) : 0; for (const m of s.arms) { const a = q + m.a, x = Math.sin(a), z = Math.cos(a), at = l => [s.p[0] + x * l, s.p[1] + m.h + up, s.p[2] + z * l], ve = l => [sw * z * l, 0, -sw * x * l]; out.push({ k: "bar", i, a: at(0.3), b: at(s.R), va: ve(0.3), vb: ve(s.R), r: 0.22 }); } });
-  C.rolls.forEach((b, i) => { const q = rollAt(C, b, t); if (q.k < 0.6) return; const f = b.q.f, v = [-f[0] * b.sp, -b.q.dy / b.q.len * b.sp, -f[1] * b.sp], p = q.p, g = b.hl ? b.q.r : [1, 0], h = b.hl || 0.02; out.push({ k: "roll", i, r: b.r * q.k, a: [p[0] - g[0] * h, p[1], p[2] - g[1] * h], b: [p[0] + g[0] * h, p[1], p[2] + g[1] * h], va: v, vb: v, big: 1 }); });
+  C.spins.forEach((s, i) => { const q = spinAngle(s, t), sw = s.wt ? s.wt(t) : s.w, up = s.lift ? s.lift(t) : 0; for (const m of s.arms) { const a = q + m.a, x = Math.sin(a), z = Math.cos(a), at = l => [s.p[0] + x * l, s.p[1] + m.h + up, s.p[2] + z * l], ve = l => [sw * z * l, 0, -sw * x * l]; out.push({ k: "bar", i, a: at(0.3), b: at(s.R), va: ve(0.3), vb: ve(s.R), r: 0.22, cap: s.cap }); } });
+  C.rolls.forEach((b, i) => { const q = rollAt(C, b, t); if (q.k < 0.6) return; const f = b.q.f, h2 = b.zig ? b.q.r : [0, 0], v = [-f[0] * b.sp + h2[0] * q.vu, -b.q.dy / b.q.len * b.sp, -f[1] * b.sp + h2[1] * q.vu], p = q.p, g = b.hl ? b.q.r : [1, 0], h = b.hl || 0.02; out.push({ k: "roll", i, r: b.r * q.k, a: [p[0] - g[0] * h, p[1], p[2] - g[1] * h], b: [p[0] + g[0] * h, p[1], p[2] + g[1] * h], va: v, vb: v, big: 1 }); });
   C.punch.forEach((q, i) => { const e = punchAt(C, q, t); if (e.k < 0.05) return; const f = fwd(q.a), r = rgt(q.a), d = q.L * e.k, v = [f[0] * q.L * e.v, 0, f[1] * q.L * e.v], at = u => [q.p[0] + f[0] * d + r[0] * u, q.p[1] + 0.8, q.p[2] + f[1] * d + r[1] * u]; out.push({ k: "punch", i, r: 0.62, a: at(-0.45), b: at(0.45), va: v, vb: v }); });
-  if (C.beams.length) gimMov(C, t, out); if (C.mov) C.mov(t, out); if (over) for (const m of out) m.va = m.vb = still;
+  if (C.mov) C.mov(t, out); if (over) for (const m of out) m.va = m.vb = still;
   return out;
 }
 // 線分どうしの一番近い所
@@ -115,7 +114,7 @@ function closest(p1, q1, p2, q2) {
 
 // ---------- 人 ----------
 export function newPlayer(C, slot = 0) {
-  const p = { slot, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, st: "run", stT: 0, ground: true, slope: null, coy: 0, jb: 0, db: 0, dived: false, safe: 0, cp: 0, s: 0, maxS: 0, got: new Set(), coins: 0, hits: 0, falls: 0, fin: 0, dist: 0, ev: [], tumbleK: 1, dead: false, lv: 0, tile: -1, dash: 0, rain: 0, mag: false, dj: false, air2: false, bal: false, lg: null, others: null, pid: -1, lives: 1, door: -1, ci: -1, bn: 0, gvy: 0, on: -1, sf: null, bst: 0, ice: 0, bmp: 0 };
+  const p = { slot, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, st: "run", stT: 0, ground: true, slope: null, coy: 0, jb: 0, db: 0, dived: false, safe: 0, cp: 0, s: 0, maxS: 0, got: new Set(), coins: 0, hits: 0, falls: 0, fin: 0, dist: 0, ev: [], tumbleK: 1, dead: false, lv: 0, tile: -1, dash: 0, rain: 0, mag: false, dj: false, air2: false, bal: false, lg: null, others: null, pid: -1, lives: 1, door: -1, ci: -1, bn: 0, gvy: 0, on: -1, sf: null, bst: 0, ice: 0, bmp: 0, jt: -9, bt: -9, bv: 0 };
   if (C.starts) place(p, C.starts[slot % C.starts.length]); else toCp(C, p, 0); return p;
 }
 const place = (p, k) => { [p.x, p.y, p.z] = k.p; p.yaw = k.a; };
@@ -130,7 +129,7 @@ export const local = (q, x, z) => { const dx = x - q.x, dz = z - q.z; return [dx
 export function floorAt(C, x, z, y, m = 0.12) { return C.fl ? C.fl(x, z, y, m) : boxFloor(C, x, z, y, m); }
 export function boxFloor(C, x, z, y, m = 0.12) { let best = null;
   if (C.kind === "floor") { for (let L = 0; L < C.lv.length; L++) { const h = C.lv[L].y; if (h > y) continue; let k = tileAt(C, L, x, z); if (!solid(C, k) && m > 0) { k = -1; for (const [a, b] of EDGE) { const e = tileAt(C, L, x + a, z + b); if (solid(C, e)) { k = e; break; } } } if (solid(C, k)) return { h, q: FLAT, k, L }; } return null; }
-  for (const q of C.pieces) { if (q.off || (x - q.x) ** 2 + (z - q.z) ** 2 > q.rr) continue; const [v, u] = local(q, x, z); if (v < -m || v > q.len + m || Math.abs(u) > q.w / 2 + m) continue; const h = q.y + q.dy * clamp(v, 0, q.len) / q.len - (q.rc ? q.rc - Math.sqrt(Math.max(0, q.rc * q.rc - u * u)) : 0); if (h <= y && (!best || h > best.h)) best = { h, q }; } for (const q of C.discs) if (q.y <= y && (!best || q.y > best.h) && (x - q.x) ** 2 + (z - q.z) ** 2 <= (q.R + m) ** 2) best = { h: q.y, q }; return best; }
+  for (const q of C.pieces) { if (q.off || (x - q.x) ** 2 + (z - q.z) ** 2 > q.rr) continue; const [v, u] = local(q, x, z); if (v < -m || v > q.len + m || Math.abs(u) > q.w / 2 + m) continue; const h = q.y + q.dy * clamp(v, 0, q.len) / q.len; if (h <= y && (!best || h > best.h)) best = { h, q }; } for (const q of C.discs) if (q.y <= y && (!best || q.y > best.h) && (x - q.x) ** 2 + (z - q.z) ** 2 <= (q.R + m) ** 2) best = { h: q.y, q }; return best; }
 const EDGE = [[0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]], FLAT = { dy: 0, len: 1, f: [0, 1], r: [1, 0] };
 const _mv = [];
 export function step(C, p, inp, t, dt = DT, mv) {
@@ -141,14 +140,15 @@ export function step(C, p, inp, t, dt = DT, mv) {
   const fast = (p.dash > 0 ? P.DASH : 1) * (p.rain > 0 ? P.RAIN : 1);
   let mx = inp.x || 0, mz = inp.z || 0; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
   const free = p.st === "run", lying = p.st === "dive" || p.st === "slide" || p.st === "tumble";
-  if (C.pre && C.pre(p, inp, t, dt)) return p; const wd = C.winds.length ? windAt(C, p, t) : null;
+  if (C.pre && C.pre(p, inp, t, dt)) return p; if (inp.jump) p.jt = t;
   // 横の動き（C.drive = すべり台のような、自分で決める動き。C.drift = 床のかたむきで流される速さ）
   if (free) {
     if (C.drive) C.drive(p, mx, mz, fast, dt, t); else {
     let sp = P.RUN * fast; if (p.ground && p.slope) sp *= 1 - 0.35 * clamp((mx * p.slope.f[0] + mz * p.slope.f[1]) * p.slope.dy / p.slope.len, -0.3, 0.6);
-    if (p.ice) sp = ml > 0.05 ? clamp(Math.hypot(p.vx, p.vz), sp, 12.5) : 0; let dr = !p.ground ? null : C.drift ? C.drift(p, t) : p.sf ? surf(p) : null; if (wd) dr = [(dr ? dr[0] : 0) + wd.x, (dr ? dr[1] : 0) + wd.z]; const tx = (dr ? mx * sp + dr[0] : mx * sp) - p.vx, tz = (dr ? mz * sp + dr[1] : mz * sp) - p.vz, d = Math.hypot(tx, tz), a = (p.ice ? (wd ? 12 : ml > 0.05 ? 9.5 : 2.2) : p.ground ? (ml > 0.05 ? P.ACC : P.DEC) : (ml > 0.05 || wd ? P.AIR : 4)) * dt; if (d > 0) { const k = Math.min(1, a / d); p.vx += tx * k; p.vz += tz * k; }
+    if (p.ice) sp = ml > 0.05 ? clamp(Math.hypot(p.vx, p.vz), sp, 12.5) : 0; const dr = !p.ground ? null : C.drift ? C.drift(p, t) : p.sf ? surf(p) : null; const tx = (dr ? mx * sp + dr[0] : mx * sp) - p.vx, tz = (dr ? mz * sp + dr[1] : mz * sp) - p.vz, d = Math.hypot(tx, tz), a = (p.ice ? (ml > 0.05 ? 9.5 : 2.2) : p.ground ? (ml > 0.05 ? P.ACC : P.DEC) : (ml > 0.05 ? P.AIR : 4)) * dt; if (d > 0) { const k = Math.min(1, a / d); p.vx += tx * k; p.vz += tz * k; }
     if (ml > 0.1) { let da = Math.atan2(mx, mz) - p.yaw; da -= Math.round(da / (2 * Math.PI)) * 2 * Math.PI; p.yaw += clamp(da, -15 * dt, 15 * dt); } if (p.ground && p.sf && p.sf.dw) p.yaw += p.sf.dw * dt; }
-    if (p.jb > 0 && p.coy > 0) { p.vy = P.JUMP; p.ground = false; p.coy = p.jb = 0; p.ev.push({ e: "jump" }); }
+    if (inp.jump && t - p.bt < LATE && t > p.bt) { p.vy += p.bv * (BOUNCE - 1); p.bt = -9; p.jb = 0; p.ev.push({ e: "jump", hi: 1 }); }   // きのこ: 少しおそく押しても、高くはねる
+    else if (p.jb > 0 && p.coy > 0) { p.vy = P.JUMP; p.ground = false; p.coy = p.jb = 0; p.ev.push({ e: "jump" }); }
     else if (inp.jump && p.dj && !p.air2 && !p.ground) { p.vy = P.JUMP * 0.95; p.air2 = true; p.dived = false; p.jb = 0; p.ev.push({ e: "jump", two: 1 }); }
     else if (p.db > 0 && !p.dived) { if (ml > 0.2 && !C.drive) p.yaw = Math.atan2(mx, mz); const f = fwd(p.yaw), sp2 = C.drive ? Math.hypot(p.vx, p.vz) + 1.2 : P.DIVE * (0.5 + 0.5 * fast); p.vy = p.ground ? P.DIVE_UP : Math.max(Math.min(p.vy, P.DIVE_AIR), P.DIVE_AIR); p.vx = f[0] * sp2; p.vz = f[1] * sp2; p.ground = false; p.dived = true; p.coy = p.jb = p.db = 0; p.st = "dive"; p.stT = 0; p.ev.push({ e: "dive" }); }
   } else if (!(C.drag && C.drag(p, dt, t)) && p.ground) {
@@ -158,10 +158,9 @@ export function step(C, p, inp, t, dt = DT, mv) {
   // 進める
   if (p.ice && p.slope && p.ground) { const g = P.G * 0.42 * p.slope.dy / p.slope.len * dt; p.vx -= p.slope.f[0] * g; p.vz -= p.slope.f[1] * g; }   // 氷の坂は、下へすべる
   const h0 = p.ground; if (!p.ground) p.vy = Math.max(p.vy - P.G * (C.grav || 1) * dt, -26);
-  if (wd && wd.top !== null) { const w = clamp((wd.top - p.y) * 2.4, -5, 8.5); if (p.ground && w > 1) { p.ground = false; p.slope = p.sf = null; p.vy = Math.max(p.vy, 0); } if (!p.ground) { p.vy += clamp(w - p.vy, -52 * dt, 64 * dt); if (p.st === "dive" || (p.st === "tumble" && p.stT > 0.45)) { p.st = "run"; p.stT = 0; } p.dived = p.air2 = false; } }   // 上昇気流: 決まった高さまで、ふわっと持ち上げる
   p.x += p.vx * dt; p.z += p.vz * dt; p.y += (p.ground ? 0 : p.vy) * dt; if (p.ground) p.dist += Math.hypot(p.vx, p.vz) * dt;
   if (p.others && t > 0) for (const o of p.others) { const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz); if (d < 0.85 && d > 1e-3 && Math.abs(p.y - o.y) < 1.1) { const k = (0.85 - d) * Math.min(1, dt * 3.5) / d; p.x += dx * k; p.z += dz * k; } }   // 人どうしは、ゆっくり押し合うだけ
-  walls(C, p, lying); if (C.press.length || C.bumps.length) gimTouch(C, p, t); if (C.touch) C.touch(p, t);
+  walls(C, p, lying); if (C.bumps.length) gimTouch(C, p, t); if (C.touch) C.touch(p, t);
   hitMovers(p, mv, lying, C.kick || 1);
   if (C.ban.length && p.ground && (p.st === "run" || p.st === "up") && p.safe <= 0) for (const b of C.ban) if ((b.by !== p.pid || t > b.t + 1.2) && !(b.k >= 0 && C.van[b.k] <= t) && Math.abs(b.y - p.y) < 0.6 && (b.x - p.x) ** 2 + (b.z - p.z) ** 2 < 0.42) { p.vx *= 0.85; p.vz *= 0.85; p.vy = 4; p.ground = false; p.slope = null; p.sf = null; p.st = "tumble"; p.stT = 0; p.hits++; p.ev.push({ e: "slip", id: b.id }); break; }
   if (p.st === "out") return p;
@@ -169,10 +168,9 @@ export function step(C, p, inp, t, dt = DT, mv) {
   const fl = floorAt(C, p.x, p.z, p.y + P.STEP);
   if (h0 && p.ground) { if (fl && fl.h >= p.y - 0.35) { if (C.drive) p.gvy = clamp((fl.h - p.y) / dt, -8, 6); p.y = fl.h; p.slope = fl.q.dy ? fl.q : null; } else { p.ground = false; p.vy = C.drive ? p.gvy : 0; p.slope = null; } }
   else if (fl) { const rise = fl.q.dy ? (p.vx * fl.q.f[0] + p.vz * fl.q.f[1]) * fl.q.dy / fl.q.len : 0; if (p.y <= fl.h && p.vy <= rise + 0.01) land(p, fl); }
-  p.sf = p.ground && fl && (fl.q.vel || fl.q.belt || fl.q.dw || fl.q.cross || fl.q.see) ? fl.q : null; p.ice = p.ground && fl && fl.q.ice ? 1 : 0;
-  if (p.ground && fl && fl.q.crumb !== undefined && t >= 0 && p.st !== "out" && t - C.cr[fl.q.crumb] >= CRUMB.BACK) p.ev.push({ e: "crumb", i: fl.q.crumb, t });
-  // ジャンプ台: 乗ると高く跳ぶ
-  if (p.ground && C.pads.length && t > 0 && t < C.tEnd && p.st !== "tumble" && !p.fin) for (let i = 0; i < C.pads.length; i++) { const k = C.pads[i]; if ((p.x - k.x) ** 2 + (p.z - k.z) ** 2 > k.r * k.r || Math.abs(p.y - k.y) > 0.35) continue; p.vy = k.vy; p.ground = false; p.slope = p.sf = null; p.st = "run"; p.stT = 0; p.dived = p.air2 = false; p.coy = p.jb = 0; p.ev.push({ e: "tramp", i, k: 1, pad: 1 }); break; }
+  p.sf = p.ground && fl && (fl.q.vel || fl.q.belt || fl.q.dw || fl.q.see) ? fl.q : null; p.ice = p.ground && fl && fl.q.ice ? 1 : 0;
+  // ジャンプ台: 乗ると高く跳ぶ。きのこ（k.up）は、着地に合わせてジャンプを押すと、もっと高い
+  if (p.ground && C.pads.length && t > 0 && t < C.tEnd && p.st !== "tumble" && !p.fin) for (let i = 0; i < C.pads.length; i++) { const k = C.pads[i]; if ((p.x - k.x) ** 2 + (p.z - k.z) ** 2 > k.r * k.r || Math.abs(p.y - k.y) > 0.35) continue; const hi = k.up && t - p.jt < EARLY; p.vy = hi ? k.vy * BOUNCE : k.vy; p.bt = k.up && !hi ? t : -9; p.bv = k.vy; p.jt = -9; p.ground = false; p.slope = p.sf = null; p.st = "run"; p.stT = 0; p.dived = p.air2 = false; p.coy = p.jb = 0; p.ev.push({ e: "tramp", i, k: hi ? 2 : 1, pad: 1, hi }); break; }
   // 状態の進み
   if (p.st === "dive" && p.ground) { p.st = "slide"; p.stT = 0; }
   if (p.st === "slide" && p.stT > P.SLIDE) { p.st = "up"; p.stT = 0; }
@@ -192,7 +190,7 @@ export function step(C, p, inp, t, dt = DT, mv) {
   if (C.mode === "live" || C.mode === "score") { if (p.y < C.outY) fallOut(C, p, t); return p; }
   // 進んだ距離・チェックポイント・落下・ゴール（C.track = 道のりを自分で出すステージ、C.sunk = 落ちたかどうかを自分で決めるステージ）
   const g = C.track ? C.track(p, fl) : progress(C, p.x, p.y, p.z); p.s = g.s; p.maxS = Math.max(p.maxS, g.s);
-  if (p.bal && p.ground && p.st === "run") { const f = floorAt(C, p.x, p.z, p.y + 0.3, -0.7); if (f && f.q.kind !== "rail") p.lg = [p.x, f.h, p.z]; }
+  if (p.bal && p.ground && p.st === "run") { const f = floorAt(C, p.x, p.z, p.y + 0.3, -0.7); if (f && f.q.kind !== "rail" && !f.q.nolg) p.lg = [p.x, f.h, p.z]; }
   if (p.ground) for (let i = p.cp + 1; i < C.cps.length; i++) if (g.s >= C.cps[i].s - 0.5) { p.cp = i; p.ev.push({ e: "cp", i }); }
   if (C.sunk ? C.sunk(p, t) : p.y < g.y - P.DROP) { if (p.bal && lift(C, p, t)) return p; p.st = "out"; p.stT = 0; p.falls++; p.ev.push({ e: "fall" }); }
   if (!p.fin && g.s >= C.goalS && p.y > g.y - 0.3) { p.fin = Math.max(t, 0.001); p.ev.push({ e: "goal" }); }
@@ -210,7 +208,7 @@ function walls(C, p, lying) {
   for (const q of C.pieces) if (!q.off && (p.x - q.x) ** 2 + (p.z - q.z) ** 2 < q.rr) wallBox(p, q, H); for (const q of C.blocks) if (q.pr && p.st === "tumble") continue; else if ((p.x - q.x) ** 2 + (p.z - q.z) ** 2 < q.rr) wallBox(p, q, H);
   gates(C, p);
 }
-function wallBox(p, q, H) { if (q.rc && p.y > q.y - 1) return; const [v, u] = local(q, p.x, p.z), hw = q.w / 2; if (v < -P.R || v > q.len + P.R || Math.abs(u) > hw + P.R) return; const cv = clamp(v, 0, q.len), top = q.y + q.dy * cv / q.len; if (top <= p.y + P.STEP || top - q.th >= p.y + H) return;
+function wallBox(p, q, H) { const [v, u] = local(q, p.x, p.z), hw = q.w / 2; if (v < -P.R || v > q.len + P.R || Math.abs(u) > hw + P.R) return; const cv = clamp(v, 0, q.len), top = q.y + q.dy * cv / q.len; if (top <= p.y + P.STEP || top - q.th >= p.y + H) return;
     if (p.y < top - q.th * 0.5 && v > 0 && v < q.len && Math.abs(u) < hw - 0.3 && p.vy > 0) { p.vy = 0; p.y = Math.min(p.y, top - q.th - H); return; }   // 下から頭をぶつけた
     let nv = 0, nu = 0; const dv = v < q.len / 2 ? v + P.R : q.len + P.R - v, du = hw + P.R - Math.abs(u); if (du <= dv) nu = Math.sign(u || 1) * du; else nv = (v < q.len / 2 ? -1 : 1) * dv;
     const px = q.f[0] * nv + q.r[0] * nu, pz = q.f[1] * nv + q.r[1] * nu, l = Math.hypot(px, pz) || 1; p.x += px; p.z += pz; const vn = (p.vx * px + p.vz * pz) / l; if (vn < 0) { const b = p.st === "tumble" ? 1.35 : 1; p.vx -= px / l * vn * b; p.vz -= pz / l * vn * b; } if (q.vel) { const s = (q.vel[0] * px + q.vel[1] * pz) / l, n = (p.vx * px + p.vz * pz) / l; if (n < s) { p.vx += px / l * (s - n); p.vz += pz / l * (s - n); } } }
@@ -225,10 +223,10 @@ function hitMovers(p, mv, lying, kick) {
   for (const m of mv) {
     if (m.thru && (p.st === "tumble" || p.safe > 0)) continue; const R = m.r + P.R; if (Math.min(m.a[0], m.b[0]) - R > p.x || Math.max(m.a[0], m.b[0]) + R < p.x || Math.min(m.a[2], m.b[2]) - R > p.z || Math.max(m.a[2], m.b[2]) + R < p.z || Math.min(m.a[1], m.b[1]) - R > p.y + H || Math.max(m.a[1], m.b[1]) + R < p.y) continue;
     const a = [p.x, p.y + P.R, p.z], b = [p.x, p.y + Math.max(P.R + 0.001, H - P.R), p.z], [s, u] = closest(a, b, m.a, m.b), mx = i => m.a[i] + (m.b[i] - m.a[i]) * u, dx = p.x - mx(0), dy = a[1] + (b[1] - a[1]) * s - mx(1), dz = p.z - mx(2), d = Math.hypot(dx, dy, dz); if (d >= R || d < 1e-6) continue;
-    const n = [dx / d, dy / d, dz / d], vo = [0, 1, 2].map(i => m.va[i] + (m.vb[i] - m.va[i]) * u), push = R - d, vn = vo[0] * n[0] + vo[1] * n[1] + vo[2] * n[2];
+    const n = [dx / d, dy / d, dz / d], vo = [0, 1, 2].map(i => m.va[i] + (m.vb[i] - m.va[i]) * u), push = R - d; if (m.cap) { const l = Math.hypot(...vo); if (l > m.cap) for (let i = 0; i < 3; i++) vo[i] *= m.cap / l; } const vn = vo[0] * n[0] + vo[1] * n[1] + vo[2] * n[2];
     p.x += n[0] * push; p.z += n[2] * push; if (n[1] > 0.3 || (!p.ground && n[1] < 0)) p.y += n[1] * push;
-    if ((vn > 1.4 || m.hot) && p.st !== "tumble" && p.safe <= 0) {   // ふっとぶ: しかけの進む向きへ
-      let hx = vo[0] + n[0] * vn * 0.6, hz = vo[2] + n[2] * vn * 0.6; const l = Math.hypot(hx, hz) || 1, big = m.k === "hammer" || m.k === "shaft" || !!m.big, sp = (big ? clamp(Math.hypot(...vo) * 0.95, 6.5, 11) : clamp(Math.hypot(...vo) * 0.9, 4.5, 7.5)) * kick; hx /= l; hz /= l; if (m.fling) [hx, hz] = m.fling(p); if (m.hot) { const l2 = Math.hypot(n[0], n[2]) || 1, q = Math.hypot(n[0], n[2]) < 0.2; hx = q ? -Math.sin(p.yaw) : n[0] / l2; hz = q ? -Math.cos(p.yaw) : n[2] / l2; }
+    if (vn > 1.4 && !m.soft && p.st !== "tumble" && p.safe <= 0) {   // ふっとぶ: しかけの進む向きへ（m.soft = 押すだけ）
+      let hx = vo[0] + n[0] * vn * 0.6, hz = vo[2] + n[2] * vn * 0.6; const l = Math.hypot(hx, hz) || 1, big = m.k === "hammer" || m.k === "shaft" || !!m.big, sp = (big ? clamp(Math.hypot(...vo) * 0.95, 6.5, 11) : clamp(Math.hypot(...vo) * 0.9, 4.5, 7.5)) * kick; hx /= l; hz /= l; if (m.fling) [hx, hz] = m.fling(p);
       p.vx = hx * sp; p.vz = hz * sp; p.vy = big ? 5.6 : 4.8; p.ground = false; p.slope = null; p.st = "tumble"; p.stT = 0; p.dived = false; p.yaw = Math.atan2(-hx, -hz); p.hits++; p.ev.push({ e: "hit", k: m.k, i: m.i, v: Math.hypot(...vo) });
     } else {   // おされるだけ
       const rel = (p.vx - vo[0]) * n[0] + (p.vy - vo[1]) * n[1] * (p.ground ? 0 : 1) + (p.vz - vo[2]) * n[2]; if (rel < 0) { const b = m.k === "wall" ? (rel < -2 && p.ev.push({ e: "boing", i: m.i }), 1.7) : 1; p.vx -= n[0] * rel * b; p.vz -= n[2] * rel * b; if (!p.ground) p.vy -= n[1] * rel; }

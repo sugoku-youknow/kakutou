@@ -2,7 +2,7 @@
 // 注意は文字で出さない。ふるえ・色・動きだけで分かるようにする
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { Bag, INK, mat, lineMat, depthI, M4, cyl, sph, lathe } from "./scene.js";
+import { Bag, mat, lineMat, depthI, M4, cyl, sph, lathe } from "./scene.js";
 import { rollAt, punchAt, posOf, rgt, fwd } from "./sim.js";
 const CREAM = 0xfff6e2, RED = 0xf0503c, YEL = 0xffcf33, BLUE = 0x3f9fe0, TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mod = (v, n) => ((v % n) + n) % n;
 const box = (w, h, d, r = 0.16, s = 3) => new RoundedBoxGeometry(w, h, d, s, r), M = new THREE.Matrix4(), S = new THREE.Matrix4(), E = new THREE.Euler();
