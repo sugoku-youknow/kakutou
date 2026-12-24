@@ -139,21 +139,32 @@
   addEventListener("pointerdown", wakeOn, { capture: true, passive: true });
   let notice = null;
   const escT = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // 2026-12-24: 知らせの札は、そのゲームの見た目に合わせる（地 / 文字 / 小さい文字 / ふち / 角の丸み）。絵文字はやめて、描いた絵にする
+  const NT = { jenga: ["#fff9ee", "#4a2e14", "#7a5a3a", "3px solid #4a2e14", 14], kaitaku: ["linear-gradient(#3b2b1f,#1e150e)", "#ffe6a8", "#d8c49a", "2px solid #d9b25a", 8],
+    tank: ["linear-gradient(#4d5349,#2b2f28)", "#ffd98a", "#d5d9cb", "2px solid #14160f", 5], soinsu: ["#245140", "#fffbe8", "#cfe3d4", "4px solid #8a5a2f", 6], tameru: ["#f4ead2", "#2b1c14", "#7a5f48", "3px solid #b5352a", 3],
+    gomu: ["#f6e6bd", "#4a2e14", "#7d5c36", "2px solid #b9853f", 4], shougi: ["#f3dfae", "#3a2512", "#7a5a34", "2px solid #6b4520", 5], bike: ["#fff6e0", "#3a2a1c", "#7a6248", "3px solid #3a2a1c", 9], pingpong: ["#12301f", "#fff6d8", "#c9dccb", "2px solid #e8c46a", 7] }[(location.pathname.match(/\/([a-z]+)\/(?:index\.html)?$/) || [])[1]]
+    || ["linear-gradient(#2a2c38,#15161d)", "#ffe08a", "#e5e7eb", "2px solid #f0b25a", 9];
+  const NI = (d, sp) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="flex:none;overflow:visible" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}${sp || ""}</svg>`;
+  const N_WAIT = NI('<g><path d="M6 3h12M6 21h12M7.500 3c0 5 3.300 6.500 4.500 9-1.200 2.500-4.500 4-4.500 9M16.500 3c0 5-3.300 6.500-4.500 9 1.200 2.500 4.500 4 4.500 9"/><path d="M9.500 6.500h5L12 9.500zM9 19.500l3-3 3 3z" fill="currentColor" stroke="none"/><animateTransform attributeName="transform" type="rotate" values="0 12 12;0 12 12;180 12 12;180 12 12" keyTimes="0;.7;.85;1" dur="2.6s" repeatCount="indefinite"/></g>'),
+    N_AWAY = NI('<circle cx="12" cy="12" r="9.500"/><path d="M9.500 8.500v7M14.500 8.500v7"/>'),
+    N_LOST = NI('<path d="M5 9.500a10 10 0 0 1 14 0M8 13a5.800 5.800 0 0 1 8 0M3 3l18 18"/><circle cx="12" cy="17.500" r="1.300" fill="currentColor"/>');
+  const nBox = (ic, t, sub) => `<span style="display:flex;align-items:center;gap:9px;text-align:left">${ic}<span>${t}${sub ? `<span style="display:block;font-weight:700;font-size:11.5px;opacity:.95;color:${NT[2]}">${sub}</span>` : ""}</span></span>`;
   function showBanner() {
     if (!document.body) return;
     if (!banner) {
       banner = document.createElement("div"); banner.id = "ykgNetBanner";
       banner.style.cssText = "position:fixed;left:50%;top:calc(var(--sat,env(safe-area-inset-top)) + 8px);transform:translateX(-50%);z-index:2147483600;"
-        + "background:rgba(20,20,28,.92);color:#ffe08a;border:1px solid #f0b25a;border-radius:12px;padding:8px 14px;max-width:88vw;"
-        + "font:700 14px/1.45 system-ui,-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;text-align:center;pointer-events:none;box-shadow:0 4px 14px #0008";
+        + `background:${NT[0]};color:${NT[1]};border:${NT[3]};border-radius:${NT[4]}px;padding:7px 14px 7px 11px;width:max-content;max-width:88vw;box-sizing:border-box;`
+        + "font:800 14px/1.4 system-ui,-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;pointer-events:none;box-shadow:0 4px 14px #0007";
+      const ff = getComputedStyle(document.body).fontFamily; if (ff) banner.style.fontFamily = ff;
       document.body.appendChild(banner);
     }
     // 出す順: 応答なし → ホストが離れている → ゲームからの知らせ（「〇〇が戻るのを待っています」など）
-    const away = !window.ykgAwayOff && [...watched].some(w => w.out && w.away), sub = t => `<br><span style="font-weight:400;font-size:12px;color:#e5e7eb">${t}</span>`;
+    const away = !window.ykgAwayOff && [...watched].some(w => w.out && w.away);
     banner.style.display = lostSec || away || notice ? "block" : "none";
-    if (!lostSec) { banner.innerHTML = away ? "⏸ ホストが画面を離れています" + sub("戻るのを待っています…") : notice ? "⏳ " + escT(notice.t) + (notice.sub ? sub(escT(notice.sub)) : "") : ""; return; }
-    banner.innerHTML = `📡 ホストの応答がありません（${lostSec}秒）<br><span style="font-weight:400;font-size:12px;color:#e5e7eb">`
-      + (lostSec < 20 ? "電波がもどるのを待っています…" : "ホストがアプリを閉じたか、電波が切れたかもしれません") + "</span>";
+    const h = lostSec ? nBox(N_LOST, `ホストの応答がありません（${lostSec}秒）`, lostSec < 20 ? "電波がもどるのを待っています…" : "ホストがアプリを閉じたか、電波が切れたかもしれません")
+      : away ? nBox(N_AWAY, "ホストが画面を離れています", "戻るのを待っています…") : notice ? nBox(N_WAIT, escT(notice.t), notice.sub ? escT(notice.sub) : "") : "";
+    if (banner.__h !== h) { banner.__h = h; banner.innerHTML = h; }
   }
   // notice(文, 小さい文): 画面の上に知らせを出す（"" で消す）。ゲームの中の「切れた人を待っている」などに使う
   window.ykgNet = { get lost() { return lostSec; }, onChange(fn) { netFns.add(fn); return () => netFns.delete(fn); }, notice(t, sub) { notice = t ? { t, sub } : null; showBanner(); } };

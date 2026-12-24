@@ -5,6 +5,7 @@
 //   - 外のライブラリ（three.js・PeerJS・Matter.js。URL に版が入っていて中身が変わらない）: 保存した分を先に使う。
 //   - PeerJS の中継サーバーとの通信などには手を出さない。
 // ページ本体は、ブラウザが保存している分（GitHub Pages は 10 分）も使わず、毎回サーバーに新しい版がないか確かめる（2026-10-18）
+// 2026-12-24: 試合中の見た目を作り直した版（この行が変わると、端末がファイルを取り直す）
 const CACHE = "ykg-v1";
 const CDN_HOSTS = ["cdn.jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com", "www.gstatic.com"];   // gstatic: Firebase の部品（将棋バトル）
 // 入れたときに先に保存しておくもの（取れなかったものは飛ばす。あとで開いたときにも保存される）

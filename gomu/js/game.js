@@ -62,6 +62,8 @@ export class Game {
     this.renderPositions = new Map(); // id -> {x,y} 表示用(平滑化済み)
     this.targetPositions = new Map(); // id -> {x,y} 直近に受信した値
     this._lastRender = performance.now();
+    // 2026-12-24: CPU と対戦のとき、メニューを開いている間は止める（ホストの計算の時計だけを止める。オンラインでは使わない）
+    this.paused = false; this._skew = 0; this._pausedAt = 0; this._startNo = 0;
 
     this.onPhaseChange = () => {};
     this.onCounts = () => {};
@@ -69,6 +71,13 @@ export class Game {
     this.onImpact = () => {};   // 2026-11-13: ホスト: 玉がぶつかった（強さ）。音を鳴らすため
 
     this._wireNetwork();
+  }
+
+  _now() { return (this.paused ? this._pausedAt : performance.now()) - this._skew; }
+  setPaused(v) {
+    v = !!v; if (v === this.paused) return;
+    if (v) this._pausedAt = performance.now(); else this._skew += performance.now() - this._pausedAt;
+    this.paused = v;
   }
 
   get isSpectator() { return this.phase !== 'lobby' && this.zoneAssignment && this.myZone === undefined; }
@@ -136,6 +145,7 @@ export class Game {
     this.innerOpen = false;
     this.teams = Array.isArray(teams) && teams.length === playerCount ? teams : null;
     this._gone = null;
+    this.setPaused(false); this._skew = 0;
     this.engine = null;         // 2026-11-12: 前の試合の玉を消す（カウントダウン中は ballDefs の位置で描く）
     this.bodiesById = null;
     this.timeLeftMs = timeLimitMs(playerCount);
@@ -153,8 +163,9 @@ export class Game {
     if (late) { this.onPhaseChange('playing'); return; }
     this.onPhaseChange('countdown');
 
+    const no = ++this._startNo;   // 2026-12-24: 「さいしょから」で始め直したら、前のカウントダウンは無効
     setTimeout(() => {
-      if (this.phase !== 'countdown') return;
+      if (this.phase !== 'countdown' || no !== this._startNo) return;
       this.phase = 'playing';
       if (this.network.isHost) {
         this.engine = createWorld();
@@ -166,7 +177,7 @@ export class Game {
         this._lastBallShot = new Map();   // 玉 -> 最後に撃った時刻
         // CPU の席: 最初の 1 発は少し待ってから（人と同じスタート）
         this.cpuBrains = new Map();
-        const now = performance.now();
+        const now = this._now();
         for (const id of this.zoneAssignment.keys()) {
           const c = this.network.cpus.get(id);
           if (c) this.cpuBrains.set(id, { level: c.level, nextAt: now + 300 + cpuThinkMs(c.level) * 0.6 });
@@ -180,12 +191,13 @@ export class Game {
   // ホストの計算: 固定の刻みで物理を進め、決着を判定し、位置を配る
   _startHostLoop() {
     const limit = timeLimitMs(this.config.playerCount);
-    const startedAt = performance.now();
+    const startedAt = this._now();
     let last = startedAt, acc = 0, lastSend = 0, suddenAt = 0;
     clearInterval(this._timer);
     this._timer = setInterval(() => {
       if (this.phase !== 'playing') { clearInterval(this._timer); return; }
-      const now = performance.now();
+      if (this.paused) return;
+      const now = this._now();
       acc += Math.min(now - last, 250); last = now;
       let steps = 0;
       while (acc >= STEP_MS && steps < 15) { stepWorld(this.engine, STEP_MS); acc -= STEP_MS; steps++; }
@@ -322,8 +334,8 @@ export class Game {
     const body = this.bodiesById.get(ballId);
     if (body == null || requesterZone == null) return;
     const currentZone = this.config.zoneOfPoint(body.position.x, body.position.y);
-    if (currentZone !== requesterZone) return; // 自分の陣地にある玉しか打てない
-    const now = performance.now();
+    if (currentZone !== requesterZone || this.paused) return; // 自分の陣地にある玉しか打てない
+    const now = this._now();
     if (now - (this._lastBallShot.get(ballId) || 0) < SHOT_COOLDOWN_MS) return;   // 同じ玉は 0.4 秒あける
     const recent = (this._lastShot.get(peerId) || []).filter((t) => now - t < SHOT_COOLDOWN_MS);
     if (recent.length >= SHOTS_PER_WINDOW) return;                                 // 1 人 0.4 秒に 3 発まで

@@ -27,7 +27,7 @@
   const near = (x, y) => { let b = null, bd = 85; for (const l of [game.p, game.cl]) for (const p of l) if (p && p.al && p.x !== undefined) { const z = szOf(p), d = Math.hypot(p.x + 20 * z - x, p.y + 30 * z - y); if (d < bd) { bd = d; b = p; } } return b; };
   const slotOf = p => { const i = game.p.indexOf(p); return i >= 0 ? i : game.cl.indexOf(p); };
   const cOf = p => { const i = slotOf(p); return p.isClone ? CLONE_COLOR : i >= 0 ? textCol(colOf(i)) : "#ffffff"; };
-  const DUST = [["#f4efe2", "#e2d8c4"], ["#eef3dc", "#d5dfb8"], ["#f3f0ea", "#d9d2c4"], ["#f0ddb4", "#dcc391"], ["#cdbde6", "#a48cc8"]];
+  const DUST = [["#f4efe2", "#e2d8c4"], ["#eef3dc", "#d5dfb8"], ["#f3f0ea", "#d9d2c4"], ["#e6dccf", "#c2b3a6"], ["#cdbde6", "#a48cc8"]];
   const dust = () => DUST[game.st | 0] || DUST[0];
   const punch = (x, y, a) => { if (a > zoomA) { zoomA = a; zx = x; zy = y; } };
 
@@ -112,7 +112,7 @@
       c.globalAlpha = 0.85 * k; c.fillStyle = "#ffffff"; c.beginPath(); c.moveTo(x0 + f * L * 0.25, y); c.quadraticCurveTo(fx + f * L * 0.6, y - h * 1.05, x1, y); c.quadraticCurveTo(fx + f * L * 0.6, y + h * 1.05, x0 + f * L * 0.25, y); c.fill(); c.restore(); }
   }
   // ---------- ステージの空気 ----------
-  const AMB = [{ n: 7, c: ["#ffffff"], k: "cloud" }, { n: 11, c: ["#9adb6a", "#c8ef8a", "#ffd0e0"], k: "leaf" }, { n: 13, c: ["#fff3c0", "#ffffff"], k: "mote" }, { n: 11, c: ["#f7e2b0", "#ffb46a"], k: "ember" }, { n: 15, c: ["#ffb070", "#d8a8ff", "#8ff0ff"], k: "ember" }]; let ambSt = -1;
+  const AMB = [{ n: 12, c: ["#fffaf0", "#fff0c8"], k: "mote" }, { n: 11, c: ["#9adb6a", "#c8ef8a", "#ffd0e0"], k: "leaf" }, { n: 13, c: ["#fff3c0", "#ffffff"], k: "mote" }, { n: 11, c: ["#f7e2b0", "#ffb46a"], k: "ember" }, { n: 15, c: ["#ffb070", "#d8a8ff", "#8ff0ff"], k: "ember" }]; let ambSt = -1;
   function ambient(c, dt) {
     const st = game.st | 0, A = AMB[st] || AMB[0], v = camView, w = v.x1 - v.x0, h = v.y1 - v.y0; if (!(w > 0)) return; if (ambSt !== st) { amb.length = 0; ambSt = st; }
     const n = Math.round(A.n * q); while (amb.length < n) amb.push({ u: R(), v: R(), s: rr(0.6, 1.4), sp: rr(0.5, 1.4), c: pick(A.c), p: R() * 6 }); if (amb.length > n) amb.length = n; c.save();

@@ -85,7 +85,8 @@
     toggleButton(cls) {
       const b = document.createElement("button");
       b.type = "button"; b.className = cls || ""; b.setAttribute("data-nosfx", "");
-      const upd = () => { b.textContent = muted ? "🔇 音：オフ" : "🔊 音：オン"; b.setAttribute("aria-pressed", muted ? "false" : "true"); };
+      // 2026-12-24: 絵文字をやめて、ゲームの右上のボタン（ykg-ui.js）と同じ絵にする
+      const upd = () => { b.innerHTML = `<svg viewBox="0 0 24 24" width="1.25em" height="1.25em" style="vertical-align:-.27em;margin-right:.3em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.2h4l5.2-4.4v14.4L7 14.8H3z" fill="currentColor"/><path d="${muted ? "M16 9l5.4 6M21.4 9L16 15" : "M15.8 9q2.4 3 0 6M18.6 6.4q4.6 5.6 0 11.2"}"/></svg>音：${muted ? "オフ" : "オン"}`; b.setAttribute("aria-pressed", muted ? "false" : "true"); };
       upd(); S.onChange(upd);
       b.addEventListener("click", () => S.toggle());
       return b;
