@@ -76,10 +76,29 @@ class Rig {
     if (mode === "jump") { B.position.y = game ? 0 : 0.55; B.scale.set(0.95, 1.07, 0.95); R("armL", -0.4, 0, -1.9); R("armR", -0.4, 0, 1.9); R("legL", -0.7); R("legR", 0.6); R("earL", 0.3); R("earR", 0.3); R("tail", 0.6); }
     if (mode === "dive") { B.position.set(0, 0.42 + (this.diveLift || 0), -0.6); B.rotation.x = 1.32; R("armL", -2.8, 0, -0.15); R("armR", -2.8, 0, 0.15); R("legL", 0.35, 0, -0.15); R("legR", 0.15, 0, 0.15); R("earL", -0.4); R("earR", -0.4); R("tail", 0.7); R("head", -(this.headUp ?? 0.75)); }
     if (mode === "fall") { B.position.set(0, 0.46 + (this.lift || 0), 0.55); B.rotation.set(-1.45, 0, 0.25); R("armL", 0, 0, -1.7); R("armR", 0, 0, 1.7); R("legL", -0.9, 0, -0.3); R("legR", -0.4, 0, 0.3); }
-    if (p.spear) R("spear", { idle: 0, run: -0.2, jump: 0, dive: -1.3, fall: 0.9 }[mode]);
-    if (this.hold) { const h = { idle: [0, 0], run: [s * 0.1 - 0.2, 0], jump: [-0.5, -0.25], dive: [-1.75, -0.1], fall: [0.1, -0.5] }[mode]; R(this.hold, h[0], 0, h[1]); }   // 大きい物を持つ手は、あまりふらない
+    if (MORE[mode]) MORE[mode](R, B, t, this);
+    if (p.spear) R("spear", { idle: 0, run: -0.2, jump: 0, dive: -1.3, fall: 0.9 }[mode] ?? -0.2);
+    if (this.hold && !MORE[mode]) { const h = { idle: [0, 0], run: [s * 0.1 - 0.2, 0], jump: [-0.5, -0.25], dive: [-1.75, -0.1], fall: [0.1, -0.5] }[mode]; R(this.hold, h[0], 0, h[1]); }   // 大きい物を持つ手は、あまりふらない
   }
 }
+// 障害物レースの動き: 手をのばす・よじ登る・はしご・ぶら下がる・すわってすべる / em1〜em8 = エモート
+const legs = (R, a) => { R("legL", a); R("legR", a); }, arms = (R, x, z = 0) => { R("armL", x, 0, -z); R("armR", x, 0, z); };
+const MORE = {
+  grab(R, B, t) { const w = Math.sin(t * 16) * 0.07; B.rotation.x = 0.14; arms(R, -1.62 + w, -0.12); R("head", -0.1); },
+  grun(R, B, t) { const s = Math.sin(t * 13); B.position.y = Math.abs(Math.cos(t * 13)) * 0.05; B.rotation.x = 0.24; R("legL", s); R("legR", -s); arms(R, -1.7, -0.12); R("head", -0.18); },
+  climb(R, B, t) { const k = Math.min(1, t / 0.4); B.rotation.x = 0.15 + k * 0.35; arms(R, -2.9 + k * 2.3, 0.1); R("legL", -1.2 * k); R("legR", 0.5 - k * 0.3); },
+  lad(R, B, t) { const s = Math.sin(t * 5.2); B.position.set(0, Math.abs(s) * 0.04, 0.06); B.rotation.set(0.06, 0, s * 0.05); R("armL", -2.35 - s * 0.5, 0, -0.1); R("armR", -2.35 + s * 0.5, 0, 0.1); R("legL", -0.55 + s * 0.6); R("legR", -0.55 - s * 0.6); R("head", -0.25); },
+  hang(R, B, t) { const s = Math.sin(t * 5) * 0.12; B.rotation.set(-0.22, 0, s); arms(R, -3.0, 0.02); R("legL", 0.5 + s); R("legR", 0.25 - s); R("tail", 0.6, s); R("earL", 0.4); R("earR", 0.4); },
+  seat(R, B, t) { const s = Math.sin(t * 17) * 0.02; B.position.set(0, -0.1 + s, 0.1); B.rotation.set(-0.42, 0, Math.sin(t * 3) * 0.05); legs(R, -1.25); arms(R, -0.6, 2.3 + s * 6); R("tail", 0.9); R("earL", -0.5); R("earR", -0.5); },
+  em1(R, B, t) { const h = Math.abs(Math.sin(t * 7)); B.position.y = h * 0.28; B.scale.set(1 + (0.5 - h) * 0.12, 1 - (0.5 - h) * 0.16, 1 + (0.5 - h) * 0.12); arms(R, -0.3, 2.6 + Math.sin(t * 14) * 0.2); R("legL", -0.3 * h); R("legR", 0.3 * h); R("tail", 0.4); },
+  em2(R, B, t) { const b = Math.sin(t * 7.5), q = Math.abs(b); B.position.set(b * 0.12, q * 0.07, 0); B.rotation.set(0, b * 0.5, -b * 0.16); R("armL", -1.2 - b * 0.9, 0, -0.9 + b * 0.8); R("armR", -1.2 + b * 0.9, 0, 0.9 + b * 0.8); R("legL", b * 0.5); R("legR", -b * 0.5); R("head", 0, 0, b * 0.22); R("tail", 0.2, b * 0.8); },
+  em3(R, B, t) { const s = Math.sin(t * 11); B.rotation.z = -0.08; R("armR", -0.2, 0, 2.55 + s * 0.4); R("armL", 0, 0, -0.15); R("head", 0, 0, -0.12); R("tail", 0, s * 0.3); },
+  em4(R, B, t) { const k = Math.min(1, t / 0.28) * Math.min(1, Math.max(0, (1.75 - t) / 0.3)); B.rotation.x = 0.95 * k; B.position.z = -0.22 * k; arms(R, 0.35 * k, 0.08); R("head", 0.3 * k); legs(R, -0.85 * k); },
+  em5(R, B, t) { const k = Math.min(1, t / 0.35), b = Math.sin(t * 2.4) * 0.03 * k; B.position.set(0, 0.46 * k, 0.55 * k); B.rotation.set(-1.5 * k, 0, 0); B.scale.set(1 + b, 1 + b * 0.5, 1 + b); arms(R, 0, 0.7 * k); legs(R, 0); },
+  em6(R, B, t) { const s = Math.sin(t * 19); B.position.y = Math.abs(s) * 0.04; B.rotation.set(-0.24 + s * 0.05, 0, 0); arms(R, -0.9, -0.42 + s * 0.05); R("head", -0.28 + s * 0.08); legs(R, 0.2); },
+  em7(R, B, t) { const s = Math.sin(t * 9); B.rotation.set(0.3, 0, s * 0.03); B.position.y = s * 0.012; arms(R, -2.15, -0.5); R("head", 0.38, 0, s * 0.06); R("earL", -0.5); R("earR", -0.5); R("tail", -0.4); },
+  em8(R, B, t) { const k = Math.min(1, t / 0.25), a = t * 11 * k; B.rotation.y = a - Math.round(a / Math.PI / 2) * Math.PI * 2; B.position.y = 0.05 + Math.abs(Math.sin(t * 5)) * 0.08; arms(R, 0, 1.55 * k); R("legL", -0.7 * k); R("tail", 0.8); },
+};
 const surfEll = (cx, cy, cz, rx, ry, rz) => (x, y) => { const q = 1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2; return q < 0.04 ? null : cz + rz * Math.sqrt(q) * 1.008; };
 const surfLathe = (pts, zk) => { const r = radiusAt(pts); return (x, y) => { const R = r(y), q = R * R - x * x; return q < R * R * 0.04 || R < 3 ? null : zk * Math.sqrt(q) * 1.01; }; };
 const both = f => { f(-1, "L"); f(1, "R"); };

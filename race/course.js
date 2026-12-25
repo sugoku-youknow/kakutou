@@ -1,6 +1,6 @@
-// 道をつなげて作る道具と、縄跳び・パネル・雪・大砲・風船・塔・船の「動き」（画面なしで動く）。見た目は scene3.js。のこり12ステージは course2.js
+// 道をつなげて作る道具と、縄跳び・パネル・雪・船の「動き」（画面なしで動く）。見た目は scene3.js。のこり12ステージは course2.js
 // 決まり（sim.js が使う差しこみ口）:
-//   C.mode = race（ゴールの早い順）/ live（最後まで残る）/ score（点取り）。C.arena = カメラが自由に回る広場型
+//   C.mode = race（ゴールの早い順）/ live（最後まで残る）。C.arena = カメラが自由に回る広場型
 //   C.fl(x,z,y,m) = 足もとの床 {h,q,k}（q.dy/q.len = かたむき、q.f = 登る向き）。なければ C.pieces の箱
 //   C.mov(t,out) = 動くしかけ（カプセル）。C.pre / C.touch / C.post = 1コマの はじめ / 壁のあと / おわり
 //   C.drive・C.drag = すべり台の動き。C.drift = 床のかたむきで流される速さ。C.blocks = 見えない所も含む壁、C.poles = 柱
@@ -20,8 +20,9 @@ export function track(C) {
     turn(q, deg) { const m = posOf(q, q.len / 2); C.path.push(m); c.a += deg * Math.PI / 180; [c.x, c.y, c.z] = m; T.go(q.w / 2); },
     // ハンマー: 横ふり（道を横切る）/ along = 縦ふり（坂にまっすぐ立てる）
     hammer(q, v, o) {
-      const k = q.dy / q.len, s = Math.hypot(1, k), f = fwd(q.a), r = rgt(q.a), g = posOf(q, v, o.u || 0), al = o.along, n = al ? [-f[0] * k / s, 1 / s, -f[1] * k / s] : [0, 1, 0], d = al ? [f[0] / s, k / s, f[1] / s] : [r[0], 0, r[1]], z = o.s || 1, h = (HAMMER.L + HAMMER.R) * z + HAMMER.CLEAR;
-      C.hammers.push({ p: [g[0] + n[0] * h, g[1] + n[1] * h, g[2] + n[2] * h], n, d, a: q.a, along: !!al, A: o.A, w: TAU / o.T, ph: o.ph, road: q, v, u: o.u || 0, s: z }); C.marks.push({ q, v, u: o.u || 0, w: al ? 2.4 : q.w - (q.rail ? 0.8 : 0), len: (al ? 5.6 : 2.4) * z });
+      const k = q.dy / q.len, s = Math.hypot(1, k), f = fwd(q.a), r = rgt(q.a), g = posOf(q, v, o.u || 0), al = o.along, n = al ? [-f[0] * k / s, 1 / s, -f[1] * k / s] : [0, 1, 0], d = al ? [f[0] / s, k / s, f[1] / s] : [r[0], 0, r[1]], z = o.s || 1, h = (HAMMER.L + HAMMER.R) * z + HAMMER.CLEAR + (o.up || 0);   // o.up = 宙に上げる（はしごの前を横切る）
+     
+      C.hammers.push({ p: [g[0] + n[0] * h, g[1] + n[1] * h, g[2] + n[2] * h], n, d, a: q.a, along: !!al, A: o.A, w: TAU / o.T, ph: o.ph, road: q, v, u: o.u || 0, s: z, up: o.up || 0 }); if (!o.up) C.marks.push({ q, v, u: o.u || 0, w: al ? 2.4 : q.w - (q.rail ? 0.8 : 0), len: (al ? 5.6 : 2.4) * z });
     },
     // 回る円盤: 前後の道は、ふちの下に少しもぐらせる
     disc(R, dw) { const f = fwd(c.a), q = { x: c.x + f[0] * (R - 0.8), y: c.y + 0.06, z: c.z + f[1] * (R - 0.8), R, dw, a: c.a }; C.discs.push(q); C.path.push([c.x, c.y, c.z], [q.x, c.y, q.z]); T.go(2 * R - 1.6); return q; },
@@ -35,12 +36,13 @@ export function track(C) {
     rolls(q, { sp = 7.4, r = 1.0, every = 1.7, lanes = 3, rnd }) { const n = Math.ceil(q.len / sp / every), W2 = q.w / 2 - r - 0.35, ph = rnd(); for (let i = 0; i < n; i++) C.rolls.push({ q, r, sp, T: every * n, ph: ph + i / n, us: Array.from({ length: 7 }, () => (Math.floor(rnd() * lanes) / (lanes - 1) * 2 - 1) * W2) }); },
     pad(q, v, u, vy, r = 1.2) { const p = posOf(q, v, u); C.pads.push({ x: p[0], y: p[1], z: p[2], r, vy }); },
     cp(q, v, u = 0) { C.cps.push({ p: posOf(q, v, u), a: q.a, w: Math.min(q.w - 2, 7) }); },
-    coin(q, v, u, big, h) { C.coins.push({ p: posOf(q, v, u, h ?? (big ? 1.0 : 0.7)), v: big ? 5 : 1 }); },
+    coin(q, v, u, big, h) { C.coins.push({ p: posOf(q, v, u, h ?? (big ? 1.0 : 0.7)), v: big === true ? 5 : big || 1 }); },
     spin(q, v, o) { C.spins.push({ p: posOf(q, v, o.u || 0), w: o.w, ph: o.ph, arms: o.arms, R: o.R, pole: 0.45, h: 2 }); },
     end(Z, v) { C.path.push([c.x, c.y, c.z]); C.goal = { q: Z, v }; line(C); C.goalS = C.total - (Z.len - v); C.cps.forEach(k => k.s = progress(C, ...k.p).s); C.startS = C.cps[0].s; return finish(C); } };
   return T;
 }
-function line(C) { C.cum = [0]; for (let i = 1; i < C.path.length; i++) { const a = C.path[i - 1], b = C.path[i]; C.cum.push(C.cum[i - 1] + Math.hypot(b[0] - a[0], b[2] - a[2])); } C.total = C.cum[C.cum.length - 1]; }
+// 真上へ 1.6m より高く登る所（はしご・昇降機）は、高さを道のりに数える
+function line(C) { C.cum = [0]; for (let i = 1; i < C.path.length; i++) { const a = C.path[i - 1], b = C.path[i], l = Math.hypot(b[0] - a[0], b[2] - a[2]), h = Math.abs(b[1] - a[1]); C.cum.push(C.cum[i - 1] + (l < 0.02 && h > 1.6 ? h : l)); } C.total = C.cum[C.cum.length - 1]; }
 // 広場型のステージの共通: まん中が原点、道のりは使わない
 export function arena(C, R) { C.arena = true; C.R = R; C.path = [[0, 0, -R], [0, 0, R]]; line(C); C.goalS = 1e9; C.goal = C.start = null; C.startS = 0; return C; }
 export const ring = (n, r) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU + Math.PI, x = Math.sin(a) * r, z = Math.cos(a) * r; return { p: [x, 0, z], a: Math.atan2(-x, -z) }; });
@@ -65,7 +67,7 @@ function rope(seed, n = 4) {
   C.spins.push({ p: [0, 0, 0], ...turner(-dir, -q, 0.62, 0.0135, 14), arms: [{ a: 0, h: 1.34, high: 1 }], R: R - 0.2, pole: 0.1, h: 0.1, lift: t => 3.4 * (1 - sm((t - 12) / 2)) });
   C.spins.push({ p: [0, 0, 0], ...turner(dir, q + 1.3, 0.72, 0.01, 40), arms: [{ a: 0, h: 0.5 }], R: R - 0.2, pole: 0.1, h: 0.1, lift: t => 3.9 * (1 - sm((t - 38) / 2)) });
   // コイン: 外側のふちに、順番に出る
-  [[3, 12, 4, 0], [15, 24, 3, 1], [25, 29.5, 3, 0], [36, 46, 0, 1], [54, 66, 0, 1]].forEach(([t0, t1, k, big], j) => { const a0 = rnd() * TAU; for (let i = 0; i < k + big; i++) { const a = a0 + i / (k + big) * TAU, r = rad(t0) - 0.75, b = i >= k; C.coins.push({ p: [Math.sin(a) * r, b ? 1.0 : 0.75, Math.cos(a) * r], v: b ? 5 : 1, t0, t1 }); } });
+  [[3, 12, 4, 0], [15, 24, 3, 1], [25, 29.5, 3, 0], [36, 46, 0, 1], [54, 66, 0, 1]].forEach(([t0, t1, k, big], j) => { const a0 = rnd() * TAU; for (let i = 0; i < k + big; i++) { const a = a0 + i / (k + big) * TAU, r = rad(t0) - 0.75, b = i >= k; C.coins.push({ p: [Math.sin(a) * r, b ? 1.0 : 0.75, Math.cos(a) * r], v: b ? j > 3 ? 10 : 5 : 1, t0, t1 }); } });
   C.spot = (p, t) => { let b = null, bs = -1; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + p.slot * 0.4, r = 3.4 + p.slot % 2 * 0.7; const s = Math.min(...C.spins.flatMap(s => s.arms.map(m => { let d = (a - (s.ang ? s.ang(t + 0.6) : 0) - m.a) % TAU; d = Math.abs(d > Math.PI ? d - TAU : d < -Math.PI ? d + TAU : d); return d; }))); if (s > bs) { bs = s; b = { p: [Math.sin(a) * r, 0, Math.cos(a) * r], a: a + Math.PI / 2 }; } } return b; };
   C.save = (p, t) => C.spot(p, t).p; return finish(C);
 }
@@ -102,7 +104,7 @@ function panels(seed, n = 4) {
   C.outY = -7; C.gate = { bx: hx - 0.5, bz: hz - 0.5 }; C.hx = hx; C.hz = hz; C.toyD = 20; C.skyDrop = 14; C.view = { R: C.R * 2.2, y: 9, look: -2 };
   C.starts = Array.from({ length: n }, (_, i) => { const w = Math.ceil(n / 2), z = i < w ? -1 : 1, m = i < w ? w : n - w, k = i < w ? i : i - w; return { p: [(k - (m - 1) / 2) * S, 0, z * S * 0.8], a: 0 }; });
   // コイン: 絵がかくれている間だけ、正解からいちばん遠いパネルに出る
-  [1, 1, 2, 5, 2, 5, 2, 5, 2].forEach((v, k) => { const c = C.cyc[k]; if (!c) return; const far = [...Array(N).keys()].filter(i => c.t2 <= C.dead[i]).map(i => { const [x, z] = C.at(i), g = near(c, x, z); return [Math.hypot(g[0] - x, g[1] - z), x, z]; }).sort((a, b) => b[0] - a[0]); for (let j = 0; j < (v === 5 ? 1 : v); j++) C.coins.push({ p: [far[j][1], v === 5 ? 1.0 : 0.75, far[j][2]], v: v === 5 ? 5 : 1, t0: c.t1 + 0.15, t1: c.t2 }); });
+  [1, 1, 2, 5, 2, 5, 5, 10, 5].forEach((v, k) => { const c = C.cyc[k]; if (!c) return; const far = [...Array(N).keys()].filter(i => c.t2 <= C.dead[i]).map(i => { const [x, z] = C.at(i), g = near(c, x, z); return [Math.hypot(g[0] - x, g[1] - z), x, z]; }).sort((a, b) => b[0] - a[0]); for (let j = 0; j < (v >= 5 ? 1 : v); j++) C.coins.push({ p: [far[j][1], v >= 5 ? 1.0 : 0.75, far[j][2]], v: v >= 5 ? v : 1, t0: c.t1 + 0.15, t1: c.t2 }); });
   return finish(C);
 }
 
@@ -174,109 +176,8 @@ function snow(seed) {
   C.camMax = (x, z, t) => { const g = near(x, z); let m = 99; for (const b of C.balls) { const q = C.ballAt(b, t), d = g.s - q.s; if (q.on && d > 0 && d < 16 && Math.abs(q.u - g.u) < b.r + 0.6) m = Math.min(m, Math.max(2.6, d - b.r - 0.5)); } return m; };
   C.tint = [0xcfe8fb, 0x7fb2dd, 0xe2f2fd];
   // コイン: 急カーブの外側のふちと、ジャンプ台の先の細い道
-  const co = (s, u, h, big) => C.coins.push({ p: C.at(s, u, h), v: big ? 5 : 1 }); C.bend.filter(b => b.open).forEach(b => co((b.s0 + b.s1) / 2, b.side * (HW - 0.75), 0.75)); C.ramps.forEach((q, j) => { const s = q.s + W.RAMP + W.GAP; if (!j) co(s + 5, q.u, W.TOP + 0.75); co(s + 14, q.u, W.TOP + 1.0, j > 1); }); C.forks.forEach((q, j) => co((q.s0 + q.s1) / 2, (j ? 1 : -1) * 3.3, 0.75)); co(662, 0, 0.75);
+  const co = (s, u, h, big) => C.coins.push({ p: C.at(s, u, h), v: big === 2 ? 10 : big ? 5 : 1 }); C.bend.filter(b => b.open).forEach(b => co((b.s0 + b.s1) / 2, b.side * (HW - 0.75), 0.75)); C.ramps.forEach((q, j) => { const s = q.s + W.RAMP + W.GAP; if (!j) co(s + 5, q.u, W.TOP + 0.75); co(s + 14, q.u, W.TOP + 1.0, j > 1 ? j === C.ramps.length - 1 ? 2 : 1 : 0); }); C.forks.forEach((q, j) => co((q.s0 + q.s1) / 2, (j ? 1 : -1) * 3.3, 0.75)); co(662, 0, 0.75);
   C.ride = 1; C.sunk = (p, t) => { const g = near(p.x, p.z); return p.y < lerp(Y, g.s) - 4.5; }; return finish(C);
-}
-
-// ========== 大砲アイランド ==========
-// 首をふる大砲に入り、ジャンプで発射。小島の大砲は首をふらず、次の島へ飛ばしてくれる
-export const CAN = { D: 25, VY: 20.7, HM: 1.8, AUTO: 5 };
-// 1行 = 1発ぶん: hd 向き、up 高さの差、r 着く島の大きさ、per 首ふりの速さ、side コインの小島の側、ring 空中の輪、link 着いたあとの渡り道、gold 近道の金の大砲（次の島と渡り道を飛ばす）
-const HOPS = [
-  { hd: 0, up: 1, r: 5.4, per: 3.8 }, { hd: 24, up: 2, r: 5.0, per: 3.4, side: 1 }, { hd: -14, up: -2.5, r: 4.8, per: 3.2, ring: 1, link: "mv" },
-  { hd: 14, up: 3, r: 4.6, per: 3.1, side: -1 }, { hd: -22, up: -1, r: 4.6, per: 3.0, link: "hammer" }, { hd: 12, up: 2, r: 4.5, per: 2.9, gold: 1 },
-  { hd: 34, up: -2, r: 4.6, per: 2.8, ring: 1, link: "disc" }, { hd: 2, up: 2.5, r: 4.4, per: 2.8, side: 1 }, { hd: -28, up: 0.5, r: 4.6, per: 2.7, link: "blink" },
-  { hd: -4, up: -2.5, r: 4.3, per: 2.6, ring: 1 }, { hd: 20, up: 2.5, r: 4.6, per: 2.6, link: "punch" }, { hd: 0, up: 0, r: 0, per: 2.5 },
-];
-function cannon(seed) {
-  const C = base("cannon", "大砲アイランド", "race", seed, 150), rnd = rng(seed), RAD = Math.PI / 180, { D, VY, HM } = CAN, T = track(C); C.isles = []; C.cans = []; C.rings = [];
-  const st = T.road(13, 0, 12); C.startLine = 9.5; C.start = { q: st, v: 6.2 }; C.cps.push({ p: [0, 0, 6.2], a: 0, w: 7 });
-  const time = (dy, vy = VY) => (vy + Math.sqrt(vy * vy + 2 * P.G * (HM - dy))) / P.G, add = (x, y, z, a, to, o = {}) => { const d = Math.hypot(to[0] - x, to[2] - z) - 1.1, k = time(to[1] - y, o.vy); C.cans.push({ x, y, z, a, vy: VY, vh: d / k, T: k, A: 0, w: 1, ph: 0, ...o }); return C.cans[C.cans.length - 1]; };
-  const isle = (x, y, z, r, a, o) => { const q = { x, y, z, r, a, ...o }; C.isles.push(q); return q; };
-  let x = 0, y = 0, z = 11.4, gold = null;
-  HOPS.forEach((h, i) => {
-    const a = h.hd * RAD, f = fwd(a), to = [x + f[0] * D, y + h.up, z + f[1] * D], c = add(x, y, z, a, to, { A: 0.55, w: TAU / h.per, ph: rnd() * TAU }), last = i === HOPS.length - 1; C.path.push([x, y, z]);
-    if (h.ring) { const e = (rnd() < 0.5 ? -1 : 1) * 0.115, g = fwd(a + e), at = q => [x + g[0] * (1.1 + c.vh * q), y + HM + VY * q - P.G * q * q / 2 + 0.6, z + g[1] * (1.1 + c.vh * q)]; for (let j = 0; j < 2; j++) C.coins.push({ p: at(0.68 + j * 0.36), v: 1 }); C.rings.push({ p: at(0.86), a: a + e }); }
-    if (h.side) { const s = h.side, g = fwd(a + s * 0.44), q = isle(x + g[0] * D, y + h.up, z + g[1] * D, 2.7, a, { side: 1 }), b = Math.atan2(to[0] - q.x, to[2] - q.z), hf = fwd(b), big = i !== 1; add(q.x + hf[0] * 1.5, q.y, q.z + hf[1] * 1.5, b, to); C.coins.push({ p: [q.x - hf[0] * 1.1, q.y + (big ? 1.0 : 0.75), q.z - hf[1] * 1.1], v: big ? 5 : 1 }); const r = rgt(b); for (const k of [-1, 1]) if (!big || k > 0) C.coins.push({ p: [q.x + r[0] * 1.7 * k, q.y + 0.75, q.z + r[1] * 1.7 * k], v: 1 }); }
-    if (last) { const q = { x: to[0] - f[0] * 6, y: to[1], z: to[2] - f[1] * 6, a, len: 25, dy: 0, w: 14, th: 1.2, kind: "flat" }; C.pieces.push(q); C.path.push(posOf(q, 0, 0), posOf(q, q.len, 0)); line(C); C.goal = { q, v: 13.5 }; C.cps.push({ p: posOf(q, 5, 0), a, w: 7 }); C.goalS = C.total - q.len + 13.5; return; }
-    const b = HOPS[i + 1].hd * RAD, g = fwd(b); let land = to; isle(...to, h.r, b); C.cps.push({ p: [to[0] - g[0] * 0.8, to[1], to[2] - g[1] * 0.8], a: b, w: 2.8 }); let e = [to[0] + g[0] * (h.r - 1.6), to[1], to[2] + g[1] * (h.r - 1.6)];
-    if (h.link) {   // 渡り道 → もう1つの島に、次の大砲
-      C.path.push(to); Object.assign(T.c, { x: to[0] + g[0] * (h.r - 0.7), y: to[1], z: to[2] + g[1] * (h.r - 0.7), a: b });
-      if (h.link === "mv") { const q = T.movers(2, { gap: 2, len: 4.6, w: 4.8, side: 2.3, T: 5.4, ph: rnd() * TAU, step: 1.2 }); C.coins.push({ p: posOf(q[0], 2.3, 0, 0.7), v: 1 }); }
-      else if (h.link === "hammer") { const q = T.road(16, 0, 5.4, { kind: "stone" }), p = rnd() * TAU; T.hammer(q, 5, { A: 0.55, T: 2.9, ph: p }); T.hammer(q, 11, { A: 0.55, T: 2.7, ph: p + 1.9 }); T.coin(q, 11, 1.9); }
-      else if (h.link === "disc") { T.road(3, 0, 5, { kind: "stone" }); const q = T.disc(6, 1.0); T.road(3, 0, 5, { kind: "stone" }); C.spins.push({ p: [q.x, q.y, q.z], w: -1.2, ph: rnd() * TAU, arms: LOW2(), R: 5, pole: 0.45, h: 2 }); C.coins.push({ p: [q.x + 1.4, q.y + 0.7, q.z], v: 1 }); }
-      else if (h.link === "blink") T.blinks(4, { ph: rnd() });
-      else { const q = T.road(17, 0, 6, { kind: "stone" }); T.punches(q, [[4, 1], [8.5, -1], [13, 1]], { T: 2.7, ph: rnd(), step: 0.3 }); T.coin(q, 8.5, 2); }
-      const r2 = gold ? 4.8 : 4, o = [T.c.x + g[0] * (r2 - 0.7), T.c.y, T.c.z + g[1] * (r2 - 0.7)]; isle(...o, r2, b); land = o; C.path.push(o); C.cps.push({ p: [o[0] - g[0] * 1.2, o[1], o[2] - g[1] * 1.2], a: b, w: 2.8 }); e = [o[0] + g[0] * (r2 - 1.6), o[1], o[2] + g[1] * (r2 - 1.6)];
-    }
-    // 金の大砲は、次の島と渡り道を丸ごと飛びこえる（着く島が小さく遠いので、ねらいはむずかしい）
-    if (gold) { const q = gold; gold = null; add(q.x, q.y, q.z, Math.atan2(land[0] - q.x, land[2] - q.z), land, { A: 0.3, w: TAU / 3, ph: rnd() * TAU, vy: 27.5, gold: 1 }); }
-    if (h.gold) { const r = rgt(b); gold = { x: to[0] + r[0] * (h.r - 1.7), y: to[1], z: to[2] + r[1] * (h.r - 1.7) }; }
-    [x, y, z] = e;
-  });
-  C.cps.forEach(k => k.s = progress(C, ...k.p).s); C.startS = C.cps[0].s; for (const q of C.isles) C.poles.push({ x: q.x, z: q.z, y: q.y - 4, r: q.r - 0.45, h: 3.6 });
-  C.ang = (c, t) => { t = Math.min(t, C.tEnd); return c.a + c.A * Math.sin(c.w * t + c.ph); };
-  C.fl = (x, z, y, m) => { let b = boxFloor(C, x, z, y, m); for (const q of C.isles) if (q.y <= y && (!b || q.y > b.h) && (x - q.x) ** 2 + (z - q.z) ** 2 <= (q.r + m) ** 2) b = { h: q.y, q: FLAT, side: q.side }; return b; };
-  let sx = 0, sz = 0; C.pre = (p, inp, t) => {
-    sx = inp.x || 0; sz = inp.z || 0; if (p.st === "can" && p.ground) {
-      const c = C.cans[p.ci] || C.cans[0], a = C.ang(c, t), f = fwd(a); p.x = c.x + f[0] * 0.95; p.z = c.z + f[1] * 0.95; p.y = c.y + 1.5; p.vx = p.vy = p.vz = 0; p.yaw = a; p.slope = null; p.safe = 0.1;
-      if (t < C.tEnd && ((p.jb > 0 && p.stT > 0.2) || p.stT > CAN.AUTO)) { p.x = c.x + f[0] * 1.1; p.z = c.z + f[1] * 1.1; p.y = c.y + HM; p.vx = f[0] * c.vh; p.vz = f[1] * c.vh; p.vy = c.vy; p.ground = false; p.stT = 0; p.jb = p.db = 0; p.coy = 0; p.ev.push({ e: "fire", i: p.ci }); } return true; }
-    if (p.st === "run" && p.ground && t > 0 && !p.fin) for (let i = 0; i < C.cans.length; i++) { const c = C.cans[i]; if ((p.x - c.x) ** 2 + (p.z - c.z) ** 2 < 0.95 && Math.abs(p.y - c.y) < 0.8) { p.st = "can"; p.stT = 0; p.ci = i; p.jb = p.db = 0; p.ev.push({ e: "load", i }); return true; } }
-    return false;
-  };
-  C.drag = (p, dt) => { if (p.st !== "can") return false; p.vx += sx * 1.6 * dt; p.vz += sz * 1.6 * dt; p.yaw = Math.atan2(p.vx, p.vz); return true; };   // 飛んでいる間は、ほんの少しだけ曲げられる
-  C.post = p => { if (p.st === "can" && p.ground) { p.st = "run"; p.stT = 0; p.ci = -1; p.vx *= 0.35; p.vz *= 0.35; } return false; };
-  C.track = (p, fl) => { const g = progress(C, p.x, p.y, p.z); if (p.ground && fl && fl.side && C.cps[p.cp + 1]) g.s = Math.min(g.s, C.cps[p.cp + 1].s - 1); return g; };   // 小島に着いただけでは、次の島の旗にならない
-  C.noLift = 1; C.startH = 8.4; C.sea = -6.5;   // スタートの門は高くして、はじめの大砲のねらいをかくさない
-  return finish(C);
-}
-
-// ========== 風船わり ==========
-// トランポリンで続けて跳ぶと、だんだん高くなる。風船は時刻表どおりに出て、割れたかどうかだけをみんなで合わせる
-export const POP = { R: 0.62, TR: 1.55, V: [12, 14.2, 16.2], Y: [0, 2.75, 5.0, 6.9, 10.4], LIFE: 9, IR: 2.6 };
-function balloon(seed, n = 4) {
-  const R = 12 + n * 0.65, C = arena(base("balloon", "風船わり", "score", seed, 75, { n }), R), rnd = rng(seed); C.gone = new Set(); C.tramps = []; C.outY = -8; C.gate = { r: R - 1 }; C.starts = ring(n, R * 0.8); C.toyD = 22; C.skyDrop = 14; C.view = { R: R * 1.9, y: 9, look: 1 }; C.shot = { el: -0.3, d: 1.3, up: 1.5 };   // 上の風船が見えるように、低い所から見上げる
-  const m = 7 + Math.ceil(n / 2), a0 = rnd() * TAU; C.tramps.push({ x: 0, z: 0, y: 0 }); for (let i = 0; i < m; i++) { const a = a0 + i / m * TAU, r = R * (i % 2 ? 0.44 : 0.68); C.tramps.push({ x: Math.sin(a) * r, z: Math.cos(a) * r, y: 0 }); }
-  // うかぶ島: 低い島 4.1m と高い島 7.4m。まん中にトランポリン。いちばん高い風船は、ここからしか届かない
-  C.isl = []; const mi = n > 5 ? 4 : 3; for (let i = 0; i < mi * 2; i++) { const hi = i >= mi, a = a0 + (i % mi + (hi ? 0.5 : 0.22)) / mi * TAU, r = R * (hi ? 0.36 : 0.62), q = { x: Math.sin(a) * r, z: Math.cos(a) * r, y: hi ? 7.4 : 4.1, tr: 1 }; C.isl.push(q); C.tramps.push(q); }
-  // 風船: 場所の数だけ、入れかわり出る。金はべつに n+2 個
-  const L = C.bal = [], spot = (y, t0, t1) => { let b = null; for (let g = 0; g < 30; g++) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * (R - 1.6), o = y > 8 ? C.isl[Math.floor(rnd() * C.isl.length)] : null, d = 1.2 + rnd() * 2.4; b = o ? [o.x + Math.sin(a) * d, y + (o.y > 5 ? 2.2 : -1), o.z + Math.cos(a) * d] : [Math.sin(a) * r, y, Math.cos(a) * r]; if (!C.isl.some(q => Math.abs(q.y - b[1]) < 1.6 && Math.hypot(q.x - b[0], q.z - b[2]) < POP.IR + 0.8) && !L.some(q => q.t0 < t1 && q.t1 > t0 && Math.hypot(q.p[0] - b[0], q.p[2] - b[2]) < 2.3 && Math.abs(q.p[1] - b[1]) < 2)) break; } return b; };
-  const slots = 9 + Math.round(n * 1.9); for (let j = 0; j < slots; j++) for (let k = 0, t = -3 + rnd() * 5; t < 73; k++) { const e = rnd(), v = e < 0.38 ? 1 : e < 0.66 ? 2 : e < 0.84 ? 3 : 4, t0 = Math.max(-3, t), t1 = t + POP.LIFE - rnd(); L.push({ p: spot(POP.Y[v] + (rnd() - 0.5) * 0.4, t0, t1), t0, t1, v, g: 0 }); t = t1 + 0.4 + rnd() * 0.8; }
-  for (let k = 0; k < n + 2; k++) { const t0 = 5 + k * 62 / (n + 2) + rnd() * 3; L.push({ p: spot(k % 2 ? 9.4 : 5.9, t0, t0 + 9), t0, t1: t0 + 9, v: 0, g: 5 }); } C.golds = (n + 2) * 5;
-  C.balAt = (q, t) => { const e = t - q.t0, o = t - q.t1; return e < 0 || o > 1.2 ? null : { s: Math.min(1, e * 2.5), y: q.p[1] + Math.sin(t * 1.7 + q.p[0]) * 0.12 + (o > 0 ? o * o * 6 : 0), hit: e > 0.3 && o < 0 }; };
-  C.fl = (x, z, y, m) => { let b = null; if (y >= 0 && Math.hypot(x, z) <= R + m) b = { h: 0, q: FLAT, tr: -1 }; for (let i = 0; i < C.tramps.length; i++) { const q = C.tramps[i], d = (x - q.x) ** 2 + (z - q.z) ** 2; if (b && q.y + 0.3 < b.h) continue; if (d < POP.TR * POP.TR && y >= q.y + 0.3) b = { h: q.y + 0.3, q: FLAT, tr: i }; else if (q.tr && y >= q.y && d < (POP.IR + m) ** 2) b = { h: q.y, q: FLAT, tr: -1 }; } return b; };
-  C.post = (p, t, dt, fl) => {
-    if (p.ground && fl && fl.tr >= 0 && t > 0 && t < C.tEnd && p.st !== "tumble" && !p.fin) { p.bn = p.on >= 0 ? Math.min(2, p.bn + 1) : 0; p.on = fl.tr; p.vy = POP.V[p.bn]; p.ground = false; p.slope = null; p.st = "run"; p.stT = 0; p.dived = p.air2 = false; p.coy = p.jb = 0; p.ev.push({ e: "tramp", i: fl.tr, k: p.bn }); } else if (p.ground) p.on = -1;
-    if (t > 0) for (let i = 0; i < L.length; i++) { const q = L[i]; if (t < q.t0 || t > q.t1 || C.gone.has(i)) continue; const dx = p.x - q.p[0], dz = p.z - q.p[2], d2 = dx * dx + dz * dz; if (d2 > 1.3) continue; const b = C.balAt(q, t); if (!b || !b.hit) continue; const cy = clamp(b.y, p.y + 0.3, p.y + P.H - 0.2); if (d2 + (b.y - cy) ** 2 < (POP.R + P.R) ** 2) p.ev.push({ e: "pop", i, v: q.v, g: q.g }); }
-    return false;
-  };
-  C.spot = (p, t) => { const k = C.starts[p.slot % C.starts.length]; return { p: [k.p[0] * 0.8, 0, k.p[2] * 0.8], a: k.a }; }; C.save = (p, t) => C.spot(p, t).p; return finish(C);
-}
-
-// ========== スライムの塔 ==========
-// 柱のまわりを、足場を跳びうつってぐるぐる登る。下からスライムが上がってくる
-export const TOWER = { R: 8.2, COL: 4, N: 34, STEP: Math.PI / 4 };
-function tower(seed) {
-  const C = base("tower", "スライムの塔", "race", seed, 150), rnd = rng(seed), { R, COL, N, STEP } = TOWER; C.plats = []; C.pist = []; C.rods = [];
-  const st = { x: -R, y: -0.7, z: -17.6, a: 0, len: 13, dy: 0, w: 9, th: 1.2, kind: "flat", i: -1 }; C.pieces.push(st); C.start = { q: st, v: 6.2 }; C.startLine = 9.5; C.path.push([st.x, st.y, st.z]); C.cps.push({ p: posOf(st, 6.2), a: 0, w: 7 });
-  // 動く足場 MV・点滅する足場 BL・ばね SP（次の段が高い）・回る棒の広場 HALL
-  let y = 0; const rod = [6, 12, 20, 25, 30], PI = [4, 8, 9, 15, 17, 22, 27, 29, 32], MV = { 7: 0, 18: 1, 26: 0 }, BL = [13, 14, 23, 24], SP = [10, 21, 31], HALL = [16, 28];
-  for (let i = 0; i < N; i++) {
-    const th = -Math.PI / 2 + i * STEP, a = th + Math.PI / 2, x = Math.sin(th) * R, z = Math.cos(th) * R, sp = MV[i] !== undefined || BL.includes(i) || SP.includes(i) || HALL.includes(i), k = sp || rod.includes(i) || PI.includes(i) || i < 3 ? "big" : ["big", "small", "beam"][Math.floor(rnd() * 3)], hall = HALL.includes(i), len = hall ? 6 : k === "small" ? 3.1 : k === "beam" ? 5 : 4.3, w = hall ? 5.2 : k === "small" ? 2.6 : k === "beam" ? 1.35 : 3.5, f = fwd(a), q = { x: x - f[0] * len / 2, y, z: z - f[1] * len / 2, a, len, dy: 0, w, th: 0.8, kind: "plat", i, look: k }; const gt = fwd(th); if (MV[i] !== undefined) q.mv = { d: MV[i] ? [0, 0.75, 0] : [gt[0] * 1.5, 0, gt[1] * 1.5], T: 4.2, ph: rnd() * TAU }; if (BL.includes(i)) q.blink = { T: 4.2, on: 3, ph: rnd() }; if (SP.includes(i)) C.pads.push({ x, y, z, r: 1.15, vy: 14.4 }); if (hall) C.spins.push({ p: [x, y, z], w: rnd() < 0.5 ? 1.7 : -1.7, ph: rnd() * TAU, arms: LOW2(), R: 2.5, pole: 0.45, h: 2 }); C.pieces.push(q); C.plats.push({ x, y, z, a, th, q }); C.path.push([x, y, z]);
-    if (rod.includes(i)) { const g = fwd(th), r = { x: x + g[0] * (w / 2 - 0.1), y, z: z + g[1] * (w / 2 - 0.1), a: th, len: 4.7, dy: 0, w: 0.85, th: 0.4, kind: "rod", i }; C.pieces.push(r); C.rods.push(r); C.coins.push({ p: posOf(r, 4.1, 0, 1.0), v: 5 }); }
-    if (PI.includes(i)) C.pist.push({ i, x, y, z, th, a, T: 3.7 - i * 0.03, ph: rnd() }); y += SP.includes(i) ? 2.7 : i < 4 ? 0.8 : 0.95 + rnd() * 0.15;
-  }
-  const L = C.plats[N - 1], f = fwd(L.a + 0.35), E = { x: L.x + f[0] * 4, y, z: L.z + f[1] * 4, a: L.a + 0.35, len: 19, dy: 0, w: 12, th: 1.2, kind: "flat", i: N }; C.pieces.push(E); C.path.push(posOf(E, 0, 0), posOf(E, E.len, 0)); line(C); C.goal = { q: E, v: 5 }; C.goalS = C.total - E.len + 5; C.cps[0].s = C.startS = 6.2; C.top = y;
-  C.poles.push({ x: 0, z: 0, r: COL, y: -30, h: 30 + y + 4 }); C.lava = t => { const e = Math.max(0, Math.min(t, C.tEnd) - 4); return Math.min(C.top - 1.6, -5.5 + 0.28 * e + 0.0015 * e * e); };   // いちばん上は沈まない
-  // 柱からとび出す壁: 出る前にふるえる。0〜1 = 出ぐあい
-  C.pisAt = (q, t) => { const T = q.T, e = (((t / T + q.ph) % 1) + 1) % 1; return { k: e < 0.62 ? 0 : e < 0.7 ? (e - 0.62) / 0.08 : e < 0.8 ? 1 : 1 - sm((e - 0.8) / 0.2), v: e >= 0.62 && e < 0.7 ? 1 / (0.08 * T) : 0, warn: e > 0.44 && e < 0.62 }; };
-  const R0 = COL - 0.5, RL = R + 0.35 - R0; C.pisR = k => R0 + RL * k; C.mov = (t, out) => { C.pist.forEach((q, i) => { const e = C.pisAt(q, t); if (e.k < 0.05) return; const g = fwd(q.th), s = fwd(q.a), r = C.pisR(e.k), v = [g[0] * RL * e.v, 0, g[1] * RL * e.v], at = u => [g[0] * r + s[0] * u, q.y + 0.75, g[1] * r + s[1] * u]; out.push({ k: "piston", i, r: 0.62, a: at(-0.7), b: at(0.7), va: v, vb: v }); }); }; C.kick = 0.95;
-  // 進んだ距離は「最後に立った足場」のまわりだけで決める（上の階や下の階とまちがえないように）
-  const cum = C.cum; C.track = (p, fl) => { if (p.ground && fl && fl.q.i !== undefined) p.on = fl.q.i + 1; const j = Math.max(0, p.on), a = Math.max(1, j), b = Math.min(C.path.length - 1, j + 1); let best = 1e9, s = p.s; for (let i = a; i <= b; i++) { const A = C.path[i - 1], B = C.path[i], dx = B[0] - A[0], dz = B[2] - A[2], l2 = dx * dx + dz * dz, k = clamp(((p.x - A[0]) * dx + (p.z - A[2]) * dz) / l2, 0, 1), d = (A[0] + dx * k - p.x) ** 2 + (A[2] + dz * k - p.z) ** 2; if (d < best) { best = d; s = cum[i - 1] + (cum[i] - cum[i - 1]) * k; } } return { s, y: p.on > N ? C.top : -1e3 }; };
-  C.sunk = (p, t) => p.y < C.lava(t) - 0.25 || (p.on > 0 && p.y < C.plats[Math.min(N, p.on) - 1].y - 10); C.outWait = 3;
-  // もどる足場: スライムより上でいちばん低い所。高い所から落ちた人は、いちばん高く登った所の 4 つ下まで
-  C.spot = (p, t) => { const y = C.lava(t) + 1.7; let lo = 0; while (lo < N - 1 && C.plats[lo].y < y) lo++; let top = 0; while (top < N - 1 && cum[top + 2] <= p.maxS + 0.5) top++; let i = clamp(top - 4, lo, N - 1); const no = i => C.pist.some(q => q.i === i) || C.plats[i].q.mv || C.plats[i].q.blink || SP.includes(i) || HALL.includes(i); while (i < N - 1 && no(i)) i++; const k = C.plats[i]; p.on = i + 1; return { p: [k.x, k.y, k.z], a: k.a }; }; C.save = (p, t) => { const k = C.plats[clamp(p.on - 1, 0, N - 1)]; return k.y > C.lava(t) + 1 ? [k.x, k.y, k.z] : C.spot(p, t).p; };
-  C.noLift = 1; C.roof = 4.4; C.toyD = 32; C.clear = 46; C.camLow = t => C.lava(t) + 1.7; C.tint = [0xb9a8f2, 0x7f6bd0, 0xcabdf8]; return finish(C);
 }
 
 // ========== 嵐の甲板 ==========
@@ -290,7 +191,7 @@ function ship(seed, n = 4) {
     // たる: 高い側に現れて、低い側へ転がる。間は必ずあいている
     const side = d % 2 === 1, span = side ? hl * 1.7 : hw * 1.7, m = k < 1 ? 0 : Math.min(side ? 7 : 5, 1 + Math.floor(k * 0.7)), sl = span / Math.max(1, m), off = rnd(); for (let j = 0; j < m; j++) C.cargo.push({ T, u: -span / 2 + sl * ((j + 0.2 + off * 0.6)), w: 1.5, d: T.t0 + up * 0.45 + rnd() * 0.5, L: side ? hw : hl * 0.92, A: 5.2 + g * 10 });
     // コイン: 高い側から低い側へ転がっていく
-    if (k < 10) { const big = k % 3 === 2, c = big ? 1 : k % 3 === 0 && k ? 2 : 1; for (let j = 0; j < c; j++) { const u = (rnd() - 0.5) * span * 0.75, t0 = T.t0 + 0.3, t1 = T.t2 + 0.5, L = side ? hw : hl * 0.9; C.coins.push({ v: big ? 5 : 1, t0, t1, T, u, L, at: t => { const e = clamp((t - t0) / (t1 - t0), 0, 1), v = -L * 0.35 + L * 1.32 * e * (0.4 + 0.6 * e), x = T.dx * v + T.dz * u, z = T.dz * v + T.dx * u; return [x, C.hAt(x, z, t) + (big ? 1.0 : 0.7), z]; } }); } }
+    if (k < 10) { const big = k % 3 === 2, c = big ? 1 : k % 3 === 0 && k ? 2 : 1; for (let j = 0; j < c; j++) { const u = (rnd() - 0.5) * span * 0.75, t0 = T.t0 + 0.3, t1 = T.t2 + 0.5, L = side ? hw : hl * 0.9; C.coins.push({ v: big ? k > 7 ? 10 : 5 : 1, t0, t1, T, u, L, at: t => { const e = clamp((t - t0) / (t1 - t0), 0, 1), v = -L * 0.35 + L * 1.32 * e * (0.4 + 0.6 * e), x = T.dx * v + T.dz * u, z = T.dz * v + T.dx * u; return [x, C.hAt(x, z, t) + (big ? 1.0 : 0.7), z]; } }); } }
   }
   // かたむき（x と z の方向の傾き）。終わったあとは平らにもどる
   C.tilt = t => { const e = t - C.tEnd, tt = Math.min(t, C.tEnd); let x = 0, z = 0; for (const T of C.tilts) { if (tt < T.t0 || tt > T.t3) continue; const k = tt < T.t1 ? sm((tt - T.t0) / (T.t1 - T.t0)) : tt < T.t2 ? 1 : 1 - sm((tt - T.t2) / (T.t3 - T.t2)); x = -T.dx * T.g * k; z = -T.dz * T.g * k; } const s = 0.018; x += Math.sin(t * 0.9) * s; z += Math.sin(t * 0.63 + 1) * s; const f = e > 0 ? 1 - sm(e / 1.4) : 1; return [x * f, z * f]; };
@@ -307,11 +208,11 @@ function ship(seed, n = 4) {
   C.shots = []; for (let t = 11; t < 89; t += Math.max(0.8, 2.6 - t * 0.022) * (0.8 + rnd() * 0.4)) { const c = t < 30 ? 0 : t < 50 ? 1.35 : t < 70 ? 2.7 : 4.05, z = (rnd() * 2 - 1) * (hl - c - 1.5); C.shots.push({ t, z, x: (rnd() * 2 - 1) * Math.max(1, C.wid(z) - c - 1.2) }); }
   C.shotAt = (q, t) => { const e = q.t - t; return e > 1.6 || e < -0.5 || t > C.tEnd ? null : { y: C.hAt(q.x, q.z, t) + 0.9 + Math.max(0, e) * 24, e, k: clamp(1 - e / 1.6, 0, 1) }; };
   C.mov = (t, out) => { if (C.t > C.tEnd) return; C.shots.forEach((q, i) => { const e = q.t - t; if (e > 0.12 || e < -0.1) return; const y = C.hAt(q.x, q.z, t) + 0.8, v = [0, 0, 0]; out.push({ k: "shot", i, r: 1.25, a: [q.x - 0.02, y, q.z], b: [q.x + 0.02, y, q.z], va: v, vb: v, big: 1, fling: p => { const x = p.x - q.x, z = p.z - q.z, l = Math.hypot(x, z) || 1; return [x / l, z / l]; } }); }); C.cargo.forEach((b, i) => { const q = C.barAt(b, t); if (!q || q.off || q.s < 1) return; const g = tl(t), ax = Math.abs(b.T.dz), az = Math.abs(b.T.dx), h = b.w / 2 - 0.45, v = [b.T.dx * q.sp, 0, b.T.dz * q.sp]; out.push({ k: "barrel", i, r: 0.5, a: [q.x - ax * h, q.y - (g[0] * ax + g[1] * az) * h, q.z - az * h], b: [q.x + ax * h, q.y + (g[0] * ax + g[1] * az) * h, q.z + az * h], va: v, vb: v }); }); }; C.kick = 0.72;
-  C.pre = (p, inp, t) => { for (const L of [C.ban, C.wall]) for (const b of L) b.y = C.hAt(b.x, b.z, t); return false; };   // 置いたものは、床といっしょに動く
+  C.pre = (p, inp, t) => { for (const L of [C.ban, C.area]) for (const b of L) b.y = C.hAt(b.x, b.z, t); return false; };   // 置いたものは、床といっしょに動く
   // 次のかたむき（予告中と、かたむいている間）
   C.next = t => { for (const T of C.tilts) if (t >= T.w0 && t < T.t2) return { T, k: t < T.t0 ? (T.t0 - t) / (T.t0 - T.w0) : 0, on: t >= T.t0 }; return null; };
   C.outY = -8; C.gate = { bx: hw - 0.8, bz: hl - 1.5 }; C.view = { R: hl * 1.9, y: 9, look: -2 }; C.toyD = 26; C.sea = -5.5; C.starts = Array.from({ length: n }, (_, i) => { const m = Math.ceil(n / 2), row = i < m ? -1 : 1, c = i < m ? m : n - m, k = i % m; return { p: [(k - (c - 1) / 2) * 2.4, 0, row * 1.6], a: 0 }; });
   C.spot = (p, t) => { const x = (p.slot % 4 - 1.5) * 1.6, z = p.slot % 2 ? 1.2 : -1.2; return { p: [x, C.hAt(x, z, t), z], a: 0 }; }; C.save = (p, t) => C.spot(p, t).p; for (const c of C.coins) c.p = c.at(c.t0); return finish(C);
 }
 
-export const BUILD = { rope, panels, snow, cannon, balloon, tower, ship };
+export const BUILD = { rope, panels, snow, ship };

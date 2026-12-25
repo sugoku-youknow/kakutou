@@ -1,0 +1,74 @@
+// つかみ・よじ登り・はしご・ロープすべり・土管・エモート・投げた物（画面なしで動く。sim.js の step から呼ばれる）
+//   C.lads = はしご { x,y0,z 足もと, a 登る人の向き, w はば, y1 上の高さ }
+//   C.zips = ロープ { a:[x,y,z], b:[x,y,z] }（手でつかむ所の高さ）
+//   C.pipes = 土管 { x,y,z,r 入り口, to:{ x,y,z,a,v 前へ,vy 上へ }, T くぐる秒 }
+//   C.area = 投げた物が広がった所 { id,by,k: stk ねばねば / slp つるつる / smk けむり, lv, T 投げた時刻, fx,fy,fz 投げた所, x,y,z, r, dur }
+// p.mvk = いましている動き（よじ登りなど）。p.gt = つかんでいる相手の番号 + 1、p.held = つかまれている間
+import { P, fwd, rgt, local, floorAt, posOf } from "./sim.js";
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, HANG = 1.72, NOG = new Set(["rail", "blk", "fan", "whl", "roller", "crumb"]);
+export const HOLDS = ["lads", "zips", "pipes"], AREA_FLY = 0.62;
+export const EMOTES = ["cheer", "dance", "wave", "bow", "sleep", "laugh", "cry", "spin"], EM_T = [0, 2.4, 4, 2.4, 1.8, 4.5, 2.6, 3, 2.2];
+export const LAD_V = 3.3, REACH = 1.9, HOLD_T = 1.2;
+// シールド: 当たる物を、決まった回数だけ受け止める
+export function guard(p) { if (!(p.sh > 0)) return false; p.sh--; p.safe = 1.1; p.ev.push({ e: "shield", n: p.sh }); return true; }
+export function endMove(p) { p.mvk = null; p.st = "run"; p.stT = 0; p.dived = p.air2 = false; p.coy = 0; }
+const begin = (p, st, k) => { p.mvk = k; p.st = st; p.stT = 0; p.vx = p.vy = p.vz = 0; p.ground = false; p.slope = p.sf = null; p.sld = 0; p.dived = p.air2 = false; p.gt = 0; p.grab = false; p.em &= 240; p.ice = 0; p.ev.push({ e: "hold", k: st }); return true; };
+
+// ふちに手がとどくか: 目の前の床の上のふちをさがす
+export function ledge(C, p) {
+  const F = fwd(p.yaw); let b = null, bd = 1e9;
+  for (const q of C.pieces) {
+    if (q.off || q.rc || q.nog || NOG.has(q.kind) || (p.x - q.x) ** 2 + (p.z - q.z) ** 2 > q.rr + 3) continue; const [v, u] = local(q, p.x, p.z), hw = q.w / 2, dv = Math.max(-v, v - q.len), du = Math.abs(u) - hw, d = Math.max(dv, du); if (d > 0.8 || d < -0.35 || Math.min(dv, du) > 0.1) continue;
+    const cv = clamp(v, 0, q.len), h = q.y + q.dy * cv / q.len, up = h - p.y; if (up < 0.35 || up > REACH || d >= bd) continue; const n = dv > du ? (v < q.len / 2 ? 1 : -1) : 0, m = n ? 0 : (u > 0 ? -1 : 1), ix = q.f[0] * n + q.r[0] * m, iz = q.f[1] * n + q.r[1] * m; if (ix * F[0] + iz * F[1] < 0.35) continue;
+    const tv = clamp(v, 0.5, q.len - 0.5), tu = clamp(u, -hw + 0.5, hw - 0.5), T = posOf(q, tv, tu), fl = floorAt(C, T[0], T[2], T[1] + 0.9, 0); if (!fl || Math.abs(fl.h - T[1]) > 0.3) continue; b = { q, v: tv, u: tu }; bd = d;
+  }
+  return b;
+}
+// 新しい動きを始める（走っている・跳んでいるとき）
+export function tryMove(C, p, inp, mx, mz, ml, t) {
+  if (p.fin || p.wcd > 0) return false;
+  for (const L of C.lads) { const dx = p.x - L.x, dz = p.z - L.z; if (dx * dx + dz * dz > (L.w / 2 + 1) ** 2 || p.y < L.y0 - 0.4 || p.y > L.y1 - 0.25) continue; const v = dx * L.f[0] + dz * L.f[1], u = dx * L.r[0] + dz * L.r[1]; if (v < -0.95 || v > 0.2 || Math.abs(u) > L.w / 2 + 0.1 || ml < 0.3 || (mx * L.f[0] + mz * L.f[1]) / Math.min(1, ml) < 0.35) continue; return begin(p, "lad", { k: "lad", L, u: clamp(u, 0.3 - L.w / 2, L.w / 2 - 0.3), rg: 0 }); }
+  for (const Z of C.zips) if ((p.x - Z.a[0]) ** 2 + (p.z - Z.a[2]) ** 2 < 1.2 && p.y > Z.a[1] - 2.7 && p.y < Z.a[1]) { const d = [0, 1, 2].map(i => Z.b[i] - Z.a[i]), len = Math.hypot(...d); return begin(p, "zip", { k: "zip", Z, d: 0, len, v: 4, dir: d.map(v => v / len) }); }
+  for (const W of C.pipes) if ((p.x - W.x) ** 2 + (p.z - W.z) ** 2 < W.r * W.r && Math.abs(p.y - W.y) < 1.1) return begin(p, "warp", { k: "warp", W });
+  if (!p.ground && inp.grab && p.vy < 7) { const g = ledge(C, p); if (g) { const T = posOf(g.q, g.v, g.u); return begin(p, "climb", { k: "climb", ...g, from: [p.x - T[0], p.y - T[1], p.z - T[2]], T: 0.44 / p.gclb }); } }
+  return false;
+}
+// 途中の動き。true = まだ続いている
+export function moveStep(C, p, inp, t, dt, mv) {
+  const k = p.mvk; p.stT += dt; for (const n of ["safe", "dash", "stk", "slk", "gcd", "him"]) p[n] = Math.max(0, p[n] - dt); p.held = 0; let mx = inp.x || 0, mz = inp.z || 0; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; } if (inp.jump) p.jt = t;
+  if (k.k === "lad") {
+    const L = k.L, up = mx * L.f[0] + mz * L.f[1], s = mx * L.r[0] + mz * L.r[1], v = LAD_V * p.gclb * (p.dash > 0 ? 1.3 : 1); k.u = clamp(k.u + s * 2 * dt, 0.3 - L.w / 2, L.w / 2 - 0.3); const y = p.y + (Math.abs(up) > 0.15 ? up * v * dt : 0); p.vy = (y - p.y) / dt; p.y = y; p.x = L.x - L.f[0] * 0.42 + L.r[0] * k.u; p.z = L.z - L.f[1] * 0.42 + L.r[1] * k.u; p.yaw = L.a; k.rg += Math.abs(p.vy) * dt; if (k.rg > 0.62) { k.rg = 0; p.ev.push({ e: "rung" }); }
+    if (mv && p.safe <= 0) for (const m of mv) { if (m.soft) continue; const c = [0, 1, 2].map(i => [p.x, p.y + 0.7, p.z][i] - m.a[i]), d = [0, 1, 2].map(i => m.b[i] - m.a[i]), l = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], e = l > 1e-6 ? clamp((c[0] * d[0] + c[1] * d[1] + c[2] * d[2]) / l, 0, 1) : 0; if ((c[0] - d[0] * e) ** 2 + (c[1] - d[1] * e) ** 2 + (c[2] - d[2] * e) ** 2 > (m.r + 0.42) ** 2) continue; if (guard(p)) break; endMove(p); p.st = "tumble"; p.vx = -L.f[0] * 5; p.vz = -L.f[1] * 5; p.vy = 3; p.wcd = 0.5; p.hits++; p.ev.push({ e: "hit", k: m.k, i: m.i, v: 6 }); return false; }
+    if (inp.jump) { endMove(p); p.vx = -L.f[0] * 4.4; p.vz = -L.f[1] * 4.4; p.vy = 6; p.wcd = 0.35; p.ev.push({ e: "jump" }); return false; }
+    if (p.y >= L.y1 - 0.5) { const a = [p.x, p.y, p.z]; p.mvk = { k: "climb", q: null, to: [p.x + L.f[0] * 1.0, L.y1, p.z + L.f[1] * 1.0], T: 0.3 / p.gclb }; p.mvk.from = a.map((v, i) => v - p.mvk.to[i]); p.st = "climb"; p.stT = 0; p.vy = 0; return true; }
+    if (p.y < L.y0 - 0.02 && up < 0) { p.y = L.y0; endMove(p); p.wcd = 0.3; p.ground = true; p.vy = 0; } return !!p.mvk;
+  }
+  if (k.k === "zip") {
+    k.v = Math.min(12.5 * (p.dash > 0 ? 1.2 : 1), k.v + 14 * dt); k.d += k.v * dt; const e = Math.min(1, k.d / k.len), D = k.dir, sag = Math.sin(e * Math.PI) * Math.min(1.2, k.len * 0.03); p.x = k.Z.a[0] + D[0] * k.len * e; p.z = k.Z.a[2] + D[2] * k.len * e; p.y = k.Z.a[1] + D[1] * k.len * e - HANG - sag; p.vx = D[0] * k.v; p.vy = D[1] * k.v; p.vz = D[2] * k.v; p.yaw = Math.atan2(D[0], D[2]);
+    if (e >= 1 || (inp.jump && p.stT > 0.25)) { const vx = p.vx, vz = p.vz; endMove(p); p.vx = vx * 0.75; p.vz = vz * 0.75; p.vy = inp.jump ? 6.5 : 2.5; p.wcd = 0.6; p.ev.push({ e: "jump" }); } return true;
+  }
+  if (k.k === "warp") { const W = k.W, o = W.to, T = W.T || 1; if (p.stT < T * 0.45) { const e = sm(p.stT / 0.22); p.x += (W.x - p.x) * e; p.z += (W.z - p.z) * e; p.y = W.y - e * 0.8; } else { p.x = o.x; p.y = o.y - 0.4; p.z = o.z; p.yaw = o.a; } if (p.stT >= T) { const f = fwd(o.a); endMove(p); p.y = o.y + 0.1; p.vx = f[0] * (o.v ?? 5); p.vz = f[1] * (o.v ?? 5); p.vy = o.vy ?? 6; p.wcd = 0.8; p.ev.push({ e: "warp" }); } return true; }
+  // よじ登り（動く床でもついていく）
+  const T = k.q ? posOf(k.q, k.v, k.u) : k.to, e = p.stT / k.T, a = 1 - sm(e / 0.62), b = 1 - sm((e - 0.35) / 0.65); if (k.q && k.q.off) { endMove(p); return false; } p.x = T[0] + k.from[0] * b; p.z = T[2] + k.from[2] * b; p.y = T[1] + k.from[1] * a + Math.sin(clamp(e, 0, 1) * Math.PI) * 0.12;
+  if (e >= 1) { p.x = T[0]; p.y = T[1]; p.z = T[2]; endMove(p); p.ground = true; p.vy = 0; p.slope = k.q && k.q.dy ? k.q : null; p.wcd = 0.05; } return true;
+}
+// つかむ・つかまれる・エモート（1コマに1回）
+export function holdTick(C, p, inp, t, dt) {
+  for (const n of ["wcd", "gcd", "him", "stk", "slk", "held"]) p[n] = Math.max(0, p[n] - dt); const L = p.others, free = p.st === "run" && !p.fin;
+  if (p.em & 15) { p.emT += dt; if (p.emT > EM_T[p.em & 15] || !p.ground || p.st !== "run" || inp.jump || inp.dive || inp.grab || (p.emT > 0.3 && Math.hypot(inp.x || 0, inp.z || 0) > 0.3)) p.em &= 240; }
+  if (L && t > 0) { let on = null; if (p.him <= 0 && free) for (const o of L) if (o.gt === p.pid + 1 && (o.x - p.x) ** 2 + (o.z - p.z) ** 2 < 5.8 && Math.abs(o.y - p.y) < 1.5) { on = o; break; }
+    if (on) { if (p.hT <= 0) p.ev.push({ e: "held", by: on.pid }); p.held = 0.1; p.hT += dt; const dx = on.x - p.x, dz = on.z - p.z, d = Math.hypot(dx, dz) || 1; if (d > 0.95) { p.vx += dx / d * 14 * dt; p.vz += dz / d * 14 * dt; } if (inp.jump || p.hT > HOLD_T + 0.2) { p.him = 1.6; p.held = 0; p.hT = 0; } } else p.hT = Math.max(0, p.hT - dt * 2); }
+  p.grab = !!inp.grab && free && p.held <= 0; if (!p.grab) { if (p.gt) { p.gt = 0; p.gcd = 1; } p.gr = 0; return; }
+  if (p.gt) { const o = L && L.find(o => o.pid + 1 === p.gt); p.gr += dt; if (!o || p.gr > HOLD_T * Math.min(1.8, p.gclb) || (o.x - p.x) ** 2 + (o.z - p.z) ** 2 > 5 || Math.abs(o.y - p.y) > 1.3 || o.st === "out" || o.st === "tumble") { p.gt = 0; p.gcd = 1.5; } }
+  else if (L && t > 0 && p.gcd <= 0) { const f = fwd(p.yaw); let b = null, bd = 1.5; for (const o of L) { const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz); if (d < bd && Math.abs(o.y - p.y) < 1 && (dx * f[0] + dz * f[1]) / (d || 1) > 0.45 && o.st !== "tumble" && o.st !== "warp" && o.st !== "lad") { bd = d; b = o; } } if (b) { p.gt = b.pid + 1; p.gr = 0; p.ev.push({ e: "grab", to: b.pid }); } }
+}
+// 投げた物: k = 0〜1 広がりぐあい
+export const areaK = (a, t) => { const e = t - a.T - AREA_FLY; return e < 0 ? 0 : clamp(Math.min(e / 0.25, (a.dur - e) / 0.6), 0, 1); };
+export function areaTick(C, p, t, dt) {
+  for (const a of C.area) { if (a.by === p.pid || t < a.T + AREA_FLY || t > a.T + AREA_FLY + a.dur || Math.abs(p.y - a.y) > 1.4) continue; const r = a.r * areaK(a, t); if ((p.x - a.x) ** 2 + (p.z - a.z) ** 2 > r * r) continue; if (a.k === "stk" || (a.k === "smk" && a.lv > 2)) { if (p.stk <= 0) p.ev.push({ e: "stuck" }); p.stk = 0.15; } else if (a.k === "slp") { if (p.slk <= 0) p.ev.push({ e: "slk" }); p.slk = 0.2; } }
+  void dt;
+}
+// 地雷
+export function mineTick(C, p, t) {
+  for (const b of C.ban) { if (!b.mine || (b.by === p.pid && t < b.t + 1.5) || p.safe > 0 || p.st === "tumble" || p.st === "out" || Math.abs(b.y - p.y) > 0.7 || (b.x - p.x) ** 2 + (b.z - p.z) ** 2 > 0.6) continue; p.ev.push({ e: "slip", id: b.id, mine: b.mine, x: b.x, y: b.y, z: b.z }); if (guard(p)) return; let dx = p.x - b.x, dz = p.z - b.z; const d = Math.hypot(dx, dz) || 1, v = [0, 6, 8.5, 9.5][b.mine] * p.kbK; if (d < 0.05) { dx = -Math.sin(p.yaw); dz = -Math.cos(p.yaw); } p.vx = dx / d * v; p.vz = dz / d * v; p.vy = 6 + b.mine; p.ground = false; p.slope = p.sf = null; p.st = "tumble"; p.stT = 0; p.dived = false; p.hits++; return; }
+}

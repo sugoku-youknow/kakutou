@@ -1,12 +1,39 @@
-// お店のアイテムの絵（48×48）
-const S = 'stroke="#3b3029" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"', w = s => `<svg viewBox="0 0 48 48" aria-hidden="true">${s}</svg>`;
-export const ICON = {
-  ban: w(`<g ${S}><path d="M22 10c1 8-2 15-13 21-3 2-2 6 2 6 9 0 15-7 16-16z" fill="#ffd93b"/><path d="M26 10c-1 8 2 15 13 21 3 2 2 6-2 6-9 0-15-7-16-16z" fill="#ffd93b"/><path d="M21 9c-3 12-2 22 0 30 1 4 5 4 6 0 2-8 3-18 0-30z" fill="#ffe97a"/><path d="M20.500 11V6h7v5z" fill="#8a6a2a"/></g>`),
-  dash: w(`<g ${S}><path d="M14 13h20v26a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4z" fill="#f0503c"/><path d="M14 13l3-6h14l3 6z" fill="#e4e9ee"/><path d="M27 18l-8 11h5l-2 9 8-12h-5z" fill="#ffe562" stroke-width="2.200"/></g>`),
-  boots: w(`<g ${S}><path d="M14 7h14v18c0 3 12 3 13 11v4H14z" fill="#4c8fe0"/><path d="M11 40h31v4H11z" fill="#3b3029"/><path d="M14 7h14v7H14z" fill="#fff6e2"/><path d="M21 21h7M21 27h8" fill="none"/></g>`),
-  mag: w(`<g ${S}><path d="M8 8h11v17a5 5 0 0 0 10 0V8h11v17a16 16 0 0 1-32 0z" fill="#f0503c"/><path d="M8 8h11v8H8zM29 8h11v8H29z" fill="#fff"/></g>`),
-  wall: w(`<g ${S}><path d="M12 33l-1 11M24 35v9M36 33l1 11" fill="none"/><ellipse cx="12" cy="21" rx="9" ry="12" fill="#ffcf33"/><ellipse cx="36" cy="21" rx="9" ry="12" fill="#3f9fe0"/><ellipse cx="24" cy="20" rx="10.500" ry="14" fill="#f0503c"/><path d="M19.500 14c.6-2 1.800-3 3.500-3.600" stroke="#fff" fill="none"/></g>`),
-  rain: w(`<g ${S}><path d="M13 28a8 8 0 0 1 0-16 11 11 0 0 1 21-1 8.500 8.500 0 0 1 1 17z" fill="#8492ad"/><path d="M15 34l-3 8M24 34l-3 8M33 34l-3 8" stroke="#3f9fe0" stroke-width="4" fill="none"/></g>`),
-  dj: w(`<g ${S}><path d="M8 27h10c4 6 12 6 18 8 4 1 5 3 5 7H8z" fill="#35b36b"/><path d="M7 41h35v3H7z" fill="#fff6e2"/><path d="M22 20l7-7 7 7M22 12l7-7 7 7" stroke="#f0503c" stroke-width="4.200" fill="none"/></g>`),
-  bal: w(`<g ${S}><path d="M24 33c-1 4 2 6 0 11" fill="none"/><path d="M24 34c-9-4-14-10-14-17a14 14 0 0 1 28 0c0 7-5 13-14 17z" fill="#ff7fb0"/><path d="M24 25c-5-3-8-6-7-9 1-3 5-3 7 0 2-3 6-3 7 0 1 3-2 6-7 9z" fill="#fff" stroke-width="2"/></g>`),
+// お店の品物とエモートの絵（48×48）。段は下の星の数と、品物の色で見せる
+const S = 'stroke="#3b3029" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"', w = s => `<svg viewBox="0 0 48 48" aria-hidden="true">${s}</svg>`, g = s => w(`<g ${S}>${s}</g>`);
+const T = [null, "#4c8fe0", "#f0503c", "#ffc928"];   // 段の色
+const A = {
+  spd: i => `<path d="M6 30V17c5 3 9 3 12-1 4 9 9 11 18 12 5 1 6 4 6 8H6z" fill="${T[i]}"/><path d="M5 36h38v5H5z" fill="#fff6e2"/><path d="M19 22l4-3M23 26l4-3" fill="none"/>${i === 3 ? '<path d="M5 24l-3 5M8 20" fill="none"/><path d="M6 31C1 32 0 35 1 40c1-3 3-3 5-3z" fill="#ff8a2f"/>' : ""}`,
+  clb: i => `<path d="M14 43V27l-6-8c-2-3 2-6 4-3l4 4V9c0-4 5-4 5 0v-2c0-4 5-4 5 0v2c0-4 5-4 5 0v4c0-3 5-3 5 0v17c0 5-2 8-4 10v3z" fill="${i === 1 ? "#fff" : T[i]}"/><path d="M14 38h18" fill="none"/>${i === 3 ? '<circle cx="24" cy="26" r="5" fill="#fff"/>' : ""}`,
+  soft: i => `<path d="M16 9c5 4 11 4 16 0l9 29c-5 5-9 0-11 0-3 0-3 5-6 5s-3-5-6-5c-2 0-6 5-11 0z" fill="${["", "#e6e0d2", "#9ad0f5", "#fff"][i]}"/><path d="M15 9h18" stroke-width="5" stroke="${T[i]}"/>${i === 1 ? '<path d="M18 19h12M17 25h14M16 31h8" stroke-width="2"/>' : i === 3 ? '<path d="M15 28c2-3 6-3 7 0 3-2 6 0 6 3" fill="none"/>' : ""}`,
+  kb: i => `<path d="M3 18h42v13H3z" fill="${["", "#b9b0a2", "#8ea2b5", "#fff"][i]}"/><rect x="15" y="13" width="18" height="23" rx="4" fill="${["", "#8a8378", "#d7dee6", "#ffc928"][i]}"/>${i === 3 ? '<path d="M10 31v10M19 36v8M29 36v8M38 31v10" stroke="#a56be8" stroke-width="5"/>' : '<path d="M20 25h8"/>'}`,
+  up: i => `<path d="M24 5c13 0 17 12 17 20s-6 18-17 18S7 33 7 25 11 5 24 5z" fill="${["", "#d9a066", "#f0503c", "#ffc928"][i]}"/><ellipse cx="24" cy="21" rx="11" ry="9" fill="#fff6e2"/><circle cx="20" cy="20" r="1.800" fill="#3b3029"/><circle cx="28" cy="20" r="1.800" fill="#3b3029"/><path d="M16 14l5 1M32 14l-5 1M21 26h6M15 36h18" fill="none"/>`,
+  ins: i => `<rect x="6" y="9" width="36" height="30" rx="4" fill="#fffaf0"/><path d="M24 14c4 3 7 3 9 3 0 9-4 14-9 16-5-2-9-7-9-16 2 0 5 0 9-3z" fill="${["", "#d58a52", "#c6d0da", "#ffc928"][i]}"/><path d="M20 23l3 3 5-6" fill="none"/>`,
+  coin: i => `<path d="M8 20h32c5 12 1 23-6 23H14C7 43 3 32 8 20z" fill="${i === 1 ? "#6fbf73" : "#ffc928"}"/><path d="M8 20c4-6 28-6 32 0z" fill="#d7dee6"/><circle cx="21" cy="12" r="3.500" fill="#ffc928"/><circle cx="27.500" cy="12" r="3.500" fill="#ffc928"/><circle cx="24" cy="32" r="6" fill="#ffe97a"/>`,
+  bag: () => `<path d="M16 15V10c0-5 16-5 16 0v5" fill="none"/><path d="M9 18c0-4 30-4 30 0l2 22c0 4-34 4-34 0z" fill="#d98a4a"/><path d="M14 28h20v9H14z" fill="#f0b27a"/><path d="M21 28v3h6v-3" fill="#ffc928"/>`,
+  dj: () => `<path d="M8 27h10c4 6 12 6 18 8 4 1 5 3 5 7H8z" fill="#35b36b"/><path d="M7 41h35v3H7z" fill="#fff6e2"/><path d="M22 20l7-7 7 7M22 12l7-7 7 7" stroke="#f0503c" stroke-width="4.200" fill="none"/>`,
+  mag: () => `<path d="M8 8h11v17a5 5 0 0 0 10 0V8h11v17a16 16 0 0 1-32 0z" fill="#f0503c"/><path d="M8 8h11v8H8zM29 8h11v8H29z" fill="#fff"/>`,
+  shd: i => i === 1 ? `<ellipse cx="24" cy="28" rx="20" ry="13" fill="#c6d0da"/><ellipse cx="24" cy="26" rx="13" ry="7.500" fill="#e4e9ee"/><path d="M19 15c0-7 10-7 10 0v7H19z" fill="#3b3029"/>` : `<path d="M24 5c6 4 12 5 17 5 1 17-6 28-17 33C13 38 6 27 7 10c5 0 11-1 17-5z" fill="${i === 2 ? "#c98a52" : "#d7dee6"}"/><path d="M24 6v36M8 21h32" stroke-width="${i === 2 ? 2.4 : 4}" stroke="${i === 2 ? "#3b3029" : "#ffc928"}"/>`,
+  dash: i => `<path d="M14 13h20v26a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4z" fill="${["", "#f0503c", "#a56be8", "#ffc928"][i]}"/><path d="M14 13l3-6h14l3 6z" fill="#e4e9ee"/><path d="M27 18l-8 11h5l-2 9 8-12h-5z" fill="${i === 3 ? "#fff" : "#ffe562"}" stroke-width="2.200"/>`,
+  stk: i => `<path d="M10 19c0-4 28-4 28 0l1 19c0 5-30 5-30 0z" fill="${["", "#8fd06a", "#f5a52b", "#ffc928"][i]}"/><path d="M9 20c3 0 3 8 6 8s2-6 5-6 2 10 5 10 2-9 6-9 4 5 8 2v-6c0-4-30-4-30 1z" fill="#fff3c4"/><path d="M13 11h22v6H13z" fill="#c98a52"/>`,
+  slp: i => i === 3 ? `<path d="M9 17l15-8 15 8v17l-15 9-15-9z" fill="#aee4fb"/><path d="M9 17l15 8 15-8M24 25v18" fill="none"/>` : i === 2 ? `<path d="M15 19l6-5V7h6v7l6 5v20c0 4-18 4-18 0z" fill="#ffd257"/><path d="M15 27h18v9H15z" fill="#fff6e2"/>` : `<rect x="7" y="20" width="34" height="20" rx="8" fill="#ff9fc4"/><path d="M15 30h18" fill="none"/><circle cx="14" cy="12" r="5" fill="#e6f7ff"/><circle cx="28" cy="10" r="4" fill="#e6f7ff"/>`,
+  smk: i => `<path d="M12 37a8 8 0 0 1-1-15c0-9 13-13 17-6 7-3 13 4 9 10 5 3 3 11-3 11z" fill="${["", "#e4e9ee", "#aab4c4", "#a7b85a"][i]}"/><path d="M16 27c2-3 6-2 7 1M27 23c3-2 6 0 6 3" fill="none"/>${i === 3 ? '<path d="M17 43c-2-2 2-3 0-5M25 44c-2-2 2-3 0-5M33 43c-2-2 2-3 0-5" fill="none"/>' : ""}`,
+  ban: i => { const c = i === 3 ? ["#ffc928", "#fff0a8"] : ["#ffe04a", "#fff0a0"]; return `<path d="M22 10c1 8-2 15-13 21-3 2-2 6 2 6 9 0 15-7 16-16z" fill="${c[0]}"/><path d="M26 10c-1 8 2 15 13 21 3 2 2 6-2 6-9 0-15-7-16-16z" fill="${c[0]}"/><path d="M21 9c-3 12-2 22 0 30 1 4 5 4 6 0 2-8 3-18 0-30z" fill="${c[1]}"/><path d="M20.500 11V6h7v5z" fill="#8a6a2a"/>`; },
+  mine: i => `<rect x="8" y="24" width="32" height="19" rx="3" fill="${["", "#3f9fe0", "#a56be8", "#ffc928"][i]}"/><path d="M8 24l-3-7M40 24l3-7" fill="none"/><path d="M18 24c0-4 12-2 12-6s-12-2-12-6" fill="none" stroke="#8a8378" stroke-width="3.400"/><circle cx="24" cy="9" r="6" fill="#f0503c"/><path d="M24 29l1.800 3.600 4 .6-2.900 2.800.7 4-3.600-1.900-3.600 1.900.7-4-2.900-2.800 4-.6z" fill="#fff" stroke-width="1.600"/>`,
+  cnf: () => `<path d="M7 43l9-25 16 16z" fill="#ffcf33"/><path d="M12 30l8 8M20 14c2-3 1-6-1-8M30 19c2-6 6-8 11-8M34 29c4-1 7 0 9 3" fill="none"/><path d="M28 8l4 2-2 4-4-2zM39 20l4 1-1 4-4-1z" fill="#f0503c" stroke-width="2"/>`,
+  bal: () => `<path d="M24 33c-1 4 2 6 0 11" fill="none"/><path d="M24 34c-9-4-14-10-14-17a14 14 0 0 1 28 0c0 7-5 13-14 17z" fill="#ff7fb0"/><path d="M24 25c-5-3-8-6-7-9 1-3 5-3 7 0 2-3 6-3 7 0 1 3-2 6-7 9z" fill="#fff" stroke-width="2"/>`,
+  key: i => `<path d="M21 24h21v6h-4v5h-6v-5h-4v3h-5z" fill="${["", "#d7dee6", "#ffc928", "#b9a8f2"][i]}"/><circle cx="14" cy="27" r="10.500" fill="${["", "#d7dee6", "#ffc928", "#b9a8f2"][i]}"/><circle cx="13" cy="27" r="4" fill="#fffaf0"/>`,
 };
+const memo = {};
+export const icon = s => memo[s] || (memo[s] = A[s.slice(0, -1)] ? g(A[s.slice(0, -1)](+s.slice(-1) || 1)) : "");
+// エモート 1〜8（番号は moves.js の EMOTES と同じ順）
+const face = (e, m, c = "#ffd968") => `<circle cx="24" cy="25" r="17" fill="${c}"/>${e}${m}`;
+export const EMO = [
+  g(`<circle cx="24" cy="15" r="7" fill="#ffd968"/><path d="M24 22v13M24 26L11 13M24 26l13-13M24 35l-7 9M24 35l7 9" fill="none" stroke-width="4"/>`),
+  g(`<path d="M18 36V12l20-5v24" fill="none" stroke-width="4"/><ellipse cx="13" cy="37" rx="6.500" ry="5" fill="#f0503c"/><ellipse cx="33" cy="32" rx="6.500" ry="5" fill="#f0503c"/>`),
+  g(`<path d="M15 42c-4-4-8-11-9-16-1-4 3-4 4-1l3 6-4-15c-1-4 4-5 5-1l3 11-1-15c0-4 5-4 5 0l2 14 2-12c1-4 5-3 5 1l-2 18c4-4 8-5 9-3 1 3-9 9-11 13z" fill="#ffd9b0"/><path d="M38 9c3 2 5 5 5 9M36 3" fill="none"/>`),
+  g(`<circle cx="13" cy="21" r="7" fill="#ffd968"/><path d="M19 23c9-3 15 0 16 8v12M27 24l-6 13M35 31l-6 12" fill="none" stroke-width="4"/>`),
+  w(`<g ${S} fill="none"><path d="M5 26h13L5 42h13" stroke-width="4.600"/><path d="M22 14h10L22 26h10" stroke-width="4"/><path d="M36 5h7l-7 8h7" stroke-width="3.400"/></g>`),
+  g(face('<path d="M13 22c2-4 6-4 8 0M27 22c2-4 6-4 8 0" fill="none"/>', '<path d="M14 28h20c0 13-20 13-20 0z" fill="#f0503c"/>')),
+  g(face('<path d="M14 21c2 3 5 3 7 0M27 21c2 3 5 3 7 0" fill="none"/>', '<path d="M18 36c3-5 9-5 12 0" fill="none"/><path d="M16 25c-4 6-5 10-1 11 4 0 4-5 1-11zM32 25c4 6 5 10 1 11-4 0-4-5-1-11z" fill="#6cc6f2" stroke-width="2"/>')),
+  g(`<path d="M24 25c0-3 5-3 5 1 0 6-11 6-11-1 0-9 17-9 17 1 0 13-24 12-24-2C11 8 33 6 40 16" fill="none" stroke-width="4"/><path d="M41 7v10H31" fill="none" stroke-width="4"/>`),
+];

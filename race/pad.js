@@ -1,8 +1,8 @@
 // 視点とボタン配置の設定。自分のスマホにだけ覚える（localStorage の race-ctl）。何も変えていないものは、もとの見た目（CSS）のまま
-import { ICON } from "./icons.js";
+import { icon } from "./icons.js";
 const KEY = "race-ctl", clamp = (v, a, b) => v < a ? a : v > b ? b : v, num = (v, a, b, d) => Number.isFinite(v) ? clamp(v, a, b) : d;
 // w = 標準の大きさ / r・b = 標準の場所（右と下から。スティックは画面の幅で決まる）
-const PARTS = { stk: { n: "スティック", w: 116 }, jumpB: { n: "ジャンプ", w: 96, r: 24, b: 26 }, diveB: { n: "ダイブ", w: 76, r: 134, b: 20 }, it0: { n: "アイテム1", w: 62, r: 100, b: 138 }, it1: { n: "アイテム2", w: 62, r: 26, b: 138 } };
+const PARTS = { stk: { n: "スティック", w: 116 }, jumpB: { n: "ジャンプ", w: 96, r: 24, b: 26 }, diveB: { n: "ダイブ", w: 76, r: 134, b: 14 }, grabB: { n: "つかむ", w: 68, r: 128, b: 98 }, emoB: { n: "エモート", w: 48, r: 156, b: 176 }, it0: { n: "アイテム1", w: 58, r: 24, b: 136 }, it1: { n: "アイテム2", w: 58, r: 24, b: 202 }, it2: { n: "アイテム3", w: 58, r: 90, b: 202 } };
 const VIEW = { el: 0, dist: 1, spd: 1, auto: true }, BTN = () => ({ fix: false, at: {} });
 const RANGE = { el: [-0.27, 0, 0.85], dist: [0.65, 1, 1.8], spd: [0.4, 1, 2.5], s: [0.6, 1, 1.8] };   // いちばん左・まん中（標準）・いちばん右
 // at[id] = { left: 左右どちらの端から測るか, x: その端からの距離, y: 下からの距離, s: 大きさ }（どれも部品のまん中まで）
@@ -51,7 +51,7 @@ export function makePad({ $, store, size, toLocal, cam, touchUI, letGo, rest, Sf
   const show = v => { E.hidden = !v; app.classList.toggle("editing", v); };
   function set(id, x, y, s) { const [W, H] = size(), h = PARTS[id].w * s / 2 + 2; x = clamp(x, h, W - h); y = clamp(y, h, H - h - 4); const left = x < W / 2; cfg.btn.at[id] = { left, x: Math.round(left ? x : W - x), y: Math.round(H - y), s: Math.round(s * 100) / 100 }; }
   function changed() { if (undo) { undo = null; const b = E.querySelector('[data-do="reset"]'); if (b) b.textContent = "もとにもどす"; } pad.apply(); rest(); save(); }
-  pad.open = () => { if (pad.on) return; letGo(); pad.on = true; undo = null; if (!E.querySelector(".gh")) { E.innerHTML = Object.keys(PARTS).map(id => `<div class="${id === "stk" ? "gh stk" : "act gh" + (id.startsWith("it") ? " item" : "")}" data-id="${id}">${id === "stk" ? "<i></i>" : id.startsWith("it") ? ICON[id === "it0" ? "ban" : "bal"] : $(id).innerHTML}</div>`).join("") + '<div class="ep"></div>'; } panel(); if (pad.onOpen) pad.onOpen(); };
+  pad.open = () => { if (pad.on) return; letGo(); pad.on = true; undo = null; if (!E.querySelector(".gh")) { E.innerHTML = Object.keys(PARTS).map(id => `<div class="${id === "stk" ? "gh stk" : "act gh" + (id.startsWith("it") ? " item" : "")}" data-id="${id}">${id === "stk" ? "<i></i>" : id.startsWith("it") ? icon({ it0: "ban1", it1: "dash1", it2: "stk1" }[id]) : $(id).innerHTML}</div>`).join("") + '<div class="ep"></div>'; } panel(); if (pad.onOpen) pad.onOpen(); };
   pad.close = () => { if (!pad.on) return; pad.on = false; drag = null; show(false); save(); pad.apply(); letGo(); if (pad.onClose) pad.onClose(); };
   // つまみの上の割合。#app が回っていても合うように、ゲームの中の座標で計算する
   const slide = p => { const t = drag.el; let x = 0; for (let n = t; n && n !== app; n = n.offsetParent) x += n.offsetLeft + (n === t ? 0 : n.clientLeft); const f = clamp((p.x - x) / t.offsetWidth, 0, 1), v = back(drag.k, f); if (drag.k === "s") { const a = pad.at(sel); set(sel, a.x, a.y, v); } else cfg.view[drag.k] = Math.round(v * 1000) / 1000; changed(); };

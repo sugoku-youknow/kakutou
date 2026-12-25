@@ -8,7 +8,7 @@
 //   C.press = 落ちてくる物 { b 箱, by, T, ph, hi }   C.slabs = 押し出す壁 { b 箱, bx,bz, L, T, ph }   C.beams = 上下する光の棒 { a,b,y,lo,hi,T,ph }
 //   C.lamps = 見回るUFOの光 { q 道, v,u, A 横, B 前後, T, ph, r }   C.tubes = 回る筒 { o, m 輪の数, W, R, rg }
 //   C.bumps = はじく柱 { x,y,z,r,h, mv }   C.mds = 動くきのこ   C.grav = 重力の倍率
-import { P, fwd, rgt, local } from "./sim.js";
+import { P, fwd, rgt, local } from "./sim.js"; import { guard } from "./moves.js";
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mod1 = v => v - Math.floor(v), sm = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 export const SLIDE = 7, FAKE = 0.28, BOUNCE = 1.17, EARLY = 0.24, LATE = 0.1;   // かたむいた床で流れる速さ / にせの床が落ちるまで / きのこでジャンプを合わせたときの倍率と、早い・おそいの許し
 export const CRUMB = { FALL: 0.75, BACK: 3.6 }, WIND_UP = 0.7, TUBE = { N: 12, EDGE: 0.72 };
@@ -87,7 +87,7 @@ export function seeTick(C, L, dt) {
 }
 // ほかの人の足もとを、自分の画面のシーソーに合わせる高さ（乗っていなければ null）
 export function seeY(C, x, y, z) { for (const q of C.sees) { if (q.see.T) continue; const dx = x - q.x, dz = z - q.z; if (dx * dx + dz * dz > q.rr) continue; const v = dx * q.f[0] + dz * q.f[1], u = dx * q.r[0] + dz * q.r[1]; if (v < -0.2 || v > q.len + 0.2 || Math.abs(u) > q.w / 2 + 0.2) continue; const h = q.y + q.dy * v / q.len; if (Math.abs(h - y) < 1.6) return h; } return null; }
-const knock = (p, x, z, sp, vy, ev) => { p.vx = x * sp; p.vz = z * sp; p.vy = vy; p.ground = false; p.slope = p.sf = null; p.st = "tumble"; p.stT = 0; p.dived = false; p.yaw = Math.atan2(-x, -z); p.hits++; p.ev.push(ev); };
+const knock = (p, x, z, sp, vy, ev) => { if (guard(p)) return; sp *= p.kbK; p.vx = x * sp; p.vz = z * sp; p.vy = vy; p.ground = false; p.slope = p.sf = null; p.st = "tumble"; p.stT = 0; p.dived = false; p.yaw = Math.atan2(-x, -z); p.hits++; p.ev.push(ev); };
 // 壁のあと: 落ちてくる物の下じき・UFOの光・はじく柱
 export function gimTouch(C, p, t) {
   if (C.press.length) for (const k of C.press) {

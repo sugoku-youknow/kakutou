@@ -8,7 +8,7 @@ const NEAR = 0.2, SHORT = 7, AH = 3, HALF = 3.5, K0 = 1, K1 = 9;   // 同じ向�
 
 export function way(C) {
   if (C.wy) return C.wy; const P = C.path, S = C.cum, seg = [];
-  for (let i = 1; i < P.length; i++) { const l = S[i] - S[i - 1]; if (l < 0.05) continue; const f = (C.fks || []).find(q => i > q.i0 && i <= q.i1); seg.push({ s: S[i - 1], e: S[i], l, a: f ? f.a : Math.atan2(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2]) }); }
+  for (let i = 1; i < P.length; i++) { const l = S[i] - S[i - 1]; if (l < 0.05 || Math.hypot(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2]) < 0.02) continue; const f = (C.fks || []).find(q => i > q.i0 && i <= q.i1); seg.push({ s: S[i - 1], e: S[i], l, a: f ? f.a : Math.atan2(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2]) }); }
   const far = (a, b) => Math.abs(wrap(a - b)) > NEAR;
   for (let i = 1; i < seg.length; i++) { const h = seg[i - 1].a; if (!far(seg[i].a, h)) continue; let j = i, L = 0; while (j < seg.length && far(seg[j].a, h) && L + seg[j].l <= SHORT) L += seg[j++].l; if (j > i && j < seg.length && !far(seg[j].a, h)) { while (i < j) seg[i++].a = h; } }   // すぐ元の向きへもどる短い折れは、まっすぐとみなす
   const n = Math.ceil(C.total / D) + 1, A = new Float64Array(n), Y = new Float64Array(n); let k = 0, m = 1, a = seg[0].a;

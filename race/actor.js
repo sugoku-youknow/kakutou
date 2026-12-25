@@ -22,21 +22,21 @@ export class Actor {
   update(C, p, x, y, z, yaw, dt, cam) {
     this.g.rotation.set(0, yaw, 0); this.g.position.set(x, y, z);
     if (this.light && cam) {
-      _v.set(x, y + 0.7, z).applyMatrix4(cam.matrixWorldInverse); const d = -_v.z, wide = Math.tan(cam.fov * Math.PI / 360) * d, seen = d > -1.5 && Math.abs(_v.x) < wide * cam.aspect + 1.6 && Math.abs(_v.y) < wide + 1.8; if (seen !== this.g.visible) this.g.visible = seen; const near = d < 13; if (near !== this.near) { this.near = near; for (const l of this.lines) l.visible = near; }
+      _v.set(x, y + 0.7, z).applyMatrix4(cam.matrixWorldInverse); const d = -_v.z, wide = Math.tan(cam.fov * Math.PI / 360) * d, seen = d > -1.5 && Math.abs(_v.x) < wide * cam.aspect + 1.6 && Math.abs(_v.y) < wide + 1.8; if (seen !== this.g.visible) this.g.visible = seen; const near = d < 13 && !Actor.lite; if (near !== this.near) { this.near = near; for (const l of this.lines) l.visible = near; }
       this.late = (this.late || 0) + dt; const skip = !seen ? 8 : d > 24 ? 3 : d > 13 ? 2 : 1; if (++this.k % skip && p.st === this.pst) { this.shade(C, p, x, y, z); return; } this.pst = p.st; dt = this.late; this.late = 0;
     }
     const fv = p.sf && p.ground ? surf(p) : null, sp = fv ? Math.hypot(p.vx - fv[0], p.vz - fv[1]) : Math.hypot(p.vx, p.vz); let m = "idle"; if (!!C.ride !== !!this.tube) this.ride(C.ride); if (this.tube) this.tube.visible = p.st !== "out";
-    if (p.st === "can") m = p.ground ? "idle" : "dive"; else if (p.st === "dive" || p.st === "slide") m = "dive"; else if (p.st === "tumble" || p.st === "out") m = "fall"; else if (p.st === "up") m = "idle"; else if (!p.ground) m = "jump"; else if (p.cheer) m = "jump"; else if (sp > 0.6 && !C.ride) m = "run";
-    this.set(m); this.t += m === "run" ? dt * (0.25 + sp / P.RUN * 0.95) : dt; this.bl = Math.min(1, this.bl + dt / (this.len || 0.12));
+    const em = p.st === "run" && p.ground && p.em & 15; this.warpY = 0; if (p.st === "climb") m = "climb"; else if (p.st === "lad") m = "lad"; else if (p.st === "zip") m = "hang"; else if (p.st === "warp") { m = "jump"; } else if (em) m = "em" + em; else if (p.sld && p.st === "run" && p.ground) m = "seat"; else if ((p.grab || p.gt) && p.st === "run" && p.ground && !C.ride) m = sp > 0.6 ? "grun" : "grab"; else if (p.st === "dive" || p.st === "slide") m = "dive"; else if (p.st === "tumble" || p.st === "out") m = "fall"; else if (p.st === "up") m = "idle"; else if (!p.ground) m = "jump"; else if (p.cheer) m = "jump"; else if (sp > 0.6 && !C.ride) m = "run";
+    if (m !== this.mode && /^(em|climb)/.test(m)) this.t = 0; if (em && p.em !== this.pem) this.t = 0; this.pem = p.em; this.set(m); this.t += m === "run" || m === "grun" ? dt * (0.25 + sp / P.RUN * 0.95) : m === "lad" ? dt * Math.min(1.6, Math.abs(p.vy) / 2.6) : dt; this.bl = Math.min(1, this.bl + dt / (this.len || 0.12));
     this.rig.pose(m, this.t, true);
     if (this.bl < 1) { const k = this.bl * this.bl * (3 - 2 * this.bl); this.nodes.forEach((n, i) => { const s = this.snap[i]; _q.copy(n.quaternion); n.quaternion.copy(s.q).slerp(_q, k); _v.copy(n.position); n.position.lerpVectors(s.p, _v, k); _v.copy(n.scale); n.scale.lerpVectors(s.s, _v, k); }); }
     // ふっとび中は後ろへ回る。地面についたら、近い方の向きにもどす
     if (p.st === "tumble" && !p.ground) this.roll -= dt * 8.5; else { const to = Math.round(this.roll / TAU) * TAU; this.roll += (to - this.roll) * Math.min(1, dt * 14); if (Math.abs(this.roll - to) < 0.01) this.roll = 0; }
     this.spin.rotation.x = this.roll;
     // 着地でつぶれる
-    this.sq += -this.sq * Math.min(1, dt * 12); const k = this.sq; this.spin.scale.set(1 + k * 0.5, 1 - k, 1 + k * 0.5); this.spin.position.y = 0.6 * (1 - k);
+    this.sq += -this.sq * Math.min(1, dt * 12); const k = this.sq, wp = p.st === "warp" ? Math.max(0.02, p.stT < 0.45 ? 1 - p.stT / 0.35 : (p.stT - 0.75) / 0.25) : 1, w1 = Math.min(1, wp); this.spin.scale.set((1 + k * 0.5) * w1, (1 - k) * (2 - w1) * (w1 < 0.05 ? 0.02 : 1), (1 + k * 0.5) * w1); this.spin.position.y = 0.6 * (1 - k);
     // 寝ているときは坂にそわせる
-    const lie = p.ground && p.slope && (m === "dive" || m === "fall") ? 1 : 0; this.lie = (this.lie || 0) + (lie - (this.lie || 0)) * Math.min(1, dt * 12);
+    const lie = p.ground && p.slope && (m === "dive" || m === "fall" || m === "seat") ? 1 : 0; this.lie = (this.lie || 0) + (lie - (this.lie || 0)) * Math.min(1, dt * 12);
     if (p.slope && lie) { const s = p.slope; this.nrm = (this.nrm || new THREE.Vector3()).set(-s.f[0] * s.dy / s.len, 1, -s.f[1] * s.dy / s.len).normalize(); }
     if (this.nrm && this.lie > 0.01) { _q.setFromUnitVectors(UP, this.nrm); this.tilt.quaternion.identity().slerp(_q, this.lie); this.g.quaternion.setFromAxisAngle(UP, yaw); this.tilt.quaternion.premultiply(_q.copy(this.g.quaternion).invert()).multiply(this.g.quaternion); } else this.tilt.quaternion.identity();
     this.g.rotation.set(0, yaw, 0); this.shade(C, p, x, y, z);
@@ -46,7 +46,7 @@ export class Actor {
   ride(on) { if (!on) { if (this.tube) { this.spin.remove(this.tube); this.tube.geometry.dispose(); this.tube.material.dispose(); this.tube = null; } return; } const g = new THREE.TorusGeometry(0.5, 0.2, 10, 48).toNonIndexed().rotateX(Math.PI / 2), n = g.attributes.position.count, c = new Float32Array(n * 3), K = [new THREE.Color(0xf0503c), new THREE.Color(0xfff6e2)], P3 = g.attributes.position; for (let i = 0; i < n; i += 3) { const x = P3.getX(i) + P3.getX(i + 1) + P3.getX(i + 2), z = P3.getZ(i) + P3.getZ(i + 1) + P3.getZ(i + 2), k = K[Math.floor((Math.atan2(x, z) / TAU + 1) * 8) % 2]; for (let j = 0; j < 3; j++) k.toArray(c, (i + j) * 3); } g.setAttribute("color", new THREE.BufferAttribute(c, 3)); this.tube = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); this.tube.castShadow = !this.light; this.tube.position.y = -0.6 + 0.16; this.spin.add(this.tube); }
   // 足もとの丸い影
   shade(C, p, x, y, z) {
-    const f = p.st === "out" ? null : floorAt(C, x, z, y + 0.3); this.blob.visible = !!f;
+    const f = p.st === "out" || p.st === "warp" ? null : floorAt(C, x, z, y + 0.3); this.blob.visible = !!f;
     if (f) { const h = Math.max(0, y - f.h), s = 1.25 + Math.min(0.5, h * 0.25); this.blob.position.set(x, f.h + 0.03, z); this.blob.scale.set(s, 1, s); this.blob.material.opacity = Math.max(0.35, 1 - h * 0.22); if (f.q.dy) { _v.set(-f.q.f[0] * f.q.dy / f.q.len, 1, -f.q.f[1] * f.q.dy / f.q.len).normalize(); this.blob.quaternion.setFromUnitVectors(UP, _v); } else this.blob.quaternion.identity(); }
   }
 }

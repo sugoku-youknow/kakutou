@@ -1,11 +1,11 @@
 // 1ラウンドぶんの「自分の動き」と、みんなに伝えるできごと（画面なしで動く。1人の練習でもオンラインでも同じもの）
-import * as Sim from "./sim.js";
+import * as Sim from "./sim.js"; import { kindOf, lvOf, NBAN, BOMB, DASH_T } from "./shop.js";
 const { DT, P } = Sim;
 export class Play {
   // out(m) = ホストへ送る / fx(e, p) = 音や見た目
-  constructor({ kind, seed, n = 1, slot = 0, pid = -1, out = null, fx = null, watch = false, lives = 1 }) {
-    this.kind = kind; this.C = Sim.make(kind, seed, n); this.out = out; this.fx = fx || (() => {}); this.t = -99; this.acc = 0; this.mv = []; this.others = []; this.done = new Map(); this.over = watch; this.watch = watch; this.stop = false; this.nid = this.nl = 0; this.used = new Set(); this.pts = new Map();   // pts = 風船わりの点（ホストが決めたもの）
-    const p = this.me = Sim.newPlayer(this.C, slot); p.pid = pid; p.others = this.others; p.lives = this.lives0 = lives; p.gate = this.C.gate || (this.C.mode === "race" && this.C.start ? { q: this.C.start.q, v: this.C.startLine } : null); if (watch) { p.dead = true; p.st = "out"; p.stT = 9; p.y = -99; }
+  constructor({ kind, seed, n = 1, slot = 0, pid = -1, out = null, fx = null, watch = false, lives = 1, gear = null }) {
+    this.kind = kind; this.C = Sim.make(kind, seed, n); this.out = out; this.fx = fx || (() => {}); this.t = -99; this.acc = 0; this.mv = []; this.others = []; this.done = new Map(); this.over = watch; this.watch = watch; this.stop = false; this.nid = 0;
+    const p = this.me = Sim.newPlayer(this.C, slot); p.pid = pid; p.others = this.others; p.lives = this.lives0 = lives; if (gear) Sim.wear(p, gear.g, gear.sh, gear.key); p.gate = this.C.gate || (this.C.mode === "race" && this.C.start ? { q: this.C.start.q, v: this.C.startLine } : null); if (watch) { p.dead = true; p.st = "out"; p.stT = 9; p.y = -99; }
     this.prev = { x: p.x, y: p.y, z: p.z, yaw: p.yaw };
   }
   mark() { const a = this.prev, p = this.me; a.x = p.x; a.y = p.y; a.z = p.z; a.yaw = p.yaw; }
@@ -16,8 +16,7 @@ export class Play {
       if (e.e === "tile") o && o({ t: "tile", i: e.k, T: e.t }); else if (e.e === "goal") { if (this.stop || this.over) continue; this.over = true; o && o({ t: "fin", T: p.fin, c }); } else if (e.e === "fall" && p.dead) { this.over = true; this.outT = this.t; o && o({ t: "out", T: p.outT ?? this.t, c }); }
       else if (e.e === "door" || e.e === "step") { if (this.C.open[e.i] <= e.t) continue; this.C.open[e.i] = e.t; o && !this.stop && o({ t: "tile", i: e.i, T: e.t }); }
       else if (e.e === "crumb") { if (this.C.frozen) continue; Sim.stepCrumb(this.C, e.i, e.t); o && !this.stop && o({ t: "tile", i: 5000 + e.i, T: e.t }); }   // くずれる石は、扉と番号がまざらないように 5000 から
-      else if (e.e === "pop") { if (this.stop || this.over || this.C.gone.has(e.i)) continue; this.C.gone.add(e.i); const m = { t: "pop", i: e.i, T: this.t, v: e.v, g: e.g }; if (o) o(m); else this.remote({ ...m, k: "pop", p: p.pid }); }
-      else if (e.e === "slip") { this.C.ban = this.C.ban.filter(b => b.id !== e.id); o && o({ t: "banx", id: e.id }); } else if (e.e === "bal" && !this.stop) o && o({ t: "use", k: "bal", T: this.t });
+      else if (e.e === "slip") { this.C.ban = this.C.ban.filter(b => b.id !== e.id); o && o({ t: "banx", id: e.id, T: this.t }); } else if (e.e === "shield") o && !this.stop && o({ t: "sh", n: e.n }); else if (e.e === "bal" && !this.stop) o && o({ t: "use", s: "bal1", T: this.t });
       this.fx(e, p);
     }
   }
@@ -29,21 +28,27 @@ export class Play {
     let n = 0; while (this.t + DT <= T) { this.step(inp); inp.jump = inp.dive = 0; n++; } this.acc = Math.max(0, Math.min(DT, T - this.t)); return n;
   }
   // 入り直したとき: さっきまで進んでいたチェックポイントから
-  resume(m) { const p = this.me, C = this.C; if (!m || this.over) return; p.coins = m.c; if (C.mode === "live") p.lives = 1; if (C.mode === "score") this.nl = 500 + Math.floor(this.t * 4); if (C.mode !== "race" || !(m.s > 0)) return; C.coins.forEach((k, i) => { if (k.s < m.s) p.got.add(i); }); let i = 0; while (i + 1 < C.cps.length && C.cps[i + 1].s <= m.s + 0.5) i++; p.cp = i; p.maxS = m.s; if (i > 0) p.gate = null; if (C.cpAt) { const j = C.cpAt(p, this.t); if (j >= 0) p.cp = j; } if (C.spot) { Sim.back(C, p, this.t); p.ev.length = 0; } else Sim.toCp(C, p, p.cp); if (C.back2) { const k = C.back2(m); if (k) { [p.x, p.y, p.z] = k.p; p.yaw = k.a; p.s = m.s; p.gate = null; } } this.mark(); this.moved = true; }
+  resume(m) { const p = this.me, C = this.C; if (!m || this.over) return; p.coins = m.c; if (C.mode === "live") p.lives = 1; if (C.mode !== "race" || !(m.s > 0)) return; C.coins.forEach((k, i) => { if (k.s < m.s) p.got.add(i); }); let i = 0; while (i + 1 < C.cps.length && C.cps[i + 1].s <= m.s + 0.5) i++; p.cp = i; p.maxS = m.s; if (i > 0) p.gate = null; if (C.cpAt) { const j = C.cpAt(p, this.t); if (j >= 0) p.cp = j; } if (C.spot) { Sim.back(C, p, this.t); p.ev.length = 0; } else Sim.toCp(C, p, p.cp); if (C.back2) { const k = C.back2(m); if (k) { [p.x, p.y, p.z] = k.p; p.yaw = k.a; p.s = m.s; p.gate = null; } } this.mark(); this.moved = true; }
   get tile() { return this.C.kind === "floor" && this.me.ground ? this.me.tile : -1; }
-  // アイテムを使う
-  use(k) {
-    const p = this.me, T = this.t; if (this.over || this.stop || T < 0 || p.st === "out" || p.st === "bal" || p.st === "can" || k === "bal") return false; const f = Sim.fwd(p.yaw), m = { t: "use", k, T };
-    if (k === "ban" || k === "wall") { const d = k === "ban" ? 0.9 : 2.1, fl = Sim.floorAt(this.C, p.x - f[0] * d, p.z - f[1] * d, p.y + 0.6) || Sim.floorAt(this.C, p.x, p.z, p.y + 0.6); if (!fl) return false; Object.assign(m, { x: p.x - f[0] * d, y: fl.h, z: p.z - f[1] * d, a: p.yaw, tile: fl.k ?? -1 }); if (k === "ban") m.id = p.pid + "-" + ++this.nid; this.put(k, { ...m, by: p.pid }); }
-    else this.effect(k); this.fx({ e: "use", k }, p); this.out && this.out(m); return true;
+  // 使う物を使う（s = 種類と段。"ban2" など）
+  use(s) {
+    const p = this.me, C = this.C, T = this.t, k = kindOf(s), lv = lvOf(s); if (this.over || this.stop || T < 0 || p.st === "out" || p.st === "bal" || p.st === "warp" || k === "bal") return false; const f = Sim.fwd(p.yaw), r = Sim.rgt(p.yaw), m = { t: "use", s, T };
+    if (k === "ban" || k === "mine") {   // 後ろに置く。何枚もあるときは、横とななめ後ろにちらす
+      const L = [], ids = k === "ban" ? NBAN[lv] : 1; for (let i = 0; i < ids; i++) { const d = 0.9 + (i % 2) * 1.0 + (i > 2 ? 0.6 : 0), u = ids === 1 ? 0 : (i - (ids - 1) / 2) * (ids > 3 ? 0.95 : 1.25), x = p.x - f[0] * d + r[0] * u, z = p.z - f[1] * d + r[1] * u, fl = Sim.floorAt(C, x, z, p.y + 0.6, 0) || (i ? null : Sim.floorAt(C, p.x, p.z, p.y + 0.6)); if (fl) L.push({ id: p.pid + "-" + ++this.nid, x, y: fl.h, z, a: p.yaw, tile: fl.k ?? -1 }); } if (!L.length) return false; m.L = L; this.put({ L, by: p.pid, T, mine: k === "mine" ? lv : 0 });
+    } else if (BOMB.r[lv] && (k === "stk" || k === "slp" || k === "smk")) {   // 前へ投げる: 床のある所のうち、いちばん遠く（7m まで）
+      let to = null; for (const d of [7, 5.8, 4.6, 3.4, 2.2, 1]) { const x = p.x + f[0] * d, z = p.z + f[1] * d, fl = Sim.floorAt(C, x, z, p.y + 2.2, 0); if (fl && fl.h > p.y - 5) { to = [x, fl.h, z]; break; } } if (!to) return false; Object.assign(m, { id: p.pid + "-" + ++this.nid, fx: p.x, fy: p.y + 1, fz: p.z, x: to[0], y: to[1], z: to[2] }); this.area({ ...m, b: k, lv, by: p.pid });
+    } else this.effect(s); this.fx({ e: "use", s, k }, p); this.out && this.out(m); return true;
   }
-  effect(k) { const p = this.me; if (k === "dash") p.dash = P.DASH_T; else if (k === "boots") p.tumbleK = 0.5; else if (k === "mag") p.mag = true; else if (k === "dj") p.dj = true; else if (k === "bal") p.bal = true; }
-  put(k, m) { this.C[k].push({ id: m.id, by: m.by, t: m.T, x: m.x, y: m.y, z: m.z, a: m.a, k: m.tile ?? -1 }); }
+  effect(s) { const p = this.me, k = kindOf(s); if (k === "dash") p.dash = DASH_T[lvOf(s)]; else if (k === "bal") p.bal = true; }
+  put(m) { for (const o of m.L) this.C.ban.push({ id: o.id, by: m.by, t: m.T, x: o.x, y: o.y, z: o.z, a: o.a, k: o.tile ?? -1, mine: m.mine || 0 }); }
+  area(m) { const L = this.C.area; for (let i = L.length - 1; i >= 0; i--) if (this.t > L[i].T + Sim.AREA_FLY + L[i].dur) L.splice(i, 1); L.push({ id: m.id, by: m.by, k: m.b, lv: m.lv, T: m.T, fx: m.fx, fy: m.fy, fz: m.fz, x: m.x, y: m.y, z: m.z, r: BOMB.r[m.lv], dur: BOMB.dur[m.lv] }); }
+  pay(v) { const p = this.me; if (this.watch || this.stop) return; p.coins += v; this.fx({ e: "coin", v, pop: 1 }, p); }
   // ほかの人のできごと
   remote(e) {
     const p = this.me; if (e.k === "tile") { if (e.i >= 5000) Sim.stepCrumb(this.C, e.i - 5000, e.T); else if (this.C.van && e.i >= 0 && e.i < this.C.van.length) Sim.stepTile(this.C, e.i, e.T); else if (this.C.open && e.i >= 0 && e.i < this.C.open.length) this.C.open[e.i] = Math.min(this.C.open[e.i], e.T); }
-    else if (e.k === "pop") { if (!this.C.gone) return; this.C.gone.add(e.i); if (e.g) { if (e.p === p.pid) { p.coins += e.g; this.fx({ e: "coin", v: e.g, pop: 1 }, p); } } else this.pts.set(e.p, (this.pts.get(e.p) || 0) + e.v); } else if (e.k === "ban" || e.k === "wall") this.put(e.k, e); else if (e.k === "banx") this.C.ban = this.C.ban.filter(b => b.id !== e.id);
-    else if (e.k === "rain") { if (e.to === p.pid) p.rain = P.RAIN_T; } else if (e.k === "fin" || e.k === "out") { this.done.set(e.p, e); if (e.p === p.pid && !this.over) { this.over = true; if (e.k === "out") { p.dead = true; p.st = "out"; p.stT = 9; } } }
+    else if (e.k === "ban") this.put(e); else if (e.k === "area") this.area(e);
+    else if (e.k === "banx") { const b = this.C.ban.find(b => b.id === e.id); this.C.ban = this.C.ban.filter(b => b.id !== e.id); if (b && b.by === p.pid && e.p !== p.pid) this.pay(b.mine === 3 ? 500 : 100); e.b = b; }   // 自分の置いた物にだれかがかかった: お金がもらえる
+    else if (e.k === "fin" || e.k === "out") { this.done.set(e.p, e); if (e.p === p.pid && !this.over) { this.over = true; if (e.k === "out") { p.dead = true; p.st = "out"; p.stT = 9; } } }
     this.fx({ e: "remote", m: e }, p);
   }
 }
