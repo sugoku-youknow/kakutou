@@ -171,7 +171,6 @@ function snow(seed) {
   // もどるときは、雪玉が通りすぎるのを待つ
   for (const s of [6.2, 58, 130, 166, 260, 330, 384, 468, 514, 568, 642, 704]) C.cps.push({ p: C.at(s), a: lerp(A, s), w: s < 13 ? 7 : 10.2, s }); C.startS = 6.2; C.cpAt = (p, t) => C.balls.some(b => { const q = C.ballAt(b, t), d = C.cps[p.cp].s - q.s; return q.on && d > -4 && d < (b.slow ? 6 : 13); }) ? -1 : p.cp;
   // 後ろの雪玉がぶつかりそうなとき、よける向き（1 = 右、-1 = 左、0 = だいじょうぶ）
-  C.warn = (p, t) => { if (p.st === "out" || p.fin) return 0; const g = near(p.x, p.z); for (const b of C.balls) { const q = C.ballAt(b, t); if (b.slow || !q.on || q.s > g.s || g.s - q.s > 17 || Math.abs(q.u - g.u) > b.r + 1) continue; return q.u > 0.3 ? -1 : q.u < -0.3 ? 1 : g.u >= q.u ? 1 : -1; } return 0; };
   // カメラ: 後ろの雪玉にかくれないように、雪玉より前に出る
   C.camMax = (x, z, t) => { const g = near(x, z); let m = 99; for (const b of C.balls) { const q = C.ballAt(b, t), d = g.s - q.s; if (q.on && d > 0 && d < 16 && Math.abs(q.u - g.u) < b.r + 0.6) m = Math.min(m, Math.max(2.6, d - b.r - 0.5)); } return m; };
   C.tint = [0xcfe8fb, 0x7fb2dd, 0xe2f2fd];

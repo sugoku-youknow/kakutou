@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { HAMMER, hammerAngle, spinAngle, rgt, fwd, pathAt, setParts } from "./sim.js";
-import { Parts } from "./parts.js"; import { Parts3 } from "./parts3.js";
+import { Parts } from "./parts.js"; import { Parts3 } from "./parts3.js"; import { Parts4 } from "./parts4.js";
 export const INK = 0x3b3029, CREAM = 0xfff6e2, RED = 0xf0503c, YEL = 0xffcf33, BLUE = 0x3f9fe0, TAU = Math.PI * 2;
 export const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 // 形をまとめて1つにする（色は頂点に持たせる）
@@ -12,6 +12,7 @@ export class Bag {
   geo() { const p = new Float32Array(this.n * 3), n = new Float32Array(this.n * 3), c = new Float32Array(this.n * 3); let o = 0; for (const [g, k] of this.l) { p.set(g.attributes.position.array, o * 3); n.set(g.attributes.normal.array, o * 3); const q = g.attributes.position.count; for (let i = 0; i < q; i++) { c[(o + i) * 3] = k.r; c[(o + i) * 3 + 1] = k.g; c[(o + i) * 3 + 2] = k.b; } o += q; } const G = new THREE.BufferGeometry(); G.setAttribute("position", new THREE.BufferAttribute(p, 3)); G.setAttribute("normal", new THREE.BufferAttribute(n, 3)); G.setAttribute("color", new THREE.BufferAttribute(c, 3)); return G; }
 }
 // 大きな形を、場所ごとのかたまりに分ける（見えない所を描かないため）
+const near = (e, p) => !e ? 1 : Math.max(0, Math.min(1, (Math.hypot(e.x - p[0], e.y - p[1], e.z - p[2]) - 1.5) / 1.3));   // カメラの目の前のコインは小さくする（前が見えなくならないように）
 export function chunks(G, size = 32) { const p = G.attributes.position.array, map = new Map(); for (let i = 0; i < p.length; i += 9) { const k = Math.floor((p[i] + p[i + 3] + p[i + 6]) / 3 / size) + "," + Math.floor((p[i + 2] + p[i + 5] + p[i + 8]) / 3 / size); let l = map.get(k); if (!l) map.set(k, l = []); l.push(i); } return [...map.values()].map(l => { const g = new THREE.BufferGeometry(); for (const n of ["position", "normal", "color"]) { const s = G.attributes[n].array, a = new Float32Array(l.length * 9); l.forEach((i, j) => a.set(s.subarray(i, i + 9), j * 9)); g.setAttribute(n, new THREE.BufferAttribute(a, 3)); } g.computeBoundingSphere(); return g; }); }
 // 自分のキャラの手前に来たハンマー・門・アーチは、キャラのまわりだけ網目に透かす
 export const SEE = { value: new THREE.Vector4(0, 0, 0, 1) };
@@ -68,7 +69,7 @@ export class Stage {
       if (i % 3 === 0) toys.add(new RoundedBoxGeometry(z * 1.7, z * 1.7, z * 1.7, 2, z * 0.28), c, M4(...p, 0.2, i, 0.15)); else if (i % 3 === 1) toys.add(sph(z, 18, 12), c, M4(...p)).add(new THREE.TorusGeometry(z * 1.01, z * 0.13, 8, 30), c2, M4(...p, 1.2, i, 0)); else for (let k = 0; k < 4; k++) toys.add(new THREE.TorusGeometry(z * (1.15 - k * 0.2), z * 0.34, 10, 22), T[(i + k) % 6], M4(p[0], p[1] + k * z * 0.6, p[2], Math.PI / 2)); }
     const rm = mat(); if (bag.n) for (const g of chunks(bag.geo())) { const m = new THREE.Mesh(g, rm); m.receiveShadow = m.castShadow = true; this.g.add(m); } if (gate.n) { const sm = seeThrough(mat()); for (const g of chunks(gate.geo(), 64)) { const m = new THREE.Mesh(g, sm); m.receiveShadow = m.castShadow = true; this.g.add(m); } } if (toys.n) { const m = new THREE.Mesh(toys.geo(), rm); this.g.add(m); }
     const am = mat({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); if (flat.n) for (const g of chunks(flat.geo())) { const m = new THREE.Mesh(g, am); m.receiveShadow = true; this.g.add(m); }
-    this.makeHammers(); this.makeSpins(); if (C.start) this.makeGate(); this.makeCoins(); this.makeFlags(); this.makeClouds(); this.parts = new Parts(this); this.parts3 = new Parts3(this, (k, m) => (m === 2 ? ALT : m ? TOP : SIDE)[k] ?? SIDE.flat);
+    this.makeHammers(); this.makeSpins(); if (C.start) this.makeGate(); this.makeCoins(); this.makeFlags(); this.makeClouds(); this.parts = new Parts(this); this.parts3 = new Parts3(this, (k, m) => (m === 2 ? ALT : m ? TOP : SIDE)[k] ?? SIDE.flat); this.parts4 = new Parts4(this);
   }
   arch(bag, q, v, w, cs, label, h) {
     const N = 13, K = 5, pt = a => { const p = this.C.pos(q, v, Math.cos(a) * w); return v3(p[0], q.y + Math.sin(a) * h + 0.1, p[2]); }; for (let i = 0; i < N; i++) { const c = new THREE.CatmullRomCurve3(Array.from({ length: K + 1 }, (_, j) => pt(Math.PI * (i + j / K) / N))); bag.add(new THREE.TubeGeometry(c, K, 0.42, 14), cs[i % 2]); }
@@ -100,7 +101,7 @@ export class Stage {
     this.g.add(m); this.cloud = m;
   }
   // もう1回: 形は毎回同じ（変わるのはハンマーと棒のタイミングだけ）なので、作り直さずに使い回す
-  reuse(C) { this.C = C; this.coinA.fill(0); this.pico.fill(0); this.gateT = 0; this.noGate = false; this.setCp(0); }
+  reuse(C) { this.C = C; this.scene.remove(this.parts4.g); this.g.remove(this.parts4.g); this.parts4.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); this.parts4 = new Parts4(this); this.coinA.fill(0); this.pico.fill(0); this.gateT = 0; this.noGate = false; this.setCp(0); }
   squeak(i) { this.pico[i] = 1; }
   tramp(i) { this.parts.tramp(i); }
   // t = レースの時計、now = 見た目用の時計
@@ -109,9 +110,9 @@ export class Stage {
     this.C.hammers.forEach((h, i) => { const q = hammerAngle(h, t), s = Math.sin(q), c = Math.cos(q); X.set(h.d[0] * c + h.n[0] * s, h.d[1] * c + h.n[1] * s, h.d[2] * c + h.n[2] * s); Y.set(-(h.d[0] * s - h.n[0] * c), -(h.d[1] * s - h.n[1] * c), -(h.d[2] * s - h.n[2] * c)); Z.crossVectors(X, Y); M.makeBasis(X, Y, Z); if (h.s !== 1) { const z = h.s || 1; X.setScalar(z); M.scale(X); } M.setPosition(...h.p); this.hb.setMatrixAt(i, M); const L = HAMMER.L, k = this.pico[i]; this.pico[i] = Math.max(0, k - dt * 3.2); const w = k > 0 ? Math.sin(k * Math.PI * 3) * k * 0.34 : 0; S.makeScale(1 - Math.abs(w), 1 + w * 0.35, 1 + w * 0.35); S.setPosition(0, -L, 0); M.multiply(S); this.hh.setMatrixAt(i, M); }); this.hb.instanceMatrix.needsUpdate = this.hh.instanceMatrix.needsUpdate = true;
     const te = Math.min(t, this.C.tEnd ?? Infinity); this.C.spins.forEach((s, i) => { const g = this.spins[i]; g.rotation.y = spinAngle(s, te); if (s.lift) g.position.y = s.p[1] + s.lift(te); });
     if (this.gate) { this.gateT += ((t >= 0 ? 1 : 0) - this.gateT) * Math.min(1, dt * 9); this.gate.position.y = this.gateY + this.gateT * 5.6; this.gate.visible = !this.noGate && this.gateT < 0.98; }
-    this.C.coins.forEach((k, i) => { const on = got && got.has(i); this.coinA[i] = on ? Math.min(1, this.coinA[i] + dt * 4) : 0; const a = this.coinA[i], s = (k.v > 40 ? 2.6 : k.v > 5 ? 2.3 : k.v > 1 ? 1.75 : 1) * (a ? Math.max(0, 1 - a) * (1 + a) : 1) * (k.t0 === undefined || a ? 1 : t < k.t0 || t >= k.t1 ? 0 : Math.min(1, (t - k.t0) * 4) * (k.t1 - t < 1.6 && Math.sin(t * 22) < -0.2 ? 0.6 : 1)) || 0.0001; if (k.at) k.p = k.at(te); M.makeRotationY(now * 2.6 + i + a * 14); S.makeScale(s, s, s); M.multiply(S); M.setPosition(k.p[0], k.p[1] + Math.sin(now * 2.4 + i) * 0.07 + a * 1.5, k.p[2]); this.coin.setMatrixAt(i, M); }); this.coin.instanceMatrix.needsUpdate = true;
+    this.C.coins.forEach((k, i) => { const on = got && got.has(i); this.coinA[i] = on ? Math.min(1, this.coinA[i] + dt * 4) : 0; const a = this.coinA[i], s = (k.v > 40 ? 2.6 : k.v > 5 ? 2.3 : k.v > 1 ? 1.75 : 1) * (a ? Math.max(0, 1 - a) * (1 + a) : 1) * (k.t0 === undefined || a ? 1 : t < k.t0 || t >= k.t1 ? 0 : Math.min(1, (t - k.t0) * 4) * (k.t1 - t < 1.6 && Math.sin(t * 22) < -0.2 ? 0.6 : 1)) * near(this.eye, k.p) || 0.0001; if (k.at) k.p = k.at(te); M.makeRotationY(now * 2.6 + i + a * 14); S.makeScale(s, s, s); M.multiply(S); M.setPosition(k.p[0], k.p[1] + Math.sin(now * 2.4 + i) * 0.07 + a * 1.5, k.p[2]); this.coin.setMatrixAt(i, M); }); this.coin.instanceMatrix.needsUpdate = true;
     this.flags.forEach((f, i) => { if (!f) return; f.t = Math.max(0, f.t - dt); f.fl.forEach((k, j) => { k.scale.setScalar(1 + f.t * 0.9); k.rotation.z = Math.sin(now * 5 + i + j) * 0.09; }); });
-    this.cloud.position.x = Math.sin(now * 0.03) * 6; if (this.C.dyn && this.C.pt !== te) setParts(this.C, te); this.parts.update(this.C, t, now, dt); this.parts3.update(this.C, t, now);
+    this.cloud.position.x = Math.sin(now * 0.03) * 6; if (this.C.dyn && this.C.pt !== te) setParts(this.C, te); this.parts.update(this.C, t, now, dt); this.parts3.update(this.C, t, now); this.parts4.update(this.C, t, now, dt);
   }
   setCp(n, pop) { this.flags.forEach((f, i) => { if (!f) return; const on = i <= n; if (on && !f.on && pop) f.t = 0.7; f.on = on; f.fl.forEach(k => k.material.color.set(on ? YEL : 0xcfd6dc)); }); }
   dispose() { if (this.p2) this.p2.dispose(); this.scene.remove(this.g); this.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const m of [].concat(o.material)) { if (m.map) m.map.dispose(); m.dispose(); } if (o.isInstancedMesh) o.dispose(); }); }

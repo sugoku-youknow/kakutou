@@ -2,9 +2,10 @@
 import * as THREE from "three";
 import { build } from "./chars3d.js";
 import { face } from "./face.js";
-import { P, floorAt, surf } from "./sim.js";
+import { P, floorAt, surf, wetAt } from "./sim.js";
 const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion(), _v = new THREE.Vector3();
 const blobTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), r = g.createRadialGradient(32, 32, 8, 32, 32, 31); r.addColorStop(0, "rgba(40,30,50,.62)"); r.addColorStop(0.7, "rgba(40,30,50,.4)"); r.addColorStop(1, "rgba(40,30,50,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const POSE = { fly: "fly", twist: "spin", held: "held", wall: "wall", arc: "arc", rail: "rail", vine: "hang", wave: "surf", ride: "ride", spat: "fall", glide: "glide" };   // v=14 の乗り物のポーズ（chars3d.js）
 export class Actor {
   // light = ほかの人（8人いっしょでも重くならないように: 本物の影なし・遠くはふち取りなし・遠くは動きを間引く）
   constructor(rig, scene, light) {
@@ -26,13 +27,13 @@ export class Actor {
       this.late = (this.late || 0) + dt; const skip = !seen ? 8 : d > 24 ? 3 : d > 13 ? 2 : 1; if (++this.k % skip && p.st === this.pst) { this.shade(C, p, x, y, z); return; } this.pst = p.st; dt = this.late; this.late = 0;
     }
     const fv = p.sf && p.ground ? surf(p) : null, sp = fv ? Math.hypot(p.vx - fv[0], p.vz - fv[1]) : Math.hypot(p.vx, p.vz); let m = "idle"; const flat = !!p.flat && (p.st === "tumble" || p.st === "out"); if (!!C.ride !== !!this.tube) this.ride(C.ride); if (this.tube) this.tube.visible = p.st !== "out";
-    const em = p.st === "run" && p.ground && p.em & 15; this.warpY = 0; if (flat) m = "flat"; else if (p.st === "climb") m = "climb"; else if (p.st === "lad") m = "lad"; else if (p.st === "zip") m = "hang"; else if (p.st === "warp") { m = "jump"; } else if (em) m = "em" + em; else if (p.sld && p.st === "run" && p.ground) m = "seat"; else if ((p.grab || p.gt) && p.st === "run" && p.ground && !C.ride) m = sp > 0.6 ? "grun" : "grab"; else if (p.st === "dive" || p.st === "slide") m = "dive"; else if (p.st === "tumble" || p.st === "out") m = "fall"; else if (p.st === "up") m = "idle"; else if (!p.ground) m = "jump"; else if (p.cheer) m = "jump"; else if (sp > 0.6 && !C.ride) m = "run";
+    const em = p.st === "run" && p.ground && p.em & 15; this.warpY = 0; if (flat) m = "flat"; else if (p.st === "climb") m = "climb"; else if (p.st === "lad") m = "lad"; else if (p.st === "zip") m = "hang"; else if (p.st === "warp") { m = "jump"; } else if (POSE[p.st]) m = POSE[p.st]; else if (C.pools && C.pools.length && !p.ground && p.st === "run" && wetAt(C, x, y, z)) m = "swim"; else if (em) m = "em" + em; else if (p.sld && p.st === "run" && p.ground) m = "seat"; else if ((p.grab || p.gt) && p.st === "run" && p.ground && !C.ride) m = sp > 0.6 ? "grun" : "grab"; else if (p.st === "dive" || p.st === "slide") m = "dive"; else if (p.st === "tumble" || p.st === "out") m = "fall"; else if (p.st === "up") m = "idle"; else if (!p.ground) m = "jump"; else if (p.cheer) m = "jump"; else if (sp > 0.6 && !C.ride) m = "run";
     if (m !== this.mode && /^(em|climb|flat)/.test(m)) this.t = 0; if (em && p.em !== this.pem) this.t = 0; this.pem = p.em; this.set(m); this.t += m === "run" || m === "grun" ? dt * (0.25 + sp / P.RUN * 0.95) : m === "lad" ? dt * Math.min(1.6, Math.abs(p.vy) / 2.6) : dt; this.bl = Math.min(1, this.bl + dt / (this.len || 0.12));
-    this.rig.pose(m, this.t, true);
+    this.rig.pose(m, this.t, true); if (p.nut && /^(run|idle|jump|grun|grab)$/.test(m)) for (const [n, s] of [["armL", 1], ["armR", -1]]) { const a = this.rig.parts[n]; if (a) a.g.rotation.set(-2.85, 0, s * 0.12); }   // ヤシの実を頭の上に持つ
     if (this.bl < 1) { const k = this.bl * this.bl * (3 - 2 * this.bl); this.nodes.forEach((n, i) => { const s = this.snap[i]; _q.copy(n.quaternion); n.quaternion.copy(s.q).slerp(_q, k); _v.copy(n.position); n.position.lerpVectors(s.p, _v, k); _v.copy(n.scale); n.scale.lerpVectors(s.s, _v, k); }); }
     // ふっとび中は後ろへ回る。地面についたら、近い方の向きにもどす
     if (p.st === "tumble" && !p.ground) this.roll -= flat && this.fl > 1.3 ? 0 : dt * (flat ? 7 : 8.5); else { const lay = flat ? -TAU / 4 : 0, to = Math.round((this.roll - lay) / TAU) * TAU + lay; if (flat && !this.wasF) this.roll = to; this.roll += (to - this.roll) * Math.min(1, dt * 14); if (Math.abs(this.roll - to) < 0.01) this.roll = lay; }
-    this.spin.rotation.x = this.roll;
+    if (p.st === "fly") this.roll += dt * 9.5; this.spin.rotation.x = this.roll;
     // 着地でつぶれる
     // ぺちゃんこ: 紙のようにうすくなって寝る。起きるときは、ばねのように、ぽんっとふくらんでもどる。fl = うすさ（0 ふつう 〜 1 紙）、ly = 寝ているか
     if (flat) { if (!this.wasF) this.fl = 1.7; this.fl += (1 - this.fl) * Math.min(1, dt * 7); this.fv = 0; this.sq = 0; } else if (this.fl || this.fv) { for (let n = Math.ceil(dt / 0.01), h = Math.min(dt, 0.2) / n; n > 0; n--) { this.fv += (-560 * this.fl - 15 * this.fv) * h; this.fl += this.fv * h; } if (Math.abs(this.fl) < 0.004 && Math.abs(this.fv) < 0.1) this.fl = this.fv = 0; }

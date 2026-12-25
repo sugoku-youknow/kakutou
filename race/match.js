@@ -19,6 +19,11 @@ export const STAGES = {
   pinball: { name: "ピンボール坂", kind: "race", limit: 180, how: "巨大な台の上へ登れ。緑の土管は先へ、赤い土管はもどされる！" },
   moon: { name: "UFOライト", kind: "race", limit: 180, how: "ロケットのまわりを、ふわっと大ジャンプで上へ。動くUFOの光はよけろ！" },
   ruins: { name: "迷路の遺跡", kind: "race", limit: 180, how: "迷路をぬけて、ピラミッドをよじ登れ。踏んだ石は落ちる！" },
+  dam: { name: "水門ダム", kind: "race", limit: 180, how: "水が満ちたら泳いで上へ、引いたら底の近道へ。大波は、合わせて跳べば乗れる！" },
+  jungle: { name: "つるわたりジャングル", kind: "race", limit: 180, how: "つるは、いちばん高い所ではなすと遠くへ。サイの背中に跳び乗れば、木の上まで一直線！" },
+  kitchen: { name: "巨大キッチン", kind: "race", limit: 200, how: "トースターは、灯が3つついて「チン」の瞬間に跳ぶと上のたなまで！ 炭酸のふたは、みんなで跳びはねるほど早く飛ぶ！" },
+  owl: { name: "フクロウがころんだ", kind: "race", limit: 200, how: "フクロウが見ている間は、ぴたっと止まろう！ 草むらの中と、はっぱをかぶったそろそろ歩きは見つからない。" },
+  roof: { name: "屋上パルクール", kind: "race", limit: 180, how: "かべをけってビルの上へ。レールにのれば速い！落ちても、下の道からもどれる" },
   ice: { name: "氷のサーキット", kind: "race", limit: 180, how: "つるつるのコースを2周。早めに曲がって、つららと石をよけろ！" },
 };
 // two = 2〜3人のときは、2回落ちるまで続けられる（1回で終わると短すぎるため）。0 にすると、いつでも1回で終わり
@@ -77,6 +82,7 @@ export class Match {
       if (m.t === "fin" && live && STAGES[S.R.kind].kind === "race") { c.fin = Math.max(T, 0.01); this.relay({ k: "fin", p: pid, T: c.fin }); }
       else if (m.t === "out" && live && STAGES[S.R.kind].kind === "live") { c.out = Math.max(T, 0.01); this.relay({ k: "out", p: pid, T: c.out }); }
       else if (m.t === "tile" && live) this.relay({ k: "tile", i: m.i | 0, T }, pid);
+      else if (m.t === "act" && live) { if (Array.isArray(m.a) && m.a.length === 6 && m.a.every(v => Number.isFinite(v) && Math.abs(v) < 700)) this.relay({ k: "act", a: m.a, by: pid, T }, pid); }
       else if (m.t === "banx") this.relay({ k: "banx", id: String(m.id).slice(0, 12), p: pid }, pid);
       else if (m.t === "sh") { p.sh = clamp(m.n | 0, 0, p.sh); this.dirty = true; this.flush(); }
       else if (m.t === "use" && live) this.use(p, m, T);

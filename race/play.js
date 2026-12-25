@@ -16,10 +16,13 @@ export class Play {
       if (e.e === "tile") o && o({ t: "tile", i: e.k, T: e.t }); else if (e.e === "goal") { if (this.stop || this.over) continue; this.over = true; o && o({ t: "fin", T: p.fin, c }); } else if (e.e === "fall" && p.dead) { this.over = true; this.outT = this.t; o && o({ t: "out", T: p.outT ?? this.t, c }); }
       else if (e.e === "door" || e.e === "step") { if (this.C.open[e.i] <= e.t) continue; this.C.open[e.i] = e.t; o && !this.stop && o({ t: "tile", i: e.i, T: e.t }); }
       else if (e.e === "crumb") { if (this.C.frozen) continue; Sim.stepCrumb(this.C, e.i, e.t); o && !this.stop && o({ t: "tile", i: 5000 + e.i, T: e.t }); }   // くずれる石は、扉と番号がまざらないように 5000 から
+      else if (e.e === "sig") { if (this.C.frozen || this.stop) continue; Sim.signal(this.C, e.i, e.t); o && o({ t: "tile", i: 10000 + e.i, T: e.t }); }   // 合図（ボタン・色の入れかえ・すず など）は 10000 から
       else if (e.e === "slip") { this.C.ban = this.C.ban.filter(b => b.id !== e.id); o && o({ t: "banx", id: e.id, T: this.t }); } else if (e.e === "shield") o && !this.stop && o({ t: "sh", n: e.n }); else if (e.e === "bal" && !this.stop) o && o({ t: "use", s: "bal1", T: this.t });
+      else if (e.e === "act") { if (this.C.frozen || this.stop) continue; this.act(e.a, p.pid, e.t); o && o({ t: "act", a: e.a.map(v => Math.round(v * 100) / 100), T: e.t }); }   // 投げたヤシの実
       this.fx(e, p);
     }
   }
+  act(a, by, T) { const L = this.C.nuts; while (L.length && this.t - L[0].T > 3) L.shift(); L.push({ by, T, x: a[0], y: a[1], z: a[2], vx: a[3], vy: a[4], vz: a[5] }); }
   // ラウンドが終わった: 残っている床はもう消えない。床の無い所を落ちている人は、風船でもどる
   end() { if (this.stop) return; this.stop = true; const C = this.C; if (C.kind !== "hammer") C.tEnd = this.t; if (!C.van) { if (C.mode === "live" && !this.over) { this.me.bal = true; this.me.lives = 9; } return; } for (let i = 0; i < C.van.length; i++) if (C.van[i] > this.t) C.van[i] = Infinity; C.frozen = true; if (!this.over) this.me.bal = true; }
   // 時計が T になるまで進める。大きく遅れたとき（画面を離れていた・重かった）は、間を飛ばす
@@ -45,7 +48,8 @@ export class Play {
   pay(v) { const p = this.me; if (this.watch || this.stop) return; p.coins += v; this.fx({ e: "coin", v, pop: 1 }, p); }
   // ほかの人のできごと
   remote(e) {
-    const p = this.me; if (e.k === "tile") { if (e.i >= 5000) Sim.stepCrumb(this.C, e.i - 5000, e.T); else if (this.C.van && e.i >= 0 && e.i < this.C.van.length) Sim.stepTile(this.C, e.i, e.T); else if (this.C.open && e.i >= 0 && e.i < this.C.open.length) this.C.open[e.i] = Math.min(this.C.open[e.i], e.T); }
+    const p = this.me; if (e.k === "tile") { if (e.i >= 10000) Sim.signal(this.C, e.i - 10000, e.T); else if (e.i >= 5000) Sim.stepCrumb(this.C, e.i - 5000, e.T); else if (this.C.van && e.i >= 0 && e.i < this.C.van.length) Sim.stepTile(this.C, e.i, e.T); else if (this.C.open && e.i >= 0 && e.i < this.C.open.length) this.C.open[e.i] = Math.min(this.C.open[e.i], e.T); }
+    else if (e.k === "act") { if (this.C.nuts) this.act(e.a, e.by, e.T); }
     else if (e.k === "ban") this.put(e); else if (e.k === "area") this.area(e);
     else if (e.k === "banx") { const b = this.C.ban.find(b => b.id === e.id); this.C.ban = this.C.ban.filter(b => b.id !== e.id); if (b && b.by === p.pid && e.p !== p.pid) this.pay(b.mine === 3 ? 500 : 100); e.b = b; }   // 自分の置いた物にだれかがかかった: お金がもらえる
     else if (e.k === "fin" || e.k === "out") { this.done.set(e.p, e); if (e.p === p.pid && !this.over) { this.over = true; if (e.k === "out") { p.dead = true; p.st = "out"; p.stT = 9; } } }

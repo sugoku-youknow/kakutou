@@ -1,14 +1,14 @@
 // 参加者がわ: 試合の状態 S・合わせた時計・ほかの人の位置（画面も通信も使わない。ホスト自身もこれを使う）
 import { DT } from "./sim.js";
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2;
-export const ST = ["run", "dive", "slide", "up", "tumble", "out", "bal", "climb", "lad", "zip", "warp"];   // climb = ふちをよじ登る、lad = はしご、zip = ロープを滑る、warp = 土管の中
+export const ST = ["run", "dive", "slide", "up", "tumble", "out", "bal", "climb", "lad", "zip", "warp", "fly", "twist", "held", "wall", "arc", "rail", "vine", "wave", "ride", "spat", "glide"];   // climb = ふちをよじ登る、lad = はしご、zip = ロープを滑る、warp = 土管の中
 // ---------- 位置のまとめ（1人 24 バイト）。場所は 2cm きざみで ±655m、進んだ距離は 1310m まで、お金は 10 きざみで 65万まで ----------
 export const REC = 24;
-const FL = ["ground", "dash", "slow", "cheer", "hide", "mag", "dj", "bal", "sld", "grab", "held", "shd", "flat"];   // はい・いいえの印
+const FL = ["ground", "dash", "slow", "cheer", "hide", "mag", "dj", "bal", "sld", "grab", "held", "shd", "flat", "leaf", "nut"];   // はい・いいえの印
 export function enc(L) { const b = new ArrayBuffer(L.length * REC), v = new DataView(b), i8 = x => clamp(Math.round(x), -127, 127) || 0; L.forEach((o, i) => { const k = i * REC; v.setUint8(k, o.pid); v.setUint8(k + 1, Math.max(0, ST.indexOf(o.st))); v.setInt32(k + 2, Math.round(o.T * 1000)); [o.x, o.y, o.z].forEach((q, j) => v.setInt16(k + 6 + j * 2, clamp(Math.round(q * 50), -32767, 32767))); v.setUint8(k + 12, Math.round(((o.yaw / TAU) % 1 + 1) * 256) & 255); v.setInt8(k + 13, i8(o.vx * 7)); v.setInt8(k + 14, i8(o.vy * 5)); v.setInt8(k + 15, i8(o.vz * 7)); v.setUint16(k + 16, clamp(Math.round(o.s * 50), 0, 65535)); let f = 0; FL.forEach((n, j) => { if (o[n]) f |= 1 << j; }); v.setUint16(k + 18, f); v.setUint16(k + 20, clamp(Math.round(o.c / 10), 0, 65535)); v.setUint8(k + 22, o.em || 0); v.setUint8(k + 23, o.gt || 0); }); return b; }
 export function dec(b) { const v = new DataView(b), L = []; for (let k = 0; k + REC <= b.byteLength; k += REC) { const f = v.getUint16(k + 18), o = { pid: v.getUint8(k), st: ST[v.getUint8(k + 1)] || "run", T: v.getInt32(k + 2) / 1000, x: v.getInt16(k + 6) / 50, y: v.getInt16(k + 8) / 50, z: v.getInt16(k + 10) / 50, yaw: v.getUint8(k + 12) / 256 * TAU, vx: v.getInt8(k + 13) / 7, vy: v.getInt8(k + 14) / 5, vz: v.getInt8(k + 15) / 7, s: v.getUint16(k + 16) / 50, c: v.getUint16(k + 20) * 10, em: v.getUint8(k + 22), gt: v.getUint8(k + 23) }; FL.forEach((n, j) => { o[n] = !!(f & (1 << j)); }); L.push(o); } return L; }
 // em = エモート（下 4 ビット = 種類 1〜、上 4 ビット = 何回目か）。gt = つかんでいる相手の番号 + 1
-export const packMe = (p, T, x = {}) => ({ pid: p.pid, st: p.st, ground: p.ground, dash: p.dash > 0, slow: p.stk > 0, cheer: !!p.cheer, hide: false, T, x: p.x, y: p.y, z: p.z, yaw: p.yaw, vx: p.vx, vy: p.vy, vz: p.vz, s: p.maxS, c: p.coins, mag: !!p.mag, dj: !!p.dj, bal: !!p.bal, sld: !!p.sld, grab: !!p.grab, held: p.held > 0, shd: p.sh > 0, flat: !!p.flat, em: p.em || 0, gt: p.gt || 0, ...x });
+export const packMe = (p, T, x = {}) => ({ pid: p.pid, st: p.st, ground: p.ground, dash: p.dash > 0, slow: p.stk > 0, cheer: !!p.cheer, hide: false, T, x: p.x, y: p.y, z: p.z, yaw: p.yaw, vx: p.vx, vy: p.vy, vz: p.vz, s: p.maxS, c: p.coins, mag: !!p.mag, dj: !!p.dj, bal: !!p.bal, sld: !!p.sld, grab: !!p.grab, held: p.held > 0, shd: p.sh > 0, flat: !!p.flat, leaf: !!p.leaf, nut: !!p.nut, em: p.em || 0, gt: p.gt || 0, ...x });
 // ホストが、みんなの位置をまとめて配るときの箱。届いた分は1つも捨てず、1つ前の分ももう一度入れる（途中で1つ抜けても、動きが欠けない）
 export class Relay {
   constructor() { this.q = new Map(); }
@@ -19,7 +19,7 @@ export class Relay {
 }
 
 // ---------- ほかの人の動き: 少し前の時刻を、なめらかにつないで出す ----------
-const HELD = new Set(["out", "bal", "warp"]);   // 場所が道のりで決まっていない（速さで先を読まない）
+const HELD = new Set(["out", "bal", "warp", "fly", "twist", "held", "vine", "wave", "ride", "spat", "glide"]);   // 場所が道のりで決まっていない（速さで先を読まない）
 export class Track {
   constructor() { this.b = []; this.last = -99; this.late = 0.06; this.dev = 0.02; this.gap = 0.035; this.d = 0.12; this.stAt = -9; this.lt = -99; this.k = { x: 0, y: 0, z: 0 }; this.o = { x: 0, y: -99, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, st: "run", ground: true, s: 0, c: 0 }; }
   // 位置が届いた: 時刻の順に入れる（あとから届いた分も、間に入れて使う）

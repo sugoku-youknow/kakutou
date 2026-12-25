@@ -145,9 +145,9 @@ class ShipStage extends Course {
 export const LOOK = { rope: RopeStage, panels: PanelStage, snow: SnowStage, ship: ShipStage };
 // 文字の代わりの絵
 const sv = s => `<svg viewBox="0 0 24 24">${s}</svg>`, SVG = { right: sv('<path d="M22 12L12 3v5H2v8h10v5z"/>'), left: sv('<path d="M2 12l10-9v5h10v8H12v5z"/>'), up: sv('<path d="M12 2l9 10h-5v10H8V12H3z"/>'), ball: sv('<circle cx="12" cy="12" r="10" fill="#f4faff"/><path d="M6 9q3-4 7-3M7 15q5 4 9 1" fill="none" stroke="#8fb8dc" stroke-width="2" stroke-linecap="round"/>'), eye: sv('<path d="M1 12q11-15 22 0-11 15-22 0z"/><circle cx="12" cy="12" r="4.4" fill="#3b3029"/>'), jump: sv('<path d="M12 1l8 9h-5v6H9v-6H4z"/><path d="M4 19h16v3H4z"/>') };
-// 画面の上の表示（絵合わせの答え・雪玉の注意）。返り値: null = 出さない / { img, k = 残り 0〜1, t = 文字 }
+// 画面の上の表示（絵合わせの答えなど）。返り値: null = 出さない / { img, k = 残り 0〜1, t = 文字 }
 export function sign(C, t, p, yaw = 0) {
-  if (t < 0) return null; if (C.warn) { const w = p ? C.warn(p, t) : 0; return w ? { t: w > 0 ? SVG.ball + SVG.right : SVG.left + SVG.ball, k: 0, hot: 1 } : null; }
+  if (t < 0) return null;
   if (C.kind === "ice") return p && !p.fin ? { t: `<b class="lap">${Math.min(2, 1 + Math.floor(Math.max(0, p.s - C.goalV) / C.S))}<small>/2周</small></b>`, k: 0 } : null;
   if (C.next) { const q = t < C.tEnd ? C.next(t) : null; return q ? { t: `<svg viewBox="0 0 24 24"><path d="M12 2l9 10h-5v10H8V12H3z"/></svg>`, rot: yaw - q.T.a, k: q.k, hot: !q.on } : null; }
   if (C.kind !== "panels") return null; const c = C.cycAt(t); return t < c.t0 || t >= c.t3 ? null : t < c.t1 ? { t: SVG.eye, k: (c.t1 - t) / (c.t1 - c.t0) } : { img: picURL(c.target), k: t < c.t2 ? (c.t2 - t) / (c.t2 - c.t1) : 0 }; }

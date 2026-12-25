@@ -1,12 +1,12 @@
 // 作りこんだ12ステージの並べ方（画面なしで動く）。しかけの動きは gim.js と sim.js、見た目は parts2.js・scene4.js
 // 決まり: 全部ゴールまで走るレース。コースごとに、そこにしか出ないしかけを4つ以上持たせて、区間ごとに遊びを変える（同じ遊びを続けない）。文字の注意は出さない。コインは 1 = 100・5 = 500・10 = 1000・50 = 5000
-import { P, rng, fwd, rgt, posOf, local, boxFloor, finish, pathAt } from "./sim.js";
+import { P, rng, fwd, rgt, posOf, local, boxFloor, finish, pathAt, progress } from "./sim.js";
 import { base, track, shuffle, box } from "./course.js";
 import { FAKE } from "./gim.js";
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, FLAT = { dy: 0, len: 1, f: [0, 1], r: [1, 0] };
-const LOW = () => [{ a: 0, h: 0.5 }, { a: Math.PI, h: 0.5 }], MIX = () => [{ a: 0, h: 0.5 }, { a: Math.PI, h: 0.5 }, { a: Math.PI / 2, h: 1.34, high: 1 }];
+export const LOW = () => [{ a: 0, h: 0.5 }, { a: Math.PI, h: 0.5 }], MIX = () => [{ a: 0, h: 0.5 }, { a: Math.PI, h: 0.5 }, { a: Math.PI / 2, h: 1.34, high: 1 }];
 // ---------- 道具（course.js の track に足す） ----------
-function kit(kind, name, seed, o = {}) {
+export function kit(kind, name, seed, o = {}) {
   const C = base(kind, name, "race", seed, 180, { bumps: [], winds: [], press: [], slabs: [], beams: [], lamps: [], tubes: [], lads: [], zips: [], pipes: [], ...o }), rnd = rng(seed), T = track(C), c = T.c, PH = () => rnd() * TAU; let nCr = 0;
   return Object.assign(T, {
     C, rnd, PH,
@@ -67,6 +67,10 @@ function kit(kind, name, seed, o = {}) {
     wall(q, v, u, len, w, h, look = 1) { C.blocks.push({ ...box(q, v, u, len, w, h), look }); },
     spinOn(d, w, arms, R) { C.spins.push({ p: [d.x, d.y, d.z], w, ph: PH(), arms: arms(), R: R || d.R - 0.9, pole: 0.45, h: 2 }); },
     rock(q, o) { const n0 = C.rolls.length; T.rolls(q, { rnd, ...o }); for (const b of C.rolls.slice(n0)) { b.look = o.look; if (o.hl) { b.hl = o.hl; b.us = [0]; } } },
+    // 合図の番号を n 個もらう（gim3.js）
+    sig(n = 1) { const i = C.nsig || 0; C.nsig = i + n; return i; },
+    // 赤いボタン: ふむと、0.3 秒後にグローブ L = [[q, 道の先, どちら側], …] が飛び出す
+    button(q, v, u, L, o = {}) { const p = posOf(q, v, u), i = T.sig(); C.btns = C.btns || []; C.btns.push({ x: p[0], y: p[1], z: p[2], a: q.a, r: o.r || 1, i, cd: 1.9 }); for (const [g, w, k] of L) T.punches(g, [[w, k]], { T: 1 }), C.punch[C.punch.length - 1].sig = i; },
     // きのこ: 今の所から 前へ v、右へ u、上へ y
     mush(v, u, y, R, vy, side = 0, ph = PH()) { const f = fwd(c.a), r = rgt(c.a), q = { x: c.x + f[0] * v + r[0] * u, y: c.y + y, z: c.z + f[1] * v + r[1] * u, R, dw: 0, a: c.a, own: 1, mush: 1 }; if (side) q.mv = { d: [r[0] * side, 0, r[1] * side], T: 5.4, ph }; q.pad = { x: q.x, y: q.y, z: q.z, r: R, vy, own: 1, up: 1 }; C.discs.push(q); C.pads.push(q.pad); return q; },
   });
@@ -95,7 +99,10 @@ function hammer(seed) {
   // 頂上へ: 動く床 → 最後のかべと、はさみうちの坂
   { T.movers(3, { gap: 2.1, len: 5.2, w: 5.6, side: 2.4, T: 5.6, ph: PH(), step: 1.2, up: 0.6 }).forEach((q, i) => i === 1 && T.coin(q, 2.6, 0)); const q = T.road(9, 0, 12); T.cp(q, 1.6); T.hammer(q, 8.1, { A: 0.55, T: 3.2, ph: PH(), up: 2 }); T.up(5, [-3.6, 0, 3.6]); }
   { const q = T.road(30, 7.5, 11, { rail: true, th: 5 }), p = PH(); for (const [i, v] of [[0, 7], [1, 16]]) for (const k of [0, 1]) T.hammer(q, v + k * 2.7, { A: 0.58, T: 2.9 - i * 0.12, ph: p + i * 2 + k * Math.PI }); lanes(q, 25.5, 3, 2.7); T.coin(q, 13, 3.8); T.coin(q, 22, -3.8); }
-  return T.end(T.road(16, 0, 14), 4.5);
+  T.end(T.road(16, 0, 14), 4.5);
+  // 金の槌: 5本だけ、16秒のうち5秒、金色に光る。当たると、つぶれずに 26m 以上先の旗まで飛ぶ（ほかの並びを変えないように、乱数は別に取る）
+  { const R2 = rng(seed + 501), at = h => progress(C, ...posOf(h.road, h.v, h.u)).s, H = C.hammers.filter(h => !h.up).map(h => ({ h, s: at(h) })), p0 = R2(); [[8, 34], [60, 80], [92, 130], [130, 165], [175, 222]].forEach(([a, b], i) => { const L = H.filter(q => q.s >= a && q.s < b), q = L[Math.floor(R2() * L.length)], to = q && C.cps.find(k => k.s >= q.s + 26 && k.s < C.goalS - 3); if (to) q.h.gold = { T: 16, on: 5, ph: p0 + i * 0.39, to: [...to.p] }; }); }
+  return C;
 }
 
 // ========== 11 大風車 ==========
@@ -117,7 +124,7 @@ function wind(seed) {
   // ロープで、谷のむこうの下の島へ
   T.zip(46, -13, [-2.4, 0, 2.4]); { const q = stop(13); T.row(q, 3, 0, 3); turn(q, -75); }
   // 向かい風の坂（干し草のかげで休む）
-  { const H = T.road(38, 7.5, 10, { rail: true }), hay = [[9.5, -2.6], [18, 2.6], [26.5, -2.6], [33.5, 2.4]]; for (const [v, u] of hay) T.wall(H, v, u, 1.5, 3, 1.7); T.gust(H, 3, 37, "head", { pow: 5.1, T: 5.4, on: 3.1, sh: hay.map(([v, u]) => [v - 3 - 3.4, v - 3, u - 1.7, u + 1.7]) }); T.coin(H, 8.4, -2.6); T.coin(H, 16.8, 2.6); T.coin(H, 25.4, -2.6); T.coin(H, 32.4, 2.4); stop(9); }
+  { const H = T.road(38, 7.5, 10, { rail: true }), hay = [[9.5, -2.6], [18, 2.6], [26.5, -2.6], [33.5, 2.4]]; for (const [v, u] of hay) T.wall(H, v, u, 1.5, 3, 1.7); T.gust(H, 3, 37, "head", { pow: 5.1, T: 5.4, on: 3.1, sh: hay.map(([v, u]) => [v - 3 - 3.4, v - 3, u - 1.7, u + 1.7]) }); T.coin(H, 8.4, -2.6); T.coin(H, 16.8, 2.6); T.coin(H, 25.4, -2.6); T.coin(H, 32.4, 2.4); C.twis = [{ q: H, v: 19, u: 0, A: 3, B: 13, T: 11, ph: rng(seed + 502)() * TAU, r: 1.7, h: 7 }]; stop(9); }   // イ 竜巻: 坂を 8 の字に動き回る
   // 大車輪を2つのりついで、いちばん高い塔へ
   wheel(6, 8, 0.4); stop(8); wheel(6.6, 8, -0.38 * -1); T.top(c.x, c.y + 2, c.z, 5); stop(9, { th: 5 });
   // 頂上から、横風のふきさらしの曲がる細道を下りる
@@ -126,7 +133,7 @@ function wind(seed) {
   // 2枚羽根の2つと、風にのって飛ぶ気流の列（1000）
   fan(8, 2, 0.6); fan(8, 2, -0.6, { dy: 0.9 }); stop(8);
   T.draft(4.6, 3, { r: 2.5 }); T.draft(5.6, 1.2, { r: 2.4, T: 4.2, on: 3 }); T.top(c.x, c.y + 0.7, c.z, 10); T.draft(5.6, 1.2, { r: 2.5 }); T.go(4.4, -1.7);
-  { const q = T.road(27, 6, 9); T.cp(q, 1.4); T.gust(q, 5, 14, -1, { ph: rnd() }); T.gust(q, 17, 26, 1, { ph: rnd() }); T.coin(q, 9, 3.4); T.coin(q, 15.5, 0); T.coin(q, 21, -3.4); }
+  { const q = T.road(27, 6, 9); T.cp(q, 1.4); T.gust(q, 5, 14, -1, { ph: rnd() }); T.gust(q, 17, 26, 1, { ph: rnd() }); T.coin(q, 9, 3.4); T.coin(q, 15.5, 0); T.coin(q, 21, -3.4); C.twis.push({ q, v: 13.5, u: 0, A: 2.8, B: 8.5, T: 9, ph: rng(seed + 503)() * TAU, r: 1.7, h: 7 }); }
   // コイン: 羽根のまん中（通り道）と、外がわの輪（回り道）
   N.filter(q => q.k === "fan").forEach((q, i) => { T.top(q.x, q.y + 0.75, q.z); if (i % 2) { const r = rgt(q.a); T.top(q.x + r[0] * (q.R - 1.2), q.y + 1, q.z + r[1] * (q.R - 1.2), i === 3 ? 5 : 2); } });
   C.sunk = p => p.y < pathAt(C, p.s).p[1] - (p.ground ? 99 : p.sf ? 12 : 7);   // かごに乗っている間は、下を回っても落ちたことにしない
@@ -139,7 +146,7 @@ function press(seed) {
   const T = kit("press", "ブロック工場", seed), { C, rnd, c, PH } = T, p0 = rnd(); T.first();
   const gate = (hw, u, g = 2.5, o = {}) => { const X = hw + 0.5 + (o.zig ? o.zig.A : 0); return { k: "gate", p: [[-X, u - g / 2, 2.4], [u + g / 2, X, 2.4]], ...o }; }, low = hw => ({ k: "low", th: 0.6, p: [[-hw - 0.5, hw + 0.5, 0.85]] }), high = hw => ({ k: "high", th: 0.6, p: [[-hw - 0.5, hw + 0.5, 2.4, 1.24]] }), half = (hw, s) => ({ k: "half", th: 0.7, p: s > 0 ? [[-hw - 0.5, 0, 0.85], [0, hw + 0.5, 2.4]] : [[-hw - 0.5, 0, 2.4], [0, hw + 0.5, 0.85]] });
   // 1階: 左右こうごのプレス
-  { const D = T.road(34, 0, 9.8), p1 = rnd(); [5.5, 12, 18.5, 25].forEach((v, i) => { for (const k of [-1, 1]) T.press(D, v, k * 2.45, 4.6, { len: 3.6, T: 3, ph: p1 + (k > 0 ? 0.5 : 0) + i * 0.17 }); }); T.coin(D, 8.7, 0); T.coin(D, 12, 2.4); T.coin(D, 18.5, -2.4); T.coin(D, 25, 2.4); T.sq(90, 14); }
+  { const D = T.road(34, 0, 9.8), p1 = rnd(); [5.5, 12, 18.5, 25].forEach((v, i) => { for (const k of [-1, 1]) T.press(D, v, k * 2.45, 4.6, { len: 3.6, T: 3, ph: p1 + (k > 0 ? 0.5 : 0) + i * 0.17 }); }); T.coin(D, 8.7, 0); T.coin(D, 12, 2.4); T.coin(D, 18.5, -2.4); T.coin(D, 25, 2.4); T.button(D, 2.4, 0, [[D, 8.8, 1], [D, 15.3, -1]]); T.sq(90, 14); }
   // 昇降機2台とはしご → 2階
   { const h = 6.4, ph = rnd(), s = { ...c }, P = C.path; T.branch(-4, () => T.elev(h, { len: 5, w: 4.6, T: 6.6, ph: ph + 0.5 })); T.elev(h, { len: 5, w: 3.2, T: 6.6, ph }); void s; void P; C.lads.push(...[4.6].map(u => { const f = fwd(c.a), r = rgt(c.a); return { x: c.x + r[0] * u - f[0] * 0.05, y0: c.y - h, z: c.z + r[1] * u - f[1] * 0.05, a: c.a, w: 1.8, y1: c.y }; })); const r = rgt(c.a), f = fwd(c.a); C.pieces.push({ x: c.x - f[0] * 5.4 + r[0] * 4.6, y: c.y - h, z: c.z - f[1] * 5.4 + r[1] * 4.6, a: c.a, len: 5.4, dy: 0, w: 3.6, th: 1.2, kind: "flat" }); T.coin(T.sq(90, 14, { th: h }), 7, 0); }
   // 2階: 流れてくる壁の通り
@@ -147,11 +154,11 @@ function press(seed) {
   // よじ登る箱の山 → 3階（わきに、はしご）
   { T.up(2.7, [5]); T.press(T.road(6.5, 0, 13, { th: 2.7, kind: "stone" }), 3.6, -2.4, 6, { T: 3.2 }); T.up(2.7, [-5]); T.sq(-90, 14, { th: 5.4 }); }
   // 3階: 横へ流れるベルト → 歯車の円盤 → 動く床
-  { [2.9, -3, 3.1, -3.2].forEach((s, i) => { const q = T.road(8.5, 0, 9, { kind: "flat", cross: s, own: 1 }); if (i % 2) T.press(q, 4.2, 0, 5.4, { T: 3.1 }); else T.coin(q, 4.2, i ? 3 : -3); }); T.road(3, 0, 9); T.disc(6.2, 1.1); { const J = T.road(6.4, 0, 6); T.press(J, 3.2, 0, 6, { len: 3, T: 2.9 }); const K = T.disc(6.2, -1.1); T.top(K.x, K.y + 0.7, K.z - 2.6); T.top(K.x, K.y + 0.7, K.z + 2.6); T.top(K.x, K.y + 1, K.z, 5); } T.sq(90, 14); }
+  { const Q = []; [2.9, -3, 3.1, -3.2].forEach((s, i) => { const q = T.road(8.5, 0, 9, { kind: "flat", cross: s, own: 1 }); Q.push(q); if (i % 2) T.press(q, 4.2, 0, 5.4, { T: 3.1 }); else T.coin(q, 4.2, i ? 3 : -3); }); T.button(Q[0], 2, 0, [[Q[1], 1.4, 1], [Q[2], 4.2, -1]]); T.road(3, 0, 9); T.disc(6.2, 1.1); { const J = T.road(6.4, 0, 6); T.press(J, 3.2, 0, 6, { len: 3, T: 2.9 }); const K = T.disc(6.2, -1.1); T.top(K.x, K.y + 0.7, K.z - 2.6); T.top(K.x, K.y + 0.7, K.z + 2.6); T.top(K.x, K.y + 1, K.z, 5); } T.sq(90, 14); }
   // 4階へ: 昇降台をのりつぐ
   { const p = PH(); for (let i = 0; i < 3; i++) { T.go(2, 1.5); const r = T.road(4.8, 0, 5, { kind: "mv", th: 0.8, mv: { d: [0, 1.5, 0], T: 4.6, ph: p + i * 2.1 } }); if (i === 1) T.coin(r, 2.4, 0); } T.go(2, 1.2); T.sq(90, 14); }
   // 4階: 3列のプレスの波 → 横に動くすき間の壁
-  { const G = T.road(32, 0, 9.6, { belt: -1.5 }), p2 = rnd(); T.cp(G, 1.2); [6, 13.5, 21, 28].forEach((v, i) => [-1, 0, 1].forEach(k => T.press(G, v, k * 3.15, 3.05, { len: 3.4, T: 3.2, ph: p2 + ((k + 1 + i * 2) % 3) / 3 }))); T.coin(G, 13.5, -3.1); T.coin(G, 21, 3.1); T.coin(G, 28, 0); const q = T.road(26, 0, 9.6), z = { A: 1.6, T: 3 }; T.cp(q, 1.2); T.flow(q, 2, 22, 3.6, [gate(4.8, 0.6, 2.7, { zig: z }), half(4.8, 1), gate(4.8, -1, 2.7, { zig: z })]); T.gem(q, 13, 0); }
+  { const G = T.road(32, 0, 9.6, { belt: -1.5 }), p2 = rnd(); T.cp(G, 1.2); [6, 13.5, 21, 28].forEach((v, i) => [-1, 0, 1].forEach(k => T.press(G, v, k * 3.15, 3.05, { len: 3.4, T: 3.2, ph: p2 + ((k + 1 + i * 2) % 3) / 3 }))); T.coin(G, 13.5, -3.1); T.coin(G, 21, 3.1); T.coin(G, 28, 0); T.button(G, 2.6, -2.6, [[G, 9.8, -1], [G, 17.3, 1]]); T.button(G, 2.6, 2.6, [[G, 9.8, 1], [G, 24.6, -1]]); const q = T.road(26, 0, 9.6), z = { A: 1.6, T: 3 }; T.cp(q, 1.2); T.flow(q, 2, 22, 3.6, [gate(4.8, 0.6, 2.7, { zig: z }), half(4.8, 1), gate(4.8, -1, 2.7, { zig: z })]); T.gem(q, 13, 0); }
   // 荷おろしのすべり台: くいをよけて、いっきに1階へ
   { const L = T.bend(64, -18.5, 9.4, 92, 9, { kind: "sld", sld: 1, rail: true }); [[1, -2], [2, 2.4], [3, -0.4], [4, -2.8], [5, 1.6], [6, -1.4], [7, 2.6]].forEach(([i, u]) => T.wall(L[i], 3.4, u, 1.1, 1.3, 1.5, 3)); [[1, 2], [3, -3], [3, 3], [5, -2.4], [7, -1.4]].forEach(([i, u]) => T.coin(L[i], 4, u)); T.coin(L[6], 5, 2.6, true); }
   return T.end(T.road(22, 0, 14), 11);
@@ -237,6 +244,8 @@ function kinoko(seed) {
   { const L = T.bend(92, -24, 9.6, -230, 13, { kind: "sld", sld: 1, rail: true }); [[1, 2], [2, -2.4], [3, 0.6], [4, 3], [5, -1], [6, -3], [7, 1.6], [8, -1.6], [9, 3], [10, 0], [11, -2.6]].forEach(([i, u]) => T.bump(L[i], 3.6, u, { r: 0.9, h: 1.2, look: "stump" })); [[1, -2], [2, 2], [3, -3], [5, 2.4], [6, 0.4], [8, 2], [9, -1.4], [11, 1.6]].forEach(([i, u]) => T.coin(L[i], 3.6, u)); T.coin(L[7], 5, -3, true); T.hub(5, 40); }
   // 5. 池の上の、動くきのこ
   { const p = PH(); for (let i = 0; i < 4; i++) { const q = mush(3.7 + i * 6.2, 0, i * 0.3, 2.1, M, 2.8, p + i * 0.8); if (i === 1 || i === 3) gold(q); } go(3.7 + 4 * 6.2 - 1.6, 1); T.hub(5, 0); }
+  // 5b. 赤と青の平らなきのこ: だれかがその上から跳ぶたびに、入れかわる。消えた色に乗っていると落ちる。まっすぐ跳べば、赤 → 青 → 赤 とつながる
+  { const g = { i: T.sig(2), c0: 0 }, f = fwd(c.a), r = rgt(c.a); for (let i = 0; i < 5; i++) for (const k of [0, 1]) { const v = 3.1 + i * 4.9, u = k ? 2.3 : -2.3, q = { x: c.x + f[0] * v + r[0] * u, y: c.y + 0.1 + (i % 2) * 0.25, z: c.z + f[1] * v + r[1] * u, R: 1.95, dw: 0, a: c.a, own: 1, nolg: 1, sw: (i + k) % 2, swg: g }; C.discs.push(q); if (i % 2 === k) gold(q, i === 3 ? 2 : 1); } go(3.1 + 4 * 4.9 + 3.1, 0.3); T.hub(4.4, 0); }
   // 6. 小さなきのこの近道（1000）と、大きなきのこの回り道（左右）
   { for (let i = 0; i < 6; i++) { const q = mush(3.4 + i * 5.6, (i % 2 ? 1 : -1) * 0.7, 0.2, 1.15, 11.6); if (i === 3) gold(q, C.gem = rng(seed + 99)() < 0.25 ? 50 : 10); } for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const q = mush(4.4 + i * 6.4, s * (6 + Math.sin(i / 4 * Math.PI) * 3.6), -0.3, 2.2, M); if (i === 2 || i === 4) gold(q); } go(3.4 + 6 * 5.6 - 0.9, 0); T.hub(5.4, -60); }
   // 7. つたのはしご → 木の実の坂
@@ -344,7 +353,10 @@ function ruins(seed) {
   for (let g = 0; g < 3; g++) { const i = Math.floor(rnd() * NX), j = 1 + Math.floor(rnd() * (NZ - 2)), k = id(i, j), q = id(i, j + 1); if (!link[k].includes(q)) { link[k].push(q); link[q].push(k); } }
   exit = Math.floor(rnd() * NX); const E = id(exit, NZ - 1), dist = Array(N).fill(-1), L = [E]; dist[E] = 1; for (const k of L) for (const q of link[k]) if (dist[q] < 0) { dist[q] = dist[k] + 1; L.push(q); } const a = Math.min(dist[1], dist[2], dist[3]), b = Math.max(dist[1], dist[2], dist[3]); if (a >= LEN[0] && b <= LEN[1]) break; }
   const far = new Set([1, 2, 3]); C.doors = []; const doorOf = new Map();
-  const wall = (x, z, a, type, key) => { const f = fwd(a), r = rgt(a), put = (u, w) => C.blocks.push({ x: x + r[0] * u - f[0] * TH / 2, y: y + H, z: z + r[1] * u - f[1] * TH / 2, a, len: TH, dy: 0, w, th: H + 0.4, kind: "wall", mz: 1 }); if (type === null) put(0, S + TH); else { const w = (S + TH - D) / 2; put((D + w) / 2, w); put(-(D + w) / 2, w); doorOf.set(key, C.doors.length); C.doors.push({ x: x - f[0] * TH / 2, y, z: z - f[1] * TH / 2, cx: x, cz: z, a, f, r, len: TH, w: D, h: H, type, key }); } };
+  // ク 石の番人: 行き止まりの枝と、答えの道の途中を、1体ずつ行ったり来たりする。その通り道の扉は、いつも開いた門にする（どちらが正しい道かは分からない）
+  const R3 = rng(seed + 777), arch = new Set(), GR = []; { const E = id(exit, NZ - 1), dist = Array(N).fill(-1), L = [E]; dist[E] = 0; for (const k of L) for (const q of link[k]) if (dist[q] < 0) { dist[q] = dist[k] + 1; L.push(q); } const down = k => link[k].find(q => dist[q] === dist[k] - 1), run = (k, n) => { const r = [k]; while (r.length < n && dist[r[r.length - 1]] > 1) r.push(down(r[r.length - 1])); return r; };
+    const main = run(2, 99), a = Math.min(main.length - 4, 3 + Math.floor(R3() * 3)), B = main.slice(a, a + 4), leaf = shuffle([...Array(N).keys()].filter(k => link[k].length === 1 && k !== E && k >= NX && !main.includes(k)), R3).map(k => run(k, 4)).filter(r => r.length > 2 && r.filter(k => B.includes(k)).length < 1).sort((a, b) => b.length - a.length)[0]; for (const r of [B, leaf]) if (r && r.length > 2) { GR.push(r); for (let i = 1; i < r.length; i++) arch.add(Math.min(r[i - 1], r[i]) + "-" + Math.max(r[i - 1], r[i])); } }
+  const wall = (x, z, a, type, key) => { if (arch.has(key)) type = 2; const f = fwd(a), r = rgt(a), put = (u, w) => C.blocks.push({ x: x + r[0] * u - f[0] * TH / 2, y: y + H, z: z + r[1] * u - f[1] * TH / 2, a, len: TH, dy: 0, w, th: H + 0.4, kind: "wall", mz: 1 }); if (type === null) put(0, S + TH); else { const w = (S + TH - D) / 2; put((D + w) / 2, w); put(-(D + w) / 2, w); doorOf.set(key, C.doors.length); C.doors.push({ x: x - f[0] * TH / 2, y, z: z - f[1] * TH / 2, cx: x, cz: z, a, f, r, len: TH, w: D, h: H, type, key }); } };
   for (let j = 0; j <= NZ; j++) for (let i = 0; i < NX; i++) { const type = j === 0 ? far.has(i) ? 1 : null : j === NZ ? i === exit ? 1 : rnd() < 0.6 ? 0 : null : link[id(i, j - 1)].includes(id(i, j)) ? 1 : rnd() < 0.72 ? 0 : null; wall(X(i), z0 + j * S, 0, type, j === 0 ? "in" + i : j === NZ ? "out" + i : id(i, j - 1) + "-" + id(i, j)); }
   for (let j = 0; j < NZ; j++) for (let i = 0; i <= NX; i++) { const type = i === 0 || i === NX ? null : link[id(i - 1, j)].includes(id(i, j)) ? 1 : rnd() < 0.5 ? 0 : null; wall(X(i) + S / 2, z0 + (j + 0.5) * S, Math.PI / 2, type, id(i - 1, j) + "-" + id(i, j)); }
   // ゴールまでの残り: 部屋ごとに、次に通る扉と、その先の長さ
@@ -352,8 +364,11 @@ function ruins(seed) {
   C.mz = { X, z0, S, NX, NZ, link, rest, nx, exit, id, doorOf, cell: (x, z) => { const i = Math.floor((-x) / S + NX / 2), j = Math.floor((z - z0) / S); return i < 0 || i >= NX || j < 0 || j >= NZ ? -1 : id(i, j); }, mid: k => [X(k % NX), y, z0 + (Math.floor(k / NX) + 0.5) * S] };
   const rem = (k, x, z) => rest[k] + Math.hypot(C.doors[nx[k]].cx - x, C.doors[nx[k]].cz - z), R0 = Math.max(...[1, 2, 3].map(i => rem(i, X(i), z0)));
   // 部屋のかざり: 柱と、低い石（どの部屋も、扉から扉へは通れる）
-  C.deco2 = C.deco2 || []; for (let k = 0; k < N; k++) { const v = Math.floor(rnd() * 4), [x, , z] = C.mz.mid(k); if (v === 1) for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { C.poles.push({ x: x + a * 2.5, z: z + b * 2.5, y, r: 0.45, h: 2.4 }); C.deco2.push({ k: "pole", x: x + a * 2.5, z: z + b * 2.5 }); } else if (v === 2) { C.poles.push({ x, z, y, r: 1.1, h: 1.6 }); C.deco2.push({ k: "idol", x, z, a: Math.floor(rnd() * 4) * Math.PI / 2 }); } }
-  C.open = new Float64Array(C.doors.length).fill(Infinity); C.touch = (p, t) => {
+  C.deco2 = C.deco2 || []; for (let k = 0; k < N; k++) { const v = Math.floor(rnd() * 4), [x, , z] = C.mz.mid(k); if (v === 1) for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { C.poles.push({ x: x + a * 2.5, z: z + b * 2.5, y, r: 0.45, h: 2.4 }); C.deco2.push({ k: "pole", x: x + a * 2.5, z: z + b * 2.5 }); } else if (v === 2 && !GR.some(r => r.includes(k))) { C.poles.push({ x, z, y, r: 1.1, h: 1.6 }); C.deco2.push({ k: "idol", x, z, a: Math.floor(rnd() * 4) * Math.PI / 2 }); } }
+  C.open = new Float64Array(C.doors.length).fill(Infinity); C.doors.forEach((d, i) => { if (d.type === 2) C.open[i] = -1e9; });
+  // つかまえた人は、歩いている向きへ、部屋2つ分投げる（迷路の外へは出さない）
+  C.golems = GR.map(r => ({ y, sp: 2.5, ph: R3(), R: r.map(k => { const m = C.mz.mid(k); return [m[0], m[2]]; }), thr: (d, x, z) => { const a = clamp(Math.round((x + d[0] * 2 * S) / S), -2, 2), b = clamp(Math.floor((z + d[1] * 2 * S - z0) / S), 0, NZ - 1), g = clamp(Math.floor((z - z0) / S), 0, NZ - 1), h = clamp(Math.round(x / S), -2, 2); return [(a === h && b === g ? (h > 0 ? h - 1 : h + 1) : a) * S, y, z0 + (b + 0.5) * S + 2.2]; } }));
+  C.touch = (p, t) => {
     let hit = -1; for (let i = 0; i < C.doors.length; i++) { const d = C.doors[i]; if (Math.abs(d.cx - p.x) + Math.abs(d.cz - p.z) > 4 || p.y < d.y - 1 || (d.type && C.open[i] <= t)) continue; const [v, u] = local(d, p.x, p.z); if (Math.abs(u) > d.w / 2 || v < -P.R - 0.04 || v > d.len + P.R || p.y > d.y + d.h) continue; if (p.door !== i) p.ev.push(C.open[i] > t ? { e: "door", i, t, k: d.type } : { e: "lock", i }); hit = i;
       const front = v < d.len / 2, k = (front ? -P.R : d.len + P.R) - v, vn = p.vx * d.f[0] + p.vz * d.f[1]; p.x += d.f[0] * k; p.z += d.f[1] * k; if (front ? vn > 0 : vn < 0) { p.vx -= d.f[0] * vn; p.vz -= d.f[1] * vn; } } p.door = hit; };
   // コイン: 行き止まりの部屋
