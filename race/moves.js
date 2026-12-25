@@ -9,6 +9,30 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = k => { k = clamp(k, 0
 export const HOLDS = ["lads", "zips", "pipes"], AREA_FLY = 0.62;
 export const EMOTES = ["cheer", "dance", "wave", "bow", "sleep", "laugh", "cry", "spin"], EM_T = [0, 2.4, 4, 2.4, 1.8, 4.5, 2.6, 3, 2.2];
 export const LAD_V = 3.3, REACH = 1.9, HOLD_T = 1.2;
+// ---------- つかんでいる間: 2人のスティックの向きを足した方向へ、同じ速さでいっしょに動く ----------
+// wsh = 自分が進みたい向き（1バイト: 上 5 ビット = 向き 32、下 3 ビット = 強さ 0〜1.4）。通信でもこのまま送り、どちらの画面でも同じ数で足し算する
+// ONE = 片方だけが前へ倒したときの速さ（ふつうの 4 割）、BOTH = 2人とも同じ向きのときの速さ（9 割）。反対向きなら止まる
+export const TIE = { D: 0.92, ONE: 0.4, BOTH: 0.9, JUMP: 0.75 };
+const TIE_P = Math.log2(TIE.BOTH / TIE.ONE);
+// つかむ人の立つ所: 真後ろや真正面だと、カメラから2人が重なって見えないので、ななめに並ぶ（足場の無い側へは出ない）。返すのは、相手への向き
+function side(C, p, b) {
+  const TAU = Math.PI * 2, wrap = a => a - Math.round(a / TAU) * TAU, a0 = Math.atan2(b.x - p.x, b.z - p.z), back = Math.abs(wrap(a0 - b.yaw)) > Math.PI / 2, ax = b.yaw + (back ? Math.PI : 0), r = wrap(a0 - ax), s0 = Math.abs(r) > 0.03 ? Math.sign(r) : p.pid % 2 ? 1 : -1; if (Math.abs(r) >= 0.9) return a0;
+  for (const s of [s0, -s0]) { const a = ax + s * 0.9, f = fwd(a), ok = k => { const h = floorAt(C, b.x - f[0] * TIE.D * k, b.z - f[1] * TIE.D * k, b.y + 0.6, 0); return h && Math.abs(h.h - b.y) < 0.5; }; if (ok(1) && ok(1.35)) return a; }
+  return a0;
+}
+export const wishPack = (x, z) => { const m = Math.min(7, Math.round(Math.hypot(x, z) * 5)); return m ? (Math.round(Math.atan2(x, z) / (Math.PI * 2) * 32 + 64) & 31) << 3 | m : 0; };
+export const wishVec = w => { const m = (w & 7) / 5, a = (w >> 3) / 32 * Math.PI * 2; return [Math.sin(a) * m, Math.cos(a) * m]; };
+const newest = o => o.nw || o, tied = n => n.lk ?? !!n.tw;   // nw = いちばん新しく届いた記録（画面に出している少し前の位置ではなく）
+// つながっている相手（p.tw）との足し算。返す { x, z, l } = 進む向き、f = 速さ。p.cx, cz = 2人のならびを保つための、わずかな寄せ
+export function tie(p, wx, wz, t) {
+  const o = p.tw, n = newest(o), me = !!p.gt; p.wsh = wishPack(wx, wz); if (p.ground && t - p.jf > 0.7 && !n.ground && n.vy > 2 && n.vy < P.JUMP * 0.85) p.jb = P.BUF;   // 相手が跳んだら、つられていっしょに跳ぶ
+  const a = wishVec(p.wsh); let b;
+  if (tied(n)) b = wishVec(n.wsh || 0); else { const v = Math.hypot(n.vx, n.vz), k = v > P.RUN ? 1 / v : 1 / P.RUN; b = [n.vx * k, n.vz * k]; }   // まだ相手に伝わっていない間は、相手の動きから向きを読む
+  let x = a[0] + b[0], z = a[1] + b[1]; const s = Math.hypot(x, z), l = Math.min(1, s); if (s > 0.05) { x *= l / s; z *= l / s; } else x = z = 0;
+  const g = fwd(me ? p.yaw : n.yaw), d = me ? -TIE.D : TIE.D, age = o.nw ? clamp(t - n.T, 0, 0.3) : 0, ex = n.x + n.vx * age + g[0] * d - p.x, ez = n.z + n.vz * age + g[1] * d - p.z, e = Math.hypot(ex, ez), c = e > 1e-4 ? Math.min(5, e * 4.5) / e : 0; p.cx = ex * c; p.cz = ez * c;
+  const back = l > 0.05 ? -(ex * x + ez * z) / l : 0;   // 相手が壁などで止まっているときは、自分だけ先へ行かない
+  return { x, z, l, f: l > 0.05 ? TIE.ONE * s ** TIE_P / l * (1 - clamp((back - 0.5) / 0.5, 0, 1)) : TIE.ONE };
+}
 // シールド: 当たる物を、決まった回数だけ受け止める
 export function guard(p) { if (!(p.sh > 0)) return false; p.sh--; p.safe = 1.1; p.ev.push({ e: "shield", n: p.sh }); return true; }
 export function endMove(p) { p.mvk = null; p.st = "run"; p.stT = 0; p.dived = p.air2 = false; p.coy = 0; }
@@ -57,11 +81,11 @@ const CAN = new Set(["run", "dive", "slide", "up"]);
 export function holdTick(C, p, inp, t, dt) {
   for (const n of ["wcd", "gcd", "him", "stk", "slk", "held"]) p[n] = Math.max(0, p[n] - dt); const L = p.others, free = p.st === "run" && !p.fin;
   if (p.em & 15) { p.emT += dt; if (p.emT > EM_T[p.em & 15] || !p.ground || p.st !== "run" || inp.jump || inp.dive || inp.grab || (p.emT > 0.3 && Math.hypot(inp.x || 0, inp.z || 0) > 0.3)) p.em &= 240; }
-  if (L && t > 0) { let on = null; if (p.him <= 0 && free) for (const o of L) if (o.gt === p.pid + 1 && (o.x - p.x) ** 2 + (o.z - p.z) ** 2 < 30 && Math.abs(o.y - p.y) < 2.6) { on = o; break; }   // つかんだ人の画面での判定を信じる。走っているときは、通信のおくれで、こちらからは2m以上後ろに見える
-    if (on) { if (p.hT <= 0) p.ev.push({ e: "held", by: on.pid }); p.held = 0.1; p.hT += dt; const dx = on.x - p.x, dz = on.z - p.z, d = Math.hypot(dx, dz) || 1; if (d > 0.95) { p.vx += dx / d * 14 * dt; p.vz += dz / d * 14 * dt; } if (!p.hb) { p.hb = true; p.hj = 0; } if (inp.jump) p.hj++; if (p.hj > 2 || p.hT > HOLD_T * 1.8 + 0.3) { p.him = 1.6; p.held = 0; p.hT = 0; p.hb = false; } } else { if (p.hb) { p.hb = false; p.him = Math.max(p.him, 0.8); } p.hT = Math.max(0, p.hT - dt * 2); } }   // ジャンプを3回押すと、ふりほどける
+  p.tw = null; if (L && t > 0) { let on = null; if (p.him <= 0 && free) for (const o of L) { const n = newest(o); if (n.gt !== p.pid + 1 || (p.gt === o.pid + 1 && p.pid < o.pid) || (n.x - p.x) ** 2 + (n.z - p.z) ** 2 > 30 || Math.abs(n.y - p.y) > 2.6) continue; on = o; break; }   // つかんだ人の画面での判定を信じる。走っているときは、通信のおくれで、こちらからは2m以上後ろに見える
+    if (on) { if (p.hT <= 0) p.ev.push({ e: "held", by: on.pid }); p.held = 0.1; p.hT += dt; p.em &= 240; if (!p.hb) { p.hb = true; p.hj = 0; } if (inp.jump || inp.dive) p.hj++; p.db = 0; if (p.hj > 2 || p.hT > HOLD_T * 1.8 + 0.3) { p.him = 1.6; p.held = 0; p.hT = 0; p.hb = false; } else p.tw = on; } else { if (p.hb) { p.hb = false; p.him = Math.max(p.him, 0.8); } p.hT = Math.max(0, p.hT - dt * 2); } }   // ジャンプかダイブを3回押すと、ふりほどける（つかまれている間、ダイブは出ない）
   p.grab = (!!inp.grab || (p.gt > 0 && p.gr < 0.7)) && free && p.held <= 0; if (!p.grab) { if (p.gt) { p.gt = 0; p.gcd = 1; } p.gr = 0; return; }
-  if (p.gt) { const o = L && L.find(o => o.pid + 1 === p.gt); p.gr += dt; if (o) { const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz); if (d > 1) { p.vx += dx / d * 14 * dt; p.vz += dz / d * 14 * dt; } } if (!o || p.gr > HOLD_T * Math.min(1.8, p.gclb) || (o.x - p.x) ** 2 + (o.z - p.z) ** 2 > 12 || Math.abs(o.y - p.y) > 2 || o.st === "out" || o.st === "tumble") { p.gt = 0; p.gcd = 1.5; } }
-  else if (L && t > 0 && p.gcd <= 0) { const f = fwd(p.yaw); let b = null, bd = 1.9; for (const o of L) { const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz); if (d < bd && Math.abs(o.y - p.y) < 1.3 && (dx * f[0] + dz * f[1]) / (d || 1) > (d < 1.25 ? -0.3 : 0.4) && CAN.has(o.st)) { bd = d; b = o; } } if (b) { p.gt = b.pid + 1; p.gr = 0; p.yaw = Math.atan2(b.x - p.x, b.z - p.z); p.ev.push({ e: "grab", to: b.pid }); } }
+  if (p.gt) { const o = L && L.find(o => o.pid + 1 === p.gt); p.gr += dt; const n = o && newest(o), lk = o && tied(n); if (!o || p.gr > HOLD_T * Math.min(1.8, p.gclb) || (n.x - p.x) ** 2 + (n.z - p.z) ** 2 > 12 || Math.abs(n.y - p.y) > 1.7 || n.st === "out" || n.st === "tumble" || (p.gs && !lk)) { p.gt = 0; p.gcd = 1.5; } else { p.tw = o; if (lk) p.gs = true; } }   // gs = 相手にも伝わった。そのあと相手が外れたら、こちらもはなす
+  else if (L && t > 0 && p.gcd <= 0) { const f = fwd(p.yaw); let b = null, bd = 1.9; for (const o of L) { const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz); if (d < bd && Math.abs(o.y - p.y) < 1.3 && (dx * f[0] + dz * f[1]) / (d || 1) > (d < 1.25 ? -0.3 : 0.4) && CAN.has(o.st)) { bd = d; b = o; } } if (b) { p.gt = b.pid + 1; p.gr = 0; p.gs = false; p.tw = b; p.yaw = side(C, p, b); p.ev.push({ e: "grab", to: b.pid }); } }
 }
 // 投げた物: k = 0〜1 広がりぐあい
 export const areaK = (a, t) => { const e = t - a.T - AREA_FLY; return e < 0 ? 0 : clamp(Math.min(e / 0.25, (a.dur - e) / 0.6), 0, 1); };

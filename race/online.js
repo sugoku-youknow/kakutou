@@ -1,7 +1,7 @@
 // みんなで遊ぶ（パーティから入る）: 待合室 → ラウンド → 結果 → お店 → … → 表彰 の画面と、ほかの人の表示
 import { Net } from "./net.js";
 import { STAGES, ROUNDS } from "./match.js"; import { info, wear, nearShelf, atExit, slotsOf, SHIELD } from "./shop.js";
-import { packMe, Smooth } from "./client.js";
+import { packMe, Smooth, Ties } from "./client.js"; import { wishVec } from "./moves.js";
 import { Actor } from "./actor.js";
 import { Tag, COLS, css, PODIUM } from "./scene2.js";
 import { icon } from "./icons.js";
@@ -13,7 +13,7 @@ export async function online(X) {
   show("againB", false); let party = null; try { party = JSON.parse(sessionStorage.getItem("ykg-party") || "null"); } catch (e) {} if (!party || party.code == null || party.code === "…") return false;
   const av = X.validAv(party.av) >= 0 ? X.validAv(party.av) : X.myAv(), toGames = () => window.ykgToGames ? window.ykgToGames() : location.href = "../", me = () => net.cl.me(), host = party.role === "host";
   await X.setAvatar(av);
-  const N = G.net = { sc: "", r: -1, T: -99, others: new Map(), watch: null, note: "", at: 0, sent: 0, sst: "", myTag: null, noteT: 0, clk: new Smooth(), purse: () => { const p = net0() && net0().me(); return p ? p.coins : 0; } };
+  const N = G.net = { sc: "", r: -1, T: -99, others: new Map(), watch: null, note: "", at: 0, sent: 0, sst: "", myTag: null, noteT: 0, clk: new Smooth(), ties: new Ties(), purse: () => { const p = net0() && net0().me(); return p ? p.coins : 0; } };
   $("quitB").textContent = "試合をやめて待合室へ"; show("quitB", host);
   // ---------- ほかの人 ----------
   class Other {
@@ -106,9 +106,10 @@ export async function online(X) {
   // 結果の板は右に出るので、見せたい人が左に来るように画面をずらす
   let sh = 0; function shift(dt, on) { sh += ((on ? 0.2 : 0) - sh) * (1 - Math.exp(-dt * 6)); const c = X.camera; if (sh > 0.003) c.setViewOffset(c.aspect * 1000, 1000, sh * c.aspect * 1000, 0, c.aspect * 1000, 1000); else if (c.view && c.view.enabled) { sh = 0; c.clearViewOffset(); } }
   const _v = new THREE.Vector3(); N.draw = (dt, v) => {
-    const S = net.cl.S; if (!S) return v; if (S.sc !== "final") shift(dt, S.sc === "result" && N.step > 0); const fin = S.sc === "final"; for (const o of N.others.values()) o.draw(G.C, fin ? o.stand : o.o, dt, G.now, X.camera, fin);
+    const S = net.cl.S; if (!S) return v; if (S.sc !== "final") shift(dt, S.sc === "result" && N.step > 0); const fin = S.sc === "final", L = [...N.others.values()]; if (!fin) { const d = N.ties.step(G.C, G.me, v, L, G.pl.t, dt), m = G.me; if (d && m.ground && Math.random() < dt * 14) { const a = wishVec(m.wsh), b = wishVec(d.nw.wsh || 0); if (Math.hypot(...a) > 0.5 && Math.hypot(...b) > 0.5 && a[0] * b[0] + a[1] * b[1] < -0.2) bits.puff(Math.random() < 0.5 ? v.x : d.x, v.y, Math.random() < 0.5 ? v.z : d.z, 2, 0.9); } }   // 引っぱり合いのときは、足もとに土けむり
+    for (const o of L) o.draw(G.C, fin ? o.stand : o.o && o.d, dt, G.now, X.camera, fin);
     const p = v.p, on = G.actor.g.visible && !fin && !(S.sc === "round" && N.T < -3.2); if (N.myTag) N.myTag.at(v.x, v.y + 1.7, v.z, X.camera, on && !(p.em & 15)); if (G.pl.watch && N.watch === null && !fin) { const g = pathAt(G.C, 12).p; v = { p: { ...p, s: 12, st: "run", ground: true, vx: 0, vz: 0, vy: 0 }, x: g[0], y: g[1], z: g[2] }; }
-    const w = N.watch !== null && N.others.get(N.watch), o = w && w.o; if (o && !(G.C.mode !== "race" && (o.hide || (o.st === "out" && o.stT > 0.9)))) return { p: { ...o, ground: o.ground }, x: o.x, y: o.y, z: o.z, yaw: o.yaw }; v.yaw = G.me.yaw; return v;
+    const w = N.watch !== null && N.others.get(N.watch), o = w && w.o && w.d; if (o && !(G.C.mode !== "race" && (o.hide || (o.st === "out" && o.stT > 0.9)))) return { p: { ...o, ground: o.ground }, x: o.x, y: o.y, z: o.z, yaw: o.yaw }; v.yaw = G.me.yaw; return v;
   };
   // ラウンドのはじめ: コースを見せる
   N.camera = (dt, camera, cam, v) => {

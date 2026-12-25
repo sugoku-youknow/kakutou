@@ -86,6 +86,7 @@ const legs = (R, a) => { R("legL", a); R("legR", a); }, arms = (R, x, z = 0) => 
 const MORE = {
   grab(R, B, t) { const w = Math.sin(t * 16) * 0.07; B.rotation.x = 0.14; arms(R, -1.62 + w, -0.12); R("head", -0.1); },
   grun(R, B, t) { const s = Math.sin(t * 13); B.position.y = Math.abs(Math.cos(t * 13)) * 0.05; B.rotation.x = 0.24; R("legL", s); R("legR", -s); arms(R, -1.7, -0.12); R("head", -0.18); },
+  tug(R, B, t) { const s = Math.sin(t * 15), k = Math.sin(t * 7.5); B.position.y = Math.abs(s) * 0.05; B.rotation.set(0.3, k * 0.14, k * 0.1); R("armL", -1.5 + s * 0.75, 0, -0.75); R("armR", -1.5 - s * 0.75, 0, 0.75); R("legL", s * 0.75 - 0.1); R("legR", -s * 0.75 - 0.1); R("head", -0.22, k * 0.3, 0); R("tail", 0.6, s * 0.5); R("earL", 0.3 + s * 0.15); R("earR", 0.3 - s * 0.15); },   // つかまれて、もがく
   climb(R, B, t) { const k = Math.min(1, t / 0.4); B.rotation.x = 0.15 + k * 0.35; arms(R, -2.9 + k * 2.3, 0.1); R("legL", -1.2 * k); R("legR", 0.5 - k * 0.3); },
   lad(R, B, t) { const s = Math.sin(t * 5.2); B.position.set(0, Math.abs(s) * 0.04, 0.06); B.rotation.set(0.06, 0, s * 0.05); R("armL", -2.35 - s * 0.5, 0, -0.1); R("armR", -2.35 + s * 0.5, 0, 0.1); R("legL", -0.55 + s * 0.6); R("legR", -0.55 - s * 0.6); R("head", -0.25); },
   hang(R, B, t) { const s = Math.sin(t * 5) * 0.12; B.rotation.set(-0.22, 0, s); arms(R, -3.0, 0.02); R("legL", 0.5 + s); R("legR", 0.25 - s); R("tail", 0.6, s); R("earL", 0.4); R("earR", 0.4); },
