@@ -10,7 +10,7 @@
 //   C.bumps = はじく柱 { x,y,z,r,h, mv }   C.mds = 動くきのこ   C.grav = 重力の倍率
 import { P, fwd, rgt, local } from "./sim.js"; import { guard } from "./moves.js";
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mod1 = v => v - Math.floor(v), sm = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
-export const SLIDE = 7, FAKE = 0.28, BOUNCE = 1.17, EARLY = 0.24, LATE = 0.1;   // かたむいた床で流れる速さ / にせの床が落ちるまで / きのこでジャンプを合わせたときの倍率と、早い・おそいの許し
+export const SLIDE = 7, FAKE = 0.1, BOUNCE = 1.17, EARLY = 0.24, LATE = 0.1;   // かたむいた床で流れる速さ / にせの床が落ちるまで / きのこでジャンプを合わせたときの倍率と、早い・おそいの許し
 export const CRUMB = { FALL: 0.75, BACK: 3.6 }, WIND_UP = 0.7, TUBE = { N: 12, EDGE: 0.72 };
 const LISTS = ["bumps", "winds", "press", "slabs", "beams", "lamps", "tubes"];
 
@@ -67,13 +67,13 @@ export const tubeVoid = (k, u, v, t) => tubeHole(k, clamp(Math.floor(v / k.W), 0
 // 床と箱の場所を、時刻 t に合わせる（sim.js の setParts から）
 export function gimParts(C, t) {
   const go = t < C.tEnd ? 1 : 0;
-  for (const q of C.sees) { q.dy = 2 * q.see.A * (q.see.T ? Math.sin(TAU / q.see.T * t + q.see.ph) : q.see.s) || 1e-6; q.y = q.by - q.dy / 2; }
+  for (const q of C.sees) { q.dy = 2 * q.see.A * (q.see.T ? Math.sin(TAU / q.see.T * t + q.see.ph) : q.see.s) || 1e-6; q.y = q.by - q.dy / 2; q.dyv = go * 2 * q.see.A * (q.see.T ? Math.cos(TAU / q.see.T * t + q.see.ph) * TAU / q.see.T : q.see.vs || 0); }
   for (const q of C.fans) { const m = q.fan, a = q.a = m.w * t + m.ph, s = Math.sin(a), c = Math.cos(a); q.f[0] = s; q.f[1] = c; q.r[0] = -c; q.r[1] = s; q.x = m.x + s * m.r0; q.z = m.z + c * m.r0; q.dw = m.w * go; }
-  for (const q of C.whs) { const m = q.whl, a = m.w * t + m.ph, d = -Math.cos(a) * m.R - q.len / 2, v = Math.sin(a) * m.w * m.R * go; q.x = m.x + q.f[0] * d; q.z = m.z + q.f[1] * d; q.y = m.y + Math.sin(a) * m.R; q.vel[0] = q.f[0] * v; q.vel[1] = q.f[1] * v; }
+  for (const q of C.whs) { const m = q.whl, a = m.w * t + m.ph, d = -Math.cos(a) * m.R - q.len / 2, v = Math.sin(a) * m.w * m.R * go; q.x = m.x + q.f[0] * d; q.z = m.z + q.f[1] * d; q.y = m.y + Math.sin(a) * m.R; q.vel[0] = q.f[0] * v; q.vel[1] = q.f[1] * v; q.vy = Math.cos(a) * m.w * m.R * go; }
   for (const q of C.runs) { const m = q.run, g = m.g, e = runAt(g, t), f = q.f, r = q.r, u = m.x + e.x; q.off = e.k < 0.85; q.x = g.o.x + f[0] * e.v + r[0] * u; q.z = g.o.z + f[1] * e.v + r[1] * u; q.y = g.o.y + m.h; q.vel[0] = (r[0] * e.vx - f[0] * g.sp) * go; q.vel[1] = (r[1] * e.vx - f[1] * g.sp) * go; }
   for (let i = 0; i < C.crs.length; i++) { const e = t - C.cr[i]; C.crs[i].off = e >= CRUMB.FALL && e < CRUMB.BACK; }
-  for (const q of C.mds) { const m = q.mv, w = TAU / m.T, a = w * t + m.ph, s = Math.sin(a), c = Math.cos(a) * w * go; q.x = q.bx + m.d[0] * s; q.y = q.by + m.d[1] * s; q.z = q.bz + m.d[2] * s; q.vel[0] = m.d[0] * c; q.vel[1] = m.d[2] * c; if (q.pole) { q.pole.x = q.x; q.pole.z = q.z; q.pole.y = q.y - 1.3; } if (q.pad) { q.pad.x = q.x; q.pad.y = q.y; q.pad.z = q.z; } }
-  for (const k of C.press) { const e = pressAt(k, t); k.h = e.h; k.v = go ? e.v : 0; k.b.y = k.by + e.h + k.b.th; }
+  for (const q of C.mds) { const m = q.mv, w = TAU / m.T, a = w * t + m.ph, s = Math.sin(a), c = Math.cos(a) * w * go; q.x = q.bx + m.d[0] * s; q.y = q.by + m.d[1] * s; q.z = q.bz + m.d[2] * s; q.vel[0] = m.d[0] * c; q.vel[1] = m.d[2] * c; q.vy = m.d[1] * c; if (q.pole) { q.pole.x = q.x; q.pole.z = q.z; q.pole.y = q.y - 1.3; } if (q.pad) { q.pad.x = q.x; q.pad.y = q.y; q.pad.z = q.z; } }
+  for (const k of C.press) { const e = pressAt(k, t); k.h = e.h; k.v = go ? e.v : 0; k.b.fall = k.v < -0.5; k.b.y = k.by + e.h + k.b.th; }
   for (const k of C.slabs) { const e = slabAt(k, t), f = k.b.f, d = k.L * e.k, v = go ? e.v * k.L : 0; k.b.x = k.bx + f[0] * d; k.b.z = k.bz + f[1] * d; k.b.vel = v ? [f[0] * v, f[1] * v] : null; }
 }
 // 時計で動く、当たる物: 光の棒（ふれると、はじかれる）・筒のでっぱり（押していくだけ）
@@ -83,16 +83,19 @@ export function gimMov(C, t, out) {
 }
 // シーソー: 乗っている人の重さでかたむき、だれもいなければ平らにもどる。L = 今いる人たち（自分とほかの人）。1コマに1回だけ、本番の進行（play.js）から呼ぶ。先読みでは動かさない
 export function seeTick(C, L, dt) {
-  if (!(C.t < C.tEnd)) return; for (const q of C.sees) { if (q.see.T) continue; let w = 0; for (const p of L) { if (!p.ground) continue; const dx = p.x - q.x, dz = p.z - q.z; if (dx * dx + dz * dz > q.rr) continue; const v = dx * q.f[0] + dz * q.f[1], u = dx * q.r[0] + dz * q.r[1]; if (v < -0.2 || v > q.len + 0.2 || Math.abs(u) > q.w / 2 + 0.2 || Math.abs(p.y - q.y - q.dy * v / q.len) > 0.9) continue; w += clamp(2 * v / q.len - 1, -1, 1); } const o = q.see; o.s += (-clamp(w * o.k, -1, 1) - o.s) * (1 - Math.exp(-dt * (w ? o.v || 2 : 0.9))); }
+  if (!(C.t < C.tEnd)) return; for (const q of C.sees) { if (q.see.T) continue; let w = 0; for (const p of L) { if (!p.ground) continue; const dx = p.x - q.x, dz = p.z - q.z; if (dx * dx + dz * dz > q.rr) continue; const v = dx * q.f[0] + dz * q.f[1], u = dx * q.r[0] + dz * q.r[1]; if (v < -0.2 || v > q.len + 0.2 || Math.abs(u) > q.w / 2 + 0.2 || Math.abs(p.y - q.y - q.dy * v / q.len) > 0.9) continue; w += clamp(2 * v / q.len - 1, -1, 1); } const o = q.see, d = (-clamp(w * o.k, -1, 1) - o.s) * (1 - Math.exp(-dt * (w ? o.v || 2 : 0.9))); o.s += d; o.vs = d / dt; }
 }
 // ほかの人の足もとを、自分の画面のシーソーに合わせる高さ（乗っていなければ null）
 export function seeY(C, x, y, z) { for (const q of C.sees) { if (q.see.T) continue; const dx = x - q.x, dz = z - q.z; if (dx * dx + dz * dz > q.rr) continue; const v = dx * q.f[0] + dz * q.f[1], u = dx * q.r[0] + dz * q.r[1]; if (v < -0.2 || v > q.len + 0.2 || Math.abs(u) > q.w / 2 + 0.2) continue; const h = q.y + q.dy * v / q.len; if (Math.abs(h - y) < 1.6) return h; } return null; }
-const knock = (p, x, z, sp, vy, ev) => { if (guard(p)) return; sp *= p.kbK; p.vx = x * sp; p.vz = z * sp; p.vy = vy; p.ground = false; p.slope = p.sf = null; p.st = "tumble"; p.stT = 0; p.dived = false; p.yaw = Math.atan2(-x, -z); p.hits++; p.ev.push(ev); };
+const knock = (p, x, z, sp, vy, ev) => { if (guard(p)) return; sp *= p.kbK; p.vx = x * sp; p.vz = z * sp; p.vy = vy; p.ground = false; p.slope = p.sf = null; p.st = "tumble"; p.stT = 0; p.dived = false; p.flat = 0; p.yaw = Math.atan2(-x, -z); p.hits++; p.ev.push(ev); };
+// 上から落ちてきた物につぶされる: その場でぺちゃんこになり、物が上がるまで起きない
+const crush = (p, ev) => { if (guard(p)) return; p.vx = p.vz = 0; if (!p.ground) p.vy = -14; p.st = "tumble"; p.stT = 0; p.dived = false; p.flat = 2; p.hits++; p.ev.push(ev); };
+export const underPress = (C, p) => C.press.some(k => { const b = k.b; if (k.by + k.h > p.y + P.H + 0.05 || p.y > b.y || (p.x - b.x) ** 2 + (p.z - b.z) ** 2 > b.rr) return false; const [v, u] = local(b, p.x, p.z); return v > -P.R && v < b.len + P.R && Math.abs(u) < b.w / 2 + P.R; });
 // 壁のあと: 落ちてくる物の下じき・UFOの光・はじく柱
 export function gimTouch(C, p, t) {
   if (C.press.length) for (const k of C.press) {
     const b = k.b; if ((p.x - b.x) ** 2 + (p.z - b.z) ** 2 > b.rr || k.v > -0.5) continue; const [v, u] = local(b, p.x, p.z); if (v < -0.2 || v > b.len + 0.2 || Math.abs(u) > b.w / 2 + 0.2) continue;
-    const H = p.st === "run" || p.st === "up" ? P.H : P.LOW; if (k.by + k.h > p.y + H || p.y > b.y || p.st === "tumble" || p.safe > 0) continue; const s = v > b.len * 0.62 ? 1 : -1; knock(p, b.f[0] * s, b.f[1] * s, 7.4, 4.4, { e: "hit", k: "press", i: C.press.indexOf(k), v: 9 }); break;
+    const H = p.st === "run" || p.st === "up" ? P.H : P.LOW; if (k.by + k.h > p.y + H || p.y > b.y || p.st === "tumble" || p.safe > 0) continue; if (!k.ici) { crush(p, { e: "hit", k: "press", i: C.press.indexOf(k), v: 9 }); break; } const s = v > b.len * 0.62 ? 1 : -1; knock(p, b.f[0] * s, b.f[1] * s, 7.4, 4.4, { e: "hit", k: "press", i: C.press.indexOf(k), v: 9 }); break;
   }
   if (C.lamps.length && t > 0 && t < C.tEnd && p.st !== "tumble" && p.safe <= 0 && !p.fin) for (let i = 0; i < C.lamps.length; i++) { const k = C.lamps[i], [x, y, z] = lampAt(k, t); if ((p.x - x) ** 2 + (p.z - z) ** 2 > k.r * k.r || p.y < y - 2 || p.y > y + 7) continue; knock(p, -k.q.f[0], -k.q.f[1], 3.4, 7.2, { e: "hit", k: "lamp", i, v: 6 }); break; }   // 吸い上げられて、うしろへ放り出される
   p.bmp = Math.max(0, (p.bmp || 0) - 1 / 120); for (let i = 0; i < C.bumps.length; i++) {

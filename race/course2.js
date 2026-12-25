@@ -160,36 +160,40 @@ function press(seed) {
 // ========== 13 見えない道 ==========
 // がけの上から谷底へすべり下りて、向こうのがけを登る。マス目の床は、本物が1本道だけ。にせものは踏むと落ちる（みんな同じ）
 function swing(seed, n = 4) {
-  const T = kit("swing", "見えない道", seed), { C, rnd, c, PH } = T, S = 2.6; T.first(12); C.fld = []; let k0 = 0;
+  const T = kit("swing", "見えない道", seed), { C, rnd, c, PH } = T, S = 3.4; T.first(12); C.fld = []; let k0 = 0;
   const field = (nx, nz) => {
-    T.road(3, 0, nx * S); C.path.push([c.x, c.y, c.z]); const F = { x: c.x, y: c.y, z: c.z, a: c.a, f: fwd(c.a), r: rgt(c.a), nx, nz, S, k0, real: new Uint8Array(nx * nz), rr: (Math.hypot(nz, nx) * S + 2) ** 2, way: [] }; C.fld.push(F); k0 += nx * nz;
-    for (let w = 0; w < (n < 3 ? 2 : 1); w++) { let i = Math.floor(rnd() * nx), last = 0; for (let j = 0; j < nz; j++) { F.real[j * nx + i] = 1; if (!w) F.way.push([j, i]); if (j === nz - 1) break; let m = j ? [0, 1, 1, 2][Math.floor(rnd() * 4)] : 0, d = last && rnd() < 0.6 ? last : rnd() < 0.5 ? -1 : 1; if (i + d * m < 0 || i + d * m >= nx) d = -d; last = m ? d : 0; for (; m > 0; m--) { i += d; F.real[j * nx + i] = 1; if (!w) F.way.push([j, i]); } } }
+    { const e = T.road(k0 ? 6 : 3, 0, nx * S); if (k0) T.cp(e, 1.5); } C.path.push([c.x, c.y, c.z]); const F = { x: c.x, y: c.y, z: c.z, a: c.a, f: fwd(c.a), r: rgt(c.a), nx, nz, S, k0, real: new Uint8Array(nx * nz), rr: (Math.hypot(nz, nx) * S + 2) ** 2, way: [] }; C.fld.push(F); k0 += nx * nz;
+    { const w = 0; let i = Math.floor(rnd() * nx), last = 0; for (let j = 0; j < nz; j++) { F.real[j * nx + i] = 1; if (!w) F.way.push([j, i]); if (j === nz - 1) break; let m = j ? [0, 1, 1, 2][Math.floor(rnd() * 4)] : 0, d = last && rnd() < 0.6 ? last : rnd() < 0.5 ? -1 : 1; if (i + d * m < 0 || i + d * m >= nx) d = -d; last = m ? d : 0; for (; m > 0; m--) { i += d; F.real[j * nx + i] = 1; if (!w) F.way.push([j, i]); } } }
     T.go(nz * S); C.path.push([c.x, c.y, c.z]); T.road(3, 0, nx * S); return F; };
-  // コイン: 本物の床の上（道をたしかめた人のごほうび）と、渡ったあとの広場
-  const fc = (F, L) => L.forEach(([k, v]) => { const [j, i] = F.way[Math.floor(k * (F.way.length - 1))], p = posOf(F2(F), (j + 0.5) * S, (i - (F.nx - 1) / 2) * S, v > 1 ? 1 : 0.75); C.coins.push({ p, v }); }), F2 = F => ({ ...F, len: 1, dy: 0 });
+  // コイン: 本物の床と、同じ列のにせものの床に、1枚ずつ（コインを見ても、どちらが本物か分からない）
+  const fc = (F, L) => L.forEach(([k, v]) => { const [j, i] = F.way[Math.floor(k * (F.way.length - 1))], L2 = [...Array(F.nx).keys()].filter(i => !F.real[j * F.nx + i]), put = i => C.coins.push({ p: posOf(F2(F), (j + 0.5) * S, (i - (F.nx - 1) / 2) * S, v > 1 ? 1 : 0.75), v }); put(i); if (L2.length) put(L2[Math.floor(rnd() * L2.length)]); }), F2 = F => ({ ...F, len: 1, dy: 0 });
   // がけのすべり台: 岩をよけて谷底へ
   { const q = T.slide(44, -19, 12); [[8, -3], [15, 2.6], [21, -1], [28, 3.8], [28, -4], [36, 0.6]].forEach(([v, u]) => T.wall(q, v, u, 1.4, 1.8, 1.5, 4)); T.row(q, 10, 2.5, 3); T.row(q, 24, 0.6, 3); const g = T.road(10, 0, 14); T.cp(g, 4); }
-  fc(field(7, 6), [[0.2, 1], [0.5, 1], [0.8, 2]]); T.sq(65, 12);
+  fc(field(4, 5), [[0.2, 1], [0.5, 1], [0.8, 2]]); T.sq(65, 12);
   // 谷川をわたる、つり床
   { const p = PH(); T.swing(3.2, { ph: p }); const q = T.swing(5.9, { ph: p + Math.PI }); T.coin(q, 2.3, 0); T.swing(5.9, { ph: p }); T.go(3.2); const g = T.road(9, 0, 13); T.cp(g, 1.6); }
   // がけを登る: はしご → 岩だな → よじ登る。上から岩が落ちてくる坂
   { T.up(6, [-3.6, 3.6]); const a = T.road(9, 0, 13, { th: 6 }); T.coin(a, 4.5, 0); T.wall(a, 4.5, -3.5, 1.6, 2, 1.5, 4); T.up(2.8, [0]); const b = T.road(7, 0, 13, { th: 2.8 }); T.cp(b, 1.4); T.coin(b, 3.5, 5); T.coin(b, 3.5, -5); const q = T.road(32, 8.5, 9.6, { rail: true }); T.rock(q, { sp: 7.2, r: 1.1, every: 1.7, look: "rock" }); T.row(q, 11, 3.2, 3); T.row(q, 22, -3.2, 3); }
-  fc(field(8, 6), [[0.2, 1], [0.45, 1], [0.7, 1], [0.9, 5]]); { const q = T.road(6, 0, 12); T.cp(q, 1); }
+  fc(field(5, 5), [[0.2, 1], [0.45, 1], [0.7, 1], [0.9, 5]]); { const q = T.road(6, 0, 12); T.cp(q, 1); }
   // ロープで谷をわたり、まん中の岩の塔へ
   T.zip(40, -11, [-2.2, 0, 2.2]); T.sq(-80, 14); 
   // 分かれ道: 遠いつり床（1000）/ 左右にゆれるつり床
   T.fork(30, [-4.8, () => { const p = PH(); for (let i = 0; i < 4; i++) { const q = T.swing(i ? 2.3 : 2.2, { dir: "s", A: 0.3, L: 8, T: 5, ph: p + i * 1.2 }); if (i === 1 || i === 2) T.coin(q, 2.3, 0); } }], [5.4, () => { const p = PH(); for (let i = 0; i < 3; i++) { const q = T.swing(i ? 5.8 : 3.4, { len: 3.6, w: 3.2, A: 0.34, L: 8, T: 4, ph: p + i * Math.PI }); if (i === 1) T.gem(q, 1.8, 0, 1.5); } }]);
   // じぐざぐの岩登り → 向こうがわのがけの上へ
   for (let i = 0; i < 7; i++) { T.go(1.7, 1.25); const q = T.road(4, 0, 4.4, { kind: "stone", u: i ? [-1.3, 1.3][i % 2] : 0 }); if (i % 2) T.coin(q, 1.8, 0); } T.go(1.9, 1.1);
-  fc(field(8, 6), [[0.2, 1], [0.5, 1], [0.8, 5]]);
+  fc(field(5, 5), [[0.2, 1], [0.5, 1], [0.8, 5]]);
   { T.up(4.6, [-4, 0, 4]); const q = T.road(12, 0, 14, { th: 4.6 }); T.cp(q, 1.4); }
   C.open = new Float64Array(k0).fill(Infinity);   // その床が最初に踏まれた時刻
   C.cell = (F, x, z, m = 0) => { const dx = x - F.x, dz = z - F.z, v = dx * F.f[0] + dz * F.f[1], u = dx * F.r[0] + dz * F.r[1], hw = F.nx * S / 2; if (v < -m || v > F.nz * S + m || Math.abs(u) > hw + m) return -1; return clamp(Math.floor(v / S), 0, F.nz - 1) * F.nx + clamp(Math.floor((u + hw) / S), 0, F.nx - 1); };
   C.solid = (F, k, t) => F.real[k] || C.open[F.k0 + k] + FAKE > t;
   C.mid = (F, k) => posOf(F2(F), (Math.floor(k / F.nx) + 0.5) * S, (k % F.nx - (F.nx - 1) / 2) * S);
   const REAL = { ...FLAT }, LIE = { ...FLAT, nolg: 1 };
-  C.fl = (x, z, y, m) => { let b = boxFloor(C, x, z, y, m); for (const F of C.fld) { if ((x - F.x) ** 2 + (z - F.z) ** 2 > F.rr || F.y > y || (b && b.h > F.y)) continue; const k = C.cell(F, x, z, m); if (k >= 0 && C.solid(F, k, C.t)) b = { h: F.y, q: F.real[k] ? REAL : LIE, hid: F.k0 + k }; } return b; };
-  C.post = (p, t, dt, fl) => { if (p.ground && fl && fl.hid !== undefined && t > 0 && C.open[fl.hid] > t) p.ev.push({ e: "step", i: fl.hid, t, lie: fl.q === LIE }); return false; };
+  C.fl = (x, z, y, m) => { let b = boxFloor(C, x, z, y, m); for (const F of C.fld) { if ((x - F.x) ** 2 + (z - F.z) ** 2 > F.rr || F.y + 0.17 > y || (b && b.h > F.y)) continue; const k = C.cell(F, x, z, m); if (k >= 0 && C.solid(F, k, C.t)) b = { h: F.y, q: F.real[k] ? REAL : LIE, hid: F.k0 + k }; } return b; };
+  C.post = (p, t, dt, fl) => { if (p.ground && fl && fl.hid !== undefined && t > 0 && C.open[fl.hid] > t) p.ev.push({ e: "step", i: fl.hid, t, lie: fl.q === LIE });
+    // 抜けた穴の中: となりの床が残っている側へは出られない（落ちながら、となりの床へもぐりこまない）
+    if (!p.ground) for (const F of C.fld) { if (p.y > F.y - 0.02 || p.y < F.y - 1.6) continue; const k = C.cell(F, p.x, p.z); if (k < 0 || C.solid(F, k, t)) continue; const c = C.mid(F, k), dx = p.x - c[0], dz = p.z - c[2], i = k % F.nx, j = Math.floor(k / F.nx), e = S / 2 - P.R; for (const [d, a, on] of [[F.f, 1, j < F.nz - 1], [F.f, -1, j > 0], [F.r, 1, i < F.nx - 1], [F.r, -1, i > 0]]) { const w = (dx * d[0] + dz * d[1]) * a - e; if (w <= 0 || !on || !C.solid(F, k + a * (d === F.f ? F.nx : 1), t)) continue; const m = Math.min(w, 0.06); p.x -= d[0] * a * m; p.z -= d[1] * a * m; const vn = (p.vx * d[0] + p.vz * d[1]) * a; if (vn > 0) { p.vx -= d[0] * a * vn; p.vz -= d[1] * a * vn; } } }
+    return false; };
+  C.pre = p => { if (p.sf0 === LIE) { p.coy = p.db = 0; if (p.ground) p.jb = 0; } return false; };   // にせものの床の上からは、ジャンプもダイブもできない（床が抜けるほうが先）
   return T.end(T.road(16, 0, 14), 4.5);
 }
 

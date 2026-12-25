@@ -24,7 +24,7 @@ export class Play {
   end() { if (this.stop) return; this.stop = true; const C = this.C; if (C.kind !== "hammer") C.tEnd = this.t; if (!C.van) { if (C.mode === "live" && !this.over) { this.me.bal = true; this.me.lives = 9; } return; } for (let i = 0; i < C.van.length; i++) if (C.van[i] > this.t) C.van[i] = Infinity; C.frozen = true; if (!this.over) this.me.bal = true; }
   // 時計が T になるまで進める。大きく遅れたとき（画面を離れていた・重かった）は、間を飛ばす
   to(T, inp) {
-    if (Math.abs(T - this.t) > 0.5) { this.t = T - DT; this.C.t = this.t; }
+    if (Math.abs(T - this.t) > 0.5) { Sim.carry(this.C, this.me, T - DT); this.t = T - DT; this.C.t = this.t; }
     let n = 0; while (this.t + DT <= T) { this.step(inp); inp.jump = inp.dive = 0; n++; } this.acc = Math.max(0, Math.min(DT, T - this.t)); return n;
   }
   // 入り直したとき: さっきまで進んでいたチェックポイントから

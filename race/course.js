@@ -200,7 +200,7 @@ function ship(seed, n = 4) {
   // ふちの板は、波でとれていく（2.5秒前から点滅）
   C.cuts = [30, 50, 70].map(t => ({ t, w: 1.35 })); C.cut = t => { t = Math.min(t, C.tEnd); let w = 0; for (const c of C.cuts) if (t >= c.t) w += c.w; return w; };
   const inside = (x, z, m) => { const c = C.cut(C.t || 0); return z > -hl + c - m && z < hl - c + m && Math.abs(x) < C.wid(z) - c + m; };
-  C.fl = (x, z, y, m) => { if (!inside(x, z, m)) return null; const g = tl(C.t), h = g[0] * x + g[1] * z; if (h > y) return null; const l = Math.hypot(g[0], g[1]); return { h, q: l > 0.004 ? { dy: l, len: 1, f: [g[0] / l, g[1] / l], r: [-g[1] / l, g[0] / l] } : FLAT }; };
+  C.fl = (x, z, y, m) => { if (!inside(x, z, m)) return null; const g = tl(C.t), h = g[0] * x + g[1] * z; if (h > y) return null; const l = Math.hypot(g[0], g[1]), o = C.tilt(C.t - 0.01), vy = C.t < C.tEnd ? (h - o[0] * x - o[1] * z) / 0.01 : 0; return { h, q: l > 0.004 ? { dy: l, len: 1, f: [g[0] / l, g[1] / l], r: [-g[1] / l, g[0] / l], vy } : FLAT }; };   // vy = 甲板がせり上がる速さ（跳んだ人がすり抜けないように）
   C.drift = (p, t) => { if (t < 0 || t > C.tEnd) return null; const g = tl(t); return [-g[0] * 12.5, -g[1] * 12.5]; };
   for (const z of [-hl * 0.42, hl * 0.36]) C.poles.push({ x: 0, z, y: -3, r: 0.42, h: 12 });
   C.barAt = (b, t) => { const e = t - b.d; if (t < b.T.w0 || t > C.tEnd) return null; const v = -b.L + 0.7 + (e > 0 ? 0.5 * b.A * e * e : 0), sp = e > 0 ? b.A * e : 0, over = v - (b.T.dx ? hw : b.T.dz > 0 ? hl : hl) - 0.3; if (over > 14) return null; const x = b.T.dx * v + b.T.dz * b.u, z = b.T.dz * v + b.T.dx * b.u, off = !inside(x, z, 0.2) && v > 0; return { x, z, y: C.hAt(x, z, t) + 0.5 - (off ? Math.max(0, over) * 0.9 : 0), v, sp, off, s: Math.min(1, (t - b.T.w0) * 3) }; };
