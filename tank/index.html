@@ -2643,7 +2643,7 @@ function resize() {
   applyRot();
   VW = vpW(); VH = vpH();
   setPx();
-  fitCamera(); applyLayout();
+  fitCamera(); applyLayout(); fixSticks();
   if (layEdit) renderUI();
   if (!$("garage").classList.contains("hidden")) { sizePreview(); updGarage(); }
   updTools();   // スマホを回して、回す・回さないが変わったとき
@@ -2689,6 +2689,7 @@ const STICK = 60;
 const ray = new THREE.Raycaster(), aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.3), hitP = new THREE.Vector3();
 const screenToWorld = (sx, sy) => [camR.x * sx - camU.x * sy, camR.z * sx - camU.z * sy];
 function localMove() {
+  holdFinger();
   let sx = 0, sy = 0;
   const k = IN.keys;
   if (k.has("KeyW") || k.has("ArrowUp")) sy -= 1;
@@ -2755,6 +2756,54 @@ function applyLayout() {
 function stickGeo(id) { const L = layOf(id); return { cx: L.x * VW, cy: L.y * VH, r: STICK * L.s }; }
 function knob(id, s) { $(id).firstElementChild.style.transform = s ? `translate(${s.dx * STICK}px,${s.dy * STICK}px)` : ""; }
 function setStick(s, x, y) { let dx = (x - s.ox) / s.r, dy = (y - s.oy) / s.r; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } s.dx = dx; s.dy = dy; s.dist = Math.hypot(x - s.ox, y - s.oy); }
+function startStick(k, id, g, q) { const s = IN[k] = { id, ox: g.cx, oy: g.cy, r: g.r }; setStick(s, q.x, q.y); knob(k === "tl" ? "stL" : "stR", s); }
+function moveStick(k, q) {
+  const s = IN[k]; setStick(s, q.x, q.y); knob(k === "tl" ? "stL" : "stR", s);
+  if (k === "tr" && s.dist > 12) { const [ax, az] = screenToWorld(s.dx, s.dy); IN.aimA = Math.atan2(az, ax); IN.aiming = true; }
+}
+// fire = 本当に指を離したとき（右のスティックは、離すと発射）
+function endStick(id, fire) {
+  if (IN.tl && id === IN.tl.id) { IN.tl = null; knob("stL", null); }
+  if (IN.tr && id === IN.tr.id) { IN.tr = null; IN.aiming = false; knob("stR", null); if (fire) fireLocal(); }
+}
+// 2026-12-27: スティックが固まるのを直した。前は「指を離した」の知らせ（pointerup）が届かないと、走り続けて、新しくさわっても効かなかった。
+// 指は touch のイベントで動かす。touch は毎回「今さわっている指の全部」が届くので、もう無い指に気づける。マウスとペンは今までどおり pointer
+const TOUCH = "ontouchstart" in window, byTouch = e => TOUCH && e.pointerType === "touch";
+const fingers = new Map();   // 今、画面（#c）にさわっている指: 番号 → { z: "L" / "R" / ""（どのスティックか）, x, y: 今（本当の画面の座標）, off: アプリを切り替えたので、次の知らせが来るまで休み }
+const canStick = () => screen === "game" && !layEdit;
+function sideOf(q, freeL, freeR) {   // さわった場所は、どちらのスティックか
+  const gl = stickGeo("stL"), gr = stickGeo("stR"), dl = Math.hypot(q.x - gl.cx, q.y - gl.cy), dr = Math.hypot(q.x - gr.cx, q.y - gr.cy), inL = dl < gl.r * 1.5, inR = dr < gr.r * 1.5;
+  const l = inL && (!inR || dl <= dr); return l && freeL ? "L" : inR && freeR ? "R" : l ? "L" : "";
+}
+// 左がわにさわっている指があれば、つなぐ。毎コマ見るので、メニューを閉じた・次のラウンドが始まったときも、同じ指で続けられる。右は、離したときに思わぬ発射にならないように、つなぎ直さない
+function holdFinger() {
+  if (!IN.tr) IN.aiming = false;
+  if (IN.tl || !fingers.size || !canStick() || YkgUI.active || $("rulesM") || !$("garage").classList.contains("hidden")) return;
+  let k = null, f = null; for (const [i, v] of fingers) if (v.z === "L" && !v.off) { k = i; f = v; }
+  if (f) startStick("tl", "t" + k, stickGeo("stL"), toLocal(f.x, f.y));
+}
+// 画面の大きさが変わったとき: スティックの場所も変わるので、中心を合わせ直す
+function fixSticks() { for (const [k, id] of [["tl", "stL"], ["tr", "stR"]]) { const s = IN[k], f = s && fingers.get(+String(s.id).slice(1)); if (!f || typeof s.id !== "string") continue; const g = stickGeo(id); s.ox = g.cx; s.oy = g.cy; s.r = g.r; moveStick(k, toLocal(f.x, f.y)); } }
+function onTouch(e) {
+  const touches = Array.from(e.touches), changed = Array.from(e.changedTouches);   // 指の一覧は、機種によってそのままくり返せないので、配列に直す
+  const lose = (k, fire) => { if (fingers.delete(k)) endStick("t" + k, fire); };
+  if (e.type === "touchstart") for (const t of changed) lose(t.identifier, false);   // 番号は使い回される。前の指の「離した」が届いていなくても、新しい指として数える
+  const now = new Set(touches.map(t => t.identifier)), end = new Set(e.type === "touchend" ? changed.map(t => t.identifier) : []);
+  for (const k of [...fingers.keys()]) if (!now.has(k)) lose(k, end.has(k));   // 知らせのないまま消えた指では、発射しない
+  for (const t of touches) {
+    const q = toLocal(t.clientX, t.clientY); let f = fingers.get(t.identifier);
+    if (!f) {
+      if (t.target !== canvas || e.type !== "touchstart" || !canStick()) continue;
+      const z = sideOf(q, ![...fingers.values()].some(v => v.z === "L"), !IN.tr); fingers.set(t.identifier, f = { z });
+      if (z === "R" && !IN.tr) startStick("tr", "t" + t.identifier, stickGeo("stR"), q);
+    }
+    const mv = f.x !== undefined && (f.x !== t.clientX || f.y !== t.clientY); f.x = t.clientX; f.y = t.clientY; f.off = false;
+    if (mv) for (const k of ["tl", "tr"]) if (IN[k] && IN[k].id === "t" + t.identifier) moveStick(k, q);
+  }
+  holdFinger();
+}
+if (TOUCH) for (const n of ["touchstart", "touchmove", "touchend", "touchcancel"]) document.addEventListener(n, onTouch, { capture: true, passive: true });
+function dropFingers() { for (const f of fingers.values()) f.off = true; IN.keys.clear(); IN.tl = IN.tr = null; knob("stL", null); knob("stR", null); }   // ほかのアプリに切り替えたときは、全部離したことにする（左の指がまだあれば、次に動いたときにつなぎ直す）
 canvas.addEventListener("pointerdown", e => {
   if (layEdit) return;
   if (screen !== "game") return;
@@ -2764,31 +2813,20 @@ canvas.addEventListener("pointerdown", e => {
     return;
   }
   IN.mouse = false;
-  const gl = stickGeo("stL"), gr = stickGeo("stR"), q = toLocal(e.clientX, e.clientY), x = q.x, y = q.y;
-  const inL = Math.hypot(x - gl.cx, y - gl.cy) < gl.r * 1.5, inR = Math.hypot(x - gr.cx, y - gr.cy) < gr.r * 1.5;
-  let s = null;
-  if (inL && !IN.tl && (!inR || Math.hypot(x - gl.cx, y - gl.cy) <= Math.hypot(x - gr.cx, y - gr.cy))) { s = IN.tl = { id: e.pointerId, ox: gl.cx, oy: gl.cy, r: gl.r }; setStick(s, x, y); knob("stL", s); }
-  else if (inR && !IN.tr) { s = IN.tr = { id: e.pointerId, ox: gr.cx, oy: gr.cy, r: gr.r }; setStick(s, x, y); knob("stR", s); }
-  if (s) { try { canvas.setPointerCapture(e.pointerId); } catch (x2) {} e.preventDefault(); }
+  const q = toLocal(e.clientX, e.clientY);
+  if (byTouch(e)) { if (sideOf(q, true, true)) e.preventDefault(); return; }
+  if (e.isPrimary) for (const s of [IN.tl, IN.tr]) if (s && typeof s.id === "number") endStick(s.id, false);
+  const z = sideOf(q, !IN.tl, !IN.tr), k = z === "L" ? "tl" : "tr"; if (!z || IN[k]) return;
+  startStick(k, e.pointerId, stickGeo(k === "tl" ? "stL" : "stR"), q);
+  try { canvas.setPointerCapture(e.pointerId); } catch (x2) {} e.preventDefault();
 });
 canvas.addEventListener("pointermove", e => {
   const q = toLocal(e.clientX, e.clientY);
   if (e.pointerType === "mouse") { IN.mx = q.x; IN.my = q.y; IN.mouse = true; return; }
-  if (IN.tl && e.pointerId === IN.tl.id) { setStick(IN.tl, q.x, q.y); knob("stL", IN.tl); }
-  if (IN.tr && e.pointerId === IN.tr.id) {
-    setStick(IN.tr, q.x, q.y); knob("stR", IN.tr);
-    if (IN.tr.dist > 12) { const [ax, az] = screenToWorld(IN.tr.dx, IN.tr.dy); IN.aimA = Math.atan2(az, ax); IN.aiming = true; }
-  }
+  for (const k of ["tl", "tr"]) if (IN[k] && e.pointerId === IN[k].id) moveStick(k, q);
 });
-function endPointer(e) {
-  if (IN.tl && e.pointerId === IN.tl.id) { IN.tl = null; knob("stL", null); }
-  if (IN.tr && e.pointerId === IN.tr.id) {
-    IN.tr = null; IN.aiming = false; knob("stR", null);
-    if (e.type !== "pointercancel") fireLocal();
-  }
-}
-canvas.addEventListener("pointerup", endPointer);
-canvas.addEventListener("pointercancel", endPointer);
+canvas.addEventListener("pointerup", e => endStick(e.pointerId, true));
+canvas.addEventListener("pointercancel", e => endStick(e.pointerId, false));
 canvas.addEventListener("contextmenu", e => e.preventDefault());
 let wheelT = 0;
 canvas.addEventListener("wheel", e => { const n = performance.now(); if (n - wheelT < 160 || Math.abs(e.deltaY) < 8) return; wheelT = n; const t = myTank(), k = t ? gunsOf(t.load).length : 1; switchLocal(((t && t.cur | 0) + (e.deltaY > 0 ? 1 : k - 1)) % k); }, { passive: true });
@@ -2800,7 +2838,7 @@ addEventListener("keydown", e => {
   if (screen === "game" && !e.repeat) { if (e.code === "KeyQ") switchLocal(); else if (/^Digit[1-3]$/.test(e.code)) switchLocal(+e.code[5] - 1); }
 });
 addEventListener("keyup", e => IN.keys.delete(e.code));
-addEventListener("blur", () => { IN.keys.clear(); IN.tl = IN.tr = null; knob("stL", null); knob("stR", null); });
+addEventListener("blur", dropFingers); addEventListener("pagehide", dropFingers); document.addEventListener("visibilitychange", () => { if (document.hidden) dropFingers(); });
 $("swBtn").addEventListener("pointerdown", e => { if (layEdit) return; e.preventDefault(); e.stopPropagation(); switchLocal(); });
 $("mineBtn").addEventListener("pointerdown", e => { if (layEdit) return; e.preventDefault(); e.stopPropagation(); mineLocal(); });
 // 確認（ブラウザの confirm() は全画面と横画面の固定が外れるので、ページの中に出す）

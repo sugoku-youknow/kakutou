@@ -62,16 +62,49 @@ function useTouch(v) { if (touchUI !== v) { touchUI = v; restStick(); padNames()
 addEventListener("pointerdown", e => useTouch(e.pointerType !== "mouse"), true);
 function letGo() { IN.sid = IN.cid = null; IN.x = IN.y = IN.grab = 0; IN.keys.clear(); show("emoP", false); for (const b of BTN) $(b).classList.remove("on"); restStick(); }
 const T = $("touch"), playing = () => G.ctl && !G.paused && !pad.on;
+// 2026-12-27: スティックが固まるのを直した。前は「指を離した」の知らせ（pointerup）が届かないと、走り続けて、新しくさわっても効かなかった。
+// 指は touch のイベントで動かす。touch は毎回「今さわっている指の全部」が届くので、もう無い指に気づける。マウスとペンは今までどおり pointer
+const TOUCH = "ontouchstart" in window, byTouch = e => TOUCH && e.pointerType === "touch";
+const fingers = new Map();   // 今さわっている指: 番号 → { z: 役（"s" = スティック / "c" = カメラ / ボタンの id）, sx, sy: さわり始め, x, y: 今（どちらも本当の画面の座標）, off: アプリを切り替えたので、次の知らせが来るまで休み }
+const finger = z => { let r = null; for (const [k, f] of fingers) if (f.z === z && !f.off) r = { k, f }; return r; };   // その役の、いちばん新しい指
+const ptS = f => toLocal({ clientX: f.sx, clientY: f.sy }), ptN = f => toLocal({ clientX: f.x, clientY: f.y });
+const onStick = p => { const s = pad.stick(); return pad.fix ? Math.hypot(p.x - s.x, p.y - s.y) < s.w * 0.75 : p.x < W * 0.5 === s.left; };
 // 中心は、指を置いた所（「スティックを固定」のときは決めた場所）。指をはなすまで動かない
 function moveStick(p) { const R = SR * IN.sk; let dx = p.x - IN.ox, dy = p.y - IN.oy; const l = Math.hypot(dx, dy), m = R * 1.35; if (l > m) { dx *= m / l; dy *= m / l; } at($("knob"), IN.ox + dx, IN.oy + dy); const k = clamp((Math.hypot(dx, dy) / R - 0.14) / 0.62, 0, 1), d = Math.hypot(dx, dy) || 1; IN.x = dx / d * k; IN.y = -dy / d * k; }
-T.addEventListener("pointerdown", e => { audio(); if (!playing()) return; const p = toLocal(e), s = pad.stick(), mine = pad.fix ? Math.hypot(p.x - s.x, p.y - s.y) < s.w * 0.75 : p.x < W * 0.5 === s.left; if (e.pointerType !== "mouse" && mine) { if (IN.sid !== null) return; IN.sid = e.pointerId; IN.sk = s.s; IN.ox = pad.fix ? s.x : p.x; IN.oy = pad.fix ? s.y : p.y; IN.x = IN.y = 0; at($("stk"), IN.ox, IN.oy); $("stk").className = $("knob").className = ""; moveStick(p); } else { if (IN.cid !== null) return; IN.cid = e.pointerId; IN.cx = p.x; IN.cy = p.y; } try { T.setPointerCapture(e.pointerId); } catch (er) {} });
-T.addEventListener("pointermove", e => { const p = toLocal(e);
-  if (e.pointerId === IN.sid) moveStick(p);
-  else if (e.pointerId === IN.cid) { const v = pad.view.spd; cam.off = wrap(cam.off - (p.x - IN.cx) * 0.0062 * v); cam.pit += (p.y - IN.cy) * 0.004 * v; cam.idle = 0; IN.cx = p.x; IN.cy = p.y; } });
-for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) T.addEventListener(n, e => { if (e.pointerId === IN.sid) { IN.sid = null; IN.x = IN.y = 0; restStick(); } if (e.pointerId === IN.cid) IN.cid = null; });
+function startStick(id, p0, p) { const s = pad.stick(); IN.sid = id; IN.sk = s.s; IN.ox = pad.fix ? s.x : p0.x; IN.oy = pad.fix ? s.y : p0.y; IN.x = IN.y = 0; at($("stk"), IN.ox, IN.oy); $("stk").className = $("knob").className = ""; moveStick(p); }
+function startLook(id, p) { IN.cid = id; IN.cx = p.x; IN.cy = p.y; }
+function moveLook(p) { const v = pad.view.spd; cam.off = wrap(cam.off - (p.x - IN.cx) * 0.0062 * v); cam.pit += (p.y - IN.cy) * 0.004 * v; cam.idle = 0; IN.cx = p.x; IN.cy = p.y; }
+function endFinger(id) { if (id === IN.sid) { IN.sid = null; IN.x = IN.y = 0; restStick(); } if (id === IN.cid) IN.cid = null; }
+// さわっている指があれば、つなぐ。毎コマ見るので、押したまま画面の大きさが変わった・メニューを閉じた・スタートしたときも、同じ指で続けられる
+function holdFingers() {
+  if (!fingers.size || !playing()) return; let h;
+  if (IN.sid === null && (h = finger("s"))) startStick("t" + h.k, ptS(h.f), ptN(h.f));
+  if (IN.cid === null && (h = finger("c"))) startLook("t" + h.k, ptN(h.f));
+  if (IN.grab !== 2 && (h = finger("grabB")) && h.f.hold) { IN.grab = 2; $("grabB").classList.add("on"); }
+}
+function loseFinger(k) { const f = fingers.get(k); if (!f) return; fingers.delete(k); endFinger("t" + k); if (f.z.length > 1 && !finger(f.z)) { $(f.z).classList.remove("on"); if (f.z === "grabB") grabOff(); } }
+function onTouch(e) {
+  const touches = Array.from(e.touches), changed = Array.from(e.changedTouches);   // 指の一覧は、機種によってそのままくり返せないので、配列に直す
+  if (e.type === "touchstart") for (const t of changed) loseFinger(t.identifier);   // 番号は使い回される。前の指の「離した」が届いていなくても、新しい指として数える
+  const now = new Set(touches.map(t => t.identifier)); for (const k of [...fingers.keys()]) if (!now.has(k)) loseFinger(k);
+  for (const t of touches) {
+    let f = fingers.get(t.identifier);
+    if (!f) { const n = t.target, b = n !== T && n.closest && n.closest(".act"); fingers.set(t.identifier, f = { z: n === T ? (onStick(toLocal(t)) ? "s" : "c") : b ? b.id : "", sx: t.clientX, sy: t.clientY }); if (f.z === "grabB") f.hold = grabOn(); }
+    const mv = f.x !== t.clientX || f.y !== t.clientY; f.x = t.clientX; f.y = t.clientY; f.off = false;
+    if (mv && IN.sid === "t" + t.identifier) moveStick(toLocal(t)); else if (mv && IN.cid === "t" + t.identifier) moveLook(toLocal(t));
+  }
+  holdFingers();
+}
+if (TOUCH) for (const n of ["touchstart", "touchmove", "touchend", "touchcancel"]) document.addEventListener(n, onTouch, { capture: true, passive: true });
+function dropFingers() { for (const f of fingers.values()) f.off = true; letGo(); }   // ほかのアプリに切り替えたときは、全部離したことにする（指がまだあれば、次に動いたときにつなぎ直す）
+T.addEventListener("pointerdown", e => { audio(); if (!playing() || byTouch(e)) return; if (e.isPrimary) for (const id of [IN.sid, IN.cid]) if (typeof id === "number") endFinger(id); const p = toLocal(e); if (e.pointerType !== "mouse" && onStick(p)) { if (IN.sid !== null) return; startStick(e.pointerId, p, p); } else { if (IN.cid !== null) return; startLook(e.pointerId, p); } try { T.setPointerCapture(e.pointerId); } catch (er) {} });
+T.addEventListener("pointermove", e => { if (e.pointerType === "mouse" && !e.buttons) { endFinger(e.pointerId); return; } if (e.pointerId === IN.sid) moveStick(toLocal(e)); else if (e.pointerId === IN.cid) moveLook(toLocal(e)); });
+for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) T.addEventListener(n, e => endFinger(e.pointerId));
 for (const [id, k] of [["jumpB", "jump"], ["diveB", "dive"]]) { const b = $(id); b.addEventListener("pointerdown", e => { e.preventDefault(); audio(); IN[k] = 1; b.classList.add("on"); try { b.setPointerCapture(e.pointerId); } catch (er) {} }); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(n, () => b.classList.remove("on")); }
 // つかむ: 押している間ずっと（はなしても 0.2 秒は効く。跳んでから、ぽんと押すだけでもふちにつかまれる）。お店では、目の前の品物を買う
-{ const b = $("grabB"), off = () => { b.classList.remove("on"); if (IN.grab === 2) IN.grab = 1; IN.gt = performance.now(); }; b.addEventListener("pointerdown", e => { e.preventDefault(); audio(); b.classList.add("on"); if (G.net && G.net.buy && G.net.buy()) return; IN.grab = 2; try { b.setPointerCapture(e.pointerId); } catch (er) {} }); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(n, off); }
+function grabOn() { $("grabB").classList.add("on"); if (G.net && G.net.buy && G.net.buy()) return false; IN.grab = 2; return true; }
+function grabOff() { $("grabB").classList.remove("on"); if (IN.grab === 2) IN.grab = 1; IN.gt = performance.now(); }
+{ const b = $("grabB"); b.addEventListener("pointerdown", e => { e.preventDefault(); audio(); if (byTouch(e)) return; if (grabOn()) try { b.setPointerCapture(e.pointerId); } catch (er) {} }); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(n, e => { if (!byTouch(e)) grabOff(); }); }
 // エモート: 8つの絵から選ぶ
 $("emoB").innerHTML = EMO[1]; $("emoP").innerHTML = EMO.map((s, i) => `<button data-e="${i + 1}" data-nosfx>${s}</button>`).join("");
 function emoOpen(v) { if (v && (G.phase === "home" || pad.on || (G.paused && !G.net))) return; show("emoP", v); for (const [i, b] of [...$("emoP").children].entries()) { const q = b.querySelector("b"); if (touchUI ? q : !q) { if (q) q.remove(); else b.insertAdjacentHTML("beforeend", `<b>${i + 1}</b>`); } } }
@@ -79,8 +112,8 @@ function emote(k) { emoOpen(false); const p = G.pl && G.me; if (!p || p.dead || 
 $("emoB").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); audio(); emoOpen($("emoP").hidden); }); $("emoP").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); const b = e.target.closest("button"); if (b) emote(+b.dataset.e); });
 const JK = ["Space"], DK = ["ShiftLeft", "ShiftRight", "KeyK", "KeyJ", "KeyE"];
 addEventListener("keydown", e => { if (!e.repeat && !QS.has("touch")) useTouch(false); if (e.repeat) { if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault(); return; } audio(); if (pad.on) { if (e.code === "Escape") pad.close(); return; } if (e.code === "Escape") { if (G.phase === "run" || G.net) setPause(!G.paused); return; } if (e.code === "KeyT" && G.phase !== "home") { emoOpen($("emoP").hidden); return; } if (!$("emoP").hidden && /^Digit[1-8]$/.test(e.code)) { emote(+e.code[5]); return; } if (G.net && G.net.key(e.code)) return; if (!playing()) return; IN.keys.add(e.code); if (JK.includes(e.code)) { IN.jump = 1; e.preventDefault(); } if (DK.includes(e.code)) IN.dive = 1; if (e.code.startsWith("Arrow")) e.preventDefault(); });
-addEventListener("keyup", e => IN.keys.delete(e.code)); addEventListener("blur", letGo);
-function readInput() { const K = IN.keys; let x = IN.x, y = IN.y; if (IN.sid === null) { x = (K.has("KeyD") || K.has("ArrowRight") ? 1 : 0) - (K.has("KeyA") || K.has("ArrowLeft") ? 1 : 0); y = (K.has("KeyW") || K.has("ArrowUp") ? 1 : 0) - (K.has("KeyS") || K.has("ArrowDown") ? 1 : 0); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } } const f = Sim.fwd(cam.yaw), r = Sim.rgt(cam.yaw); if (IN.grab === 1 && performance.now() - IN.gt > 300) IN.grab = 0; return { x: f[0] * y + r[0] * x, z: f[1] * y + r[1] * x, grab: !!IN.grab || K.has("KeyF") }; }
+addEventListener("keyup", e => IN.keys.delete(e.code)); addEventListener("blur", dropFingers); addEventListener("pagehide", dropFingers); document.addEventListener("visibilitychange", () => { if (document.hidden) dropFingers(); });
+function readInput() { holdFingers(); const K = IN.keys; let x = IN.x, y = IN.y; if (IN.sid === null) { x = (K.has("KeyD") || K.has("ArrowRight") ? 1 : 0) - (K.has("KeyA") || K.has("ArrowLeft") ? 1 : 0); y = (K.has("KeyW") || K.has("ArrowUp") ? 1 : 0) - (K.has("KeyS") || K.has("ArrowDown") ? 1 : 0); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } } const f = Sim.fwd(cam.yaw), r = Sim.rgt(cam.yaw); if (IN.grab === 1 && performance.now() - IN.gt > 300) IN.grab = 0; return { x: f[0] * y + r[0] * x, z: f[1] * y + r[1] * x, grab: !!IN.grab || K.has("KeyF") }; }
 
 // ---------- 音（ピコッ・ジャンプなど。音のオン・オフは全ゲーム共通） ----------
 let AC = null, out = null, nb = null;

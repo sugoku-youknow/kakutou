@@ -68,14 +68,32 @@ export async function createPlaza(X) {
   function restStick() { if (IN.id !== null) return; stk.className = "pz-stk idle"; stk.hidden = !IN.tch || !!D; atStk(Math.max(96, W * 0.13), H - 92); }
   function letGo() { IN.id = null; IN.x = IN.y = 0; IN.keys.clear(); restStick(); }
   const busy = () => !pick.hidden || (X.sheet && !X.sheet.hidden && X.sheet.parentNode === root);
-  touch.addEventListener("pointerdown", e => { IN.tch = e.pointerType !== "mouse"; closeEmos(); const p = toLocal(e); if (IN.id !== null || p.x > W * 0.56 || busy()) { restStick(); return; } IN.id = e.pointerId; IN.ox = p.x; IN.oy = p.y; stk.hidden = false; stk.className = "pz-stk"; atStk(p.x, p.y); try { touch.setPointerCapture(e.pointerId); } catch (x) {} });
-  touch.addEventListener("pointermove", e => { if (e.pointerId !== IN.id) return; const p = toLocal(e); let dx = p.x - IN.ox, dy = p.y - IN.oy; const l = Math.hypot(dx, dy); if (l > SR) { dx *= SR / l; dy *= SR / l; } atStk(IN.ox, IN.oy, dx, dy); const d = Math.hypot(dx, dy), k = clamp((d / SR - 0.14) / 0.6, 0, 1); IN.x = d ? dx / d * k : 0; IN.y = d ? -dy / d * k : 0; });
-  for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) touch.addEventListener(n, e => { if (e.pointerId === IN.id) { IN.id = null; IN.x = IN.y = 0; restStick(); } });
+  function startStick(id, p) { IN.id = id; IN.ox = p.x; IN.oy = p.y; IN.x = IN.y = 0; stk.hidden = false; stk.className = "pz-stk"; atStk(p.x, p.y); }
+  function moveStick(p) { let dx = p.x - IN.ox, dy = p.y - IN.oy; const l = Math.hypot(dx, dy); if (l > SR) { dx *= SR / l; dy *= SR / l; } atStk(IN.ox, IN.oy, dx, dy); const d = Math.hypot(dx, dy), k = clamp((d / SR - 0.14) / 0.6, 0, 1); IN.x = d ? dx / d * k : 0; IN.y = d ? -dy / d * k : 0; }
+  function endStick(id) { if (id === IN.id) { IN.id = null; IN.x = IN.y = 0; restStick(); } }
+  // 2026-12-27: スティックが固まるのを直した。前は「指を離した」の知らせ（pointerup）が届かないと、歩き続けて、新しくさわっても効かなかった。
+  // 指は touch のイベントで動かす。touch は毎回「今さわっている指の全部」が届くので、もう無い指に気づける。マウスとペンは今までどおり pointer
+  const TOUCH = "ontouchstart" in window, fingers = new Map();   // 今、左がわにさわっている指: 番号 → { sx, sy: さわり始め, x, y: 今（どちらも本当の画面の座標）, off: アプリを切り替えたので、次の知らせが来るまで休み, done: 抽選が始まったので、離すまで使わない }
+  // さわっている指があれば、つなぐ。毎コマ見るので、押したまま画面の大きさが変わったとき・メニューを閉じたときも、同じ指で続けられる
+  function holdFinger() { if (IN.id !== null || !fingers.size || !open || busy()) return; let k = null, f = null; for (const [i, v] of fingers) if (!v.off && !v.done) { k = i; f = v; } if (!f) return; IN.tch = true; startStick("t" + k, toLocal({ clientX: f.sx, clientY: f.sy })); moveStick(toLocal({ clientX: f.x, clientY: f.y })); }
+  function loseFinger(k) { if (fingers.delete(k)) endStick("t" + k); }
+  function onTouch(e) {
+    if (!open) return; const touches = Array.from(e.touches), changed = Array.from(e.changedTouches);   // 指の一覧は、機種によってそのままくり返せないので、配列に直す
+    if (e.type === "touchstart") for (const t of changed) loseFinger(t.identifier);   // 番号は使い回される。前の指の「離した」が届いていなくても、新しい指として数える
+    const now = new Set(touches.map(t => t.identifier)); for (const k of [...fingers.keys()]) if (!now.has(k)) loseFinger(k);
+    for (const t of touches) { let f = fingers.get(t.identifier); if (!f) { if (t.target !== touch || e.type !== "touchstart" || toLocal(t).x > W * 0.56) continue; fingers.set(t.identifier, f = { sx: t.clientX, sy: t.clientY }); } f.x = t.clientX; f.y = t.clientY; f.off = false; if (IN.id === "t" + t.identifier) moveStick(toLocal(t)); }
+    holdFinger();
+  }
+  if (TOUCH) for (const n of ["touchstart", "touchmove", "touchend", "touchcancel"]) document.addEventListener(n, onTouch, { capture: true, passive: true });
+  function dropFingers() { for (const f of fingers.values()) f.off = true; letGo(); }   // ほかのアプリに切り替えたときは、全部離したことにする（指がまだあれば、次に動いたときにつなぎ直す）
+  touch.addEventListener("pointerdown", e => { IN.tch = e.pointerType !== "mouse"; closeEmos(); if (e.isPrimary && typeof IN.id === "number") endStick(IN.id); const p = toLocal(e); if (IN.id !== null || p.x > W * 0.56 || busy() || (TOUCH && e.pointerType === "touch")) { restStick(); return; } startStick(e.pointerId, p); try { touch.setPointerCapture(e.pointerId); } catch (x) {} });
+  touch.addEventListener("pointermove", e => { if (e.pointerId !== IN.id) return; if (e.pointerType === "mouse" && !e.buttons) endStick(e.pointerId); else moveStick(toLocal(e)); });
+  for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) touch.addEventListener(n, e => endStick(e.pointerId));
   // 遊んでいる最中のボタンは、触れた時点で反応させる（スティックを押したままだと click が来ないことがある）
   const press = (b, f) => { b.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); f(e); }); b.addEventListener("click", e => { if (!e.detail) f(e); }); };
   addEventListener("keydown", e => { if (!open || typing() || e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; if (c === "Escape") { if (!pick.hidden) pick.hidden = true; else if (X.sheet && !X.sheet.hidden) X.menu(false); else if (!emos.hidden) closeEmos(); else X.menu(true); return; } if (busy()) return; if (c.startsWith("Arrow") || c === "Space" || c === "Enter") e.preventDefault(); if (IN.tch) { IN.tch = false; restStick(); } if (e.repeat) return; IN.keys.add(c); if (c === "Space" || c === "Enter") { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); doVote(); } if (c === "KeyE") toggleEmos(); if (/^Digit[1-8]$/.test(c)) emote(+c[5]); });
-  addEventListener("keyup", e => IN.keys.delete(e.code)); addEventListener("blur", letGo);
-  function stick() { const K = IN.keys, h = (...a) => a.some(k => K.has(k)) ? 1 : 0; if (IN.id !== null) return [IN.x, IN.y]; let x = h("KeyD", "ArrowRight") - h("KeyA", "ArrowLeft"), y = h("KeyW", "ArrowUp") - h("KeyS", "ArrowDown"); const l = Math.hypot(x, y); return l > 1 ? [x / l, y / l] : [x, y]; }
+  addEventListener("keyup", e => IN.keys.delete(e.code)); addEventListener("blur", dropFingers); addEventListener("pagehide", dropFingers); document.addEventListener("visibilitychange", () => { if (document.hidden) dropFingers(); });
+  function stick() { holdFinger(); const K = IN.keys, h = (...a) => a.some(k => K.has(k)) ? 1 : 0; if (IN.id !== null) return [IN.x, IN.y]; let x = h("KeyD", "ArrowRight") - h("KeyA", "ArrowLeft"), y = h("KeyW", "ArrowUp") - h("KeyS", "ArrowDown"); const l = Math.hypot(x, y); return l > 1 ? [x / l, y / l] : [x, y]; }
 
   // ---------- 自分 ----------
   const me = { x: 0, z: 5, vx: 0, vz: 0, yaw: Math.PI, e: 0, n: 0, et: 0, act: null, av: -1, key: "" }; let near = null;
@@ -115,7 +133,7 @@ export async function createPlaza(X) {
   let D = null; const conf = []; const cm = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.13, 0.2), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 110), cd = new THREE.Object3D(); cm.count = 0; cm.frustumCulled = false; scene.add(cm); { const c = new THREE.Color(); for (let i = 0; i < 110; i++) cm.setColorAt(i, c.set([0xffc83a, 0xff7a92, 0x6fd3e0, 0xfff3df, 0x9b8cf0][i % 5])); }
   function confetti(s) { conf.length = 0; for (let i = 0; i < 110; i++) { const a = Math.random() * TAU, r = Math.random() * 2.6; conf.push({ x: s.x + s.f[0] * 1.2 + Math.cos(a) * 0.4, y: 1.6, z: s.z + s.f[1] * 1.2 + Math.sin(a) * 0.4, vx: Math.cos(a) * r, vy: 4 + Math.random() * 5, vz: Math.sin(a) * r, a: Math.random() * TAU, w: (Math.random() - 0.5) * 14 }); } cm.count = 110; }
   function draw(m) {
-    letGo(); closeEmos(); pick.hidden = true; const ord = k => world.stands.findIndex(s => s.key === k), keys = m.keys.filter(k => ord(k) >= 0).sort((a, b) => ord(a) - ord(b)); if (!keys.length) return; const show = m.force ? 0 : keys.length > 1 ? m.ms - 1250 : 450, n = keys.length, laps = Math.max(2, Math.round(15 / n)), N = n > 1 ? laps * n + keys.indexOf(m.pick) : 0;
+    for (const f of fingers.values()) f.done = true; letGo(); closeEmos(); pick.hidden = true; const ord = k => world.stands.findIndex(s => s.key === k), keys = m.keys.filter(k => ord(k) >= 0).sort((a, b) => ord(a) - ord(b)); if (!keys.length) return; const show = m.force ? 0 : keys.length > 1 ? m.ms - 1250 : 450, n = keys.length, laps = Math.max(2, Math.round(15 / n)), N = n > 1 ? laps * n + keys.indexOf(m.pick) : 0;
     D = { t: 0, m, keys, N, show, step: -1, done: false }; restStick(); if (!m.force) se("turn"); drawVote(true); notes();
   }
   function tickDraw(dt) {
@@ -160,8 +178,8 @@ export async function createPlaza(X) {
     get isOpen() { return open; }, sync, draw, vs, go, note: notes, letGo,
     // みんなの位置 [[id, T, x, z, yaw, e, n], …]
     pos(l) { const now = performance.now(), mine = X.me().id; for (const r of l) { if (!Array.isArray(r) || r[0] === mine) continue; const o = others.get(r[0]); if (o && r.slice(1).every(Number.isFinite)) o.tr.add({ T: r[1], x: clamp(r[2] / 100, -30, 30), z: clamp(r[3] / 100, -30, 30), yaw: r[4] / 100, e: EMOTES[r[5]] ? r[5] : 0, n: r[6] }, now); } },
-    async open() { if (open) return; open = true; sig = ""; names = null; D = null; world.spot(null); big.hidden = pick.hidden = true; cm.count = 0; fov(); lw = scrW(); lh = scrH(); resize(); sync(); spawn(); for (let i = 0; i < 60 && !me.act; i++) await new Promise(r => setTimeout(r, 50)); if (!open) return; renderer.shadowMap.needsUpdate = true; last = performance.now(); camera3(0.016); renderer.render(scene, camera); cover.hidden = true; root.classList.add("ready"); raf = requestAnimationFrame(frame); },
-    close() { open = false; cancelAnimationFrame(raf); letGo(); closeEmos(); D = null; pick.hidden = big.hidden = true; root.classList.remove("ready"); for (const o of others.values()) { o.gone = true; if (o.act) o.act.dispose(); o.lab.d.remove(); } others.clear(); for (const c of chips.values()) c.d.remove(); chips.clear(); document.documentElement.classList.remove("pz-rot", "pz-rotm"); },
+    async open() { if (open) return; open = true; fingers.clear(); sig = ""; names = null; D = null; world.spot(null); big.hidden = pick.hidden = true; cm.count = 0; fov(); lw = scrW(); lh = scrH(); resize(); sync(); spawn(); for (let i = 0; i < 60 && !me.act; i++) await new Promise(r => setTimeout(r, 50)); if (!open) return; renderer.shadowMap.needsUpdate = true; last = performance.now(); camera3(0.016); renderer.render(scene, camera); cover.hidden = true; root.classList.add("ready"); raf = requestAnimationFrame(frame); },
+    close() { open = false; cancelAnimationFrame(raf); fingers.clear(); letGo(); closeEmos(); D = null; pick.hidden = big.hidden = true; root.classList.remove("ready"); for (const o of others.values()) { o.gone = true; if (o.act) o.act.dispose(); o.lab.d.remove(); } others.clear(); for (const c of chips.values()) c.d.remove(); chips.clear(); document.documentElement.classList.remove("pz-rot", "pz-rotm"); },
   };
   if (X.dbg) { Object.assign(api, { me, others, world, camera, renderer, scene, step, cam, emote, doVote, info: renderer.info }); Object.defineProperties(api, { near: { get: () => near }, D: { get: () => D } }); }   // 試すとき（?pzdbg=1）だけ
   return api;

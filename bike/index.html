@@ -3088,7 +3088,7 @@ setInterval(afterTurn, 700);
 // ======================================================================
 //  操作（左半分 = スティック、右下 = ブースト・ジャンプ、キーボード）
 // ======================================================================
-const IN = { steer: 0, boost: false, jumpT: 0, stickId: null, ox: 0, oy: 0, sx: 0, kb: 0, keys: new Set(), boostId: null };
+const IN = { steer: 0, boost: false, jumpT: 0, stickId: null, ox: 0, oy: 0, sx: 0, kb: 0, keys: new Set(), boostId: null, drift: false, driftId: null };
 const flick = { L: [], ok: true, at: -999, MS: 110, UP: 0.5, SLOPE: 1.5 };   // L: 最近の指の場所 [時刻, x, y]
 let STICK_R = 56;
 const LAY_DEF = () => ({ boost: { x: 1 - 70 / 844, y: 1 - 68 / 390, s: 1 }, jump: { x: 1 - 172 / 844, y: 1 - 86 / 390, s: 1 }, drift: { x: 1 - 262 / 844, y: 1 - 62 / 390, s: 1 }, stick: { x: 0.17, y: 0.72, s: 1 } });   // 横 844×390 の画面を基準にした位置（割合）
@@ -3143,26 +3143,65 @@ function flickAdd(e) {
   if (!flick.ok) { if (up < 5) flick.ok = true; return; }   // 弾き終わる（止まる・下へもどる）まで、次は数えない
   if (up >= clamp(STICK_R * flick.UP, 22, 36) && up >= side * flick.SLOPE) { flick.ok = false; flick.at = performance.now(); IN.jumpT = 0.18; }
 }
-$("touch").addEventListener("pointerdown", e => {
-  initAudio();
-  if (!G.human || $("hud").hidden || layOn) return;
-  const p = toLocal(e);
-  if (p.x < W * 0.55 && IN.stickId === null) { IN.stickId = e.pointerId; IN.ox = p.x; IN.oy = p.y; IN.sx = 0; flick.L.length = 0; flick.ok = true; flickAdd(e); try { $("touch").setPointerCapture(e.pointerId); } catch (er) {} }
-});
-$("touch").addEventListener("pointermove", e => {
-  if (e.pointerId !== IN.stickId) return;
-  const co = e.getCoalescedEvents ? e.getCoalescedEvents() : []; if (co.length) co.forEach(flickAdd); else flickAdd(e);
-  const p = toLocal(e); let dx = p.x - IN.ox;
+// 2026-12-27: スティックとドリフト・ブーストが固まるのを直した。前は「指を離した」の知らせ（pointerup）が届かないと、曲がり続けて、新しくさわっても効かなかった。
+// 指は touch のイベントで動かす。touch は毎回「今さわっている指の全部」が届くので、もう無い指に気づける。マウスとペンは今までどおり pointer
+// （上に弾くジャンプだけは、指の細かい動きがわかる pointer のイベントで見る。それが途中で止まったら touch で見る）
+const bB = $("boostB"), jB = $("jumpB"), dB = $("driftB"), HOLD = [["boost", "boostId", bB], ["drift", "driftId", dB]];
+const TOUCH = "ontouchstart" in window, byTouch = e => TOUCH && e.pointerType === "touch";
+const fingers = new Map();   // 今さわっている指: 番号 → { z: 役（"s" = スティック / "boost" / "drift"）, sx, sy: さわり始め, x, y: 今（どちらも本当の画面の座標）, pid: pointer の番号, t: さわった時刻, k: 倒している量, off: アプリを切り替えたので、次の知らせが来るまで休み }
+const finger = z => { let r = null; for (const [k, f] of fingers) if (f.z === z && !f.off) r = { k, f }; return r; };   // その役の、いちばん新しい指
+const canTouch = () => !!G.human && !$("hud").hidden && !layOn;
+function startStick(id, p) { IN.stickId = id; IN.ox = p.x; IN.oy = p.y; IN.sx = 0; flick.L.length = 0; flick.ok = true; }
+function moveStick(p) {
+  let dx = p.x - IN.ox;
   if (dx > STICK_R) { IN.ox = p.x - STICK_R; dx = STICK_R; } else if (dx < -STICK_R) { IN.ox = p.x + STICK_R; dx = -STICK_R; }
   IN.oy += (p.y - IN.oy) * 0.15;
   IN.sx = dx / STICK_R;
+}
+function endStick(id) { if (id === IN.stickId) { IN.stickId = null; IN.sx = 0; flick.L.length = 0; } }
+function setHold(h, id) { IN[h[1]] = id; IN[h[0]] = id !== null; h[2].classList.toggle("on", id !== null); }
+// さわっている指があれば、つなぐ。毎コマ見るので、押したまま画面の大きさが変わった・メニューを閉じた・スタートしたときも、同じ指で続けられる
+function holdFingers() {
+  const ok = canTouch() && !YkgUI.active && $("rules").hidden;
+  if (ok && IN.stickId === null) { const h = finger("s"); if (h) { const f = h.f, p = toLocal({ clientX: f.x, clientY: f.y }), q = f.k === undefined ? toLocal({ clientX: f.sx, clientY: f.sy }) : { x: p.x - f.k * STICK_R, y: p.y }; startStick("t" + h.k, q); flickAdd({ clientX: f.x, clientY: f.y, timeStamp: f.t }); moveStick(p); } }   // 続きのときは、倒していた量をそのまま使う
+  for (const h of HOLD) { const on = ok && finger(h[0]), id = IN[h[1]]; if (on && id === null) setHold(h, "t"); else if (!on && id === "t") setHold(h, null); }
+}
+let downs = [];   // #touch の pointerdown（すぐあとに来る touchstart の指と、場所で組にする）
+function onTouch(e) {
+  const touches = Array.from(e.touches), changed = Array.from(e.changedTouches);   // 指の一覧は、機種によってそのままくり返せないので、配列に直す
+  if (e.type === "touchstart") for (const t of changed) { fingers.delete(t.identifier); endStick("t" + t.identifier); }   // 番号は使い回される。前の指の「離した」が届いていなくても、新しい指として数える
+  const now = new Set(touches.map(t => t.identifier)); for (const k of [...fingers.keys()]) if (!now.has(k)) { fingers.delete(k); endStick("t" + k); }
+  for (const t of touches) {
+    let f = fingers.get(t.identifier), d = null;
+    if (!f) { if (e.type !== "touchstart") continue; const n = t.target, z = n === $("touch") ? (toLocal(t).x < W * 0.55 ? "s" : "") : bB.contains(n) ? "boost" : dB.contains(n) ? "drift" : ""; if (!z) continue; d = downs.find(q => Math.abs(q.clientX - t.clientX) + Math.abs(q.clientY - t.clientY) < 3); fingers.set(t.identifier, f = { z, sx: t.clientX, sy: t.clientY, pid: d ? d.pointerId : null, t: (d || e).timeStamp }); }
+    const mv = f.x !== t.clientX || f.y !== t.clientY; f.x = t.clientX; f.y = t.clientY; f.off = false;
+    if (d) holdFingers();
+    if (mv && IN.stickId === "t" + t.identifier) { if (f.pid === null) flickAdd({ clientX: t.clientX, clientY: t.clientY, timeStamp: e.timeStamp }); moveStick(toLocal(t)); f.k = IN.sx; }
+  }
+  if (e.type === "touchstart") downs = [];
+  holdFingers();
+}
+if (TOUCH) for (const n of ["touchstart", "touchmove", "touchend", "touchcancel"]) document.addEventListener(n, onTouch, { capture: true, passive: true });
+function dropFingers() { for (const f of fingers.values()) f.off = true; IN.keys.clear(); stickEnd(); }   // ほかのアプリに切り替えたときは、全部離したことにする（指がまだあれば、次に動いたときにつなぎ直す）
+const isStick = e => { if (!byTouch(e)) return e.pointerId === IN.stickId; for (const [k, f] of fingers) if (f.pid === e.pointerId) return IN.stickId === "t" + k; return false; };
+$("touch").addEventListener("pointerdown", e => {
+  initAudio();
+  if (byTouch(e)) { downs.push(e); return; }
+  if (!canTouch()) return;
+  const p = toLocal(e); if (e.isPrimary && typeof IN.stickId === "number") endStick(IN.stickId);
+  if (p.x < W * 0.55 && IN.stickId === null) { startStick(e.pointerId, p); flickAdd(e); try { $("touch").setPointerCapture(e.pointerId); } catch (er) {} }
 });
-for (const t of ["pointerup", "pointercancel"]) $("touch").addEventListener(t, e => { if (e.pointerId === IN.stickId) { if (t === "pointerup") flickAdd(e); IN.stickId = null; IN.sx = 0; flick.L.length = 0; } });
-const bB = $("boostB"), jB = $("jumpB"), dB = $("driftB");
-dB.addEventListener("pointerdown", e => { if (layOn) return; e.preventDefault(); initAudio(); IN.driftId = e.pointerId; IN.drift = true; dB.classList.add("on"); try { dB.setPointerCapture(e.pointerId); } catch (er) {} });
-for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) dB.addEventListener(t, e => { if (e.pointerId === IN.driftId) { IN.driftId = null; IN.drift = false; dB.classList.remove("on"); } });
-bB.addEventListener("pointerdown", e => { if (layOn) return; e.preventDefault(); initAudio(); IN.boostId = e.pointerId; IN.boost = true; bB.classList.add("on"); try { bB.setPointerCapture(e.pointerId); } catch (er) {} });
-for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) bB.addEventListener(t, e => { if (e.pointerId === IN.boostId) { IN.boostId = null; IN.boost = false; bB.classList.remove("on"); } });
+$("touch").addEventListener("pointermove", e => {
+  if (!isStick(e)) return;
+  if (e.pointerType === "mouse" && !e.buttons) { endStick(e.pointerId); return; }
+  const co = e.getCoalescedEvents ? e.getCoalescedEvents() : []; if (co.length) co.forEach(flickAdd); else flickAdd(e);
+  if (!byTouch(e)) moveStick(toLocal(e));
+});
+for (const t of ["pointerup", "pointercancel"]) $("touch").addEventListener(t, e => { if (t === "pointerup" && isStick(e)) flickAdd(e); if (byTouch(e)) { for (const f of fingers.values()) if (f.pid === e.pointerId) f.pid = null; } else endStick(e.pointerId); });
+for (const h of HOLD) {
+  h[2].addEventListener("pointerdown", e => { if (layOn) return; e.preventDefault(); initAudio(); if (byTouch(e)) return; setHold(h, e.pointerId); try { h[2].setPointerCapture(e.pointerId); } catch (er) {} });
+  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) h[2].addEventListener(t, e => { if (e.pointerId === IN[h[1]]) setHold(h, null); });
+}
 jB.addEventListener("pointerdown", e => { if (layOn) return; e.preventDefault(); initAudio(); IN.jumpT = 0.18; });
 addEventListener("keydown", e => {
   if (e.repeat && (e.code === "Space")) return;
@@ -3172,8 +3211,9 @@ addEventListener("keydown", e => {
   if (e.code === "Escape" && (G.phase === "play" || G.phase === "count")) togglePause();
 });
 addEventListener("keyup", e => IN.keys.delete(e.code));
-addEventListener("blur", () => { IN.keys.clear(); stickEnd(); });
+addEventListener("blur", dropFingers); addEventListener("pagehide", dropFingers); document.addEventListener("visibilitychange", () => { if (document.hidden) dropFingers(); });
 function readInput(dt) {
+  holdFingers();
   const K = IN.keys, kl = K.has("ArrowLeft") || K.has("KeyA"), kr = K.has("ArrowRight") || K.has("KeyD");
   const kt = (kr ? 1 : 0) - (kl ? 1 : 0);
   IN.kb += clamp(kt - IN.kb, -dt * 6, dt * 6);
