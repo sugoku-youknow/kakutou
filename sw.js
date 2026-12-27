@@ -5,13 +5,13 @@
 //   - 外のライブラリ（three.js・PeerJS・Matter.js。URL に版が入っていて中身が変わらない）: 保存した分を先に使う。
 //   - PeerJS の中継サーバーとの通信などには手を出さない。
 // ページ本体は、ブラウザが保存している分（GitHub Pages は 10 分）も使わず、毎回サーバーに新しい版がないか確かめる（2026-10-18）
-// 2026-12-27: エモートを入れた版（この行が変わると、端末がファイルを取り直す）
+// 2026-12-28: ゆび卓球に 3 人の丸い台を入れた版（この行が変わると、端末がファイルを取り直す）
 const CACHE = "ykg-v1";
 const CDN_HOSTS = ["cdn.jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com", "www.gstatic.com"];   // gstatic: Firebase の部品（将棋バトル）
 // 入れたときに先に保存しておくもの（取れなかったものは飛ばす。あとで開いたときにも保存される）
 const PRE = [
   "./", "index.html", "manifest.json", "party-beacon.js?v=18", "ykg-sfx.js?v=2", "ykg-ui.js?v=1", "ykg-emote.js?v=1", "icon-192.png?v=3", "apple-touch-icon.png?v=3",
-  "shieldfight/", "shieldfight/icon.png", "shieldfight/fx2.js?v=2", "shieldfight/stages.js?v=1", "shieldfight/look3d.js?v=2", "shieldfight/rig3d.js?v=2", "shieldfight/fighters3d.js?v=2", "jenga/", "jenga/chars3d.js", "jenga/room3d.js", "tameru/", "shougi/", "soinsu/", "soinsu/tex3d.js?v=1", "soinsu/school3d.js?v=1", "soinsu/cast3d.js?v=1", "kaitaku/", "pingpong/", "pingpong/hall3d.js?v=2", "pingpong/chars3d.js?v=1", "tank/", "bike/", "bike/bikekit.js", "bike/bikes3d.js", "bike/riders3d.js?v=2", "bike/chars3d.js", "bike/face3d.js", "bike/stagekit.js", "bike/stages3d.js", "bike/gimmicks3d.js",
+  "shieldfight/", "shieldfight/icon.png", "shieldfight/fx2.js?v=2", "shieldfight/stages.js?v=1", "shieldfight/look3d.js?v=2", "shieldfight/rig3d.js?v=2", "shieldfight/fighters3d.js?v=2", "jenga/", "jenga/chars3d.js", "jenga/room3d.js", "tameru/", "shougi/", "soinsu/", "soinsu/tex3d.js?v=1", "soinsu/school3d.js?v=1", "soinsu/cast3d.js?v=1", "kaitaku/", "pingpong/", "pingpong/hall3d.js?v=3", "pingpong/boom.js?v=1", "pingpong/chars3d.js?v=1", "tank/", "bike/", "bike/bikekit.js", "bike/bikes3d.js", "bike/riders3d.js?v=2", "bike/chars3d.js", "bike/face3d.js", "bike/stagekit.js", "bike/stages3d.js", "bike/gimmicks3d.js",
   "shogibattle/", "shogibattle/config.js", "shogibattle/rules.js", "shogibattle/store.js",
   "race/", "race/main.js?v=21", "race/sim.js?v=21", "race/way.js?v=21", "race/scene.js?v=21", "race/scene2.js?v=21", "race/course.js?v=21", "race/course2.js?v=21", "race/gim.js?v=21", "race/parts2.js?v=21", "race/scene4.js?v=21", "race/scene3.js?v=21", "race/parts.js?v=21", "race/play.js?v=21", "race/pad.js?v=21", "race/client.js?v=21", "race/match.js?v=21", "race/net.js?v=21", "race/online.js?v=21", "race/actor.js?v=21", "race/chars3d.js?v=21", "race/face.js?v=21", "race/icons.js?v=21", "race/moves.js?v=21", "race/shop.js?v=21", "race/shopview.js?v=21", "race/goods3d.js?v=21", "race/parts3.js?v=21", "race/parts4.js?v=21", "race/scene5.js?v=21", "race/gim3.js?v=21", "race/gim4.js?v=21", "race/course4.js?v=21", "race/scene6.js?v=21", "race/course3.js?v=21",
   "plaza/plaza.css?v=3", "plaza/vote.js?v=1", "plaza/plaza.js?v=5", "plaza/world.js?v=1", "plaza/actor.js?v=2", "plaza/kit.js?v=1", "plaza/props.js?v=1", "race/chars3d.js", "race/face.js",

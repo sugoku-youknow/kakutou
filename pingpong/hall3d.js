@@ -347,7 +347,14 @@ function flipBoard() {
     [[a, 10, "#1d59b8"], [b, 134, "#c2262e"]].forEach(([n, x, col]) => { g.fillStyle = "#f6f3ea"; g.fillRect(x, 16, 112, 102); g.fillStyle = "rgba(0,0,0,.12)"; g.fillRect(x, 64, 112, 2); g.fillStyle = col; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `900 92px ${POSTER}`; g.fillText(String(n), x + 56, 70, 100); g.fillStyle = "#c9ccd2"; for (const q of [24, 88]) g.fillRect(x + q - 4, 4, 8, 22); });
     t.needsUpdate = true;
   };
-  draw(0, 0); return { t, draw };
+  // 3 人用（丸い台）: 3 枚の札。L = [[点, 色], …]
+  const draw3 = L => {
+    const k = L.map(q => q[0]).join("/") + "t"; if (k === last) return; last = k;
+    g.fillStyle = "#22252b"; g.fillRect(0, 0, 256, 128);
+    L.forEach(([n, col], i) => { const x = 8 + i * 82; g.fillStyle = "#f6f3ea"; g.fillRect(x, 16, 76, 102); g.fillStyle = "rgba(0,0,0,.12)"; g.fillRect(x, 64, 76, 2); g.fillStyle = col; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `900 84px ${POSTER}`; g.fillText(String(n), x + 38, 70, 70); g.fillStyle = "#c9ccd2"; for (const q of [18, 58]) g.fillRect(x + q - 4, 4, 8, 22); });
+    t.needsUpdate = true;
+  };
+  draw(0, 0); return { t, draw, draw3 };
 }
 // 電光の帯（文字を小さく書いて、点に変える）
 function ledStrip(text, col) {
@@ -502,6 +509,11 @@ export function makeHall(n) {
     if (fb) fb.draw(a, b);
     if (scr) { const g = scr.g, w = 1024, h = 416, gr = g.createRadialGradient(w / 2, h * 0.9, 40, w / 2, h * 0.5, 640); gr.addColorStop(0, "#7a2636"); gr.addColorStop(1, "#150d1c"); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = "#1d59b8"; g.fillRect(0, 0, 16, h); g.fillStyle = "#c2262e"; g.fillRect(w - 16, 0, 16, h); g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `900 230px ${POSTER}`; g.fillText(a, 270, 250); g.fillText(b, 754, 250); g.font = `900 54px ${GOTHIC}`; g.fillText(na || "", 270, 78, 400); g.fillText(nb || "", 754, 78, 400); g.save(); g.translate(512, 230); g.scale(0.9, 0.9); ICON.racket(g, { ac: "#e8483f", fg: "#fff" }); g.restore(); scr.t.needsUpdate = true; }
   };
+  // 3 人用（丸い台）: L = [{ n: 名前, s: 点, c: 色 }, …]（画面の左から）
+  H.score3 = L => {
+    if (fb) fb.draw3(L.map(q => [q.s, q.c]));
+    if (scr) { const g = scr.g, w = 1024, h = 416, gr = g.createRadialGradient(w / 2, h * 0.9, 40, w / 2, h * 0.5, 640); gr.addColorStop(0, "#7a2636"); gr.addColorStop(1, "#150d1c"); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.textAlign = "center"; g.textBaseline = "middle"; L.forEach((q, i) => { const x = w * (i + 0.5) / 3; g.fillStyle = q.c; g.fillRect(x - 160, h - 16, 320, 16); g.fillStyle = "#fff"; g.font = `900 210px ${POSTER}`; g.fillText(q.s, x, 250); g.font = `900 46px ${GOTHIC}`; g.fillText(q.n || "", x, 78, 310); }); scr.t.needsUpdate = true; }
+  };
   // side: 0 = 青（自分）が取った / 1 = 赤
   H.cheer = (side, k = 1) => { if (side === 0) cu.x = Math.max(cu.x, k); else cu.y = Math.max(cu.y, k); };
   return H;
@@ -538,6 +550,46 @@ export function makeTable() {
   const nt = tex(paint(32, 32, g => { g.clearRect(0, 0, 32, 32); g.fillStyle = "rgba(16,34,40,.96)"; g.fillRect(0, 0, 32, 5); g.fillRect(0, 0, 5, 32); })); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.repeat.set(92, 7);
   const net = new THREE.Mesh(new THREE.PlaneGeometry(TW + 0.3, NH - 0.008), new THREE.MeshLambertMaterial({ map: nt, transparent: true, side: THREE.DoubleSide, depthWrite: false })); net.position.set(0, TH + NH / 2 - 0.002, 0); G.add(net);
   const tb = new Bag(); tb.box(TW + 0.3, 0.014, 0.007, 0xffffff, 0, TH + NH - 0.001, 0); tb.box(TW + 0.3, 0.004, 0.004, 0x20343a, 0, TH + 0.005, 0); for (let i = -5; i <= 5; i++) tb.box(0.004, 0.015, 0.0076, 0xc9cdd2, i * 0.165, TH + NH - 0.001, 0); G.add(tb.mesh(white));
+  return G;
+}
+// ===== 3 人用の丸い台（2026-12-28）: 円を 3 等分して、境目の 3 本の線にネットを立てる。R = 半径 =====
+// 席 k の扇形の真ん中は、+z から +x の向きへ k×120°。手前（k = 0、自分）が青、右の奥（1）が赤、左の奥（2）が緑
+export const SEAT3 = [0x2a72c4, 0xb9333d, 0x2b8a4c];
+export function makeTable3(R) {
+  const G = new THREE.Group(), TH = 0.76, NH = 0.1525, A = Math.PI * 2 / 3, NL = R + 0.15;
+  const tm = tex(paint(512, 512, (g, w, h) => { g.fillStyle = "#d2d2d2"; g.fillRect(0, 0, w, h); grain(g, w, h, [[1, 0.32], [4, 0.14], [16, 0.16]]); })), at = (a, r, y) => [Math.sin(a) * r, y, Math.cos(a) * r];
+  const white = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x4a4a4a }), wb = new Bag();
+  for (let k = 0; k < 3; k++) {
+    const edge = new THREE.MeshStandardMaterial({ color: new THREE.Color(SEAT3[k]).multiplyScalar(0.55), roughness: 0.5 });
+    const face0 = shinyMat({ map: tm, color: SEAT3[k], rough: 0.55, lamp: [60, 30, 6.2, 0.26], size: [1.4, 1.5, 3.6, 2.2], lampCol: 0xfff6e8, pool: [2.6, 2.6, 0.84, 1.04] });
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.03, 40, 1, false, k * A - A / 2, A), [edge, face0, edge]); top.position.y = TH - 0.015; top.castShadow = top.receiveShadow = true; G.add(top);
+    wb.box(0.004, 0.002, R - 0.02, 0xffffff, ...at(k * A, R / 2, TH + 0.001), [0, k * A, 0]);   // まんなかの細い線
+    for (const s of [-1, 1]) { const a = k * A + s * (A / 2), n = [Math.cos(a) * -s * 0.012, 0, -Math.sin(a) * -s * 0.012], q = at(a, R / 2, TH + 0.001); wb.box(0.02, 0.002, R - 0.02, 0xffffff, q[0] + n[0], q[1], q[2] + n[2], [0, a, 0]); }   // ネットぎわの線
+  }
+  const rim = new THREE.RingGeometry(R - 0.022, R - 0.001, 96); rim.rotateX(-Math.PI / 2); wb.add(rim, 0xffffff, 0, TH + 0.0015, 0);
+  const ln = wb.mesh(white); ln.receiveShadow = true; G.add(ln);
+  // 台の下: 丸いわく、真ん中の柱、ネットの下の 3 本の足
+  const b = new Bag(), fr = 0x39424f, leg = 0xc3c9d1, dk = 0x20242b;
+  b.add(new THREE.TorusGeometry(R - 0.06, 0.022, 6, 60).rotateX(Math.PI / 2), fr, 0, TH - 0.052, 0); b.rod([0, 0.1, 0], [0, TH - 0.03, 0], 0.05, 0x2f6fb5, 14); b.add(new THREE.CylinderGeometry(0.2, 0.24, 0.05, 20), dk, 0, 0.03, 0); b.add(new THREE.CylinderGeometry(0.09, 0.14, 0.08, 16), 0x2f6fb5, 0, 0.09, 0);
+  for (let k = 0; k < 3; k++) {
+    const a = k * A + A / 2; b.rod(at(a, 0.05, TH - 0.05), at(a, R - 0.05, TH - 0.05), 0.018, fr, 6); b.rod(at(a, 1.04, TH - 0.05), at(a, 1.12, 0.05), 0.024, leg, 8, 0.021); b.rod(at(a, 1.12, 0), at(a, 1.12, 0.05), 0.036, dk, 10, 0.028); b.rod(at(a, 1.09, 0.3), at(a, 0.06, 0.2), 0.013, leg, 6); b.rod(at(a, 1.06, 0.52), at(a, 0.6, TH - 0.06), 0.012, leg, 6);
+    b.rod(at(k * A, 0.05, TH - 0.05), at(k * A, R - 0.07, TH - 0.05), 0.014, fr, 6);
+    // ネットのはしの柱と金具
+    b.rod(at(a, NL, TH - 0.02), at(a, NL, TH + NH + 0.008), 0.011, 0x2b3038, 10); b.ball(0.013, 0x15171b, ...at(a, NL, TH + NH + 0.01), [1, 0.8, 1], 8); b.box(0.05, 0.016, 0.17, 0x2b3038, ...at(a, R + 0.075, TH + 0.006), [0, a, 0]); b.box(0.05, 0.05, 0.06, 0x2b3038, ...at(a, R + 0.03, TH - 0.03), [0, a, 0]);
+  }
+  b.rod([0, TH, 0], [0, TH + NH + 0.012, 0], 0.013, 0x2b3038, 10); b.ball(0.02, 0xffc23a, 0, TH + NH + 0.02, 0, [1, 1, 1], 12);   // 3 枚のネットが集まる真ん中の柱
+  const gear = b.mesh(GEAR); gear.castShadow = true; gear.receiveShadow = true; G.add(gear);
+  const nt = tex(paint(32, 32, g => { g.clearRect(0, 0, 32, 32); g.fillStyle = "rgba(16,34,40,.96)"; g.fillRect(0, 0, 32, 5); g.fillRect(0, 0, 5, 32); })); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.repeat.set(78, 7);
+  const nm = new THREE.MeshLambertMaterial({ map: nt, transparent: true, side: THREE.DoubleSide, depthWrite: false }), tb = new Bag();
+  for (let k = 0; k < 3; k++) {
+    const a = k * A + A / 2, net = new THREE.Mesh(new THREE.PlaneGeometry(NL, NH - 0.008), nm); net.position.set(...at(a, NL / 2, TH + NH / 2 - 0.002)); net.rotation.y = a - Math.PI / 2; G.add(net);
+    tb.box(0.007, 0.014, NL, 0xffffff, ...at(a, NL / 2, TH + NH - 0.001), [0, a, 0]); tb.box(0.004, 0.004, NL, 0x20343a, ...at(a, NL / 2, TH + 0.005), [0, a, 0]);
+  }
+  G.add(tb.mesh(white));
+  const sh = flat(R * 3, R * 3, new THREE.MeshBasicMaterial({ map: blobTex(), transparent: true, opacity: 0.55, depthWrite: false }), 0, 0.004, 0); sh.receiveShadow = false; G.add(sh);
+  // 「次に打つ人」の扇形を光らせる板（ふちほど明るい）
+  const gt = tex(paint(256, 256, g => { const r = g.createRadialGradient(128, 128, 10, 128, 128, 127); r.addColorStop(0, "rgba(255,255,255,.16)"); r.addColorStop(0.72, "rgba(255,255,255,.34)"); r.addColorStop(0.97, "rgba(255,255,255,1)"); r.addColorStop(1, "rgba(255,255,255,1)"); g.fillStyle = r; g.fillRect(0, 0, 256, 256); }));
+  G.userData.glow = [0x7fc0ff, 0xff8f8f, 0x86f0a4].map((c, k) => { const m = new THREE.Mesh(new THREE.CircleGeometry(R - 0.002, 40, k * A - A / 2 - Math.PI / 2, A).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: gt, color: c, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); m.position.y = TH + 0.003; m.renderOrder = 1; m.visible = false; G.add(m); return m; });
   return G;
 }
 // ふちのぼけた影・足もとの輪（1 枚の絵を使いまわす）
