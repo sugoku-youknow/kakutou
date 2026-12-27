@@ -298,7 +298,7 @@
 <body>
 <div id="app"></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=16"></script>
+<script src="../party-beacon.js?v=17"></script>
 <script src="../ykg-sfx.js?v=1"></script>
 <script src="../ykg-ui.js?v=1"></script>
 <script>window.YkgUI||(window.YkgUI={active:false,icon:k=>({menu:"≡",back:"←",snd:"♪",mute:"×",help:"?"}[k]||""),menuButton(o){const b=document.createElement("button");b.type="button";b.className="yu-mb";b.style.cssText="position:absolute;left:8px;top:8px;width:46px;height:44px;z-index:5;pointer-events:auto;color:#222;background:#fff;border:2px solid #222;border-radius:8px;font:900 24px/1 sans-serif";b.textContent="≡";b.onclick=()=>o.onTap();return b},corner(){const d=document.createElement("div");d.refresh=()=>{};return d},open(o){const x=o.items&&o.items.exit;setTimeout(()=>{const y=confirm("退出しますか？");if(o.onClose)o.onClose(y?"move":"resume");if(y&&x)x()},0)},close(){}})</script>
@@ -344,11 +344,10 @@
     return s !== 'disconnected' && s !== 'failed' && s !== 'closed';
   }
   // 2026-12-27: パーティの待ち合わせ中、相手のアプリが急に閉じると「切れた」の知らせが届かないことがあるので、1 秒ごとに見る。
-  // 返事がなくなったらスタートを押せなくして（約 5 秒後）、通信が失敗と決まったら席をあける（約 16 秒後。待っている人が相手になる）
+  // 返事がなくなったらスタートを押せなくする（約 5 秒後）。もどらなければ party-beacon.js が道を閉じて、席があく（約 25〜35 秒後。待っている人が相手になる）
   var seatOk = true;
   if(PARTY) setInterval(function(){
     if(role !== 'host' || state || !conn || !conn.open) return;
-    if(conn.peerConnection && conn.peerConnection.connectionState === 'failed'){ try { conn.close(); } catch(e){} return; }
     var ok = linked(conn); if(ok !== seatOk){ seatOk = ok; render(); }
   }, 1000);
   function wrapSend(c){

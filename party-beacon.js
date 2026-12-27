@@ -13,6 +13,7 @@
 // 5. パーティの待ち合わせ画面 ykgLobby（2026-11-07）: どのゲームでも、ゲームを開いて最初に出る画面を同じ構図にする。
 //    名前の変更はゲーム一覧（ホーム）でだけ行う（待ち合わせ画面には出さない）。
 (function () {
+  const peersAll = new Set();   // このページで作った Peer
   // ---------- 1. STUN を足す ----------
   if (typeof Peer === "function" && !Peer.__ykg) {
     const ICE = {
@@ -38,9 +39,12 @@
       // 2026-12-22: 中継につなぎ直すたびに PeerJS は open をもう一度出す。部屋を開いたあとのホストと、相手につながったあとのゲストには、2 回目からは伝えない
       // （前は、アプリを切り替えて中継の線だけが切れると、ホストは部屋を作り直して試合がロビーに戻り、ゲストは二重に入り直していた）。
       // まだ相手を探しているゲストには今までどおり伝える（探し直しのきっかけになる）
-      let linked = id !== undefined;
+      let linked = id !== undefined; peersAll.add(p); p.__linked = () => linked;
       const once1 = fn => { let done = false; return function () { if (done && linked) return; done = true; return fn.apply(this, arguments); }; };
       p.on = (ev, fn) => on(ev, ev === "error" ? (e => { if (p._ykgOpened && e && SIGNAL.has(e.type)) return; fn(e); }) : ev === "open" ? once1(fn) : fn);
+      // 2026-12-27: 相手からの合図のうち、道を生き返らせるためのもの（下の 1c）は、ここで受けとる
+      const take0 = p._handleMessage;
+      if (typeof take0 === "function") p._handleMessage = function (m) { p.__rx = Date.now(); let mine = false; try { mine = reviveTake(p, m); } catch (e) {} if (!mine) return take0.call(p, m); };
       let wait = 1000;
       on("disconnected", () => {
         const again = () => {
@@ -49,12 +53,13 @@
           wait = Math.min(wait * 2, 8000);
           setTimeout(again, wait);
         };
-        setTimeout(again, 500);
+        setTimeout(again, p.__fast ? 30 : 500); p.__fast = false;
       });
       // 2026-12-22: 電波の切り替わりなどで、中継への接続が「つながらないまま・エラーも出ないまま」止まることがある。9 秒たっても開かなければ、いったん切ってつなぎ直す（上の disconnected へ）
       let dog = 0;
       const watch = () => { clearTimeout(dog); dog = setTimeout(() => {
         if (p.destroyed || p.open) return;
+        if (p._ykgOpened && sigOk(p)) { p._open = true; return; }   // 2026-12-27: 前の線がまだ残っているうちにつなぎ直すと、中継は受け入れても「開いた」を返さない。使えるので、切らない
         if (!p.disconnected && p.id) { try { p.disconnect(); } catch (e) {} }
         watch();
       }, 9000); };
@@ -63,8 +68,8 @@
       on("error", () => {});   // 上で拾ったエラーで止まらないように
       // 2026-11-13: 相手とのつながりを見守る（下の 1b）。自分からつないだ道 = 相手がホスト
       const conn0 = p.connect.bind(p);
-      p.connect = function () { const c = conn0.apply(null, arguments); try { watchConn(c, true); c.on("open", () => { linked = true; }); } catch (e) {} return c; };
-      on("connection", c => { try { watchConn(c, false); } catch (e) {} });
+      p.connect = function () { const c = conn0.apply(null, arguments); try { watchConn(c, true, p); c.on("open", () => { linked = true; }); } catch (e) {} return c; };
+      on("connection", c => { try { watchConn(c, false, p); } catch (e) {} });
       return p;
     };
     YP.prototype = P.prototype; YP.__ykg = true;
@@ -78,19 +83,19 @@
   // 合図を送るのは中身をそのまま送る道（serialization: raw / none）以外。届いたかどうかは、どの道でも数える。
   const watched = new Set(), netFns = new Set();
   let lostSec = 0, banner = null, watchTimer = null;
-  function watchConn(c, out) {
+  function watchConn(c, out, p) {
     if (!c || c.__ykgWatch) return; c.__ykgWatch = true;
-    const w = { c, out, seen: Date.now(), timer: null };
+    const w = { c, out, p, seen: Date.now(), timer: null, n: 0, at: 0, tries: 0, bad: 0, exp: 0, gone: false, job: Promise.resolve() };
     const emit = c.emit;
     c.emit = function (ev, d) {
       if (ev === "data") {
-        w.seen = Date.now();
+        w.seen = w.rx = Date.now();
         if (d && typeof d === "object" && d.__ykg) {   // 見守りの合図はゲームに渡さない
           if (d.__ykg === "away") { w.away = !!d.v; showBanner(); }
           return true;
         }
       } else if (ev === "open") {
-        w.seen = Date.now(); watched.add(w); wakeOn();
+        w.seen = w.rx = Date.now(); watched.add(w); wakeOn(); reviveWatch(w);
         if (!out && document.hidden) sendAway(w, 1);   // ホストが画面を離れているあいだに入ってきた人にも知らせる
         if (c.serialization !== "raw" && c.serialization !== "none")
           w.timer = setInterval(() => { if (c.open) { try { c.send({ __ykg: "ping" }); } catch (e) {} } }, 2000);
@@ -102,6 +107,7 @@
     };
   }
   function checkNet() {
+    reviveTick();
     const now = Date.now(), byPeer = new Map();
     for (const w of watched) {
       if (!w.c.open) { clearInterval(w.timer); watched.delete(w); continue; }
@@ -114,10 +120,111 @@
   }
   // 自分のアプリが裏にいるあいだは数えない（表に戻ったら数え直す）
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) { const t = Date.now(); watched.forEach(w => { w.seen = t; }); wakeOn(); }
+    if (!document.hidden) { const t = Date.now(); watched.forEach(w => { w.seen = t; }); wakeOn(); visAt = t; reviveBack(t - hidAt); } else hidAt = Date.now();
     watched.forEach(w => { if (!w.out) sendAway(w, document.hidden ? 1 : 0); });
     checkNet();
   });
+  // ---------- 1c. 切れた道を生き返らせる（2026-12-27） ----------
+  // スマホで別のアプリを見ていると、ページは動いたまま、端末が電波だけを止める（約 6 秒後）。22 秒ほどで道は「失敗」（connectionState が failed）になり、
+  // もどっても自分では直らない。PeerJS は iceConnectionState しか見ないので（こちらは disconnected のまま）、切れたことにも気づかず、ゲームは待ち続けていた。
+  // そこで、中継の線を使って ICE だけをつなぎ直す（ICE restart）。道の中身は残っているので、ゲームからは少し止まっただけに見え、席も試合もそのまま続く。
+  //  - 申しこむのは、いつもつないだ側（ゲスト）。ホストは返事をする。ホストが先に気づいたら「申しこんで」と頼む（両方から申しこんでぶつからないように）
+  //  - 合図は CANDIDATE の形で送る（中継が通す種類がきまっているため）。中身が空の candidate なので、前の版のページが受けとっても何も起きない
+  //  - 画面が裏にある間は、何もしない・切らない（電波がないので、むだになる。裏でゲーム一覧へ移ると、ページが開けないこともある）
+  //  - 直らないときは道を閉じる（close）。そのあとは、ゲームの「切れた」の処理（席を待つ・入り直す）にまかせる
+  const HOLD_IN = 30000, HOLD_OUT = 180000;   // 画面が表にあって切れたままの時間が、これを超えたら閉じる（ホストから見たゲスト / ゲストから見たホスト）
+  let hidAt = 0, visAt = 0, backAt = 0, tickAt = 0, soonAt = 0;
+  const renew = p => { p.__ref = Date.now(); p.__fast = true; try { p.disconnect(); } catch (e) {} };   // 中継の線を新しくする（切ると、上の disconnected がすぐつなぎ直す）
+  const sigOk = p => !!(p && !p.destroyed && !p.disconnected && p.socket && p.socket._socket && p.socket._socket.readyState === 1);   // 中継の線が使えるか
+  const stateOf = pc => pc.connectionState || (/connected|completed/.test(pc.iceConnectionState) && pc.iceConnectionState !== "disconnected" ? "connected" : pc.iceConnectionState);
+  function tellPeer(p, to, id, y) {
+    if (sigOk(p)) try { p.socket.send({ type: "CANDIDATE", dst: to, payload: { candidate: { candidate: "", sdpMid: "0", sdpMLineIndex: 0 }, type: "data", connectionId: id, ykg: y } }); } catch (e) {}
+  }
+  const tell = (w, y) => tellPeer(w.p, w.c.peer, w.c.connectionId, y);
+  const reviveSoon = () => { const t = Date.now(); if (t - soonAt < 400) return; soonAt = t; for (const ms of [30, 250, 600, 1000, 1500, 2100, 2800, 3600]) setTimeout(reviveTick, ms); };
+  function reviveWatch(w) {
+    const pc = w.c.peerConnection; if (!pc) return;
+    // PeerJS は ICE が failed になるとすぐ閉じてしまう。生き返らせられるので、閉じるかどうかはこちらで決める
+    pc.oniceconnectionstatechange = () => { if (pc.iceConnectionState === "closed") w.c.close(); };
+    pc.addEventListener("connectionstatechange", () => { if (stateOf(pc) === "failed") reviveSoon(); });
+  }
+  function reviveHook(w) {   // つなぎ直しの候補は、こちらで送る（PeerJS は、一度つながると候補を送らなくなる）
+    const pc = w.c.peerConnection; if (!pc || w.pc === pc) return pc; w.pc = pc;
+    pc.onicecandidate = null;
+    pc.addEventListener("icecandidate", e => { if (e.candidate && e.candidate.candidate) tell(w, { k: "cand", n: w.n, c: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate }); });
+    return pc;
+  }
+  async function reviveOffer(w) {
+    const pc = reviveHook(w); if (!pc) return; const n = ++w.n; w.at = Date.now(); w.tries++;
+    try {
+      await pc.setLocalDescription(await pc.createOffer({ iceRestart: true }));
+      if (w.n === n) tell(w, { k: "offer", n, sdp: pc.localDescription.sdp });
+    } catch (e) {}
+  }
+  async function reviveDo(w, y) {   // 届いた順に 1 つずつ。n = 何回目の申しこみか（古い返事は使わない）
+    const pc = reviveHook(w); if (!pc) return;
+    if (y.k === "offer" && !w.out && y.n > w.n) {
+      w.n = y.n; w.at = Date.now();
+      await pc.setRemoteDescription({ type: "offer", sdp: y.sdp }); await pc.setLocalDescription(await pc.createAnswer());
+      tell(w, { k: "answer", n: y.n, sdp: pc.localDescription.sdp });
+    } else if (y.k === "answer" && w.out && y.n === w.n && pc.signalingState === "have-local-offer") await pc.setRemoteDescription({ type: "answer", sdp: y.sdp });
+    else if (y.k === "cand" && y.n === w.n && pc.remoteDescription) await pc.addIceCandidate(y.c);
+  }
+  // 中継から届いたもの。true = こちらで使ったので、PeerJS には渡さない
+  function reviveTake(p, m) {
+    const y = m && m.payload && m.payload.ykg;
+    if (y) {
+      const id = m.payload.connectionId; let w = null; for (const x of watched) if (x.p === p && x.c.open && x.c.connectionId === id && x.c.peer === m.src) w = x;
+      if (!w) { if (y.k === "offer" || y.k === "ask") tellPeer(p, m.src, id, { k: "gone" }); return true; }   // もう閉じた道・開き直したページ: あきらめて入り直してもらう
+      w.exp = 0;
+      if (y.k === "gone") { w.gone = true; reviveSoon(); }
+      else if (y.k === "ask") { if (w.out) reviveOffer(w); }
+      else w.job = w.job.then(() => reviveDo(w, y)).catch(() => {});
+      return true;
+    }
+    // つなぎ直しの合図が届かなかった知らせ（EXPIRE）・中継の都合の LEAVE。道はまだあきらめていないので、ゲームには伝えない（前の版では、ゲームがエラーとして部屋を閉じる）
+    if (m && (m.type === "EXPIRE" || m.type === "LEAVE")) { let hit = false; for (const w of watched) if (w.p === p && w.c.open && w.c.peer === m.src) { hit = true; if (m.type === "EXPIRE") w.exp++; } return hit; }
+    return false;
+  }
+  function reviveTick() {
+    const now = Date.now(), dt = Math.min(2000, now - tickAt), hid = document.hidden, back = now - backAt < 20000; tickAt = now;
+    for (const w of [...watched]) {
+      const pc = w.c.peerConnection; if (!pc || !w.c.open) continue;
+      const s = stateOf(pc);
+      // 申しこんだまま返事がない間は、こちらだけ「つながった」に見えることがある。なにか届くまでは、まだ直っていないとみなす
+      if (s === "connected" && (pc.signalingState === "stable" || now - w.seen < 4000)) { w.bad = w.tries = w.exp = 0; w.hot = false; continue; }
+      if (hid) continue;
+      if (s === "failed") w.hot = true;
+      if (sigOk(w.p)) w.bad += dt;   // 自分のネットが切れている間は数えない
+      // ホスト: 相手のページが中継にもいない（2 回つづけて届かない）= アプリが終わったらしい。少し早めに閉じる
+      if (w.gone || (!w.out && (w.bad > HOLD_IN || (w.exp > 1 && w.bad > 20000 && s === "failed"))) || w.bad > HOLD_OUT) { try { w.c.close(); } catch (e) {} continue; }
+      if (!w.tries && w.bad < (w.hot ? 0 : back ? 1000 : 5000)) continue;   // 途切れただけなら、自分でもどることが多い
+      const p = w.p, lost = w.tries > 0 && w.tries % 5 === 0 && (p.__rx || 0) < w.at;
+      // もどった直後の中継の線は、つながって見えても死んでいることがある。新しくしてから送る
+      if (sigOk(p) && ((backAt > (p.__ref || 0) && (p.__rx || 0) < backAt) || (lost && now - (p.__ref || 0) > 15000))) { renew(p); reviveSoon(); continue; }
+      if (!sigOk(p) || now - w.at < (s === "connecting" ? 9000 : w.tries < 5 ? 4000 : 8000)) continue;
+      if (w.out) reviveOffer(w); else { w.at = now; w.tries++; tell(w, { k: "ask" }); }
+    }
+  }
+  function reviveBack(away) {   // 画面にもどった・ネットがもどった: 数え直して、すぐ始める
+    const t = Date.now(); if (away > 4000) backAt = t;
+    // 相手がまだいない部屋でも、死んだ線のままだと、だれも入ってこられない
+    if (away > 8000) setTimeout(() => { for (const p of peersAll) { if (p.destroyed) peersAll.delete(p); else if (p.__linked() && sigOk(p) && (p.__rx || 0) < t && (p.__ref || 0) < t) renew(p); } }, 200);
+    watched.forEach(w => { w.bad = w.at = w.tries = w.exp = 0; }); reviveSoon();
+  }
+  addEventListener("online", () => reviveBack(1e9));
+  // 2026-12-27: ホスト: 自分の電波が切れているか（ゲストではなく、こちらの都合で全員の知らせが止まっているか）。
+  // Android では、離れてもページは動き続けて電波だけが止まるので、「ページが止まっていた時間」では分からない。
+  // 全員が 3.5 秒だまっていて（合図は 2 秒ごと）、画面が裏にある・もどったばかりでまだだれからも届かない（20 秒まで）・2 人以上が同時にだまった、のどれかなら true。
+  // ゲームはこの間、時計と「返事がない人」の判定を止める（ykgNet.cut）
+  function hostCut() {
+    const now = Date.now(), by = new Map();
+    for (const w of watched) if (!w.out && w.c.open && w.p && !w.p.__beacon) by.set(w.c.peer, Math.max(by.get(w.c.peer) || 0, w.rx || 0));
+    if (!by.size) return false;
+    const L = [...by.values()], last = Math.max(...L);
+    if (now - last < 3500) return false;
+    return document.hidden || (last < visAt && now - visAt < 20000) || (L.length > 1 && last - Math.min(...L) < 2500);
+  }
   // 2026-12-22: ホストが別のアプリを見ている・画面を消したとき、つながっている人に知らせる（ゲームが止まって見える理由がわかるように）
   function sendAway(w, v) {
     if (!w.c.open || w.c.serialization === "raw" || w.c.serialization === "none") return;
@@ -167,7 +274,7 @@
     if (banner.__h !== h) { banner.__h = h; banner.innerHTML = h; }
   }
   // notice(文, 小さい文): 画面の上に知らせを出す（"" で消す）。ゲームの中の「切れた人を待っている」などに使う
-  window.ykgNet = { get lost() { return lostSec; }, onChange(fn) { netFns.add(fn); return () => netFns.delete(fn); }, notice(t, sub) { notice = t ? { t, sub } : null; showBanner(); } };
+  window.ykgNet = { get lost() { return lostSec; }, get cut() { return hostCut(); }, onChange(fn) { netFns.add(fn); return () => netFns.delete(fn); }, notice(t, sub) { notice = t ? { t, sub } : null; showBanner(); } };
 
   // このタブの決まった ID（つなぎ直しても同じ人だとわかるように。2 人用のゲームで、つなぎ直した人が観戦にされないように）
   try {
@@ -380,7 +487,7 @@
     let tries = 0;
     const open = () => {
       if (leaving) return;
-      peer = new Peer(ID);
+      peer = new Peer(ID); peer.__beacon = true;
       peer.on("connection", conn => {
         conn.on("data", m => {
           if (!m) return;

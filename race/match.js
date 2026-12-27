@@ -34,8 +34,9 @@ const LEAD = 6500, LOADMAX = 9000, GRACE = 500, RESULT = 8300, SHOP = 60000, RES
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, FRESH = () => ({ pts: 0, coins: 0, items: [], g: {}, sh: 0, key: 0, rd: false, last: 0 }), CMAX = 60000, BOMB_K = new Set(["stk", "slp", "smk"]);
 
 export class Match {
-  constructor({ send, now, rnd = Math.random, rounds = 5 }) {
-    this.send = send; this.now = now; this.rnd = rnd; this.next = 0; this.ids = new Map(); this.rec = new Map(); this.log = []; this.dirty = false; this.endAt = 0;
+  // alone() = ホストの電波が切れていて、だれの知らせも届かない間 true
+  constructor({ send, now, rnd = Math.random, rounds = 5, alone = () => false }) {
+    this.alone = alone; this.cutT = this.calm = 0; this.send = send; this.now = now; this.rnd = rnd; this.next = 0; this.ids = new Map(); this.rec = new Map(); this.log = []; this.dirty = false; this.endAt = 0;
     this.S = { sc: "lobby", v: 0, rounds: ROUNDS.includes(rounds) ? rounds : 5, r: 0, order: [], P: [], R: null, rank: null, until: 0, shop: null };
   }
   // ---------- 出入り ----------
@@ -112,6 +113,9 @@ export class Match {
   tick() {
     const S = this.S, now = this.now(), on = this.active().filter(p => p.on), gap = now - (this.tk ?? now); this.tk = now;
     if (gap > 800) for (const [pid, c] of this.rec) if (pid) c.at = Math.min(now, c.at + gap);   // ホスト（0 番）が画面を離れていて止まっていた間は、ほかの人が「だまっていた」時間に数えない（2026-12-27。前は、もどった瞬間に全員が脱落した）
+    // Android ではページが動いたまま電波だけが止まるので、上の gap では分からない。ホストの電波が切れている間は、進行も「だまっている人」の判定も止める（2026-12-27。前は、ホストが約 11 秒離れると、動いているゲストが全員脱落した）
+    if (S.sc !== "lobby" && this.alone()) { if (!this.cutT) this.cutT = now - gap; for (const [pid, c] of this.rec) if (pid) c.at = now; return; }
+    if (this.cutT) { const d = now - this.cutT; this.cutT = 0; this.calm = now + 5000; this.endAt = 0; for (const [pid, c] of this.rec) if (pid) c.at = this.calm; if (S.sc !== "round" && S.until) { S.until += d; this.dirty = true; } }   // もどったあと 5 秒は、ほかの人の知らせ（たまっていたゴールなど）が届くのを待つ
     if (S.sc === "load") { if (now >= S.until || (on.length && on.every(p => p.rd))) { S.R.T0 = now + LEAD; S.sc = "round"; for (const c of this.rec.values()) c.at = S.R.T0; this.dirty = true; } }
     else if (S.sc === "round") {
       const st = STAGES[S.R.kind], t = this.raceT(), L = [...this.rec].map(([pid, c]) => ({ p: this.p(pid), c })).filter(x => x.p);
@@ -119,7 +123,7 @@ export class Match {
       const left = L.filter(({ p, c }) => p.on && !c.fin && !c.out).length, fin = L.filter(x => x.c.fin).length, solo = L.length < 2;
       const done = st.kind === "race" ? left === 0 || (fin > 0 && left <= 1 && !solo) : left <= (solo ? 0 : 1);
       if (!done) this.endAt = 0; else if (!this.endAt) this.endAt = now + GRACE;   // 決まる直前のゴールが、おくれて届くのを少し待つ
-      if ((this.endAt && now >= this.endAt) || t >= st.limit + GRACE / 1000) this.close();
+      if (now >= this.calm && ((this.endAt && now >= this.endAt) || t >= st.limit + GRACE / 1000)) this.close();
     } else if (S.sc === "result" && now >= S.until) { if (S.r + 1 >= S.order.length) this.final(); else { S.sc = "shop"; S.until = now + SHOP; S.shop = stock(this.rnd, on.length); for (const p of S.P) { p.rd = false; p.buys = []; p.candy = 0; } this.dirty = true; } }
     else if (S.sc === "shop") { let k = 0; ROOMS.forEach((m, r) => { const L = S.shop.L.slice(k, k + m); for (const q of L) if (!q.n && q.at && now >= q.at && S.until - now > 6000) { const o = put(this.rnd, r, on.length, new Set(L.map(e => e.s)), S.shop.fest); for (const p of S.P) p.buys = (p.buys || []).filter(b => S.shop.L[b.i] !== q); delete q.off; Object.assign(q, o, { at: 0, nw: 1 }); this.dirty = true; } k += m + (r < 3 ? 1 : 0); });   // 売り切れた台には、少しして新しい品物がならぶ
       if (on.length && on.every(p => p.rd)) { if (S.until > now + 900) { S.until = now + 900; this.dirty = true; } } if (now >= S.until) { S.r++; this.begin(); } }

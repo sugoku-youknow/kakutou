@@ -58,7 +58,8 @@ export class Network {
     this._localId = null;
   }
 
-  get selfId() { return this.peer ? this.peer.id : this._localId; }
+  // 中継の線をつなぎ直している間は peer.id が空になるので、その前の番号を使う（同じ番号でつなぎ直す。2026-12-27）
+  get selfId() { return this.peer ? this.peer.id || this.peer._lastServerId : this._localId; }
   static get available() { return typeof Peer === 'function'; }   // PeerJS が読みこめたか（オフラインだと無いことがある）
 
   // CPU と対戦: 通信せずに自分がホストになる（send はだれにも送らない）

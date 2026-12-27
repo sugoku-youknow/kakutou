@@ -296,7 +296,7 @@ body #ykgLobby .yl-bottom{border-top:0}body #ykgLobby .yl-main{border-radius:5px
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=16"></script>
+<script src="../party-beacon.js?v=17"></script>
 <script src="../ykg-sfx.js?v=1"></script>
 <script src="../ykg-ui.js?v=1"></script>
 <script>window.YkgUI||(window.YkgUI={active:false,icon:k=>({menu:"≡",back:"←",snd:"♪",mute:"×",help:"?"}[k]||""),menuButton(o){const b=document.createElement("button");b.type="button";b.className="yu-mb";b.style.cssText="position:absolute;left:8px;top:8px;width:46px;height:44px;z-index:5;pointer-events:auto;color:#222;background:#fff;border:2px solid #222;border-radius:8px;font:900 24px/1 sans-serif";b.textContent="≡";b.onclick=()=>o.onTap();return b},corner(){const d=document.createElement("div");d.refresh=()=>{};return d},open(o){const x=o.items&&o.items.exit;setTimeout(()=>{const y=confirm("退出しますか？");if(o.onClose)o.onClose(y?"move":"resume");if(y&&x)x()},0)},close(){}})</script>
@@ -961,6 +961,7 @@ function hostHandle(id, m) {
 function doAttack(aid, tid, primes) {
   const a = G.players.get(aid), t = G.players.get(tid);
   if (!a || !t || G.over || !a.alive || !t.alive || aid === tid) return;
+  if (cutOn && aid === 0) return;   // 自分の電波が切れて、みんなが止まっている間は打ち込めない（2026-12-27）
   if (!foe(a, t)) return;   // チーム戦: 味方には打ち込めない（2026-11-09）
   if (!Array.isArray(primes) || !primes.length || primes.length > 20 || !primes.every(isPrime)) return;
   const now = nowS();
@@ -1033,6 +1034,15 @@ const AWAY = 5000;   // これより長く（ミリ秒）止まっていたら
 function hostAwake(ms) {
   clockOff -= ms / 1000;
   const t = performance.now(); for (const c of host.conns.values()) { c.awake = t; c.seen = t; }
+}
+// 2026-12-27: Android では、離れてもページは動き続け、電波だけが止まる（上の「止まっていた時間」は 0 のまま）。
+// 自分の電波が切れて全員の知らせが止まっている間は、時計・CPU・時間切れ・「返事がない人」の判定を止める。前は、ホストが 40 秒離れるとホストの勝ちになっていた
+let cutOn = false;
+function hostCut(gap) {
+  cutOn = !!(window.ykgNet && ykgNet.cut); if (!cutOn) return false;
+  if (gap <= AWAY) clockOff -= gap / 1000;
+  const t = performance.now(); for (const c of host.conns.values()) { c.awake = t; c.seen = t; }
+  return true;
 }
 const lostAway = c => !!(c && c.awake && c.seen - c.awake < 3000 && performance.now() - c.seen > 1500);   // もどってから、返事がない
 function allLostAway() {
@@ -2399,7 +2409,7 @@ function frame(nowMs) {
 let hostLastT = performance.now(), tmSent = 0;
 setInterval(() => {
   const real = performance.now(), gap = real - hostLastT, dt = Math.min(0.1, gap / 1000); hostLastT = real;
-  if (gap > AWAY && mode === "host" && G && !G.over) hostAwake(gap);
+  if (mode === "host" && G && !G.over) { if (gap > AWAY) hostAwake(gap); if (hostCut(gap)) return; } else cutOn = false;
   hostTick(dt);
 }, 16);   // 2026-11-07: 60 回/秒（位置を 60 回/秒で配る）
 function hostTick(dt) {

@@ -9,7 +9,7 @@ export class Net {
   constructor({ party, av, onS, onE, onPos, onNote, away, rounds }) {
     Object.assign(this, { party, av, onPos, onNote: onNote || (() => {}), away }); this.host = party.role === "host"; this.id = "race-party-" + party.code; this.conns = new Map(); this.relay = new Relay(); this.tries = 0; this.dead = false;
     this.cl = new Client({ now, onS, onE, send: m => this.up(m) }); const ids = window.ykgId || {}; this.hello = { t: "hello", name: party.name, av, spec: !!party.spec, tab: ids.tab, dev: ids.dev };
-    if (this.host) { this.M = new Match({ now, rounds, send: (pid, m) => this.down(pid, m) }); const pid = this.M.join({ ...this.hello, spec: false }); this.cl.pid = pid; this.pid = pid; this.M.welcome(pid); this.tm = setInterval(() => { this.M.tick(); this.spread(); }, 33); this.listen(); } else this.seek();
+    if (this.host) { this.M = new Match({ now, rounds, alone: () => !!(window.ykgNet && window.ykgNet.cut), send: (pid, m) => this.down(pid, m) }); const pid = this.M.join({ ...this.hello, spec: false }); this.cl.pid = pid; this.pid = pid; this.M.welcome(pid); this.tm = setInterval(() => { this.M.tick(); this.spread(); }, 33); this.listen(); } else this.seek();
   }
   // ---------- ホスト ----------
   listen() {

@@ -230,9 +230,15 @@
   @media (min-aspect-ratio:1/1) {   /* 横長の画面: 左に題字、右に板 */
     .hm .hname { position:absolute; left:calc(env(safe-area-inset-left) + 5%); top:34%; margin:0; }
     .hm .hbot { width:min(440px,50%); margin:0 0 0 auto; } }
-  @media (min-aspect-ratio:1/1) and (max-height:480px) { .hm { padding-top:calc(env(safe-area-inset-top) + 6px); padding-right:calc(env(safe-area-inset-right) + 12px); }
+  @media (min-aspect-ratio:1/1) and (max-height:480px) { .hm { padding-top:calc(env(safe-area-inset-top) + 6px); padding-right:calc(env(safe-area-inset-right) + 12px); padding-left:calc(env(safe-area-inset-left) + 12px); }
     .hm .tabs { height:50px; } .hm .tabs button { height:36px; font-size:12px; flex-direction:row; align-items:center; justify-content:center; padding:0; } .hm .tabs button.on { height:46px; padding:0; font-size:13px; } .hm .tabs button svg { width:19px; height:18px; }
-    .hm .board { gap:5px; padding:9px 14px; } .hm .rw { min-height:34px; } .hm .rw > .lb { font-size:12px; } .hm .rw > .lb b { font-size:16px; } .hm .rw > .lb br { display:none; } .hm .sg button, .hm input, .hm .join { height:33px; font-size:13px; } .hm .stk { height:38px; } .hm .go2 { height:42px; font-size:19px; } .hm .hname { left:5%; } .hm .hname i { width:54px; height:58px; font-size:33px; } .hm .note { display:none; } }
+    .hm .board { gap:5px; padding:9px 14px; } .hm .rw { min-height:34px; } .hm .rw > .lb { font-size:12px; } .hm .rw > .lb b { font-size:16px; } .hm .rw > .lb br { display:none; } .hm .sg button, .hm input, .hm .join { height:33px; font-size:13px; } .hm .stk { height:38px; } .hm .stk button:nth-child(1) { height:20px !important; } .hm .stk button:nth-child(2) { height:26px !important; } .hm .stk button:nth-child(3) { height:32px !important; } .hm .stk button:nth-child(4) { height:38px !important; } .hm .go2 { height:42px; font-size:19px; } .hm .hname { left:max(5%,calc(env(safe-area-inset-left) + 8px)); } .hm .hname i { width:54px; height:58px; font-size:33px; } .hm .note { display:none; } }
+  /* 2026-12-27: もっと低い横画面（iPhone の Safari でタブが 2 つ以上あるときなど。高さ 265〜325）では「スタート」が下に隠れていたので、
+     板を右上のボタンの左へ寄せて、画面の上から使う */
+  @media (min-aspect-ratio:1/1) and (max-height:325px) { .hm .hback { position:absolute; } .hm .hbot { width:min(400px,46%); margin-right:130px; }
+    .hm .tabs { height:42px; } .hm .tabs button { height:32px; } .hm .tabs button.on { height:39px; }
+    .hm .board { gap:4px; padding:6px 14px; } .hm .rw { min-height:30px; } .hm .sg button, .hm input, .hm .join { height:29px; } .hm .stk { height:32px; } .hm .stk button:nth-child(3) { height:29px !important; } .hm .stk button:nth-child(4) { height:32px !important; } .hm .stk button:nth-child(2) { height:25px !important; } .hm .go2 { height:37px; margin-top:1px; }
+    .hm .hname { left:calc(env(safe-area-inset-left) + 12px); gap:3px; } .hm .hname i { width:44px; height:48px; font-size:27px; } }
   /* 試合中: 左上に ≡、そのとなりに番の札、右上に積んだ数 */
   .hudt { position:absolute; left:calc(env(safe-area-inset-left) + 62px); right:calc(env(safe-area-inset-right) + 8px); top:calc(env(safe-area-inset-top) + 8px); display:flex; align-items:flex-start; justify-content:space-between; gap:8px; color:#4a2e14; pointer-events:none; }
   .hudt .tn { height:44px; padding:0 14px; display:flex; align-items:center; min-width:0; font-size:17px; font-weight:900; background:#fffaf0; border:3px solid #4a2e14; border-radius:12px; box-shadow:0 4px 0 #4a2e14; }
@@ -260,7 +266,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=16"></script>
+<script src="../party-beacon.js?v=17"></script>
 <script src="../ykg-sfx.js?v=1"></script>
 <script src="../ykg-ui.js?v=1"></script>
 <script>window.YkgUI||(window.YkgUI={active:false,icon:k=>({menu:"≡",back:"←",snd:"♪",mute:"×",help:"?"}[k]||""),menuButton(o){const b=document.createElement("button");b.type="button";b.className="yu-mb";b.style.cssText="position:absolute;left:8px;top:8px;width:46px;height:44px;z-index:5;pointer-events:auto;color:#222;background:#fff;border:2px solid #222;border-radius:8px;font:900 24px/1 sans-serif";b.textContent="≡";b.onclick=()=>o.onTap();return b},corner(){const d=document.createElement("div");d.refresh=()=>{};return d},open(o){const x=o.items&&o.items.exit;setTimeout(()=>{const y=confirm("退出しますか？");if(o.onClose)o.onClose(y?"move":"resume");if(y&&x)x()},0)},close(){}})</script>
