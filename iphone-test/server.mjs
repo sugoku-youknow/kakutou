@@ -11,8 +11,8 @@ export function serve(port = 8123, host = "127.0.0.1") {
     if (p === "/__rig/poll") { const pid = u.searchParams.get("pid"); let g = pages.get(pid); if (!g) pages.set(pid, g = { pid, path: u.searchParams.get("path"), ua: u.searchParams.get("ua"), born: Date.now(), cmds: [] }); g.seen = Date.now(); g.res = r; const send = () => { if (g.cmds.length && g.res === r) { g.res = null; r.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); r.end(JSON.stringify(g.cmds.shift())); } }; g.kick = send; q.on("close", () => { if (g.res === r) g.res = null; }); setTimeout(() => { if (g.res === r) { g.res = null; r.writeHead(204); r.end(); } }, 8000); send(); return; }
     if (p === "/__rig/done") { let b = ""; q.on("data", d => b += d); q.on("end", () => { r.end("ok"); try { const o = JSON.parse(b), w = wait.get(o.id); if (w) { wait.delete(o.id); "err" in o ? w[1](new Error(o.err)) : w[0](o.v); } } catch (e) {} }); return; }
     if (p === "/__blank") { r.writeHead(200, { "content-type": "text/html" }); r.end("<!doctype html><script>" + RIG + "</script>"); return; }
-    if (p.endsWith("/")) p += "index.html"; const f = path.join(ROOT, p);
-    if (!path.resolve(f).startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { miss.push(p); r.writeHead(404); r.end(); return; }
+    if (p.endsWith("/")) p += "index.html"; const base = p.startsWith("/iphone-test/") ? path.join(import.meta.dirname, "..") : ROOT, f = path.join(base, p);
+    if (!path.resolve(f).startsWith(base) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { miss.push(p); r.writeHead(404); r.end(); return; }
     r.writeHead(200, { "content-type": MIME[path.extname(f)] || "application/octet-stream", "cache-control": "no-store" });
     if (f.endsWith("index.html")) { let h = fs.readFileSync(f, "utf8");
       h = h.replace(/<script type="module">/g, '<script type="module">window.__ev=s=>eval(s);').replace(/<script>(\s*)\(function ?\(\) ?\{/g, (m, s) => `<script>${s}(function(){window.__ev=s=>eval(s);`);

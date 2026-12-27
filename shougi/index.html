@@ -194,7 +194,7 @@
   html body #ykgLobby .yl-top{height:62px;border:0;background:linear-gradient(rgba(255,220,170,.14),rgba(0,0,0,.25)),var(--beam) 0 0/100% 100%;box-shadow:inset 0 -2px 0 rgba(10,2,0,.6),0 7px 10px rgba(24,8,0,.45);}
   html body #ykgLobby .yl-title{font-family:var(--brush);font-weight:400;font-size:21px;color:var(--cream);text-shadow:0 2px 2px #000;} html body #ykgLobby .yl-code{color:#e8cf96;}
   html body #ykgLobby .yl-back,#ykgBack{border:0;border-radius:5px;height:44px;padding:0 13px;color:var(--cream);font-size:15px;font-weight:700;background:linear-gradient(180deg,rgba(255,232,196,.26),rgba(255,232,196,.04) 46%,rgba(0,0,0,.2) 47%),var(--lac);box-shadow:inset 0 0 0 1px #110703,inset 0 0 0 2px rgba(217,181,102,.55),0 3px 0 #110703,0 6px 8px rgba(10,2,0,.5);}
-  #ykgBack{position:fixed;top:calc(var(--sat) + 8px);left:calc(var(--sal) + 8px);z-index:60;} body[data-view=play] #ykgBack,body[data-view=over] #ykgBack,body[data-view=count] #ykgBack{display:none;}
+  #ykgBack{position:fixed;top:calc(var(--sat) + 8px);left:calc(var(--sal) + 8px);z-index:60;} body[data-view=play] #ykgBack,body[data-view=over] #ykgBack,body[data-view=count] #ykgBack{display:none;} .ykg-guest-lock #overlayMenuBtn{display:none;}
   html body #ykgLobby .yl-card{background:none;border:0;border-radius:0;padding:4px 0;} html body #ykgLobby .yl-card h3{font-family:var(--brush);font-weight:400;font-size:20px;color:#fff2d4;text-shadow:0 1px 2px rgba(30,8,0,.85);}
   html body #ykgLobby .yl-members{gap:12px 11px;} html body #ykgLobby .yl-members span{border-radius:3px;color:var(--ink);font-family:var(--min);font-weight:700;font-size:16px;padding:9px 14px;background:linear-gradient(100deg,rgba(255,252,232,.5),rgba(255,252,232,0) 45%,rgba(90,44,4,.16)),var(--hinoki) 40% 60%/200px auto;box-shadow:inset 1px 1px 0 rgba(255,253,236,.9),1px 2px 0 #a87a3e,2px 3px 0 #6e4718,4px 7px 8px rgba(20,8,0,.45);} html body #ykgLobby .yl-members span.me{outline:0;box-shadow:inset 1px 1px 0 rgba(255,253,236,.9),inset 0 -3px 0 #b8321c,1px 2px 0 #a87a3e,2px 3px 0 #6e4718,4px 7px 8px rgba(20,8,0,.45);} html body #ykgLobby .yl-members small{color:#7d4a18;}
   html body #ykgLobby .yl-rules{color:#2a1b0e;font-size:14.5px;padding:14px 16px;background:radial-gradient(130% 80% at 40% 20%,#fffbed,#f2e5c4);box-shadow:inset 0 0 0 1px #b8924a,0 6px 9px rgba(24,8,0,.45);}
@@ -202,6 +202,8 @@
   html body #ykgLobby .yl-bottom{border:0;} html body #ykgLobby .yl-main{border-radius:5px;height:62px;padding:0;color:#fff2da;font-family:var(--brush);font-weight:400;font-size:27px;text-shadow:0 2px 2px rgba(50,0,0,.6);background:radial-gradient(120% 90% at 22% 0,rgba(255,206,170,.6),rgba(255,206,170,0) 46%),linear-gradient(#c23b22,#8c1f10);box-shadow:inset 0 0 0 2px #571007,inset 0 0 0 3px #e6a765,0 5px 0 #4d0e06,0 12px 14px rgba(20,4,0,.5);} html body #ykgLobby .yl-main:disabled{color:#d9c0a0;text-shadow:none;background:linear-gradient(#6b4230,#4b2a1d);box-shadow:inset 0 0 0 2px #2b140a,inset 0 0 0 3px #93704e,0 5px 0 #251008;} html body #ykgLobby .yl-wait,html body #ykgLobby .yl-status{color:#fff2d4;}
 
   /* ---- よこ向き: 盤をまん中に、駒台を左右に ---- */
+  /* 本当に見えている高さ。iPhone の Safari の 100vh は、上の帯を引く前の高さなので、横画面で札の下が切れていた（2026-12-27） */
+  :root{--h100:100vh;} @supports (height:100dvh){ :root{--h100:100dvh;} }
   @media (orientation:landscape) and (max-height:520px){
     #battleScreen.active{flex-direction:row;justify-content:center;align-items:stretch;gap:12px;padding:8px calc(var(--sar) + 10px) calc(var(--sab) + 6px) calc(var(--sal) + 10px);}
     .board-frame{align-self:center;order:0;margin-bottom:12px;} .board-frame::after{height:12px;}
@@ -209,10 +211,10 @@
     .seat.top .plate{height:auto;padding:0;background:none;border:0;box-shadow:none;margin-top:54px;} .plate{height:auto;padding:0;flex-wrap:wrap;gap:8px;} .seat.bot .plate{order:0;} .kc{margin-left:0;} .plate{gap:6px;} .plate .tag{height:38px;padding-right:9px;font-size:15px;gap:5px;} .plate .kc{width:29px;height:33px;order:-1;}
     .hand{height:auto;width:100%;padding:6px;flex:none;} .seat.top .hand{margin-bottom:auto;} .hand-pieces{height:auto;grid-template-columns:repeat(4,1fr);gap:4px 0;} .hand-piece{height:46px;} .hand-piece .st{width:36px;height:40px;}
     .bar{height:calc(var(--sat) + 56px);} .bar>.nuri,.bar h2{top:calc(var(--sat) + 5px);} .p,.rbody{top:calc(var(--sat) + 56px);} .yu-c.yu-fs{top:calc(var(--sat) + 5px);}
-    #homeArt{height:100%;} .kake{left:auto;right:calc(var(--sar) + 34px);gap:16px;} .kanban{height:calc(100vh - 92px);font-size:calc((100vh - 118px)/8.3);width:74px;} .kake .fuda{height:calc(100vh - 150px);width:62px;font-size:25px;} .kake .fuda.big{height:calc(100vh - 124px);font-size:28px;}
+    #homeArt{height:100%;} .kake{left:auto;right:calc(var(--sar) + 34px);gap:16px;} .kanban{height:calc(var(--h100) - 92px);font-size:calc((var(--h100) - 118px)/8.3);width:74px;} .kake .fuda{height:calc(var(--h100) - 150px);width:62px;font-size:min(25px,calc((var(--h100) - 162px)/6.4));} .kake .fuda.big{height:calc(var(--h100) - 124px);font-size:min(28px,calc((var(--h100) - 136px)/4.6));}
     .p-cpu,.p-friend{flex-direction:row;align-items:center;justify-content:center;gap:22px;} .p-cpu>*{width:auto;flex:1 1 0;max-width:270px;} .p-cpu .seg .fuda,#cpuModeSeg .fuda{height:138px;font-size:18px;white-space:nowrap;} .seg{gap:9px;} .p-cpu .shu{flex:0 0 150px;height:120px;font-size:32px;padding:0;} .p-friend>*{flex:1 1 0;max-width:350px;} .p-friend .mk{flex:0 0 210px;} .p-friend .lbl{margin-bottom:7px;font-size:19px;line-height:1.2;} .pad{gap:8px 9px;} .pad .fuda{height:min(50px,13vh);} #connectBtn{height:52px;margin-top:14px!important;}
     .rbody{display:grid;grid-template-columns:1fr 250px;align-content:start;gap:10px 18px;padding-top:12px;} .rbody>*{width:auto;} #seatSlot{grid-row:1/4;} .kakeita{min-height:92px;} #readyRow{margin:0;}
-    .overlay{flex-direction:row;gap:34px;} .jiku{height:calc(100vh - 44px);width:210px;padding:20px 18px 24px;} #winText{font-size:min(30vh,110px);} #winText.long{font-size:12vh;} .obtn{flex-direction:column;width:200px;} .obtn>*{flex:none!important;height:56px;}
+    .overlay{flex-direction:row;gap:34px;} .jiku{height:calc(var(--h100) - 44px);width:210px;padding:20px 18px 24px;} #winText{font-size:min(30vh,110px);} #winText.long{font-size:12vh;} .obtn{flex-direction:column;width:200px;} .obtn>*{flex:none!important;height:56px;}
     .washi{width:min(740px,100%);} .washi h2{padding:16px 0 4px;font-size:23px;} .washi .bd{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;} .washi .r{grid-template-columns:76px 1fr;gap:10px;font-size:13.5px;line-height:1.450;padding:5px 0;} .washi .r+.r{border-top:0;} .washi canvas{width:76px;height:57px;} .washi .shu{height:44px;margin:6px auto 14px;width:220px;}
   }
   @media (orientation:portrait) and (max-height:700px){ :root{--tray:51px;} .seat.top .plate{height:calc(var(--sat) + 54px);} .plate{height:42px;} .seat.top{gap:6px;} .seat.bot{gap:4px;} #battleScreen.active{padding-bottom:calc(var(--sab) + 5px);} .rbody{gap:9px;padding-top:12px;} .kakeita{min-height:98px;padding-top:9px;padding-bottom:11px;} .lbl{margin-bottom:7px;} .p-cpu{gap:6px;} }
@@ -300,7 +302,7 @@
 <section id="help" role="dialog" aria-label="あそびかた"></section>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=16"></script>
+<script src="../party-beacon.js?v=17"></script>
 <script src="../ykg-sfx.js?v=1"></script>
 <!-- 2026-12-24: 共通のボタンの置き場所とメニュー（YkgUI）。読めなかったときの小さい代わりつき -->
 <script src="../ykg-ui.js?v=1"></script>
@@ -1288,8 +1290,10 @@ const ART = (() => {
 
   let onlineMode = false;   // 2026-11-09: 部屋を作る・入るを始めたら true（「メニューへ」を隠す）
   function showScreen(name){
-    // 2026-11-12: パーティでないオンライン対局にも「退出する」を出す。パーティは左上の「← 一覧」
-    const om = document.getElementById('overlayMenuBtn'); if(om){ om.style.display = PARTY ? 'none' : ''; om.textContent = onlineMode ? '退出する' : 'メニューへ'; }
+    // 2026-11-12: パーティでないオンライン対局にも「退出する」を出す
+    // 2026-12-27: パーティは「ゲーム一覧へ」。前は出していなかったので、決着の画面から出られなかった（ホストとつながっているゲストには CSS で隠す）
+    const om = document.getElementById('overlayMenuBtn'); if(om) om.textContent = !onlineMode ? 'メニューへ' : PARTY ? 'ゲーム一覧へ' : '退出する';
+    if(name==='lobby') netLost = false;   // 2026-12-27: 前の対局の「ホストとの接続が切れました」を、次の対局に残さない
     lobbyScreen.classList.toggle('active', name==='lobby');
     battleScreen.classList.toggle('active', name==='battle');
     if(name==='battle') requestAnimationFrame(fitBoard);
@@ -1421,6 +1425,7 @@ const ART = (() => {
   function seatsChanged(){
     if(!isHost) return;
     readyState = {sente: readyIds.has('host'), gote: allReady()};
+    if(countdownUntil>0 && !matchStarted && !allReady()){ clearTimeout(startT); countdownUntil = 0; }   // 2026-12-27: 3・2・1 の間に相手が抜けた: 始めない
     checkMatchStart();
     if(netActive) broadcastSync();
     updateReadyUI();
@@ -1720,10 +1725,12 @@ const ART = (() => {
     renderPlates();
   }
 
+  let startT = 0;   // 3・2・1 のタイマー
   function checkMatchStart(){
     if(isHost && allReady() && !matchStarted && countdownUntil<=0){   // 2026-11-09: 座っている人全員＋後手に誰か（CPU でもよい）
       countdownUntil = now()+3000;
-      setTimeout(()=>{
+      startT = setTimeout(()=>{
+        if(!allReady()){ seatsChanged(); return; }   // 数えている間に、席の人がかわった（seatsChanged で数えるのをやめる）
         if(!matchStarted){
           matchStarted = true;
           countdownUntil = 0;
@@ -1808,9 +1815,13 @@ const ART = (() => {
       // 「3 人目」として観戦にされ、「準備完了」が出なかった。観戦を選んだ人と、相手がいるときの別の人だけ観戦にする
       const meta = c.metadata || {};
       const sameTab = !!(PARTY && conn && meta.tab && conn.metadata && conn.metadata.tab === meta.tab);
+      // 2026-12-27: 前のつながりが切れたことに、まだ気づいていないうちに入り直した人（同じタブ、または同じ端末で前のほうがもう届いていない）。
+      // 前のつながりを先に片づけて、その席を渡す（前は観戦のままになって、指せなかった）
+      let carry = null, wasConn = false;
+      if(!meta.spec && !sameTab) for(const o of allRemotes()) if(o.__seat && samePerson(o.metadata, meta) && ((meta.tab && o.metadata.tab === meta.tab) || !alive(o))){ carry = o.__seat; o.__seat = null; wasConn = o === conn; try { o.close(); } catch(e){} break; }
       // 2026-11-09: パーティでなくても、2 人目より後に来た人は（断らずに）観戦にする。ホストが席を決めればチームに入れる
       // 2026-11-09: 対局中に席の人が抜けていたら、つなぎ直してきた人（観戦でない人）にその席を返す（前は観戦にされて二度と指せなかった）
-      const reseat = (!meta.spec && !sameTab && matchStarted && lostSeats.length) ? lostSeats.shift() : null;
+      const reseat = carry && (matchStarted || !wasConn) ? carry : (!meta.spec && !sameTab && matchStarted && lostSeats.length) ? lostSeats.shift() : null;
       if(meta.spec || reseat || (conn && conn.open && !sameTab)){   // 観戦を選んだ人・3 人目以降は観戦
         c.__seat = reseat;
         c.on('open', ()=>{
@@ -1821,13 +1832,15 @@ const ART = (() => {
         c.on('data', (data)=>{ handleRemote(data, c); });
         c.on('close', ()=>{
           spectators = spectators.filter(x => x !== c); readyIds.delete(c.peer);
-          if(c.__seat && matchStarted) lostSeats.push(c.__seat);
-          if(c.__seat && !matchStarted) seatsChanged(); else { syncLobby(); renderSeatPanel(); }
+          const had = c.__seat; if(had) freeSeat(c);
+          if(had && !matchStarted) seatsChanged(); else { syncLobby(); renderSeatPanel(); }
         });
         return;
       }
       // 2026-11-09: つなぎ直した同じ人は前の席のまま。対局が始まってから来た人は観戦
-      c.__seat = (sameTab && conn) ? conn.__seat : (matchStarted ? null : 'gote');
+      let own = sameTab && conn ? conn.__seat : null;
+      if(own && matchStarted && !conn.open){ const i = lostSeats.indexOf(own); if(i >= 0) lostSeats.splice(i, 1); else own = null; }   // 切れたあとに来た: 空けてあった席をもらう（もうほかの人に渡していたら観戦）
+      c.__seat = (sameTab && conn) ? own : (matchStarted ? null : carry || 'gote');
       if(sameTab && conn && readyIds.has(conn.peer)) readyIds.add(c.peer);
       if(PARTY && conn && conn !== c){ const old = conn; old.__replaced = true; try { old.close(); } catch(e){} }   // 前のつなぎは静かに閉じる
       conn = c;
@@ -1844,7 +1857,7 @@ const ART = (() => {
       conn.on('data', (data)=>{ if(conn === c) handleRemote(data, c); });
       conn.on('close', ()=>{
         if(c.__replaced || conn !== c) return;
-        if(c.__seat && matchStarted) lostSeats.push(c.__seat);
+        if(c.__seat) freeSeat(c);
         peerCount = 0;
         readyIds.delete(c.peer);
         if(!matchStarted) seatsChanged();
@@ -1860,6 +1873,7 @@ const ART = (() => {
         setTimeout(createRoom, 1000);
         return;
       }
+      if(netActive) return;   // 2026-12-27: 部屋を開いたあとのエラー（もういないゲストへの返事が届かなかった など）では、部屋を閉じない
       connectBtn.disabled = false;
       createRoomBtn.disabled = false;
       roomCreator = false;
@@ -1872,6 +1886,18 @@ const ART = (() => {
       showScreen('lobby');
     });
   }
+
+  // 2026-12-27: 席の人のつながりが切れた。もう入り直して観戦になっていたら、その場で席を返す。まだなら、次に来たときに返す
+  function freeSeat(c){
+    const seat = c.__seat;
+    const back = allRemotes().find(x => x !== c && !x.__seat && x.metadata && !x.metadata.spec && samePerson(c.metadata, x.metadata));
+    if(!back){ if(matchStarted) lostSeats.push(seat); return; }
+    c.__seat = null; back.__seat = seat; try { back.send({kind:'seat', color: seat}); } catch(e){}
+    broadcastSync(); syncLobby(); renderSeatPanel(); renderPlates();
+  }
+  const samePerson = (a, b) => !!(a && b && ((a.tab && a.tab === b.tab) || (a.dev && a.dev === b.dev)));
+  const alive = c => { const pc = c.peerConnection; return !!c.open && !(pc && (/disconnected|failed|closed/.test(pc.connectionState) || /disconnected|failed|closed/.test(pc.iceConnectionState))); };
+  // 相手のアプリが急に終わったときは、party-beacon.js が道をつなぎ直そうとして、だめなら閉じる（close が届く）
 
   function connectRoom(){
     const code = roomInput.value.trim();
@@ -1898,7 +1924,7 @@ const ART = (() => {
     peer = new Peer();
 
     peer.on('open', ()=>{
-      const c = conn = peer.connect(netId(code), {reliable:true, metadata: {spec: !!(PARTY && PARTY.spec), tab: window.ykgTabId, name: PARTY ? PARTY.name : ''}});
+      const c = conn = peer.connect(netId(code), {reliable:true, metadata: {spec: !!(PARTY && PARTY.spec), tab: window.ykgTabId, dev: (window.ykgId || {}).dev, name: PARTY ? PARTY.name : ''}});
       netSend = netSendFn;
       // パーティ: ホストの部屋がまだ開いていないとき。PeerJS は 2 回目以降の「見つからない」を知らせないことがあるので、
       // 2.5 秒たってもつながらなければ peer から作り直してつなぎ直す
@@ -1938,6 +1964,7 @@ const ART = (() => {
       conn.on('error', (err)=>{
         if(PARTY) return;   // パーティ: 上の時間切れで探し直す
         console.error(err);
+        if(conn === c && colorAssigned){ if(!c.open){ netLost = true; setBattleStatus('ホストとの接続が切れました'); } return; }   // 2026-12-27: 部屋に入ったあとに切れた（前は「部屋番号を確認してください」と出て、次の対局もできなかった）
         connectBtn.disabled = false;
         createRoomBtn.disabled = false;
         showSub('friend');
@@ -1949,6 +1976,7 @@ const ART = (() => {
     peer.on('error', (err)=>{
       if(PARTY && err.type === 'peer-unavailable') return;   // パーティ: ホストがまだ来ていない。時間切れで探し直す
       console.error(err);
+      if(colorAssigned && conn && conn.open) return;   // 2026-12-27: ホストとつながったまま、合図のサーバーだけ切れた: 対局はそのまま続ける
       const msg = (err.type === 'peer-unavailable')
         ? '部屋が見つかりません。番号をご確認ください'
         : '接続エラーが発生しました(' + err.type + ')';
@@ -1985,7 +2013,7 @@ const ART = (() => {
   }
   function backToMenu(sure){   // sure = true: ≡ メニューの「退出」から（もう選んだあとなので、もう一度は聞かない）
     if(onlineMode){
-      if(PARTY) return;   // パーティは「← 一覧」で戻る
+      if(PARTY){ toGames(); return; }   // パーティは、みんなでゲーム一覧へ
       const connected = isHost ? allRemotes().length > 0 : !!(conn && conn.open);
       if(connected && sure!==true && !confirm('部屋から退出しますか？' + (isHost ? '（相手との接続も切れます）' : ''))) return;
       try { if(peer) peer.destroy(); } catch(e){}

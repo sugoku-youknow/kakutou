@@ -232,7 +232,13 @@
     .hm .hbot { width:min(440px,50%); margin:0 0 0 auto; } }
   @media (min-aspect-ratio:1/1) and (max-height:480px) { .hm { padding-top:calc(env(safe-area-inset-top) + 6px); padding-right:calc(env(safe-area-inset-right) + 12px); }
     .hm .tabs { height:50px; } .hm .tabs button { height:36px; font-size:12px; flex-direction:row; align-items:center; justify-content:center; padding:0; } .hm .tabs button.on { height:46px; padding:0; font-size:13px; } .hm .tabs button svg { width:19px; height:18px; }
-    .hm .board { gap:5px; padding:9px 14px; } .hm .rw { min-height:34px; } .hm .rw > .lb { font-size:12px; } .hm .rw > .lb b { font-size:16px; } .hm .rw > .lb br { display:none; } .hm .sg button, .hm input, .hm .join { height:33px; font-size:13px; } .hm .stk { height:38px; } .hm .go2 { height:42px; font-size:19px; } .hm .hname { left:5%; } .hm .hname i { width:54px; height:58px; font-size:33px; } .hm .note { display:none; } }
+    .hm .board { gap:5px; padding:9px 14px; } .hm .rw { min-height:34px; } .hm .rw > .lb { font-size:12px; } .hm .rw > .lb b { font-size:16px; } .hm .rw > .lb br { display:none; } .hm .sg button, .hm input, .hm .join { height:33px; font-size:13px; } .hm .stk { height:38px; } .hm .stk button:nth-child(1) { height:20px !important; } .hm .stk button:nth-child(2) { height:26px !important; } .hm .stk button:nth-child(3) { height:32px !important; } .hm .stk button:nth-child(4) { height:38px !important; } .hm .go2 { height:42px; font-size:19px; } .hm .hname { left:5%; } .hm .hname i { width:54px; height:58px; font-size:33px; } .hm .note { display:none; } }
+  /* 2026-12-27: もっと低い横画面（iPhone の Safari でタブが 2 つ以上あるときなど。高さ 265〜325）では「スタート」が下に隠れていたので、
+     板を右上のボタンの左へ寄せて、画面の上から使う */
+  @media (min-aspect-ratio:1/1) and (max-height:325px) { .hm .hback { position:absolute; } .hm .hbot { width:min(400px,46%); margin-right:130px; }
+    .hm .tabs { height:42px; } .hm .tabs button { height:32px; } .hm .tabs button.on { height:39px; }
+    .hm .board { gap:4px; padding:6px 14px; } .hm .rw { min-height:30px; } .hm .sg button, .hm input, .hm .join { height:29px; } .hm .stk { height:32px; } .hm .stk button:nth-child(3) { height:29px !important; } .hm .stk button:nth-child(4) { height:32px !important; } .hm .stk button:nth-child(2) { height:25px !important; } .hm .go2 { height:37px; margin-top:1px; }
+    .hm .hname { left:calc(env(safe-area-inset-left) + 12px); gap:3px; } .hm .hname i { width:44px; height:48px; font-size:27px; } }
   /* 試合中: 左上に ≡、そのとなりに番の札、右上に積んだ数 */
   .hudt { position:absolute; left:calc(env(safe-area-inset-left) + 62px); right:calc(env(safe-area-inset-right) + 8px); top:calc(env(safe-area-inset-top) + 8px); display:flex; align-items:flex-start; justify-content:space-between; gap:8px; color:#4a2e14; pointer-events:none; }
   .hudt .tn { height:44px; padding:0 14px; display:flex; align-items:center; min-width:0; font-size:17px; font-weight:900; background:#fffaf0; border:3px solid #4a2e14; border-radius:12px; box-shadow:0 4px 0 #4a2e14; }
@@ -260,7 +266,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=16"></script>
+<script src="../party-beacon.js?v=17"></script>
 <script src="../ykg-sfx.js?v=1"></script>
 <script src="../ykg-ui.js?v=1"></script>
 <script>window.YkgUI||(window.YkgUI={active:false,icon:k=>({menu:"≡",back:"←",snd:"♪",mute:"×",help:"?"}[k]||""),menuButton(o){const b=document.createElement("button");b.type="button";b.className="yu-mb";b.style.cssText="position:absolute;left:8px;top:8px;width:46px;height:44px;z-index:5;pointer-events:auto;color:#222;background:#fff;border:2px solid #222;border-radius:8px;font:900 24px/1 sans-serif";b.textContent="≡";b.onclick=()=>o.onTap();return b},corner(){const d=document.createElement("div");d.refresh=()=>{};return d},open(o){const x=o.items&&o.items.exit;setTimeout(()=>{const y=confirm("退出しますか？");if(o.onClose)o.onClose(y?"move":"resume");if(y&&x)x()},0)},close(){}})</script>
@@ -1020,9 +1026,28 @@ function startDrag(x, y) {
   const off0 = (p.x - o.x) * axis.x + (p.z - o.z) * axis.z;
   drag = { axis, off0, target: off0, ty: facing ? null : p.y, py0: p.y, y0: turnPos[sel].y, A, U, det, sx: x, sy: y };
 }
+// 2026-12-27: 指を離した知らせが届かないことがある。前は、その指が残って、次から 1 本の指が 2 本にかぞえられていた（ブロックを押せない）。
+// touch のイベントに毎回入っている「今さわっている指の全部」とくらべて、もうない指は離したことにする
+// 今さわっている指（touches）と組になるものを、近い順に外していって、残った「もう画面にない指」の番号を返す。L: [番号, x, y] のリスト
+function lostFingers(L, touches) {
+  const left = L.slice();
+  for (const t of touches) { let k = -1, b = Infinity; left.forEach((p, i) => { const d = Math.hypot(p[1] - t.clientX, p[2] - t.clientY); if (d < b) { b = d; k = i; } }); if (k >= 0) left.splice(k, 1); }
+  return left.map(p => p[0]);
+}
+function dropPtrs(touches) {
+  const L = lostFingers([...ptrs].filter(([, p]) => p.t).map(([id, p]) => [id, p.x, p.y]), touches); if (!L.length) return;
+  for (const id of L) pointerEnd({ pointerId: id }, true);
+  if (ptrs.size === 2) startPinch();
+}
+for (const ev of ["touchstart", "touchmove", "touchend", "touchcancel"]) addEventListener(ev, e => { if (ptrs.size) dropPtrs(Array.from(e.touches).filter(t => t.target === canvas)); }, { capture: true, passive: true });
+function startPinch() {
+  const [a, b] = [...ptrs.values()];
+  gesture = { type: "pinch", d0: Math.hypot(a.x - b.x, a.y - b.y), dist0: cam.dist, ty0: cam.ty, my0: (a.y + b.y) / 2 };
+}
 canvas.addEventListener("pointerdown", e => {
+  const touch = e.pointerType === "touch"; if (touch && e.isPrimary) dropPtrs([]);   // 1 本目の指 = ほかの指はもう画面にない
   try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: touch });
   if (ptrs.size === 1) {
     const hit = pick(e.clientX, e.clientY);
     if (screen === "game" && isMine() && phase === "pull" && sel >= 0 && hit === sel) { startDrag(e.clientX, e.clientY); gesture = { type: "push" }; }
@@ -1031,13 +1056,12 @@ canvas.addEventListener("pointerdown", e => {
     cam.goal = null; cam.focus = null;
   } else if (ptrs.size === 2) {
     if (isMine()) drag = null;   // CPU の番の drag は CPU の指なので、2本指で拡大しても消さない（消すと CPU が止まる）
-    const [a, b] = [...ptrs.values()];
-    gesture = { type: "pinch", d0: Math.hypot(a.x - b.x, a.y - b.y), dist0: cam.dist, ty0: cam.ty, my0: (a.y + b.y) / 2 };
+    startPinch();
   }
 });
 canvas.addEventListener("pointermove", e => {
   if (!ptrs.has(e.pointerId)) return;
-  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.pointerType === "touch" });
   if (!gesture) return;
   if (gesture.type === "orbit") {
     const dx = e.clientX - gesture.lx, dy = e.clientY - gesture.ly;
@@ -1080,10 +1104,10 @@ function startMove(x, y) {
   if (!h0) return { type: "orbit", hit: -1, moved: 99, lx: x, ly: y };
   return { type: "move", plane, h0, t0: c };
 }
-function pointerEnd(e) {
+function pointerEnd(e, lost) {   // lost: 離した知らせが届かなかった指（タップにはしない）
   if (!ptrs.has(e.pointerId)) return;
   ptrs.delete(e.pointerId);
-  if (gesture?.type === "orbit" && gesture.moved < 10 && gesture.hit >= 0 && ptrs.size === 0) tapBlock(gesture.hit);
+  if (lost !== true && gesture?.type === "orbit" && gesture.moved < 10 && gesture.hit >= 0 && ptrs.size === 0) tapBlock(gesture.hit);
   if (gesture?.type === "push" && isMine()) drag = null;   // 自分の番に押していた指が、CPU の番になってから離れても CPU の指は消さない
   if (gesture?.type === "move" && phase === "place" && isMine()) { const p = bodies[held].translation(); place.tx = p.x; place.ty = p.y; place.tz = p.z; }
   if (ptrs.size === 1) { const p = [...ptrs.values()][0]; gesture = { type: "orbit", hit: -1, moved: 99, lx: p.x, ly: p.y }; }
@@ -1333,12 +1357,22 @@ function hostAddCpu() {
   hostLobby();
 }
 function hostRemoveCpu(id) { host.cpus = host.cpus.filter(c => c.id !== id); host.team.delete(id); hostLobby(); }
+// 2026-12-27: 試合の途中で来て観戦になっていた人も、席があいていれば次の試合から遊ぶ人にする（観戦を選んだ人は、そのまま）
+function hostPromote() {
+  if (host.playing) return;
+  for (const [id, c] of host.conns) {
+    if (!c.spec || c.wantSpec) continue;
+    if ([...host.conns.values()].filter(q => !q.spec).length + host.cpus.length + 1 >= MAX_PLAYERS) return;
+    c.spec = false; try { c.send({ t: "welcome", you: id, v: 2 }); } catch (e) {}
+  }
+}
 function hostLobby() {
+  hostPromote();
   const ids = [...host.conns.keys()];
   lobby = [{ id: 0, name: myName(), av: myAv() }, ...ids.filter(id => !host.conns.get(id).spec).map(id => ({ id, name: host.conns.get(id).pname, av: host.conns.get(id).pav })), ...host.cpus.map(c => ({ ...c }))];
   lobbySpecs = ids.filter(id => host.conns.get(id).spec).map(id => host.conns.get(id).pname);   // 観戦の人（遊ぶ人には入らない）
   // チーム戦は 4人（2対2）のときだけ。人数が変わって 4人でなくなったら切る
-  if (lobby.length !== 4 && !host.playing) teamMode = false;   // 遊んでいる途中に人が抜けても、その試合はチーム戦のまま
+  if (lobby.length !== 4 && !host.playing && screen !== "game") teamMode = false;   // 遊んでいる途中に人が抜けても、その試合（結果の画面も）はチーム戦のまま。次の試合は hostStart で切る
   if (teamMode) {
     for (const id of [...host.team.keys()]) if (!lobby.some(p => p.id === id)) host.team.delete(id);
     for (const p of lobby) if (!host.team.has(p.id)) { const n0 = [...host.team.values()].filter(t => t === 0).length; host.team.set(p.id, n0 < 2 ? 0 : 1); }
@@ -1351,6 +1385,7 @@ const teamsOk = ps => [0, 1].every(t => ps.filter(p => p.team === t).length === 
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function hostStart() {
   if (mode === "host") hostLobby();   // 切れたままの人を外す
+  if (mode === "host" && lobby.length < 2) { toast("相手がいません"); sfx("error"); return; }   // 2026-12-27: 前は 1 人だけの試合が始まり、崩すと負けが付いていた
   const ps = mode === "local" ? players : lobby.slice();
   if (mode !== "local" && teamMode && ps.length !== 4) teamMode = false;
   clearLeft();
@@ -1395,7 +1430,7 @@ function hostHandle(from, m) {
     // 崩した人（チーム戦はそのチーム）の負け、ほかの人の勝ち。CPU は成績に入れない（2026-11-09）
     const lost = id => teamMode ? teamOf(id) === teamOf(from) : id === from, human = id => !cpuOf(id);
     partyReport(order.filter(id => !lost(id) && human(id)).map(nameOf), order.filter(id => lost(id) && human(id)).map(nameOf));
-    bcast({ t: "over", loser: from, d: m.d, n: host.n });
+    bcast({ t: "over", loser: from, d: m.d, n: host.n }); if (mode === "host") hostLobby();   // 2026-12-27: 途中で来て観戦だった人を、部屋の人に入れる
   }
 }
 // ---------------- 2026-12-22: 席の復帰 ----------------
@@ -1429,7 +1464,7 @@ function hostRemove(id) {   // 戻ってこなかった人を抜く
   if (idx >= 0 && idx < host.turnI) host.turnI--;
   bcast({ t: "order", order: nextOrder, left: id });
   // 2人未満、またはチーム戦で片方のチームがいなくなったら終わり（ホストと CPU が残っていれば続ける）
-  if (nextOrder.length < 2 || (teamMode && new Set(nextOrder.map(teamOf)).size < 2)) { host.playing = false; bcast({ t: "over", loser: -1, left: id, d: host.last || host.turnD, n: host.n }); clearLeft(); return; }
+  if (nextOrder.length < 2 || (teamMode && new Set(nextOrder.map(teamOf)).size < 2)) { host.playing = false; bcast({ t: "over", loser: -1, left: id, d: host.last || host.turnD, n: host.n }); clearLeft(); if (mode === "host") hostLobby(); return; }
   host.turnI %= nextOrder.length;
   // 番の人が途中で抜けたら、その番はなかったことにする（抜きかけ・持ち上げたままの途中の形を渡すと、次の人の番の始めに崩れて次の人の負けになる）
   if (wasCur) { host.last = null; bcast({ t: "turn", cur: nextOrder[host.turnI], d: host.turnD, n: host.n }); }
@@ -1561,7 +1596,8 @@ function startHost() {
   peer.on("error", e => {
     if (PARTY && e.type === "unavailable-id" && ++hostTries < 90) { peer.destroy(); setTimeout(startHost, 1000); return; }   // 前の部屋がまだ残っている: 空くのを待つ
     if (e.type === "unavailable-id" && ++hostTries < 20) { peer.destroy(); startHost(); return; }
-    if (screen === "game") { toast("通信エラー: " + e.type); return; }
+    // 2026-12-27: 部屋を開いたあとは、エラーで部屋を閉じない（もういないゲストへの返事が届かなかっただけの peer-unavailable で、ホストだけ部屋が閉じていた）
+    if (screen === "game" || screen === "lobby") { if (e.type !== "peer-unavailable") toast("通信エラー: " + e.type); return; }
     errMsg = "接続エラー: " + e.type; screen = "menu"; cleanupNet(); renderUI();
   });
   peer.on("connection", conn => {
@@ -1573,7 +1609,7 @@ function startHost() {
         // パーティ: 観戦を選んだ人、始まったあとに来た人、満員のときの人は観戦にする（遊ぶ人の数には入らない）
         const nPlayers = [...host.conns.values()].filter(c => !c.spec).length + host.cpus.length;   // CPU も席を 1 つ使う
         if (PARTY && (m.spec || host.playing || nPlayers + 1 >= MAX_PLAYERS)) {
-          const id = host.nextId++; conn.pid = id; conn.pname = String(m.name || "ゲスト").slice(0, 12); conn.spec = true;
+          const id = host.nextId++; conn.pid = id; conn.pname = String(m.name || "ゲスト").slice(0, 12); conn.spec = true; conn.wantSpec = !!m.spec; conn.pav = clampAv(m.av);
           host.conns.set(id, conn); conn.send({ t: "welcome", you: id, spec: true, v: 2 }); hostLobby();
           if (host.playing) sendGame(conn);   // 途中から: 今のタワーと番を送る
           renderUI(); return;
