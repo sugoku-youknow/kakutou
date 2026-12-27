@@ -771,6 +771,7 @@ export function makeFx(scene) {
   const rt = impactTex(), rg = new THREE.PlaneGeometry(0.34, 0.34), RI = Array.from({ length: 4 }, () => { const m = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ map: rt, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false })); m.visible = false; m.renderOrder = 4; scene.add(m); return { m, t: 9, size: 1 }; });
   const pt = puffTex(), PU = []; let si = 0, ri = 0, live = 0, fall = 0, warm = 3;
   return {
+    mats: [...RI.map(q => q.m.material), sm.material],   // 球のまわりに描かないようにする材質（index.html で boom.js の clearBall を付ける）
     ring(p, v, col, size) { const q = RI[ri++ % RI.length]; q.t = 0; q.size = size; q.m.position.copy(p); q.m.lookAt(d.copy(p).add(v)); q.m.rotateZ(Math.random() * 6); q.m.material.color.setHex(col); q.m.visible = true; },
     spark(p, v, col, life = 0.45) { const i = si++ % NS, q = S[i]; q.t = 0; q.L = life; q.p.copy(p); q.v.copy(v); sm.setColorAt(i, C.setHex(col)); sm.instanceColor.needsUpdate = true; live = 1; },
     puff(x, y, z, v, life, k) { let q = PU.find(a => !a.m.visible); if (!q) { if (PU.length >= 20) return; q = { m: new THREE.Sprite(new THREE.SpriteMaterial({ map: pt, transparent: true, depthWrite: false })) }; scene.add(q.m); PU.push(q); } q.t = 0; q.L = life; q.k = k; q.v = v; q.m.position.set(x, y, z); q.m.material.rotation = Math.random() * 6; q.m.visible = true; },

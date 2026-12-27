@@ -365,8 +365,8 @@ window.__ppReady = true; clearTimeout(window.ppLoadT); { const d = document.getE
 // 単位はメートル・秒。台の中心が原点、台の長さ方向が z（手前＝自分＝+z、奥＝CPU＝-z）。
 import * as THREE from "three";
 import { make as make3d } from "./chars3d.js?v=1";   // 3D のキャラ（2026-12-22）
-import { makeHall, makeTable, makeTable3, makeRacket, makeAthlete, makeTrail, makeFx, LOOK, blobTex, ringTex } from "./hall3d.js?v=3";   // 会場・観客・台・選手の見た目（2026-12-24）
-import { makeBoom } from "./boom.js?v=1";   // 派手なエフェクト（2026-12-28）
+import { makeHall, makeTable, makeTable3, makeRacket, makeAthlete, makeTrail, makeFx, LOOK, blobTex, ringTex } from "./hall3d.js?v=4";   // 会場・観客・台・選手の見た目（2026-12-24）
+import { makeBoom, clearBall, ballAt } from "./boom.js?v=2";   // 派手なエフェクト（2026-12-28）
 const $ = id => document.getElementById(id);
 // 電光の玉の数字（5×7 の玉。ついていない玉も、うすく見える）。文字が変わったときだけ書き直す
 const DOT = { 0: [14, 17, 17, 17, 17, 17, 14], 1: [4, 12, 4, 4, 4, 4, 14], 2: [14, 17, 1, 6, 8, 16, 31], 3: [14, 17, 1, 6, 1, 17, 14], 4: [2, 6, 10, 18, 31, 2, 2], 5: [31, 16, 30, 1, 1, 17, 14], 6: [14, 16, 16, 30, 17, 17, 14], 7: [31, 1, 2, 4, 8, 8, 8], 8: [14, 17, 17, 14, 17, 17, 14], 9: [14, 17, 17, 15, 1, 1, 14], "-": [0, 0, 0, 14, 0, 0, 0], ".": [0, 0, 0, 0, 0, 0, 1], " ": [0, 0, 0, 0, 0, 0, 0] };
@@ -619,7 +619,7 @@ const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: tr
 const ballShadow = new THREE.Mesh(new THREE.CircleGeometry(R * 1.6, 16), shadowMat);
 ballShadow.rotation.x = -Math.PI / 2; scene.add(ballShadow);
 // ボールの軌跡
-const TRAIL = 20;
+const TRAIL = 16;
 const trail = makeTrail(TRAIL); scene.add(trail);
 const glowTrail = makeTrail(TRAIL); glowTrail.material.blending = THREE.AdditiveBlending; glowTrail.renderOrder = 2; scene.add(glowTrail);   // 外がわの、光る帯
 const trailPts = [];
@@ -779,7 +779,7 @@ function stepFall(ch, dt, move) {
     dust(ch, ch.fallSnd ? 2 : 7); ch.fallSnd++;
   }
 }
-const fx = makeFx(scene);   // 火花・土けむり・紙ふぶき
+const fx = makeFx(scene); for (const m of [...fx.mats, trail.material, glowTrail.material]) clearBall(m);   // 火花・土けむり・紙ふぶき
 // ----- 派手なエフェクト（2026-12-28。部品は boom.js） -----
 const boom = makeBoom(scene);
 let punch = 0, dimT = 0, rays = 0, rayCol = "255,240,190", fwT = 0;   // punch: カメラがぐっと寄る / dimT: 会場が一瞬暗くなる（光が目立つ） / rays: 画面の集中線 / fwT: 次の花火まで
@@ -1512,13 +1512,14 @@ function hitFx(p, v, w, kind, mine) {
   const col = kind === "smash" ? 0xffd23f : spinColor(w, v), power = clamp(w.length() / (SK * 3.5), 0.15, 1);
   const size = (kind === "smash" ? 1.6 : 0.7 + power * 0.9) * (mine ? 1 : 0.7);
   fx.ring(p, v, col, size);
-  { const h = heat(), sm = kind === "smash"; boom.hit(p, v, sm ? 0xffc23a : col === 0xffffff ? 0xfff0cf : col, power, sm, mine, h, spinParts(w, v).side); punch = Math.max(punch, sm ? 0.13 : mine ? 0.02 + 0.03 * power + 0.02 * h : 0.01); if (sm) { dimT = 0.55; rays = 1; Sfx.crash(); } else if (mine && power > 0.75) { rays = Math.max(rays, 0.45); dimT = Math.max(dimT, 0.16); } }
+  { const h = heat(), sm = kind === "smash"; boom.hit(p, v, sm ? 0xffc23a : col === 0xffffff ? 0xfff0cf : col, power, sm, mine, h, spinParts(w, v).side); punch = Math.max(punch, sm ? 0.13 : mine ? 0.02 + 0.03 * power + 0.02 * h : 0.01); if (sm) { dimT = 0.55; rays = 1; Sfx.crash(); } }
   const n = kind === "smash" ? 18 : 8 + Math.round(power * 8), dir = V().copy(v).normalize();
   for (let i = 0; i < n; i++) {
     const sp = (1.2 + Math.random() * 2.2) * (0.6 + power * 0.8) * (mine ? 1 : 0.7);
     fx.spark(p, V((Math.random() - 0.5) * 2, (Math.random() - 0.3) * 2, (Math.random() - 0.5) * 2).multiplyScalar(0.5).addScaledVector(dir, 1.2).multiplyScalar(sp * 0.7), col);
   }
   if (kind === "smash") {
+    _sp.copy(p).project(camera); flashEl.style.background = `radial-gradient(circle at ${((_sp.x * 0.5 + 0.5) * W).toFixed()}px ${((0.5 - _sp.y * 0.5) * H).toFixed()}px, transparent ${(H * 0.2).toFixed()}px, #fff ${(H * 0.75).toFixed()}px)`;   // 球の所はあけて、まわりだけが光る
     flashEl.style.transition = "none"; flashEl.style.opacity = "0.5";
     setTimeout(() => { flashEl.style.transition = "opacity .16s"; flashEl.style.opacity = "0"; }, 30);
     Sfx.hit(); Sfx.vibrate([30, 20, 60]); shake = Math.max(shake, 0.11);
@@ -1984,9 +1985,9 @@ function render(rdt) {
   if (st.phase === "rally" || st.phase === "dead") { trailPts.push(trailPts.length >= TRAIL ? trailPts.shift().copy(ball.p) : ball.p.clone()); }
   else trailPts.length = 0;
   const live = st.phase === "rally", spinK = clamp(ball.w.length() / (SK * 3.5) / 28, 0, 1), hot = live ? heat() : 0;
-  trail.set(trailPts, ballMesh.position, camera.position, R * (st.smash ? 2.1 : 1.3 + 0.5 * hot), wob, tnow);
-  glowTrail.material.color.setHex(live ? ballCol() : 0xffe8a0).multiplyScalar(st.smash ? 1 : 0.45 + 0.35 * spinK + 0.3 * hot); glowTrail.set(trailPts, ballMesh.position, camera.position, R * (st.smash ? 5.5 : 2.8 + 1.4 * spinK + 1.6 * hot), wob, tnow);
-  boom.tick(rdt, { p: ballMesh.position, v: ball.v, w: ball.w, on: live && !st.hold, col: ballCol(), smash: st.smash, lob: st.lob, heat: hot, spin: spinK, R }, camera, renderer.domElement.height);
+  trail.set(trailPts, ballMesh.position, camera.position, R * (st.smash ? 0.95 : 0.7), wob, tnow);   // 細い線（2026-12-28: 前は太くて、球や手前が見づらかった）
+  glowTrail.material.color.setHex(live ? ballCol() : 0xffe8a0).multiplyScalar(st.smash ? 0.6 : 0.3 + 0.15 * spinK + 0.1 * hot); glowTrail.set(trailPts, ballMesh.position, camera.position, R * (st.smash ? 2 : 1.3 + 0.3 * spinK), wob, tnow);
+  boom.tick(rdt, camera, renderer.domElement.height);
   if (st.phase === "over") { fwT -= rdt; if (fwT <= 0) { fwT = 0.35 + Math.random() * 0.5; boom.firework([0xffc23a, 0x7fc4ff, 0xff7a6a, 0x9bff7a, 0xffffff]); } }
   // 丸い台: 次に打つ人の扇形が光る
   if (TRI) table3.userData.glow.forEach((m, k) => { const on = st.phase === "rally" ? st.recv === k : st.phase === "serve" && st.server === k, to = on ? (k === 0 ? 0.62 : 0.42) * (0.78 + 0.22 * Math.sin(tnow * 11)) : 0; m.material.opacity += (to - m.material.opacity) * Math.min(1, rdt * 16); m.visible = m.material.opacity > 0.01; });
@@ -2011,6 +2012,7 @@ function render(rdt) {
   { const f0 = W / H > 1.6 ? 37 : 45, f = f0 * (1 - punch); if (Math.abs(camera.fov - f) > 0.02) { camera.fov = f; camera.updateProjectionMatrix(); } punch = punch < 0.002 ? 0 : punch * Math.exp(-rdt * 7);
     const L = LOOK[VENUE], q = 1 - 0.5 * clamp(dimT / 0.3, 0, 1); hemi.intensity = L.hemi[2] * q; sun.intensity = L.sun[1] * q; dimT = Math.max(0, dimT - rdt); rays = Math.max(0, rays - rdt / 0.42); }
   HALL.tick(rdt, ball.p, st.phase === "rally");
+  ballAt(ballMesh.visible && st.phase !== "title" && st.phase !== "over" ? ballMesh.position : null, R, camera, renderer.domElement.width, renderer.domElement.height);
   renderer.render(scene, camera);
   // 右上のボールのアップ（同じ画面の右上に小さく描く）
   if (st.phase !== "title" && st.phase !== "over") {
