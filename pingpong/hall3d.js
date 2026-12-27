@@ -772,7 +772,7 @@ export function makeFx(scene) {
   const pt = puffTex(), PU = []; let si = 0, ri = 0, live = 0, fall = 0, warm = 3;
   return {
     mats: [...RI.map(q => q.m.material), sm.material],   // 球のまわりに描かないようにする材質（index.html で boom.js の clearBall を付ける）
-    ring(p, v, col, size) { const q = RI[ri++ % RI.length]; q.t = 0; q.size = size; q.m.position.copy(p); q.m.lookAt(d.copy(p).add(v)); q.m.rotateZ(Math.random() * 6); q.m.material.color.setHex(col); q.m.visible = true; },
+    ring(p, v, col, size, a = 1) { const q = RI[ri++ % RI.length]; q.t = 0; q.size = size; q.a = a; q.m.position.copy(p); q.m.lookAt(d.copy(p).add(v)); q.m.rotateZ(Math.random() * 6); q.m.material.color.setHex(col); q.m.visible = true; },
     spark(p, v, col, life = 0.45) { const i = si++ % NS, q = S[i]; q.t = 0; q.L = life; q.p.copy(p); q.v.copy(v); sm.setColorAt(i, C.setHex(col)); sm.instanceColor.needsUpdate = true; live = 1; },
     puff(x, y, z, v, life, k) { let q = PU.find(a => !a.m.visible); if (!q) { if (PU.length >= 20) return; q = { m: new THREE.Sprite(new THREE.SpriteMaterial({ map: pt, transparent: true, depthWrite: false })) }; scene.add(q.m); PU.push(q); } q.t = 0; q.L = life; q.k = k; q.v = v; q.m.position.set(x, y, z); q.m.material.rotation = Math.random() * 6; q.m.visible = true; },
     // 紙ふぶき: 場所のまわりの上から、ひらひら落ちる
@@ -780,7 +780,7 @@ export function makeFx(scene) {
     clear() { cm.visible = false; fall = 0; },
     tick(dt) {
       if (warm) { warm--; for (const m of [sm, cm, RI[0].m]) m.visible = warm > 0; RI[0].m.material.opacity = 0; return; }   // はじめの数コマで、絵の準備をすませておく（初めて打った瞬間にひっかからないように）
-      for (const q of RI) { if (q.t >= 0.32) { q.m.visible = false; continue; } q.t += dt; const k = Math.min(1, q.t / 0.32); q.m.scale.setScalar((0.45 + 1.7 * (1 - (1 - k) ** 2)) * q.size); q.m.material.opacity = 0.95 * (1 - k * k); }
+      for (const q of RI) { if (q.t >= 0.32) { q.m.visible = false; continue; } q.t += dt; const k = Math.min(1, q.t / 0.32); q.m.scale.setScalar((0.45 + 1.7 * (1 - (1 - k) ** 2)) * q.size); q.m.material.opacity = 0.95 * (q.a || 1) * (1 - k * k); }
       for (const q of PU) if (q.m.visible) { q.t += dt; const k = q.t / q.L; if (k >= 1) { q.m.visible = false; continue; } q.m.position.addScaledVector(q.v, dt); q.m.scale.setScalar(q.k * 0.34 * (0.5 + 1.3 * Math.sqrt(k))); q.m.material.opacity = 0.9 * (1 - k); }
       if (live) { live = 0; S.forEach((q, i) => { if (q.t > q.L) { sm.setMatrixAt(i, zero); return; } live = 1; q.t += dt; q.v.y -= 3.2 * dt; q.p.addScaledVector(q.v, dt); const k = Math.max(0, 1 - q.t / q.L), L = q.v.length(); D.position.copy(q.p); D.quaternion.setFromUnitVectors(up, d.copy(q.v).multiplyScalar(1 / (L || 1))); D.scale.set(k, k, k * (0.5 + L * 0.45)); D.updateMatrix(); sm.setMatrixAt(i, D.matrix); }); sm.instanceMatrix.needsUpdate = true; sm.visible = !!live; }
       if (fall) { let any = 0; F.forEach((q, i) => { if (!q.on) { cm.setMatrixAt(i, zero); return; } any = 1; if (q.p.y > 0.012) { q.p.addScaledVector(q.v, dt); q.p.x += Math.sin(q.r.x * 0.7 + i) * dt * 0.35; q.r.addScaledVector(q.w, dt); } else { q.p.y = 0.012; q.r.set(-Math.PI / 2, 0, q.r.z); } D.position.copy(q.p); D.rotation.set(q.r.x, q.r.y, q.r.z); D.scale.setScalar(1); D.updateMatrix(); cm.setMatrixAt(i, D.matrix); }); cm.instanceMatrix.needsUpdate = true; if (!any) this.clear(); }
