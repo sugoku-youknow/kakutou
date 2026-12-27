@@ -1561,7 +1561,8 @@ function startHost() {
   peer.on("error", e => {
     if (PARTY && e.type === "unavailable-id" && ++hostTries < 90) { peer.destroy(); setTimeout(startHost, 1000); return; }   // 前の部屋がまだ残っている: 空くのを待つ
     if (e.type === "unavailable-id" && ++hostTries < 20) { peer.destroy(); startHost(); return; }
-    if (screen === "game") { toast("通信エラー: " + e.type); return; }
+    // 2026-12-27: 部屋を開いたあとは、エラーで部屋を閉じない（もういないゲストへの返事が届かなかっただけの peer-unavailable で、ホストだけ部屋が閉じていた）
+    if (screen === "game" || screen === "lobby") { if (e.type !== "peer-unavailable") toast("通信エラー: " + e.type); return; }
     errMsg = "接続エラー: " + e.type; screen = "menu"; cleanupNet(); renderUI();
   });
   peer.on("connection", conn => {

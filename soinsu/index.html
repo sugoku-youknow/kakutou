@@ -316,7 +316,7 @@ const PARTY = (() => {
 })();
 const netId = code => (PARTY ? "soinsu-party-" : PREFIX) + code;   // パーティは、ふつうの部屋と別の ID を使う
 const toGames = () => { if (typeof ykgToGames === "function") ykgToGames(); else location.href = "../"; };   // party-beacon.js が読めなかったときも戻れるように
-let partyTries = 0, spectating = false, lobbySpecs = [];
+let spectating = false, lobbySpecs = [];
 // パーティの成績: 勝ち負けが決まったら、ゲーム一覧で集計するために置いておく（ホストだけ。CPU は数えない）
 function partyReport(w, l) {
   if (!PARTY || PARTY.role !== "host" || (!w.length && !l.length)) return;
@@ -1014,10 +1014,11 @@ function checkOver(timeUp) {
       alive = alive.filter(p => prod(p.f) === min);
     }
   }
+  if (allLostAway()) { hostVoid(); return; }
   G.over = true;
   const g = G, wins = alive.map(p => p.id);
   // パーティの成績: チーム戦の引き分けは数えない（wins が空 → 勝ちも負けも空）
-  if (!(G.team && wteam < 0)) partyReport(alive.filter(human).map(p => p.name), [...g.players.values()].filter(p => human(p) && !wins.includes(p.id)).map(p => p.name));
+  if (!(G.team && wteam < 0)) partyReport(alive.filter(human).map(p => p.name), [...g.players.values()].filter(p => human(p) && !p.away && !wins.includes(p.id)).map(p => p.name));
   setTimeout(() => {
     if (G !== g) return;
     const ps = [...g.players.values()].map(p => ({ id: p.id, name: p.name, kills: p.kills, alive: p.alive, n: prod(p.f), tm: p.tm }))
@@ -1026,10 +1027,28 @@ function checkOver(timeUp) {
     broadcast({ t: "over", win: !g.team && wins.length === 1 ? wins[0] : null, wins, timeUp: !!timeUp, ps, team: g.team ? wteam : undefined, sums });
   }, timeUp ? 300 : 1500);
 }
+// 2026-12-27: ホストがほかのアプリにいて、ページが止まっていた（iPhone）。もどったら、試合の時計を止まっていた分だけ戻す。
+// そのあいだに切れたゲストは「負け」にしない。相手が全員それで切れたときは、試合をなかったことにして部屋へもどる（入り直した人もまた遊べる）
+const AWAY = 5000;   // これより長く（ミリ秒）止まっていたら
+function hostAwake(ms) {
+  clockOff -= ms / 1000;
+  const t = performance.now(); for (const c of host.conns.values()) { c.awake = t; c.seen = t; }
+}
+const lostAway = c => !!(c && c.awake && c.seen - c.awake < 3000 && performance.now() - c.seen > 1500);   // もどってから、返事がない
+function allLostAway() {
+  const o = [...G.players.values()].filter(p => p.id !== 0);
+  return mode === "host" && o.some(p => p.away) && o.every(p => p.away || lostAway(host.conns.get(p.id)));
+}
+function hostVoid() { G = null; host.playing = false; hostLobby(); }
 function hostDrop(id) {
   if (host.specs.has(id)) { host.specs.delete(id); if (!host.playing) hostLobby(); return; }   // 観戦の人
+  const gap = performance.now() - hostLastT; if (gap > AWAY && mode === "host" && G && !G.over) { hostAwake(gap); hostLastT = performance.now(); }   // もどった直後は、切れた知らせが時計より先に届くことがある
+  const c = host.conns.get(id), away = !!(c && c.awake && c.seen - c.awake < 3000);
   host.conns.delete(id);
-  if (G && G.players.has(id)) { const p = G.players.get(id); p.alive = false; broadcast({ t: "gone", id }); checkOver(); }
+  if (G && G.players.has(id)) {
+    const p = G.players.get(id), g = G; p.away = away; p.alive = false; broadcast({ t: "gone", id });
+    if (away) setTimeout(() => { if (G === g) checkOver(); }, 2000); else checkOver();   // ほかの人も切れているかが分かるまで、少し待ってから決める
+  }
   else if (!host.playing) hostLobby();
 }
 
@@ -1359,17 +1378,20 @@ function netFail() { errMsg = "オフラインのため通信できません。C
 function cleanupNet() { try { peer?.destroy(); } catch (e) {} peer = null; hostConn = null; host.conns.clear(); host.playing = false; G = null; }
 const randCode = () => String(Math.floor(1000 + Math.random() * 9000));
 let hostTries = 0;
+// つながるのを待っているか（待っているあいだにボタン配置を開いているときも）。2026-12-27: 前は、開いているとつなぎ直しが止まり、二度と入れなかった
+const waiting = () => screen === "connecting" || (screen === "layout" && layoutBack === "connecting");
+const toWaiting = () => { if (screen === "layout") layoutBack = "connecting"; else screen = "connecting"; };   // ボタン配置の編集中は、編集画面を閉じない
 function startHost() {
   if (!hostTries) { host.stage = practiceStage; host.team = false; host.tm.clear(); }
   if (!peerOk()) return;
-  mode = "host"; screen = "connecting"; errMsg = ""; myId = 0; host.bots = 0; host.nextId = 1; renderUI();
+  mode = "host"; toWaiting(); errMsg = ""; myId = 0; host.bots = 0; host.nextId = 1; renderUI();
   const code = PARTY ? PARTY.code : randCode();
   try { peer = new Peer(netId(code)); } catch (e) { netFail(); return; }
   peer.on("open", () => { host.code = code; hostTries = 0; hostLobby(); });
   peer.on("error", e => {
     if (PARTY && e.type === "unavailable-id" && ++hostTries < 90) { peer.destroy(); setTimeout(startHost, 1000); return; }   // 前の部屋がまだ残っている
     if (e.type === "unavailable-id" && ++hostTries < 20) { peer.destroy(); startHost(); return; }
-    if (screen === "game" || screen === "lobby") { toast("通信エラー: " + e.type); return; }
+    if (!waiting()) { if (e.type !== "peer-unavailable") toast("通信エラー: " + e.type); return; }
     errMsg = "接続エラー: " + e.type; screen = "menu"; cleanupNet(); renderUI();
   });
   peer.on("connection", conn => {
@@ -1377,6 +1399,9 @@ function startHost() {
     conn.on("data", m => {
       conn.seen = performance.now();
       if (m && m.t === "hello") {
+        // 同じ人（同じタブ）が入り直した: 前のつながりは、もう切れている
+        conn.tab = String(m.tab || "").slice(0, 16);
+        for (const [id, c] of [...host.conns]) if (conn.tab && c !== conn && c.tab === conn.tab) { hostDrop(id); try { c.close(); } catch (e) {} }
         // パーティ: 観戦を選んだ人・始まったあとに来た人・満員のときの人は観戦（遊ぶ人の数に入らない。動き回って見られる）
         if (PARTY && (m.spec || host.playing || lobbyPs.length >= MAX_PLAYERS)) {
           const id = host.nextId++; conn.pid = id; conn.pname = String(m.name || "ゲスト").slice(0, 12); conn.spec = true; conn.wantSpec = !!m.spec;
@@ -1399,16 +1424,16 @@ function joinRoom(code) {
   code = String(code).replace(/\D/g, "");
   if (code.length !== 4 && !PARTY) { errMsg = "部屋番号は4けたです"; renderUI(); return; }
   if (!peerOk()) return;
-  mode = "client"; screen = "connecting"; errMsg = ""; host.code = code; renderUI();
+  mode = "client"; toWaiting(); errMsg = ""; host.code = code; renderUI();
   try { peer = new Peer(); } catch (e) { netFail(); return; }
   peer.on("open", () => {
     const hc = hostConn = peer.connect(netId(code), { reliable: true });
     // パーティ: PeerJS は「相手が見つからない」を知らせないまま止まることがあるので、2.5 秒でつながらなければ peer から作り直す
-    if (PARTY) setTimeout(() => { if (hostConn === hc && !hc.open && screen === "connecting" && ++partyTries < 60) { cleanupNet(); joinRoom(code); } }, 2500);
+    if (PARTY) setTimeout(() => { if (hostConn === hc && !hc.open && waiting()) { cleanupNet(); joinRoom(code); } }, 2500);
     hostConn.on("open", () => {
       hc.opened = true;
       hostUch = openUch(hc, m => { hostSeen = performance.now(); onMsg(m); });
-      hostConn.send({ t: "hello", name: myName(), spec: !!(PARTY && PARTY.spec) });
+      hostConn.send({ t: "hello", name: myName(), spec: !!(PARTY && PARTY.spec), ...(window.ykgId || {}) });
     });
     hostConn.on("data", m => { hostSeen = performance.now(); onMsg(m); });
     hostConn.on("close", () => {
@@ -1563,21 +1588,21 @@ function startView(m) {
 // ================= 入力 =================
 const joy = { x: 0, y: 0 };
 const keys = new Set();
-const touches = new Map();
+const touches = new Map();   // さわっている指: 番号（touch は "t" + 番号、マウスとペンは pointerId）→ { kind, …, off: アプリを切り替えたので、次の知らせが来るまで休み }
 const $ = id => document.getElementById(id);
 const stickEl = $("stick"), knobEl = $("knob");
-canvas.addEventListener("pointerdown", e => {
-  if (screen !== "game") return;
-  e.preventDefault();
-  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+// 2026-12-27: スティックが固まるのを直した。前は「指を離した」の知らせ（pointerup）が届かないと、走り続けて、新しくさわっても視点が動くだけだった。
+// 指は touch のイベントで動かす。touch は毎回「今さわっている指の全部」が届くので、もう無い指に気づける。マウスとペンは今までどおり pointer
+const TOUCH = "ontouchstart" in window, byTouch = e => TOUCH && e.pointerType === "touch";
+function downFinger(id, e) {
   const hasStick = [...touches.values()].some(t => t.kind === "stick");
   const r = lrect(stickEl), scx = r.left + r.width / 2, scy = r.top + r.height / 2, sr = r.width / 2;
   const kind = !hasStick && Math.hypot(LX(e) - scx, LY(e) - scy) < sr * 1.6 ? "stick" : "look";
-  touches.set(e.pointerId, { kind, sx: scx, sy: scy, sr, lx: LX(e), ly: LY(e), t0: performance.now(), moved: 0 });
-  if (kind === "stick") moveStick(touches.get(e.pointerId), e);
-});
-canvas.addEventListener("pointermove", e => {
-  const t = touches.get(e.pointerId); if (!t) return;
+  touches.set(id, { kind, sx: scx, sy: scy, sr, lx: LX(e), ly: LY(e), t0: performance.now(), moved: 0 });
+  if (kind === "stick") moveStick(touches.get(id), e);
+}
+function moveFinger(id, e) {
+  const t = touches.get(id); if (!t) return;
   if (t.kind === "stick") moveStick(t, e);
   else {
     const dx = LX(e) - t.lx, dy = LY(e) - t.ly;
@@ -1585,21 +1610,40 @@ canvas.addEventListener("pointermove", e => {
     me.yaw -= dx * sens; me.pitch = clamp(me.pitch - dy * sens, -1.2, 1.2);
     t.moved += Math.abs(dx) + Math.abs(dy); t.lx = LX(e); t.ly = LY(e);
   }
+}
+// tap: 本当に離した（知らせが届かずに消えた指・取り消しでは、相手をえらばない）
+function upFinger(id, e, tap) {
+  const t = touches.get(id); if (!t) return;
+  touches.delete(id);
+  if (t.kind === "stick") { joy.x = joy.y = 0; knobEl.style.transform = ""; }
+  else if (tap && t.moved < 12 && performance.now() - t.t0 < 400) tapSelect(LX(e), LY(e));
+}
+function onTouch(e) {
+  const all = Array.from(e.touches), changed = Array.from(e.changedTouches);   // 指の一覧は、機種によってそのままくり返せないので、配列に直す
+  if (e.type === "touchend") for (const t of changed) upFinger("t" + t.identifier, t, true);
+  if (e.type === "touchstart") for (const t of changed) upFinger("t" + t.identifier);   // 番号は使い回される。前の指の「離した」が届いていなくても、新しい指として数える
+  const now = new Set(all.map(t => "t" + t.identifier)); for (const k of [...touches.keys()]) if (typeof k === "string" && !now.has(k)) upFinger(k);
+  if (e.type === "touchstart" && screen === "game") for (const t of changed) if (t.target === canvas) downFinger("t" + t.identifier, t);
+  if (e.type === "touchmove") for (const t of changed) { const q = touches.get("t" + t.identifier); if (q) { if (q.off) { q.off = false; q.lx = LX(t); q.ly = LY(t); } moveFinger("t" + t.identifier, t); } }
+}
+if (TOUCH) for (const n of ["touchstart", "touchmove", "touchend", "touchcancel"]) document.addEventListener(n, onTouch, { capture: true, passive: true });
+// ほかのアプリに切り替えたときは、止まる（指がまだあれば、次に動いたときに続ける）
+function restFingers() { for (const t of touches.values()) t.off = true; joy.x = joy.y = 0; knobEl.style.transform = ""; }
+canvas.addEventListener("pointerdown", e => {
+  if (screen !== "game") return;
+  e.preventDefault(); if (byTouch(e)) return;
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  touches.delete(e.pointerId); downFinger(e.pointerId, e);
 });
+canvas.addEventListener("pointermove", e => { if (e.pointerType === "mouse" && !e.buttons) upFinger(e.pointerId); else moveFinger(e.pointerId, e); });
 function moveStick(t, e) {
   const R = t.sr; let dx = LX(e) - t.sx, dy = LY(e) - t.sy; const l = Math.hypot(dx, dy);
   if (l > R) { dx *= R / l; dy *= R / l; }
   joy.x = dx / R; joy.y = dy / R;
   const s = LAY.stick.s; knobEl.style.transform = `translate(${dx / s}px,${dy / s}px)`;
 }
-function endTouch(e) {
-  const t = touches.get(e.pointerId); if (!t) return;
-  touches.delete(e.pointerId);
-  if (t.kind === "stick") { joy.x = joy.y = 0; knobEl.style.transform = ""; }
-  else if (t.moved < 12 && performance.now() - t.t0 < 400) tapSelect(LX(e), LY(e));
-}
-canvas.addEventListener("pointerup", endTouch);
-canvas.addEventListener("pointercancel", endTouch);
+canvas.addEventListener("pointerup", e => upFinger(e.pointerId, e, true));
+canvas.addEventListener("pointercancel", e => upFinger(e.pointerId));
 canvas.addEventListener("contextmenu", e => e.preventDefault());
 
 const tmpV = new THREE.Vector3();
@@ -1730,7 +1774,7 @@ addEventListener("keydown", e => {
   keys.add(k.toLowerCase());
 });
 addEventListener("keyup", e => { if (e.key === "q" || e.key === "Q") itemUp(); keys.delete(e.key.toLowerCase()); });
-addEventListener("blur", () => keys.clear());
+addEventListener("blur", () => { keys.clear(); restFingers(); });
 
 // ================= HUD =================
 let toastT = 0;
@@ -1934,7 +1978,7 @@ addEventListener("orientationchange", recheckSize);
 try { window.screen.orientation?.addEventListener?.("change", recheckSize); } catch (e) {}
 try { window.visualViewport?.addEventListener("resize", recheckSize); } catch (e) {}
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) return;
+  if (document.hidden) { restFingers(); return; }
   recheckSize();
   // 2026-11-12: ほかのアプリから戻ったとき、止まっていた間を「応答なし」と数えない（つながったままなら、そのまま続けられる）
   const t = performance.now(); hostSeen = t;
@@ -2281,7 +2325,8 @@ function frame(nowMs) {
       sendT = 0;
       sendHost({ t: "pos", x: +me.x.toFixed(2), z: +me.z.toFixed(2), yaw: +me.yaw.toFixed(3), y: +me.y.toFixed(2) });
     }
-    if (mode === "client" && performance.now() - hostSeen > 30000) { errMsg = "ホストとの接続が切れました"; leave(); return; }
+    // ホストから何も届かない: つながったままなら、ホストがほかのアプリにいるだけなので待つ（2026-12-27。前は 30 秒で全員が一覧へ出されていた）。本当に切れたときは、接続の close で出る
+    if (mode === "client" && performance.now() - hostSeen > (hostConn?.open ? 180000 : 30000)) { errMsg = "ホストとの接続が切れました"; leave(); return; }
     // 見た目
     camera.position.set(me.x, me.y + EYE, me.z); camera.rotation.set(me.pitch, me.yaw, 0);
     const fov = zoomed ? 22 : 70;
@@ -2352,7 +2397,8 @@ function frame(nowMs) {
 // （画面の描き直しは、裏に回ると止まるため。2026-11-06 に描画のループから分けた）
 let hostLastT = performance.now(), tmSent = 0;
 setInterval(() => {
-  const real = performance.now(), dt = Math.min(0.1, (real - hostLastT) / 1000); hostLastT = real;
+  const real = performance.now(), gap = real - hostLastT, dt = Math.min(0.1, gap / 1000); hostLastT = real;
+  if (gap > AWAY && mode === "host" && G && !G.over) hostAwake(gap);
   hostTick(dt);
 }, 16);   // 2026-11-07: 60 回/秒（位置を 60 回/秒で配る）
 function hostTick(dt) {

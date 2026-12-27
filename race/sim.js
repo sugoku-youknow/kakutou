@@ -130,7 +130,8 @@ export function newPlayer(C, slot = 0) {
 }
 const place = (p, k) => { [p.x, p.y, p.z] = k.p; p.yaw = k.a; };
 const SLOT = [0, -1, 1, -2, 2, -3, 3, -4];
-export function toCp(C, p, i) { const k = C.cps[i], r = rgt(k.a), u = SLOT[p.slot % 8] * Math.min(1.25, k.w / 8); p.x = k.p[0] + r[0] * u; p.z = k.p[2] + r[1] * u; p.y = k.p[1]; p.vx = p.vy = p.vz = 0; p.yaw = k.a; p.st = "run"; p.stT = 0; p.ground = true; p.s = k.s; }
+// 2026-12-27: 横にかたむいた道（氷のサーキット）では、横へずらした分だけ高さも合わせる（道の中に出て、すり抜けて落ちていた）
+export function toCp(C, p, i) { const k = C.cps[i], r = rgt(k.a), u = SLOT[p.slot % 8] * Math.min(1.25, k.w / 8); p.x = k.p[0] + r[0] * u; p.z = k.p[2] + r[1] * u; p.y = k.p[1] + (C.bAt ? C.bAt((C.off || 0) + k.s) * u : 0); p.vx = p.vy = p.vz = 0; p.yaw = k.a; p.st = "run"; p.stT = 0; p.ground = true; p.s = k.s; }
 // 落ちたあと、もどる。C.spot = もどる場所を自分で決めるステージ（まだもどれないときは null）、C.cpAt = どの旗へもどるか
 export function back(C, p, t) { if (C.spot) { const k = C.spot(p, t); if (!k) return; p.vx = p.vy = p.vz = 0; p.st = "run"; p.stT = 0; p.ground = true; p.dived = p.air2 = false; p.ci = -1; place(p, k); p.safe = 2; } else { if (C.cpAt) { const i = C.cpAt(p, t); if (i < 0) return; p.cp = i; } toCp(C, p, p.cp); p.ci = -1; p.safe = P.SAFE; } p.ev.push({ e: "back" }); }
 // 場外。生き残りは、残りの回数（ふつうは1、2〜3人のときは2）がなくなったら終わり

@@ -194,7 +194,7 @@
   html body #ykgLobby .yl-top{height:62px;border:0;background:linear-gradient(rgba(255,220,170,.14),rgba(0,0,0,.25)),var(--beam) 0 0/100% 100%;box-shadow:inset 0 -2px 0 rgba(10,2,0,.6),0 7px 10px rgba(24,8,0,.45);}
   html body #ykgLobby .yl-title{font-family:var(--brush);font-weight:400;font-size:21px;color:var(--cream);text-shadow:0 2px 2px #000;} html body #ykgLobby .yl-code{color:#e8cf96;}
   html body #ykgLobby .yl-back,#ykgBack{border:0;border-radius:5px;height:44px;padding:0 13px;color:var(--cream);font-size:15px;font-weight:700;background:linear-gradient(180deg,rgba(255,232,196,.26),rgba(255,232,196,.04) 46%,rgba(0,0,0,.2) 47%),var(--lac);box-shadow:inset 0 0 0 1px #110703,inset 0 0 0 2px rgba(217,181,102,.55),0 3px 0 #110703,0 6px 8px rgba(10,2,0,.5);}
-  #ykgBack{position:fixed;top:calc(var(--sat) + 8px);left:calc(var(--sal) + 8px);z-index:60;} body[data-view=play] #ykgBack,body[data-view=over] #ykgBack,body[data-view=count] #ykgBack{display:none;}
+  #ykgBack{position:fixed;top:calc(var(--sat) + 8px);left:calc(var(--sal) + 8px);z-index:60;} body[data-view=play] #ykgBack,body[data-view=over] #ykgBack,body[data-view=count] #ykgBack{display:none;} .ykg-guest-lock #overlayMenuBtn{display:none;}
   html body #ykgLobby .yl-card{background:none;border:0;border-radius:0;padding:4px 0;} html body #ykgLobby .yl-card h3{font-family:var(--brush);font-weight:400;font-size:20px;color:#fff2d4;text-shadow:0 1px 2px rgba(30,8,0,.85);}
   html body #ykgLobby .yl-members{gap:12px 11px;} html body #ykgLobby .yl-members span{border-radius:3px;color:var(--ink);font-family:var(--min);font-weight:700;font-size:16px;padding:9px 14px;background:linear-gradient(100deg,rgba(255,252,232,.5),rgba(255,252,232,0) 45%,rgba(90,44,4,.16)),var(--hinoki) 40% 60%/200px auto;box-shadow:inset 1px 1px 0 rgba(255,253,236,.9),1px 2px 0 #a87a3e,2px 3px 0 #6e4718,4px 7px 8px rgba(20,8,0,.45);} html body #ykgLobby .yl-members span.me{outline:0;box-shadow:inset 1px 1px 0 rgba(255,253,236,.9),inset 0 -3px 0 #b8321c,1px 2px 0 #a87a3e,2px 3px 0 #6e4718,4px 7px 8px rgba(20,8,0,.45);} html body #ykgLobby .yl-members small{color:#7d4a18;}
   html body #ykgLobby .yl-rules{color:#2a1b0e;font-size:14.5px;padding:14px 16px;background:radial-gradient(130% 80% at 40% 20%,#fffbed,#f2e5c4);box-shadow:inset 0 0 0 1px #b8924a,0 6px 9px rgba(24,8,0,.45);}
@@ -1288,8 +1288,9 @@ const ART = (() => {
 
   let onlineMode = false;   // 2026-11-09: 部屋を作る・入るを始めたら true（「メニューへ」を隠す）
   function showScreen(name){
-    // 2026-11-12: パーティでないオンライン対局にも「退出する」を出す。パーティは左上の「← 一覧」
-    const om = document.getElementById('overlayMenuBtn'); if(om){ om.style.display = PARTY ? 'none' : ''; om.textContent = onlineMode ? '退出する' : 'メニューへ'; }
+    // 2026-11-12: パーティでないオンライン対局にも「退出する」を出す
+    // 2026-12-27: パーティは「ゲーム一覧へ」。前は出していなかったので、決着の画面から出られなかった（ホストとつながっているゲストには CSS で隠す）
+    const om = document.getElementById('overlayMenuBtn'); if(om) om.textContent = !onlineMode ? 'メニューへ' : PARTY ? 'ゲーム一覧へ' : '退出する';
     lobbyScreen.classList.toggle('active', name==='lobby');
     battleScreen.classList.toggle('active', name==='battle');
     if(name==='battle') requestAnimationFrame(fitBoard);
@@ -1860,6 +1861,7 @@ const ART = (() => {
         setTimeout(createRoom, 1000);
         return;
       }
+      if(netActive) return;   // 2026-12-27: 部屋を開いたあとのエラー（もういないゲストへの返事が届かなかった など）では、部屋を閉じない
       connectBtn.disabled = false;
       createRoomBtn.disabled = false;
       roomCreator = false;
@@ -1985,7 +1987,7 @@ const ART = (() => {
   }
   function backToMenu(sure){   // sure = true: ≡ メニューの「退出」から（もう選んだあとなので、もう一度は聞かない）
     if(onlineMode){
-      if(PARTY) return;   // パーティは「← 一覧」で戻る
+      if(PARTY){ toGames(); return; }   // パーティは、みんなでゲーム一覧へ
       const connected = isHost ? allRemotes().length > 0 : !!(conn && conn.open);
       if(connected && sure!==true && !confirm('部屋から退出しますか？' + (isHost ? '（相手との接続も切れます）' : ''))) return;
       try { if(peer) peer.destroy(); } catch(e){}

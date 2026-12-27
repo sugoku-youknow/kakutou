@@ -4584,6 +4584,7 @@ function startHost() {
   peer.on("error", e => {
     if (PARTY && e.type === "unavailable-id" && ++hostTries < 90) { peer.destroy(); setTimeout(startHost, 1000); return; }   // 前の部屋がまだ残っている: 空くのを待つ
     if (e.type === "unavailable-id" && net === "connecting" && ++hostTries < 30) { peer.destroy(); startHost(); return; }
+    if (net === "ready") return;   // 2026-12-27: 部屋を開いたあとのエラー（もういないゲストへの返事が届かなかった など）では、部屋を閉じない
     if (e.type === "unavailable-id") { net = "error"; netMsg = "空いている部屋番号がありません。しばらくしてからやり直してください"; renderUI(); return; }
     net = "error"; netMsg = "接続エラー: " + e.type; renderUI();
   });
@@ -4657,16 +4658,13 @@ function takeInput(slot, d) {
 function startClient(code) {
   if (!peerOk() || isOffline()) { role = "client"; roomCode = code; noPeer(); return; }
   role = "client"; roomCode = code; net = "connecting"; renderUI();
-  const sid = sessionId;
-  peer = new Peer();
+  const sid = sessionId, pr = peer = new Peer();
+  // パーティ: つながるまで、あきらめずに探し直す（2026-12-27。前は、最初の接続に失敗したりホストが遅れて来たりすると、出口のないエラー画面で止まっていた）
+  const retry = ms => setTimeout(() => { if (sid !== sessionId || peer !== pr || net !== "connecting") return; partyTries++; try { pr.destroy(); } catch (x) {} peer = null; startClient(code); }, ms);
   peer.on("open", () => {
     const hc = hostConn = peer.connect(netId(code), { reliable: true, metadata: { spec: !!(PARTY && PARTY.spec), pv: 1, ...(window.ykgId || {}) } });
     // パーティ: PeerJS は「相手が見つからない」を知らせないまま止まることがあるので、2.5 秒でつながらなければ peer から作り直す
-    if (PARTY) setTimeout(() => {
-      if (sid !== sessionId || hostConn !== hc || hc.open || net !== "connecting") return;
-      if (++partyTries > 60) { net = "error"; netMsg = "ホストが見つかりません"; renderUI(); return; }
-      try { peer.destroy(); } catch (x) {} peer = null; startClient(code);
-    }, 2500);
+    if (PARTY) setTimeout(() => { if (hostConn === hc && !hc.open) retry(0); }, 2500);
     hostConn.on("data", d => {
       if (!d) return;
       if (d.t === "hello" && d.spec) {   // 観戦: 席はもらわず、スナップショットだけ受け取る
@@ -4693,12 +4691,14 @@ function startClient(code) {
       else if (d.t === "s") applySnapshot(d);
       else if (d.t === "pause") { hostPause = !!d.v; if (d.v) pauseQ = d.q | 0; }   // ホストが画面を離れた / 戻った
     });
-    hostConn.on("close", () => { if (PARTY && net === "ready") { ykgToGames(); return; } net = "error"; netMsg = "ホストとの接続が切れました"; YkgUI.close("move"); renderUI(); });
+    hostConn.on("close", () => { if (PARTY && net === "ready") { ykgToGames(); return; } if (PARTY && net === "connecting") { retry(1500); return; } net = "error"; netMsg = "ホストとの接続が切れました"; YkgUI.close("move"); renderUI(); });
     if (!PARTY) setTimeout(() => { if (sid === sessionId && net === "connecting") { net = "error"; netMsg = "部屋が見つかりません（番号を確認してください）"; renderUI(); } }, 10000);
   });
   peer.on("error", e => {
-    // パーティ: ホストの部屋がまだ開いていない。少し待って探し直す
-    if (PARTY && e.type === "peer-unavailable" && ++partyTries < 40) { setTimeout(() => { if (sid !== sessionId) return; try { peer.destroy(); } catch (x) {} peer = null; startClient(code); }, 1500); return; }
+    if (sid !== sessionId || peer !== pr) return;
+    if (net === "ready" && hostConn && hostConn.open) return;   // 入ったあとの小さなエラー（速い通り道が開けなかった など）。ふつうの接続はそのまま
+    // パーティ: ホストの部屋がまだ開いていない・通信がまだ始められない。少し待って探し直す（長く見つからないときは、間をあける）
+    if (PARTY && net === "connecting" && e.type !== "browser-incompatible") { retry(partyTries < 40 ? 1500 : 4000); return; }
     net = "error"; netMsg = e.type === "peer-unavailable" ? "部屋が見つかりません（ホストが閉じたか、番号が違います）" : "接続エラー: " + e.type; renderUI();
   });
 }

@@ -337,6 +337,20 @@
     try { var a = JSON.parse(sessionStorage.getItem('ykg-results') || '[]'); a.push({ game:'tameru', w:w, l:l }); sessionStorage.setItem('ykg-results', JSON.stringify(a)); } catch(e){}
   }
   // ホスト: 相手への送信を、観戦の人にも配る。勝負がついた state を送るときに成績も記録する
+  // その人と、いまもつながっているか（電波が切れて返事がない人は、いないことにする）
+  function linked(c){
+    if(!c || !c.open) return false;
+    var s = c.peerConnection && c.peerConnection.iceConnectionState;
+    return s !== 'disconnected' && s !== 'failed' && s !== 'closed';
+  }
+  // 2026-12-27: パーティの待ち合わせ中、相手のアプリが急に閉じると「切れた」の知らせが届かないことがあるので、1 秒ごとに見る。
+  // 返事がなくなったらスタートを押せなくして（約 5 秒後）、通信が失敗と決まったら席をあける（約 16 秒後。待っている人が相手になる）
+  var seatOk = true;
+  if(PARTY) setInterval(function(){
+    if(role !== 'host' || state || !conn || !conn.open) return;
+    if(conn.peerConnection && conn.peerConnection.connectionState === 'failed'){ try { conn.close(); } catch(e){} return; }
+    var ok = linked(conn); if(ok !== seatOk){ seatOk = ok; render(); }
+  }, 1000);
   function wrapSend(c){
     var orig = c.send.bind(c);
     c.__rawSend = orig;   // 2026-11-09: 観戦に回した人へ送るときは、配り直さない元の送信を使う（配り直しがくり返さないように）
@@ -391,7 +405,7 @@
         b.addEventListener('click', function(){ ui.cpuLevel = +b.getAttribute('data-l'); partyLobby(); });
       });
       opts.settings = box;
-      var ready = ui.partyCpu ? (role === 'host' && ui.screen !== 'creating') : !!(partyGuestName && conn && conn.open);
+      var ready = ui.partyCpu ? (role === 'host' && ui.screen !== 'creating') : !!(partyGuestName && linked(conn));
       opts.button = { label: 'スタート', disabled: !ready, onClick: startPartyBattle };
       opts.status = ready ? '' : (ui.screen === 'creating' ? '部屋を準備しています…' : '相手を待っています');
     } else {
@@ -416,7 +430,7 @@
       startCpuBattle(ui.cpuLevel);
       return;
     }
-    if(role !== 'host' || !partyGuestName || !conn || !conn.open) return;
+    if(role !== 'host' || !partyGuestName || !linked(conn)) return;
     state = freshState(ui.nameInput.trim() || 'Player 1', partyGuestName, ui.hostHp, ui.hostMaxCharge, ui.selectedMode, {
       turnMs: ui.hostTurnMs,
       showOppHp: ui.hostShowOppHp,
@@ -433,6 +447,12 @@
     spectating = true;
     clockSyncReady = true;   // 観戦の人は時計あわせをしない（タイマーのバーが止まらないように）
     document.body.classList.add('ykg-spec');
+  }
+  // 2026-12-27: 観戦に回っていたけれど、相手の席があいたので、ホストが相手にしてくれた
+  function leaveSpectate(){
+    spectating = false; clockSyncReady = false; clockSyncPending = null;
+    document.body.classList.remove('ykg-spec');
+    sendJoin(conn);
   }
   // 2026-11-09: CPU 対戦を観戦するときは、人（ホスト）の側から見せる
   function specViewKey(){ return (spectating && state && state.cpuSeat === 'p2') ? 'p1' : 'p2'; }
@@ -948,8 +968,10 @@
     render();
 
     peer = new Peer(netId(code));
+    var opened = false;
 
     peer.on('open', function(){
+      opened = true;
       ui.roomCode = code;
       ui.screen = 'battle-wait';
       render();
@@ -966,21 +988,39 @@
         c.on('close', function(){ spectators = spectators.filter(function(x){ return x !== c; }); });
         return;
       }
+      // 2026-12-27: ふつうの部屋で、もう2人そろっているときに来た人は入れない（前は、あとから来た人が相手と入れかわって、試合がこわれていた）
+      if(!PARTY && !sameTab && linked(conn)){
+        c.on('open', function(){ try { c.send({ type:'full' }); } catch(e){} setTimeout(function(){ try { c.close(); } catch(e){} }, 1000); });
+        return;
+      }
       if(conn && conn !== c){ conn.__replaced = true; try { conn.close(); } catch(e){} }
+      seatGuest(c);
+    });
+
+    // この人を相手の席に入れる
+    function seatGuest(c){
       conn = c;
       wrapSend(c);
-      conn.on('open', function(){ /* wait for join message */ });
-      conn.on('data', function(msg){ if(conn === c) handleHostData(msg); });
-      conn.on('close', function(){
+      c.on('data', function(msg){ if(conn === c) handleHostData(msg); });
+      c.on('close', function(){
         if(c.__replaced || conn !== c) return;   // つなぎ直しで入れかえた古いつながり
-        if(PARTY && !state){ partyGuestName = null; render(); return; }   // パーティの待ち合わせ中: 相手が抜けただけ（始まっていない）
+        if(PARTY && !state){ partyGuestName = null; seatNext(); render(); return; }   // パーティの待ち合わせ中: 相手が抜けただけ（始まっていない）
         // 相手が抜けた: ラウンドを止めて終わりにする（いつまでも自動バリアで続かないように）。負けにはしない
         if(!state){ if(!PARTY && ui.screen !== 'battle-wait'){ conn = null; ui.screen = 'battle-wait'; render(); } return; }
         onOppLeft();
         showToast('相手との接続が切れました' + (PARTY ? '（ゲーム一覧へ戻ります）' : ''), 3000);
         if(PARTY) setTimeout(toGames, 2500);
       });
-    });
+    }
+    // 2026-12-27: パーティの待ち合わせ中に相手が抜けたら、席がうまっていて観戦に回っていた人を、来た順に相手にする
+    // （自分で観戦を選んだ人はのぞく）。前は観戦のままで、だれも始められなかった
+    function seatNext(){
+      var next = spectators.filter(function(x){ return linked(x) && !(x.metadata && x.metadata.spec); })[0];
+      if(!next) return;
+      spectators = spectators.filter(function(x){ return x !== next; });
+      seatGuest(next);
+      try { next.__rawSend({ type:'play' }); } catch(e){}   // この人だけに送る（send だと、残りの観戦の人にも配られる）。相手の画面が「観戦」をやめて、名前（join）を送ってくる
+    }
 
     peer.on('error', function(err){
       console.error(err);
@@ -989,6 +1029,7 @@
         setTimeout(createRoom, 1000);
         return;
       }
+      if(opened) return;   // 2026-12-27: 部屋を開いたあとのエラー（もういないゲストへの返事が届かなかった など）では、部屋を閉じない
       showToast('接続エラーが発生しました(' + err.type + ')。もう一度お試しください', 4000);
       ui.screen = 'home';
       render();
@@ -1145,6 +1186,11 @@
   }
 
   // ---------- guest ----------
+  function sendJoin(c){
+    if(!c || !c.open) return;
+    c.send({ type:'join', name: ui.nameInput.trim() || 'Player 2', av: myAv() });
+    setTimeout(startClockSync, 100);
+  }
   function joinRoom(){
     if(isOffline()){ showToast('オフラインです。CPU と対戦できます', 3000); ui.screen = 'home'; render(); return; }
     if(typeof Peer === 'undefined'){
@@ -1172,8 +1218,7 @@
       c.on('open', function(){
         c.__opened = true;
         if(PARTY && PARTY.spec){ enterSpectate(); render(); return; }   // 観戦: 参加の知らせは送らない
-        c.send({ type:'join', name: ui.nameInput.trim() || 'Player 2', av: myAv() });
-        setTimeout(startClockSync, 100);
+        sendJoin(c);
       });
       c.on('data', function(msg){ handleGuestData(msg); });
       c.on('close', function(){
@@ -1217,6 +1262,12 @@
     if(msg.type === 'clock-sync-reply') { handleClockSync(msg); return; }
     if(msg.type === 'spectate'){ enterSpectate(); render(); return; }   // ホストが観戦にした（2人そろっていた）
     if(msg.type === 'party-mode'){ partyModeSeen = msg.mode; partyAv = msg.av; render(); return; }   // パーティ: ホストが選んでいるモード
+    if(msg.type === 'play'){ leaveSpectate(); render(); return; }   // 相手の席があいた
+    if(msg.type === 'full' && !PARTY){   // ふつうの部屋: もう2人いる。番号を入れる画面へもどす
+      var p1 = peer; conn = null; peer = null; role = null;
+      try { if(p1){ if(p1.removeAllListeners) p1.removeAllListeners(); p1.destroy(); } } catch(e){}
+      showToast('この部屋は、もう2人そろっています', 3500); ui.screen = 'join'; render(); return;
+    }
     if(msg.type === 'full'){ showToast('2人用のゲームです。いまは遊べません（ゲーム一覧へ戻ります）', 3500); setTimeout(toGames, 3500); return; }
     if(msg.type === 'reveal'){
       clearRoundTimer();

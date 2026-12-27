@@ -2023,8 +2023,10 @@ function hostReturn(m, c) {
   c.pid = pid; ON.conns.add(c);
   sendTo(c, { t: "welcome", pid, players: playersList(), phase: ON.phase, need: ON.need });
   if (live) {
+    // 2026-12-27: 切れたと気づく前に入り直してきた人は、ラリーの途中だったことを知らない。1 人のチームなら、球を返す人がいないので、その点からやり直す（前は球が止まったままになった）
+    const slot = (ON.players.get(pid) || {}).slot, alone = old && st.phase === "rally" && slot >= 0 && pidsOnSide(slot >> 1).length === 1;
     syncAvatars(); sendTo(c, startMsg(true));
-    if (ON.waitT && lineupOk()) { clearTimeout(ON.waitT); ON.waitT = null; showWait(""); bcast({ t: "wait", n: "" }); st.hold = false; st.phase = "dead"; st.deadT = 0; }   // 少しおいて、途中だった点から
+    if ((ON.waitT || alone) && lineupOk()) { clearTimeout(ON.waitT); ON.waitT = null; showWait(""); bcast({ t: "wait", n: "" }); st.hold = false; st.phase = "dead"; st.deadT = 0; }   // 少しおいて、途中だった点から
     bcastLobby();
   } else lobbyChanged(false);
   return true;
