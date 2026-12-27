@@ -1,6 +1,6 @@
 // 調査用: ゲームを配るサーバー。合図のサーバー（PeerJS のかわり）と、ページへ命令を送る口もここで動かす
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import crypto from "node:crypto";
-export const ROOT = path.resolve(import.meta.dirname, ".."); export const sleep = ms => new Promise(r => setTimeout(r, ms));
+export const ROOT = path.resolve(process.env.ROOT || path.join(import.meta.dirname, "..")); export const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp", ".glb": "model/gltf-binary" };
 const RIG = fs.readFileSync(path.join(import.meta.dirname, "rig.js"), "utf8");
 export function serve(port = 8123, host = "127.0.0.1") {
@@ -18,7 +18,7 @@ export function serve(port = 8123, host = "127.0.0.1") {
       h = h.replace(/<script type="module">/g, '<script type="module">window.__ev=s=>eval(s);').replace(/<script>(\s*)\(function ?\(\) ?\{/g, (m, s) => `<script>${s}(function(){window.__ev=s=>eval(s);`);
       h = h.replace(/(<script src="https:\/\/[^"]*peerjs[^"]*"><\/script>)/, `$1<script>(()=>{const P0=window.Peer;if(!P0)return;const P1=function(id,o){if(id&&typeof id==="object"){o=id;id=undefined}o=Object.assign({},o,{host:location.hostname,port:+location.port,path:"/",secure:false,config:{iceServers:[]}});return id===undefined?new P0(o):new P0(id,o)};P1.prototype=P0.prototype;Object.assign(P1,P0);window.Peer=P1})()</script>`);
       h = h.replace(/<head>/i, m => m + "<script>" + RIG + "</script>"); r.end(h); return; }
-    if (/shogibattle\/config\.js$/.test(p)) { r.end(fs.readFileSync(f, "utf8").replace(/https:\/\/[a-z0-9.-]+firebasedatabase\.app/g, "https://blocked.invalid")); return; }   // 本物のデータに触れない
+    if (/shogibattle\/config\.js$/.test(p)) { r.end(fs.readFileSync(f, "utf8").replace(/https:\/\/[a-z0-9.-]+firebasedatabase\.app/g, "http://localhost:1?ns=blocked")); return; }   // 本物のデータに触れない
     if (/gomu\/js\/main\.js$/.test(p) || /race\/main\.js$/.test(p) || /plaza\/plaza\.js$/.test(p)) { r.end(fs.readFileSync(f, "utf8") + `\n;window.${/plaza/.test(p) ? "__evp" : "__ev"}=s=>eval(s);`); return; }
     fs.createReadStream(f).pipe(r); });
   srv.on("upgrade", (q, sock) => { const u = new URL(q.url, "http://x"), id = u.searchParams.get("id");

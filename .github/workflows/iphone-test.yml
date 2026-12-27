@@ -8,9 +8,10 @@ concurrency: { group: iphone-test, cancel-in-progress: true }
 jobs:
   test:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 35
     permissions: { contents: read }
-    env: { HOST: "::", OUT: out }
+    strategy: { fail-fast: false, matrix: { part: [screens, touch, away] } }
+    env: { HOST: "::", OUT: out, PART: "${{ matrix.part }}" }
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
@@ -20,12 +21,15 @@ jobs:
           sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true
           for h in 0.peerjs.com shogi-bb4ce-default-rtdb.asia-southeast1.firebasedatabase.app; do if curl -s -m 8 -o /dev/null "https://$h/"; then echo "まだつながる: $h"; exit 1; fi; done
       - name: Appium を入れる
-        run: npm i -g appium@4.1.0 --no-fund --no-audit --loglevel=error && appium driver install --source=npm appium-xcuitest-driver@13.15.0
+        run: |
+          npm i -g appium@4.1.0 --no-fund --no-audit --loglevel=error && appium driver install --source=npm appium-xcuitest-driver@13.15.0
+          appium driver run xcuitest download-wda-sim -- --platform=ios --outdir="$PWD/wda" || true
+          echo "WDA=$(find "$PWD/wda" -maxdepth 3 -name '*.app' | head -1)" | tee -a "$GITHUB_ENV"
       - name: 試験
         run: mkdir -p out && node iphone-test/run.mjs 2>&1 | tee out/console.txt
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: out, path: out, if-no-files-found: ignore }
+        with: { name: "out-${{ matrix.part }}", path: out, if-no-files-found: ignore }
   publish:
     needs: test
     if: always()
@@ -34,7 +38,7 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v8
-        with: { name: out, path: out }
+        with: { path: out }
       - name: 結果を、結果だけのブランチに置く
         env: { T: "${{ github.token }}" }
         run: |

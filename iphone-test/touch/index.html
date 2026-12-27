@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><style>html,body{margin:0;height:100%;background:#cde;overflow:hidden}#box{position:absolute;left:0;top:0;width:100%;height:100%;background:#fff;touch-action:none}svg{width:100%;height:100%;display:block}</style></head><body><div id="box"></div><script>
+// 指を置いた部品（box の中の絵）が作り直される・隠される・画面が変わるとき、box と window に「離した」知らせが届くか
+const B = document.getElementById("box"); window.H = new Set(); window.HU = [];
+B.addEventListener("pointerdown", e => { H.add(e.pointerId); if (window.CAP) try { B.setPointerCapture(e.pointerId); } catch (x) {} }); for (const n of ["pointerup", "pointercancel", "pointerleave"]) B.addEventListener(n, e => { HU.push(n); H.delete(e.pointerId); });
+document.addEventListener("touchmove", e => e.preventDefault(), { passive: false });
+window.reset = cap => { window.CAP = !!cap; B.style.display = ""; B.innerHTML = '<svg><rect width="100%" height="100%" fill="green"/></svg>'; H.clear(); HU.length = 0; if (window.__rig) { __rig.ptr.length = __rig.life.length = __rig.gaps.length = 0; __rig.live.clear(); __rig.liveT.clear(); } return 1; };
+window.rebuild = () => { B.innerHTML = '<svg><rect width="100%" height="100%" fill="orange"/></svg>'; return 1; }; window.hide = () => { B.style.display = "none"; return 1; };
+window.state = () => ({ win: __rig.ptr.map(a => a[1] + " " + a[2]), live: __rig.live.size, liveT: __rig.liveT.size, box: H.size, boxEv: HU, life: __rig.life.map(a => a[1]) }); reset();
+</script></body></html>
