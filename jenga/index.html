@@ -1562,7 +1562,7 @@ function onMsg(m) {
     case "emo": if (screen === "game" && YE && YE.ok(m.k)) emos.set(m.id, { k: m.k, t0: performance.now() }); return;
     case "blow": {
       if (screen !== "game") return;
-      const a = avatars.get(m.id); if (a) { a.blowUntil = performance.now() + 1500; const w = a.tyaw = windYaw(m); setTimeout(() => { if (a.tyaw === w) a.tyaw = m.yaw; }, 1600); }   // 風の来るほうへ回りこんで吹き、もどる
+      const a = avatars.get(m.id); if (a) { a.blowUntil = performance.now() + 1500; const w = a.tyaw = a.blowW = windYaw(m); setTimeout(() => { if (a.tyaw === w) a.tyaw = m.yaw; }, 1600); }   // 風の来るほうへ回りこんで吹き、もどる
       if (m.id === myId) { blowAck = true; blowUsed = true; }
       blowFx(m);
       if (simHere() && ACTIVE.includes(phase) && phase !== "fallen") startGust(windYaw(m));   // 風は物理を動かしている端末だけでかける（ほかの人には snap で届く）
@@ -2149,14 +2149,15 @@ function emoTick() {   // ボタンを出す・しまう。結果の画面では
   if (!emu) return; emoChips(); const on = canEmo(), sc = sceneOn(); if (emoB.hidden === on) { emoB.hidden = !on; if (!on) emu.close(); }
   if (emoB.classList.contains("sc") !== sc || !emu.el.style.getPropertyValue("--ye-bottom")) { emu.close(); emoB.classList.toggle("sc", sc); const S = emu.el.style, set = (k, v) => S.setProperty("--ye-" + k, v); set("top", sc ? "calc(env(safe-area-inset-top) + 74px)" : "auto"); set("bottom", sc ? "auto" : "calc(env(safe-area-inset-bottom) + 122px)"); set("left", sc ? "12px" : "50%"); set("tx", sc ? "0px" : "-50%"); }
 }
-// 自分のキャラ: ほかの人の番の間だけ、画面の手前に小さく立つ（縦の画面はまん中の下、横の画面は右の下。カメラを動かしても同じ所に見える）。いつもは少しこちらを向き、エモートでは正面、ふーっ ではタワーを向く
-const _mv = new THREE.Vector3();
-function placeMine(a, dt, em, blow) {
-  const tall = jgW < jgH; _mv.set(tall ? 0.04 : 0.42, tall ? -0.92 : -0.8, 0.5).unproject(camera).sub(camera.position).normalize();
-  const d = Math.min(_mv.y < -0.02 ? camera.position.y / -_mv.y : 99, cam.dist * 1.1), G = a.g, dep = d * _mv.dot(camera.getWorldDirection(new THREE.Vector3()));
-  G.position.copy(camera.position).addScaledVector(_mv, d); G.scale.setScalar(Math.max(0.001, a.sz * dep * Math.tan(camera.fov * Math.PI / 360) * 2 * (tall ? 0.15 : 0.34) / (Math.min(a.rig.top, 1.7) * CH_S)));
-  const toCam = Math.atan2(camera.position.x - G.position.x, camera.position.z - G.position.z), want = blow ? Math.atan2(-G.position.x, -G.position.z) : toCam - (em ? 0.15 : 0.7);
-  a.dir = a.dir == null ? want : a.dir + angDiff(want, a.dir) * (1 - Math.exp(-dt * 12)); G.rotation.set(0, a.dir, 0);
+// 自分のキャラ: ほかの人の番の間だけ見せる。2026-12-28 ユーザーの希望で、ほかの人と同じ大きさ・同じ立ち方（テーブルのわきでタワーを向く）にした。
+// 自分の視点の真ん前だとタワーがかくれるので、少し横（右か左の、人がいないほう）に立つ
+function mineYaw(a, now) {
+  if (now < (a.blowUntil || 0) && a.blowW != null) { a.side = Math.sign(angDiff(a.blowW, cam.yaw)) || 1; return a.blowW; }   // ふーっ: 風の来るほう（いつも少し横）から吹く
+  const tall = jgW < jgH, off = tall ? 0.55 : 0.7;   // 縦の画面は横がせまいので、少し中央寄り
+  const free = s => { let m = 9; for (const b of avatars.values()) if (!b.mine) m = Math.min(m, Math.abs(angDiff(b.tyaw, cam.yaw + s * off))); return m; };
+  if (crashed || phase === "fallen" || phase === "over") { a.side = -1; return cam.yaw - 1.1; }   // くずれたとき: 崩した人は画面の右の奥に映す（focusLoser）ので、左のはしへよける
+  if (free(a.side) < 0.75 && free(-a.side) > free(a.side) + 0.15) a.side = -a.side;
+  return cam.yaw + a.side * (tall && emos.has(a.id) ? 0.2 : off);   // 縦の画面のエモートは、体が画面の外に切れないよう、少し前へ出る
 }
 // 3D のキャラ（2026-12-22）: chars3d.js（25 体。_mockup/make_jenga_chars.py で作る）。読めなかったとき・読みこみ中は、これまでの絵の板や人形を使う
 let C3 = null;
@@ -2186,7 +2187,7 @@ function make3dAvatar(p, idx, mine) {
   const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameSprite(p.name, false), transparent: true, depthWrite: false }));
   label.scale.set(4, 1, 1); label.position.set(0, Math.min(rig.top, 1.7) * CH_S + 1.5, 0); g.add(label); scene.add(g);
   const yaw = 0.65 + idx * spreadAngle();
-  avatars.set(p.id, { id: p.id, name: p.name, g, rig, label, mats: [label.material], yaw, tyaw: yaw, on: false, texOff: label.material.map, texOn: null, hapUntil: 0, mine: !!mine, sz: mine ? 0 : 1,
+  avatars.set(p.id, { id: p.id, name: p.name, g, rig, label, mats: [label.material], yaw, tyaw: yaw, on: false, texOff: label.material.map, texOn: null, hapUntil: 0, mine: !!mine, side: 1, sz: mine ? 0 : 1,
     r0: Math.max(AV_R, CH_GAP + rig.zf * CH_S), r: Math.max(AV_R, CH_GAP + rig.zf * CH_S), ph: idx * 1.7, st: "", stAt: 0 });
 }
 function makeAvatar(p, idx) {
@@ -2295,7 +2296,7 @@ let avT = 0;
 function updateAvatars() {
   const now = performance.now(), dt = Math.min(0.1, (now - avT) / 1000); avT = now;
   for (const a of avatars.values()) {
-    if (a.mine) { const v = curId !== myId && !isMine(); a.sz += ((v ? 1 : 0) - a.sz) * (1 - Math.exp(-dt * 14)); a.g.visible = a.sz > 0.02; a.yaw = a.tyaw = cam.yaw; }
+    if (a.mine) { const v = curId !== myId && !isMine(), first = a.sz < 0.02; a.sz += ((v ? 1 : 0) - a.sz) * (1 - Math.exp(-dt * 14)); a.tyaw = mineYaw(a, now); if (first) a.yaw = a.tyaw; a.g.visible = a.sz > 0.02; a.g.scale.setScalar(Math.max(0.001, a.sz)); }
     a.yaw += angDiff(a.tyaw, a.yaw) * 0.12;
     const ar = a.r || AV_R;
     a.g.position.set(Math.sin(a.yaw) * ar, 0, Math.cos(a.yaw) * ar);
@@ -2334,13 +2335,13 @@ function updateAvatars() {
       if (a.drawn && ex !== a.ex) { a.ex = ex; a.sm.map = a.tex[ex]; a.sm.needsUpdate = true; }
     }
     // 自分の視点のすぐ前に立っている人は、透けさせる（タワーが見えなくならないように）
-    const near = !a.mine && Math.abs(angDiff(a.yaw, cam.yaw)) < 0.45;
+    const near = Math.abs(angDiff(a.yaw, cam.yaw)) < (a.mine ? (emos.has(a.id) ? 0 : 0.3) : 0.45);
     if (a.rig) {   // 3D のキャラ: 表情に合わせたしぐさ。番の人は、右手をつまんでいるブロックのほうへのばす
       const st = { c: "cry", h: "happy", b: "blow" }[ex] || (ex === "p" ? (on && info ? "pull" : "panic") : on ? (info && (info.ph === "carry" || info.ph === "place") ? "carry" : "turn") : "idle");
       if (st !== a.st) { a.st = st; a.stAt = now; }
       const em = emoOf(a.id, now, on || ex === "b" || ex === "p" || ex === "c");   // 番が来た・吹く・くずれたら、すぐやめる
       a.rig.setDim(near); a.rig.act(em ? "idle" : st, now / 1000 + a.ph, { face: em ? YE.LIST[em.k].face : ex, dt, aim: st === "pull" || st === "carry" ? tgt : null, age: (now - a.stAt) / 1000 }); if (em) YE.pose(a.rig, em.k, (now - em.t0) / 1000);
-      a.label.material.opacity = near ? 0.18 : 1; if (a.mine) { placeMine(a, dt, em, ex === "b"); continue; }
+      a.label.material.opacity = near ? 0.18 : 1;
       // 引いているブロックが体に刺さらないよう、出てきたぶんだけ後ろへ下がる
       const back = st === "pull" && tgt ? tgt.x * Math.sin(a.yaw) + tgt.z * Math.cos(a.yaw) + 0.2 + a.rig.zf * CH_S : em && em.k > 4 ? a.r0 + 1.6 : 0;   // 大きく動くエモートは、テーブルから少しはなれて
       a.r += (Math.max(a.r0, Math.min(back, a.r0 + 3)) - a.r) * 0.15;
