@@ -1460,24 +1460,59 @@ const swP = { id: null, pts: [], x: 0, y: 0, sx: 0, sy: 0 };
 const keys = {};
 const swipeTrail = [];
 const DIRECT_K = () => 2.8 * cfg.speed / (W * 0.5);   // ダイレクト: 指 1px で何 m 動くか（画面の左半分 ≒ 2.8 m）
+// 2026-12-27: 移動スティックが固まるのを直した。前は「指を離した」の知らせ（pointerup）が届かないと、走り続けて、新しくさわっても効かなかった。
+// 指のスティックは touch のイベントで動かす。touch は毎回「今さわっている指の全部」が届くので、もう無い指に気づける。マウスとペンは今までどおり pointer
+const TOUCH = "ontouchstart" in window, fingers = new Map(), rightIds = new Set();   // fingers: 今 #ov にさわっている指（sx,sy: さわり始め / x,y: 今。画面の座標） / rightIds: 右側でさわり始めた指（pointer の番号）
+const canPlay = () => st.phase !== "title" && !st.paused && !menuOpen && !(ON && ON.spec);
+// 左側でさわり始めた指があれば、スティックにする。押したまま、画面の大きさが変わった・試合が始まった・メニューを閉じたときも、同じ指で続けられる
+function grabStick() {
+  if (moveP.id !== null || !canPlay()) return;
+  let id = null, f = null; for (const [k, v] of fingers) if (v.left && !v.off) { id = k; f = v; }   // いちばん新しい指
+  if (!f) return;
+  const a = toLocal({ clientX: f.x, clientY: f.y }), b = cfg.move === "stick" ? toLocal({ clientX: f.sx, clientY: f.sy }) : a;
+  Object.assign(moveP, { id: "t" + id, sx: b.x, sy: b.y, x: a.x, y: a.y, bx: P.pos.x, bz: P.pos.z });
+}
+function onTouch(e) {
+  const on = new Set(), list = Array.from(e.touches || []);   // Array.from: 指の一覧を for…of で直接読めないブラウザ（古い iPhone など）がある
+  if (e.type === "touchstart") for (const t of Array.from(e.changedTouches || [])) { fingers.delete(t.identifier); if (moveP.id === "t" + t.identifier) moveP.id = null; }   // 指の番号は使い回される。前の指の「離した」が届いていなくても、新しい指として数える
+  for (const t of list) {
+    if (t.target !== ov) continue;
+    on.add(t.identifier); let f = fingers.get(t.identifier);
+    if (!f) fingers.set(t.identifier, f = { sx: t.clientX, sy: t.clientY, left: toLocal(t).x < W * 0.45 });
+    f.x = t.clientX; f.y = t.clientY; f.off = false;
+    if (moveP.id === "t" + t.identifier) { const q = toLocal(t); moveP.x = q.x; moveP.y = q.y; }
+  }
+  for (const k of [...fingers.keys()]) if (!on.has(k)) { fingers.delete(k); if (moveP.id === "t" + k) moveP.id = null; }
+  if (![...fingers.values()].some(f => !f.left) && (swP.id === null || swP.touch && performance.now() - swP.at > 150)) { rightIds.clear(); if (swP.id !== null) endSwipe(); }   // 右の指も、もう無ければ離したことにする
+  grabStick();
+}
+if (TOUCH) for (const n of ["touchstart", "touchmove", "touchend", "touchcancel"]) document.addEventListener(n, onTouch, { capture: true, passive: true });
+function dropInput() { fingers.clear(); rightIds.clear(); moveP.id = null; swP.id = null; swP.pts = []; for (const k in keys) keys[k] = false; }   // ほかのアプリに切り替えたときは、全部離したことにする
+addEventListener("pagehide", dropInput); document.addEventListener("visibilitychange", () => { if (document.hidden) dropInput(); });
+addEventListener("blur", () => { for (const k in keys) keys[k] = false; moveP.id = null; for (const f of fingers.values()) f.off = true; });   // 通知などが前に出たとき: いったん止まる。指がまだあれば、次に動いたときに続ける
+const startSwipe = (e, q) => Object.assign(swP, { id: e.pointerId, touch: TOUCH && e.pointerType === "touch", at: performance.now(), pts: [{ x: q.x, y: q.y, t: performance.now() }], x: q.x, y: q.y, sx: q.x, sy: q.y });
 ov.addEventListener("pointerdown", e => {
-  if (st.phase === "title" || st.paused || (ON && ON.spec)) return;
+  const q = toLocal(e), left = q.x < W * 0.45;
+  if (!left) rightIds.add(e.pointerId);
+  if (!canPlay()) return;
   e.preventDefault();
-  const q = toLocal(e);
-  if (q.x < W * 0.45) {
-    if (moveP.id !== null) return;
+  if (left) {
+    if (TOUCH && e.pointerType === "touch") return;   // 指のスティックは onTouch で
+    if (moveP.id !== null && moveP.id !== e.pointerId) return;
     Object.assign(moveP, { id: e.pointerId, sx: q.x, sy: q.y, x: q.x, y: q.y, bx: P.pos.x, bz: P.pos.z });
   } else {
-    if (swP.id !== null) return;
-    Object.assign(swP, { id: e.pointerId, pts: [{ x: q.x, y: q.y, t: performance.now() }], x: q.x, y: q.y, sx: q.x, sy: q.y });
+    if (swP.id !== null && swP.id !== e.pointerId && performance.now() - swP.at < 400) return;   // 前の指がしばらく動いていなければ、新しい指にかわる
+    startSwipe(e, q);
   }
   try { ov.setPointerCapture(e.pointerId); } catch (err) {}
 });
 ov.addEventListener("pointermove", e => {
   const q = toLocal(e);
+  if (e.pointerType === "mouse" && !e.buttons) { endPointer(e); return; }   // マウスのボタンを、窓の外で離していた
   if (e.pointerId === moveP.id) { moveP.x = q.x; moveP.y = q.y; return; }
+  if (swP.id === null && rightIds.has(e.pointerId) && canPlay()) startSwipe(e, q);   // 押したまま画面の大きさが変わったあとも、同じ指で続けられる
   if (e.pointerId !== swP.id) return;
-  const now = performance.now();
+  const now = swP.at = performance.now();
   swP.x = q.x; swP.y = q.y;
   swipeTrail.push({ x: q.x, y: q.y, t: now });
   // スマホは、描画が重いと、指の動きの知らせが何個かまとめて届く。そのときの時刻（now）ではなく、指が動いた本当の時刻と、まとめられた途中の点も使う（弾くスライドの速さが正しく測れる）
@@ -1492,22 +1527,26 @@ ov.addEventListener("pointermove", e => {
   // 打つ瞬間を逃さないように、指が動いたときにも当たりを調べる
   if (!st.paused) checkPlayerHit();
 });
+function endSwipe() {
+  // 指を離す直前のスライドも、少しのあいだ有効（離した瞬間に当たっても回転がかかる）
+  swP.pts = swP.pts.slice(-10); swP.id = null;
+  setTimeout(() => { if (swP.id === null) swP.pts = []; }, 260);
+}
 function endPointer(e) {
+  rightIds.delete(e.pointerId);
   if (e.pointerId === moveP.id) moveP.id = null;
-  if (e.pointerId === swP.id) {
-    // 指を離す直前のスライドも、少しのあいだ有効（離した瞬間に当たっても回転がかかる）
-    swP.pts = swP.pts.slice(-10); swP.id = null;
-    setTimeout(() => { if (swP.id === null) swP.pts = []; }, 260);
-  }
+  if (e.pointerId === swP.id) endSwipe();
 }
 ov.addEventListener("pointerup", endPointer);
 ov.addEventListener("pointercancel", endPointer);
-addEventListener("keydown", e => { keys[e.key.toLowerCase()] = true; if (e.key === "Escape" && st.phase !== "title") togglePause(); });
-addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
+const keyOf = e => ({ KeyA: "a", KeyD: "d", KeyW: "w", KeyS: "s" })[e.code] || String(e.key).toLowerCase();   // 日本語入力がオンでも動けるように、キーの場所で見る
+addEventListener("keydown", e => { keys[keyOf(e)] = true; if (e.key === "Escape" && st.phase !== "title") togglePause(); });
+addEventListener("keyup", e => { keys[keyOf(e)] = false; });
 
 function updatePlayer(dt) {
   const prev = P.pos.clone();
   let stickDir = null;
+  if (moveP.id === null && fingers.size) grabStick();
   if (moveP.id !== null && cfg.move === "direct") {
     const k = DIRECT_K();
     P.pos.x = moveP.bx + (moveP.x - moveP.sx) * k;
@@ -2297,7 +2336,7 @@ if (PARTY) {
 }
 
 // 動作確認用
-window.__pp = { serveSpot, SERVE_AT, serveBallPos, CAM, SIZE, FALL, REACH, startFall, stepFall, put3d, scene, renderer, poseChar, ghostify, makeChar, camPos, THREE, get camLook() { return camLook; }, get VENUE() { return VENUE; }, brushFromFinger, camera, onNet, applyShot, hostConfirm, get ON() { return ON; }, netStartHost, netJoin, hostStartMatch, bcast, st, ball, P, C, cfg, stepBall, brushFromFinger, makeLob, makeSmash, shotOutcome, launch, makeShot, playerServe, surfaceVel, faceN, swP, toPhys, run(sec, fast) { for (let i = 0; i < sec * 60; i++) { if (!st.paused && st.phase !== "title" && st.phase !== "over") update(TS / 60, 1 / 60); if (!fast) render(1 / 60); } if (fast) render(1 / 60); }, startMatch, solveShot, shotOutcome, flightSim, makeSpin, V, get cpuPlan() { return cpuPlan; } };
+window.__pp = { moveP, fingers, keys, serveSpot, SERVE_AT, serveBallPos, CAM, SIZE, FALL, REACH, startFall, stepFall, put3d, scene, renderer, poseChar, ghostify, makeChar, camPos, THREE, get camLook() { return camLook; }, get VENUE() { return VENUE; }, brushFromFinger, camera, onNet, applyShot, hostConfirm, get ON() { return ON; }, netStartHost, netJoin, hostStartMatch, bcast, st, ball, P, C, cfg, stepBall, brushFromFinger, makeLob, makeSmash, shotOutcome, launch, makeShot, playerServe, surfaceVel, faceN, swP, toPhys, run(sec, fast) { for (let i = 0; i < sec * 60; i++) { if (!st.paused && st.phase !== "title" && st.phase !== "over") update(TS / 60, 1 / 60); if (!fast) render(1 / 60); } if (fast) render(1 / 60); }, startMatch, solveShot, shotOutcome, flightSim, makeSpin, V, get cpuPlan() { return cpuPlan; } };
 </script>
 </body>
 </html>
