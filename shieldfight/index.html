@@ -15,6 +15,11 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png?v=3">
 <title>シールドファイト</title>
+<!-- 3D の部品は、順番待ちにせず、最初からいっしょに読み込む（2026-12-28。rig3d などの ?v= を変えたら、ここもそろえる） -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
+<link rel="modulepreload" href="rig3d.js?v=3">
+<link rel="modulepreload" href="fighters3d.js?v=3">
+<link rel="modulepreload" href="props3d.js?v=1">
 <style>
   html,body{margin:0;height:100%;background:#23262e;color:#e5e7eb;font-family:system-ui,"Yu Gothic",sans-serif;overflow:hidden}
   /* iPhone の Safari は user-scalable=no を無視するので、ボタンやその間をすばやく 2 回たたくと拡大されてしまう。manipulation で、どこでもダブルタップの拡大をしない（スクロールはできる） */
@@ -362,8 +367,8 @@
   /* キャラの一覧 */
   .ym-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(8,1fr);grid-auto-rows:1fr;gap:4px;padding:8px 22px 6px}
   .port .ym-grid{grid-template-columns:repeat(4,1fr);padding:8px 14px 6px}
-  .ym-cell{position:relative;background:linear-gradient(#ffd27a,#f3a63a);border:2px solid #15171c;overflow:hidden;cursor:pointer;min-height:0}
-  .ym-cell canvas{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:top}
+  .ym-cell{position:relative;background:radial-gradient(75% 95% at 50% 38%,#fff0c4,#ffd27a 48%,#ee9c34);border:2px solid #15171c;overflow:hidden;cursor:pointer;min-height:0}
+  .ym-cell canvas{position:absolute;left:0;top:0;width:100%;height:calc(100% - 16px)}
   .ym-cell span{position:absolute;left:0;right:0;bottom:0;background:#15171c;color:#fff;font-size:11px;font-weight:800;text-align:center;line-height:16px;white-space:nowrap;overflow:hidden}
   .ym-cell span.sm{font-size:9px;letter-spacing:-.04em}
   .ym-cell.rand{background:#9aa2ae}.ym-cell.rand b{position:absolute;inset:0 0 16px;display:grid;place-items:center;font-size:40px;color:#fff;font-weight:900}
@@ -477,6 +482,8 @@
   .detail,.ym-detail{background:#fff;color:#15171c;border:3px solid #15171c;border-radius:6px}
   .detail .tag{color:#5b6270}.detail .skl{color:#2b2f38}.detail .skl b{color:#c9372e}.detail .trait{color:#b45309;font-weight:700}
   .detail .st-r .g i:not(.on){background:#d9dee7}
+  .ym-show{display:block;position:relative;inset:auto;touch-action:auto;width:calc(100% + 28px);height:165px;margin:-8px -14px 8px;border-bottom:3px solid #15171c;background:radial-gradient(38% 13% at 45% 95%,rgba(60,30,0,.42),transparent 72%),radial-gradient(70% 100% at 45% 45%,#fff3d0,#ffd27a 52%,#ee9c34);cursor:pointer}
+  .port .ym-show{height:150px}
   .ym-detail h2{margin:-12px -14px 8px;padding:8px 14px;background:#15171c;color:#fff;font-style:italic}
   #keyEd .kr b{color:#15171c} #keyEd .ks{background:#fff;color:#15171c;border:3px solid #15171c} #keyEd .ks.empty{color:#9aa2ae} #keyEd .ks.wait{background:#ffcc2e;border-color:#15171c;color:#15171c}
   .panel.layoutbar,body.land .panel.layoutbar{width:min(80%,420px);padding:8px 14px 9px;display:grid;grid-template-columns:1fr auto auto;gap:6px 8px;align-items:center;overflow:visible}
@@ -522,9 +529,9 @@
 <script src="../party-beacon.js?v=18"></script>
 <script src="../ykg-ui.js?v=1"></script>
 <script src="../ykg-emote.js?v=1"></script>
-<script src="fx2.js?v=2"></script>
+<script src="fx2.js?v=3"></script>
 <script src="stages.js?v=1"></script>
-<script type="module" src="look3d.js?v=2"></script>
+<script type="module" src="look3d.js?v=3" onerror="sf3dFailed()"></script>
 <script>window.YkgUI||(window.YkgUI={active:false,icon:k=>({menu:"≡",back:"←",snd:"♪",mute:"×",help:"?"}[k]||""),menuButton(o){const b=document.createElement("button");b.type="button";b.className="yu-mb";b.style.cssText="position:absolute;left:8px;top:8px;width:46px;height:44px;z-index:5;pointer-events:auto;color:#222;background:#fff;border:2px solid #222;border-radius:8px;font:900 24px/1 sans-serif";b.textContent="≡";b.onclick=()=>o.onTap();return b},corner(){const d=document.createElement("div");d.refresh=()=>{};return d},open(o){const x=o.items&&o.items.exit;setTimeout(()=>{const y=confirm("退出しますか？");if(o.onClose)o.onClose(y?"move":"resume");if(y&&x)x()},0)},close(){}})</script>
 <script>
 "use strict";
@@ -5738,6 +5745,11 @@ function bolt(c, x0, y0, x1, y1) {
 // ため攻撃の光: 侍は段階の色（黄 → 橙 → 赤）で体を包む / 騎士は、たまるほど大きくなる青白い光（最大で白く点滅）
 function drawAch(c, p, chd, now) {
   const cxp = p.x + PLW / 2, cyp = p.y + PLH / 2;
+  if (window.Fx2 && Fx2.orb) {
+    if (chd.id === "samurai") { const L = p.ach > 0 ? samLv(p.ach) : Math.max(1, p.achL | 0), k = 0.5 + 0.5 * Math.sin(now / 70); Fx2.glow(c, cxp, cyp, PLW * 1.5 + 9 * L + 5 * k, SAM_COL[L - 1], p.ach > 0 ? 0.75 + 0.25 * k : 0.7, PLH * 1.05 + 9 * L); }
+    else { const k = p.ach > 0 ? Math.min(1, p.ach / KN_FULL) : (p.achC || 0); if (k > 0) Fx2.orb(c, p.f > 0 ? p.x + PLW + 6 : p.x - 6, p.y + 30, 3 + 9 * k, k >= 1 && Math.floor(now / 80) % 2 === 0 ? "#ffffff" : "#7dd3fc", now, 0.9, k >= 1); }
+    return;
+  }
   c.save();
   if (chd.id === "samurai") {
     const L = p.ach > 0 ? samLv(p.ach) : Math.max(1, p.achL | 0), col = SAM_COL[L - 1], pulse = 0.5 + 0.5 * Math.sin(now / 70);
@@ -6085,21 +6097,29 @@ function hudFace(el) {
   const i = +el.dataset.i, p = game.p[i], col = colOf(i), key = p.ch + "|" + col + "|" + !!window.SF3D; let f = hudFaces[i];
   if (!f || f.key !== key) {
     f = hudFaces[i] = { key, cv: document.createElement("canvas") }; f.cv.width = 100; f.cv.height = 88; el.appendChild(f.cv);
-    if (!window.SF3D || !SF3D.portrait(f.cv, p.ch, col, { box: FACE_BOX, first: true })) { const c = f.cv.getContext("2d"); c.scale(1.9, 1.9); drawChar(c, p.ch, 6, 12, 1, col, false); }
+    const cv = f.cv, ch = p.ch, flat = () => { const c = cv.getContext("2d"); c.setTransform(1.9, 0, 0, 1.9, 0, 0); drawChar(c, ch, 6, 12, 1, col, false); };
+    if (flat2D(ch) || (window.SF3D && !SF3D.portrait(cv, ch, col, { box: FACE_BOX, first: true, keep: true, fail: flat }))) flat();   // 3D の用意ができるまでは空のまま
   } else el.appendChild(f.cv);
 }
 
 // キャラ選択画面（名前＋キャラ）
-// 一覧・選択画面の絵を 3D で描く（2026-12-23）。まだ読み込めていなければ 2D のまま出しておき、用意ができたら描き直す
+// 一覧・選択画面の絵を 3D で描く（2026-12-23）。用意ができるまでは空のままにして、できたら描く。
+// 前の 2D の絵（drawChar）は、3D が使えないと決まったときだけ（flat。2026-12-28: 待っている間に前のキャラが見えていたのを直した）
 const art3 = [];
-function art3d(cv, idx, col, kind) {
-  if (window.SF3D) return SF3D.portrait(cv, idx, col, { box: SF3D.BOX[kind], first: kind === "panel" });
+const flat2D = idx => window.sf3dFail === true || !!(window.SF3D && SF3D.failed(idx));
+function art3d(cv, idx, col, kind, flat) {
   for (let k = art3.length - 1; k >= 0; k--) if (art3[k][0] === cv || !art3[k][0].isConnected) art3.splice(k, 1);
-  art3.push([cv, idx, col, kind]); return false;
+  if (flat2D(idx)) flat();
+  else if (!window.SF3D) art3.push([cv, idx, col, kind, flat]);
+  else if (!SF3D.portrait(cv, idx, col, { box: SF3D.BOX[kind] || kind, first: kind === "panel", fail: flat })) flat();
 }
-function sf3dReady() { for (const a of art3.splice(0)) if (a[0].isConnected) art3d(...a); }
-function drawPreview(canvas, idx) {
-  if (art3d(canvas, idx, charStd(idx), "chip") === true) return;
+const on3d = [];                                       // 3D の用意ができたら 1 回だけ呼ぶもの
+function when3d(f) { if (window.SF3D) f(); else on3d.push(f); }
+function sf3dReady() { for (const a of art3.splice(0)) if (a[0].isConnected) art3d(...a); for (const f of on3d.splice(0)) f(); }
+function sf3dFailed() { if (window.SF3D || window.sf3dFail) return; window.sf3dFail = true; lastHud = ""; hudFaces.length = 0; for (const a of art3.splice(0)) if (a[0].isConnected) a[4](); }
+setTimeout(() => { if (!window.SF3D) sf3dFailed(); }, 25000);   // 25 秒待っても読み込めない: 2D で続ける（あとで読み込めたら 3D にもどる）
+function drawPreview(canvas, idx) { art3d(canvas, idx, charStd(idx), "chip", () => flatPreview(canvas, idx)); }
+function flatPreview(canvas, idx) {
   const c = canvas.getContext("2d");
   if ((CHARS[idx] || CHARS[0]).back) c.setTransform(1.1, 0, 0, 1.1, 20, 14);   // 背中の広いキャラ（ゴブG）は、背中が欠けないよう少し小さく
   else if ((CHARS[idx] || CHARS[0]).id === "wizard") c.setTransform(1.15, 0, 0, 1.15, 12, 22);   // 魔法使いは、帽子の先が欠けないよう少し小さく、下げて描く
@@ -6312,10 +6332,8 @@ const YMI = {
   book: (x, y, s) => `<g transform="translate(${x},${y}) scale(${s})"><path d="M0-22C-12-30-26-30-38-26V26C-26 22-12 22 0 30 12 22 26 22 38 26V-26C26-30 12-30 0-22Z" fill="#fff"/><path d="M0-22V30" stroke="${YM.teal}" stroke-width="4"/></g>`,
   back: (x, y, s) => `<g transform="translate(${x},${y}) scale(${s})" fill="none" stroke="${YM.ink}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M24 0H-22M-6-17-24 0-6 17"/></g>`,
 };
-// シールドファイトの印（アプリのアイコンと同じ「赤い四角のキャラ + 白い盾 + 足場」）
-const ymEmblem = (x, y, s) => `<g transform="translate(${x},${y}) scale(${s})"><circle r="100" fill="${YM.ink}"/><circle r="88" fill="none" stroke="#fff" stroke-width="5" opacity=".25"/>
-  <rect x="-62" y="46" width="124" height="16" fill="#6b7686"/><rect x="-48" y="62" width="96" height="10" fill="#4d5664"/>
-  <rect x="-42" y="-50" width="54" height="96" rx="4" fill="${YM.red}"/><rect x="-6" y="-34" width="11" height="11" fill="${YM.ink}"/><rect x="22" y="-42" width="13" height="88" rx="3" fill="#f2f4f8"/></g>`;
+// ホームのタイルの絵（2026-12-28。前は「赤い四角のキャラ」の印だった）: ゲームの 3D のキャラで描いておいた 1 枚の絵（home.webp・train.webp・chars.webp。作り直すときは _mockup/sf-art.html）
+const ymArt = (n, x, y, w, h) => `<image href="${n}.webp?v=1" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMax meet" pointer-events="none"/>`;
 // 文字: 黒い影を右下にずらして置き、本体は細いふちだけ（太いふちだと漢字のすき間がつぶれる）
 function ymTxt(x, y, s, t, o = {}) {
   const base = `font-size="${s}" text-anchor="${o.anchor || "middle"}" class="${o.cls || "ym-heavy"}"`;
@@ -6339,18 +6357,18 @@ function ymHomeSvg() {
     const big = "M70 96 H596 Q616 96 606 116 L486 450 Q478 470 458 470 H40 Q20 470 26 450 L56 112 Q58 96 70 96Z";
     s = ymBg(W, H)
       + ymTile("brawl", ymShape(big, "#fff", 18) + `<clipPath id="ymCb"><path d="${big}"/></clipPath><g clip-path="url(#ymCb)"><path d="M0 0 H700 V140 L0 350Z" fill="${YM.red}"/><path d="M0 350 L700 140 V170 L0 380Z" fill="${YM.red2}"/></g>`
-        + ymEmblem(330, 200, 0.92) + ymTxt(250, 392, 104, "大乱闘") + ymTxt(250, 440, 26, "CPUと戦う", { fill: YM.ink, out: false, cls: "ym-ui" }))
-      + ymTile("train", ymShape("M640 116 H962 Q992 116 984 144 L951 262 Q943 286 913 286 H594 Z", YM.orange, 16) + `<path d="M640 116 H962 Q992 116 984 144 L972 186 H621Z" fill="#ffc07a"/>` + YMI.target(688, 201, 0.88) + ymTxt(846, 214, 35, "トレーニング"))
-      + ymTile("chars", ymShape("M582 316 H905 Q935 316 927 344 L894 446 Q886 470 856 470 H536 Z", YM.teal, 16) + `<path d="M582 316 H905 Q935 316 927 344 L914 384 H562Z" fill="#a8efe8"/>` + YMI.book(622, 394, 1) + ymTxt(790, 410, 41, "キャラ説明"))
+        + ymArt("home", 44, 52, 566, 290) + ymTxt(250, 398, 96, "大乱闘") + ymTxt(250, 448, 26, "CPUと戦う", { fill: YM.ink, out: false, cls: "ym-ui" }))
+      + ymTile("train", ymShape("M640 116 H962 Q992 116 984 144 L951 262 Q943 286 913 286 H594 Z", YM.orange, 16) + `<path d="M640 116 H962 Q992 116 984 144 L972 186 H621Z" fill="#ffc07a"/>` + ymArt("train", 612, 118, 152, 164) + ymTxt(866, 214, 32, "トレーニング"))
+      + ymTile("chars", ymShape("M582 316 H905 Q935 316 927 344 L894 446 Q886 470 856 470 H536 Z", YM.teal, 16) + `<path d="M582 316 H905 Q935 316 927 344 L914 384 H562Z" fill="#a8efe8"/>` + ymArt("chars", 548, 318, 172, 148) + ymTxt(812, 410, 36, "キャラ説明"))
       ;
   } else {
     W = 520; H = 1000; barY = 900;
     const big = "M44 98 H486 Q502 98 500 114 L482 408 Q480 424 464 424 H36 Q20 424 20 408 V114 Q20 98 44 98Z";
     s = ymBg(W, H)
       + ymTile("brawl", ymShape(big, "#fff", 18) + `<clipPath id="ymCbp"><path d="${big}"/></clipPath><g clip-path="url(#ymCbp)"><path d="M0 0 H520 V150 L0 300Z" fill="${YM.red}"/><path d="M0 300 L520 150 V178 L0 328Z" fill="${YM.red2}"/></g>`
-        + ymEmblem(260, 200, 0.85) + ymTxt(260, 372, 96, "大乱闘") + ymTxt(260, 410, 24, "CPUと戦う", { fill: YM.ink, out: false, cls: "ym-ui" }))
-      + ymTile("train", ymShape("M40 448 H480 Q500 448 498 468 L494 524 Q492 544 472 544 H48 Q28 544 26 524 L22 468 Q20 448 40 448Z", YM.orange, 14) + YMI.target(78, 496, 0.75) + ymTxt(290, 514, 42, "トレーニング"))
-      + ymTile("chars", ymShape("M52 578 H498 L470 676 H24 Z", YM.teal, 16) + `<path d="M52 578 H498 L488 614 H42Z" fill="#a8efe8"/>` + YMI.book(84, 627, 0.8) + ymTxt(285, 646, 46, "キャラ説明"))
+        + ymArt("home", 14, 62, 492, 252) + ymTxt(260, 370, 92, "大乱闘") + ymTxt(260, 411, 24, "CPUと戦う", { fill: YM.ink, out: false, cls: "ym-ui" }))
+      + ymTile("train", ymShape("M40 448 H480 Q500 448 498 468 L494 524 Q492 544 472 544 H48 Q28 544 26 524 L22 468 Q20 448 40 448Z", YM.orange, 14) + ymArt("train", 34, 440, 112, 98) + ymTxt(312, 514, 42, "トレーニング"))
+      + ymTile("chars", ymShape("M52 578 H498 L470 676 H24 Z", YM.teal, 16) + `<path d="M52 578 H498 L488 614 H42Z" fill="#a8efe8"/>` + ymArt("chars", 38, 566, 130, 108) + ymTxt(314, 646, 46, "キャラ説明"))
       ;   // 縦: オフラインの知らせは下の説明の帯に出す（タイルのすき間には入らないので）
   }
   // 下の説明の帯（PC はマウスを乗せたタイルの説明に変わる）・アプリとして入れる・iPhone と LINE の案内
@@ -6400,12 +6418,15 @@ function showHome() {
 }
 
 // ---------- キャラの絵（一覧・パネル）----------
-function ymCellArt(cv, i) { if (art3d(cv, i, charStd(i), "cell") === true) return; const c = cv.getContext("2d"); c.setTransform(3, 0, 0, 3, 47, 14); drawChar(c, i, 0, 0, 1, charStd(i), false); }
+// マスの形（横画面は横長、縦画面はほぼ正方形）に絵の枠を合わせる。前は横長のマスで、あごから下が切れていた（2026-12-28）
+function ymCellArt(cv, i) {
+  const w = cv.clientWidth || 116, h = cv.clientHeight || 58, k = Math.min(3, 240 / w), W = cv.width = Math.round(w * k), H = cv.height = Math.round(h * k);
+  art3d(cv, i, charStd(i), { l: 30, r: 30, u: 70, d: -25, fit: true }, () => { const c = cv.getContext("2d"), s = H / 44; c.setTransform(s, 0, 0, s, W / 2 - 20 * s, 5 * s); drawChar(c, i, 0, 0, 1, charStd(i), false); });
+}
 function ymPanelArt(cv, i, col) {
   const c = cv.getContext("2d");
   if (i < 0) { c.fillStyle = col; c.font = "900 170px sans-serif"; c.fillText("?", 40, 220); return; }
-  if (art3d(cv, i, col, "panel") === true) return;
-  c.setTransform(3.6, 0, 0, 3.6, 24, 48); drawChar(c, i, 0, 0, 1, col, false);
+  art3d(cv, i, col, "panel", () => { c.setTransform(3.6, 0, 0, 3.6, 24, 48); drawChar(c, i, 0, 0, 1, col, false); });
 }
 const ymCellsHtml = () => CHARS.map((c, i) => `<div class="ym-cell" data-ch="${i}"><canvas width="232" height="148"></canvas><span${c.name.length > 7 ? ' class="sm"' : ""}>${esc(c.name)}</span></div>`).join("");
 function ymStageWrap(cls, inner) {
@@ -6619,7 +6640,7 @@ function ymCharDetail(i) {
     (c.atk ? `<br><span class="trait">通常攻撃の届く距離が約${(ATKS[c.atk].reach / ATKS[0].reach).toFixed(1)}倍（出が遅い）</span>` : "") +
     (c.forms ? `<br><span class="trait">性能の棒は攻撃形態。守り形態は 攻撃${c.forms[1].A}・防御${c.forms[1].D}・スピード${c.forms[1].S}</span>` : "") +
     (c.back ? `<br><span class="trait">背中のゴブリンのぶん、当たり判定が後ろへ大きい</span>` : "");
-  return `<h2>${esc(c.name)}</h2><div class="tag">${esc(c.tag)}</div>` +
+  return `<h2>${esc(c.name)}</h2><canvas class="ym-show" id="ymShow" width="600" height="330"></canvas><div class="tag">${esc(c.tag)}</div>` +
     STATS.map((s, k) => `<div class="st-r"><span class="nm" style="color:${s.color}">${s.label}</span>${barHtml(vals[k], s.color)}</div>`).join("") +
     `<div class="skl">${c.skill ? `<b>スキル「${esc(c.skill.name)}」</b>（クールタイム ${esc(c.skill.cdText || c.skill.cd + "秒")}${c.skill.hold ? "・ためて発動" : ""}）<br>${esc(c.skill.text)}` : "スキルなし"}${c.auto ? `<br><b>パッシブスキル</b><br>${esc(c.auto)}` : ""}${traits}</div>`;
 }
@@ -6629,7 +6650,9 @@ function showCharInfo() {
   st.querySelectorAll(".ym-cell canvas").forEach((cv, i) => ymCellArt(cv, i));
   const paint = () => {
     st.querySelectorAll(".ym-cell").forEach(c => c.classList.toggle("sel", +c.dataset.ch === ymCharSel));
-    st.querySelector("#ymDetail").innerHTML = ymCharDetail(ymCharSel);
+    const dt = st.querySelector("#ymDetail"), i = ymCharSel; dt.innerHTML = ymCharDetail(i); dt.scrollTop = 0;
+    const cv = dt.querySelector("#ymShow"), flat = () => { const c = cv.getContext("2d"); c.setTransform(4.4, 0, 0, 4.4, 212, 50); drawChar(c, i, 0, 0, 1, charStd(i), false); };   // 大きな 3D の姿。押すと攻撃する
+    if (flat2D(i)) flat(); else when3d(() => { if (cv.isConnected && !SF3D.show(cv, i, charStd(i), { l: 62, r: 78, u: 78, d: -1 })) flat(); }); cv.onclick = () => { if (window.SF3D) SF3D.showHit(); };
   };
   st.addEventListener("click", e => {
     const c = e.target.closest(".ym-cell"); if (c) { ymCharSel = +c.dataset.ch; paint(); return; }
@@ -7260,11 +7283,12 @@ function drawFx() {
     cx.globalAlpha = Math.min(1, (50 - o.t) / 12); cx.save(); cx.translate(o.x + 44, o.y + 4 - o.t * 0.25); cx.rotate(-0.12); inkText(cx, String(o.n), 0, s * 0.36, s, ["#ffffff", "#ffe14a", "#ffb02e", "#ff5a3a"][Math.min(3, o.n - 2)]); cx.restore();
   }
   for (const r of tracers) {                         // ガンマンの弾の筋
-    cx.globalAlpha = 1 - r.t / 8; cx.strokeStyle = "#fde68a"; cx.lineWidth = 2.5; cx.beginPath(); cx.moveTo(r.x0, r.y0); cx.lineTo(r.x1, r.y1); cx.stroke();
+    cx.globalAlpha = 1 - r.t / 8; if (window.Fx2 && Fx2.glow) { cx.save(); cx.strokeStyle = "rgba(255,170,60,.45)"; cx.lineWidth = 8 * (1 - r.t / 8); cx.beginPath(); cx.moveTo(r.x0, r.y0); cx.lineTo(r.x1, r.y1); cx.stroke(); if (r.t < 4) { Fx2.glow(cx, r.x0, r.y0, 20, "#ffb02e", 1); Fx2.glow(cx, r.x1, r.y1, 13, "#ffd98a", 1); } cx.restore(); }
+    cx.strokeStyle = "#fff0b8"; cx.lineWidth = 2.5; cx.beginPath(); cx.moveTo(r.x0, r.y0); cx.lineTo(r.x1, r.y1); cx.stroke();
   }
   for (const b of nkBolts) {                         // ナルカミ: 太い光の柱と、ぎざぎざの稲妻
     const k = 1 - b.t / 18;
-    cx.globalAlpha = 0.35 * k; cx.fillStyle = "#bae6fd"; cx.fillRect(b.x - KL_NK_W / 2, b.y0, KL_NK_W, b.y1 - b.y0);
+    cx.globalAlpha = 0.35 * k; cx.fillStyle = "#bae6fd"; if (window.Fx2 && Fx2.pillar) { cx.globalAlpha = k; Fx2.pillar(cx, b.x, b.y0, b.y1, KL_NK_W, "#8fd6ff"); } else cx.fillRect(b.x - KL_NK_W / 2, b.y0, KL_NK_W, b.y1 - b.y0);
     cx.globalAlpha = k; cx.save(); cx.lineWidth = 2; for (let j = 0; j < 2; j++) bolt(cx, b.x + (Math.random() - 0.5) * 20, b.y0, b.x + (Math.random() - 0.5) * 30, b.y1); cx.restore();
   }
   cx.globalAlpha = 1;
@@ -7644,6 +7668,7 @@ function fitCanvas() {
 }
 // キャンピングシェルターの傘: 前を向いた大きな傘（緑と生成りのしま模様）。k: 開き具合（0〜1）/ hot: 飛んでいく直前（白く光る）
 function drawUmbrella(x, y, f, k, hot, hp) {
+  if (window.Prop3 && Prop3.umbrella(cx, x, y, f, k, hot, hp)) return;
   const ry = UMB_H / 2 * (0.3 + 0.7 * k), rx = 6 + 10 * k;
   cx.save(); cx.translate(x, y); cx.scale(f, 1);
   if (hot) { cx.shadowColor = "#ffffff"; cx.shadowBlur = 14; }
@@ -7661,6 +7686,10 @@ function drawUmbrella(x, y, f, k, hot, hp) {
 // スパッタリーのサメライド: 足もとに、口を開けたサメ（背びれ・尾びれ）。後ろにインクのしぶき（持ち主の色）
 function drawShark(p, col, now) {
   const f = p.f, cxs = p.x + PLW / 2 + f * 10, by = p.y + PLH - 8, wob = Math.sin(now / 50) * 1.5;
+  if (window.Prop3 && Prop3.pic("shark", col, 0)) {              // 3D のサメと、立体のしぶき
+    for (let k = 0; k < 7; k++) { const ph = ((now / 260) + k / 7) % 1, s = 0.24 * (1 - ph) + 0.06; Prop3.ink(cx, cxs - f * (38 + ph * 40), by + 6 - Math.sin(ph * 3.1) * (14 + k % 3 * 6), col, now + k * 99, s, s); }
+    Prop3.shark(cx, cxs, by + wob, f, col, now); return;
+  }
   cx.save();
   for (let k = 0; k < 5; k++) {                   // しぶき
     const ph = ((now / 260) + k / 5) % 1;
@@ -7703,6 +7732,13 @@ function drawSwordFx(c, p, ak, S3) {
     c.fillStyle = "#ffffff"; c.beginPath(); for (let j = 0; j < 8; j++) { const an = j * Math.PI / 4 + k, r = j % 2 ? L * 0.28 : L; c.lineTo(x + Math.cos(an) * r, y + Math.sin(an) * r); } c.closePath(); c.fill(); c.restore();
   }
 }
+// 3D の読み込みがまだ終わっていない人: 前の 2D の絵は出さず、その人の色の光の柱にしておく（回線がおそいときの、試合の最初だけ）
+const WAIT3 = { A: { grip: [14, 27], tip: [20, 60] } };
+function drawWait3(c, p, col, now) {
+  const x = p.x + PLW / 2, y = p.y + PLH, k = 0.5 + 0.5 * Math.sin(now / 160); c.save(); c.lineCap = "round";
+  for (const [w, a, cl] of [[36 + 4 * k, 0.28, col], [25, 0.55, col], [12, 0.95, "#ffffff"]]) { c.strokeStyle = cl; c.lineWidth = w; c.save(); c.globalAlpha *= a; c.beginPath(); c.moveTo(x, y - 18); c.lineTo(x, y - 42); c.stroke(); c.restore(); }
+  c.restore();
+}
 function drawPlayer(p, i, me, now) {
   const clone = p.isClone;
   // ロビーでは、ほかの人のキャラは見せない
@@ -7723,7 +7759,7 @@ function drawPlayer(p, i, me, now) {
   if (p.rw > 0) alpha = Math.min(alpha, 0.75);                    // 巻き戻し中は少し透ける
   if (p.iv > 0 && Math.floor(now / 70) % 2) alpha *= 0.4;         // 復活直後の無敵は点滅
   if (clone) alpha *= 0.88;
-  const S3 = window.SF3D ? SF3D.get(p) : null, LU = S3 ? 12 : 0;   // S3: 3D の姿がある（四角い枠や剣・盾の 2D の絵は出さない。印は体のふちの光で出す）/ LU: 帽子や髪のぶん、名前などを上げる
+  const S3 = (window.SF3D && SF3D.get(p)) || (flat2D(chIdx) ? null : WAIT3), LU = S3 ? 12 : 0;   // S3: 3D の姿がある（四角い枠や剣・盾の 2D の絵は出さない。印は体のふちの光で出す）/ LU: 帽子や髪のぶん、名前などを上げる
   cx.save();
   cx.globalAlpha = alpha;
   const sz = p.gt > 0 ? GIANT_SCALE : 1;                          // 巨大化中は 2 倍（左上の座標を基準に拡大。足もとの中心はホストが保っている）
@@ -7758,6 +7794,7 @@ function drawPlayer(p, i, me, now) {
     const k = Math.min(1, p.wgT / VAMP_WING), flap = Math.sin((VAMP_WING - p.wgT) / VAMP_WING * Math.PI * 2) * 0.35, cxw = p.x + PLW / 2, cyw = p.y + 18;
     cx.save(); cx.globalAlpha *= 0.4 + 0.6 * k; cx.fillStyle = "#1f2937"; cx.strokeStyle = "#7f1d1d"; cx.lineWidth = 1.5;
     for (const sd of [-1, 1]) {
+      if (window.Prop3 && Prop3.wing(cx, cxw, cyw + 4, sd, -flap)) continue;
       cx.save(); cx.translate(cxw, cyw); cx.scale(sd, 1); cx.rotate(-flap);
       cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(34, -26); cx.lineTo(60, -14); cx.lineTo(50, 0); cx.lineTo(56, 10); cx.lineTo(40, 6); cx.lineTo(34, 18); cx.lineTo(20, 8); cx.closePath(); cx.fill(); cx.stroke();
       cx.restore();
@@ -7766,24 +7803,26 @@ function drawPlayer(p, i, me, now) {
   }
   const ride = chd.id === "splat" && !clone && p.al && p.srT > 0;   // スパッタリー: 乗っているサメ（体の下）。乗っている人は少し上に描く（見た目だけ）
   if (ride) { drawShark(p, col, now); cx.save(); cx.translate(0, -16); }
-  if (S3) { SF3D.blit(cx, p); drawMarks(p, chd, yaniPlay, irr, now); }
+  if (S3 === WAIT3) drawWait3(cx, p, col, now);
+  else if (S3) { SF3D.blit(cx, p); drawMarks(p, chd, yaniPlay, irr, now); }
   else drawChar(cx, chIdx, p.x, p.y, p.f, col, p.hf > 0 && p.hf % 4 < 2, { mn: p.mnA, fm: p.fm, atk: spear, gk: p.gk, gq: p.gq, bd: p.bd, left: yaniPlay ? cigLeft(p) : undefined, wd: irr, cs: yaniPlay ? p.cs : 0 });
   if (irr) cx.restore();
   if (ride) cx.restore();
   if (flip) {                                                     // 蹴り上げる足の軌跡（宙返りの前半）
     cx.restore();
-    if (p.msT > CF_FLIP / 2) { cx.save(); cx.strokeStyle = "rgba(250,204,21,0.8)"; cx.lineWidth = 4; cx.beginPath(); const ccx = p.x + PLW / 2, ccy = p.y + PLH / 2; cx.arc(ccx, ccy, 40, p.f > 0 ? 0.6 : Math.PI - 0.6, p.f > 0 ? -1.6 : Math.PI + 1.6, p.f > 0); cx.stroke(); cx.restore(); }
+    if (p.msT > CF_FLIP / 2 && !(window.Fx2 && Fx2.lights.flip(cx, p.x + PLW / 2, p.y + PLH / 2, p.f, alpha))) { cx.save(); cx.strokeStyle = "rgba(250,204,21,0.8)"; cx.lineWidth = 4; cx.beginPath(); const ccx = p.x + PLW / 2, ccy = p.y + PLH / 2; cx.arc(ccx, ccy, 40, p.f > 0 ? 0.6 : Math.PI - 0.6, p.f > 0 ? -1.6 : Math.PI + 1.6, p.f > 0); cx.stroke(); cx.restore(); }
   }
 
   if (dg) cx.restore();
-  if (p.slw > 0 && p.fz > 0 && p.al) {                            // 蜘蛛の糸がからんで、動けない
-
+  if (p.slw > 0 && p.fz > 0 && p.al && window.Fx2 && Fx2.cord) {   // 蜘蛛の糸がからんで、動けない（立体の糸。体に沿って丸く巻く）
+    for (const [a, b] of [[40, 54], [54, 40], [47, 47], [34, 44]]) Fx2.cord(cx, g => { g.moveTo(p.x - 2, p.y + a); g.quadraticCurveTo(p.x + PLW / 2, p.y + (a + b) / 2 + 6, p.x + PLW + 2, p.y + b); }, "#dfe6ef", "#ffffff", 2.2);
+  } else if (p.slw > 0 && p.fz > 0 && p.al) {
     cx.strokeStyle = "rgba(248,250,252,0.7)"; cx.lineWidth = 1.2; cx.beginPath();
     cx.moveTo(p.x - 2, p.y + 40); cx.lineTo(p.x + PLW + 2, p.y + 54); cx.moveTo(p.x - 2, p.y + 54); cx.lineTo(p.x + PLW + 2, p.y + 40);
     cx.moveTo(p.x - 2, p.y + 47); cx.lineTo(p.x + PLW + 2, p.y + 47); cx.stroke();
   }
   if (p.gt > 0 && p.al && !S3) { cx.strokeStyle = "rgba(251,191,36,0.8)"; cx.lineWidth = 2; cx.strokeRect(p.x - 1, p.y - 1, PLW + 2, PLH + 2); }
-  if (p.st > 0 && p.al) {                                         // 臭い息で動けない: 頭のまわりに緑のもやと、ぐるぐる目
+  if (p.st > 0 && p.al && !(window.Fx2 && Fx2.lights.stink(cx, p.x + PLW / 2, p.y + 10, now))) {   // 臭い息で動けない: 頭のまわりに緑のもやと、ぐるぐる目
     cx.fillStyle = "rgba(132,204,22,0.35)";
     for (let k = 0; k < 4; k++) { const a = now / 250 + k * 1.57; cx.beginPath(); cx.arc(p.x + PLW / 2 + Math.cos(a) * 16, p.y + 10 + Math.sin(a) * 6, 7, 0, 6.2832); cx.fill(); }
     cx.strokeStyle = "#111827"; cx.lineWidth = 1.2; const ex = p.x + (p.f > 0 ? 28 : 12), ey = p.y + 16;
@@ -7792,13 +7831,15 @@ function drawPlayer(p, i, me, now) {
   if (chd.id === "vamp" && !clone && p.al && p.vbT > 0) {          // 吸血鬼: 噛みついている間、口もとに赤い牙の印と、吸い取る赤い粒
     const mx = p.f > 0 ? p.x + PLW + 2 : p.x - 2, my = p.y + 22;
     cx.fillStyle = "#f8fafc"; cx.beginPath(); cx.moveTo(mx, my - 4); cx.lineTo(mx + p.f * 7, my); cx.lineTo(mx, my + 4); cx.fill();
-    cx.fillStyle = "rgba(220,38,38,0.85)"; for (let j = 0; j < 3; j++) { const ph = ((now / 260) + j / 3) % 1; cx.beginPath(); cx.arc(mx + p.f * (16 - 16 * ph), my + Math.sin(ph * 6 + j) * 3, 2.2, 0, 6.2832); cx.fill(); }
+    if (window.Fx2 && Fx2.glow) { for (let j = 0; j < 5; j++) { const ph = ((now / 300) + j / 5) % 1, X = mx + p.f * (20 - 20 * ph), Y = my + Math.sin(ph * 6 + j) * 5; Fx2.glow(cx, X, Y, 7, "#e01f3d", 0.9); Fx2.glow(cx, X, Y, 2.6, "#ff9aa8", 1); } }
+    else { cx.fillStyle = "rgba(220,38,38,0.85)"; for (let j = 0; j < 3; j++) { const ph = ((now / 260) + j / 3) % 1; cx.beginPath(); cx.arc(mx + p.f * (16 - 16 * ph), my + Math.sin(ph * 6 + j) * 3, 2.2, 0, 6.2832); cx.fill(); } }
   }
   if (chd.id === "killua" && !clone && p.al) {                             // キルア: カンムル中は青白い光と稲妻をまとう。足もとにカミナリの量（全員に見える）
     const mx = p.x + PLW / 2, my = p.y + PLH / 2;
     if (p.kr) {
       cx.save(); cx.globalAlpha = alpha * (0.22 + 0.08 * Math.sin(now / 60)); cx.fillStyle = "#93c5fd";
-      cx.beginPath(); cx.ellipse(mx, my, PLW * 0.95, PLH * 0.7, 0, 0, 6.2832); cx.fill();
+      if (window.Fx2 && Fx2.glow) { cx.globalAlpha = alpha * (0.42 + 0.12 * Math.sin(now / 60)); Fx2.glow(cx, mx, my, PLW * 1.5, "#7cc4ff", 1, PLH * 1.05); }
+      else { cx.beginPath(); cx.ellipse(mx, my, PLW * 0.95, PLH * 0.7, 0, 0, 6.2832); cx.fill(); }
       cx.globalAlpha = alpha;
       for (let k = 0; k < 3; k++) { const a = Math.random() * 6.2832, r0 = 14 + Math.random() * 10; bolt(cx, mx + Math.cos(a) * r0, my + Math.sin(a) * r0 * 1.3, mx + Math.cos(a) * (r0 + 22), my + Math.sin(a) * (r0 + 22) * 1.3); }
       cx.restore();
@@ -7811,7 +7852,7 @@ function drawPlayer(p, i, me, now) {
   }
   if (chd.id === "killua" && !clone && p.kt && p.kt.t > 0) {               // キルア: ステップで残した雷（青白い帯と、走る稲妻。消える前に薄くなる）
     const kt = p.kt, k = Math.min(1, kt.t / KL_TR_LIFE), ym = kt.y + kt.h * 0.55;
-    cx.save(); cx.globalAlpha = alpha * 0.28 * k; cx.fillStyle = "#93c5fd"; cx.fillRect(kt.x0, kt.y + kt.h * 0.25, kt.x1 - kt.x0, kt.h * 0.6);
+    cx.save(); cx.globalAlpha = alpha * 0.28 * k; cx.fillStyle = "#93c5fd"; if (!(window.Fx2 && Fx2.lights.streak(cx, kt.x0, kt.x1, ym, kt.h * 0.6, alpha * k))) cx.fillRect(kt.x0, kt.y + kt.h * 0.25, kt.x1 - kt.x0, kt.h * 0.6);
     cx.globalAlpha = alpha * k; cx.lineWidth = 2;
     for (let j = 0; j < 3; j++) { const y0 = ym + (Math.random() - 0.5) * kt.h * 0.6; bolt(cx, kt.x0, y0, kt.x1, ym + (Math.random() - 0.5) * kt.h * 0.6); }
     cx.restore();
@@ -7820,7 +7861,8 @@ function drawPlayer(p, i, me, now) {
     const o = hwPos(p), full = p.hw >= HW_MAX, pulse = 1 + (full ? 0.08 : 0.12) * Math.sin(now / (full ? 45 : 60));
     cx.save(); cx.strokeStyle = "rgba(125,211,252,0.6)"; cx.lineWidth = 1.5; cx.beginPath();
     cx.moveTo(p.x + 2, p.y + 2); cx.lineTo(o.x - o.r * 0.5, o.y + o.r * 0.7); cx.moveTo(p.x + PLW - 2, p.y + 2); cx.lineTo(o.x + o.r * 0.5, o.y + o.r * 0.7); cx.stroke();
-    cx.shadowColor = "#38bdf8"; cx.shadowBlur = 10 + 14 * o.c + (full ? 14 : 0);
+    if (window.Fx2 && Fx2.orb) Fx2.orb(cx, o.x, o.y, o.r * pulse, "#38bdf8", now, 1, full);
+    else { cx.shadowColor = "#38bdf8"; cx.shadowBlur = 10 + 14 * o.c + (full ? 14 : 0);
     if (full) {                                                   // 最大までたまった: 玉のまわりに外へ揺らめく光の層と、こぼれ落ちる・はじける粒（あふれ出ている）
       for (let k = 0; k < 3; k++) { const rr = o.r * (1.25 + 0.18 * k + 0.08 * Math.sin(now / 90 + k * 2)); cx.fillStyle = "rgba(56,189,248," + (0.18 - 0.05 * k) + ")"; cx.beginPath(); cx.arc(o.x, o.y, rr, 0, 6.2832); cx.fill(); }
       for (let k = 0; k < 10; k++) {
@@ -7831,7 +7873,7 @@ function drawPlayer(p, i, me, now) {
       }
     }
     cx.fillStyle = full ? "rgba(56,189,248,0.7)" : "rgba(56,189,248,0.55)"; cx.beginPath(); cx.arc(o.x, o.y, o.r * pulse, 0, 6.2832); cx.fill();
-    cx.fillStyle = "rgba(224,242,254,0.9)"; cx.beginPath(); cx.arc(o.x, o.y, o.r * (full ? 0.55 : 0.45) * pulse, 0, 6.2832); cx.fill();
+    cx.fillStyle = "rgba(224,242,254,0.9)"; cx.beginPath(); cx.arc(o.x, o.y, o.r * (full ? 0.55 : 0.45) * pulse, 0, 6.2832); cx.fill(); }
     cx.restore();
   }
   if (p.a > 0 && p.ak === 4 && p.al) {                            // 勝負師: ハンマーを背中の上へ振りかぶり、前へ振り下ろす（当たる間は前に倒れたまま、振り終わりで戻す）。頭の色は出目（1 は灰色、5 は金色）
@@ -7839,13 +7881,15 @@ function drawPlayer(p, i, me, now) {
     const k = p.a <= ak.on ? (p.a / ak.on) * (p.a / ak.on) : p.a <= ak.off ? 1 : 1 - 0.4 * (p.a - ak.off) / (ak.total - ak.off);
     const ang = (-2.6 + 4.3 * k) * p.f, hx = ecx(p) + p.f * 4, hy = p.y + 26, L = 54;
     const ex = hx + Math.sin(ang) * L, ey = hy - Math.cos(ang) * L;
+    if (p.a >= ak.on && p.a <= ak.on + 4 && window.Fx2 && Fx2.crescent) Fx2.crescent(cx, hx, hy, L + 24, p.f, 1.25, n === 5 ? "#ffc72e" : "#dfe9f7", 1 - (p.a - ak.on) / 6);
+    if (!(window.Prop3 && Prop3.hammer(cx, hx, hy, ang, n))) {
     cx.save(); cx.strokeStyle = "#78350f"; cx.lineWidth = 5; cx.beginPath(); cx.moveTo(hx, hy); cx.lineTo(ex, ey); cx.stroke();
     cx.translate(ex, ey); cx.rotate(ang + Math.PI / 2);
     cx.fillStyle = n === 1 ? "#6b7280" : n === 5 ? "#facc15" : "#cbd5e1"; cx.fillRect(-14, -22, 28, 44);
     cx.strokeStyle = "#111827"; cx.lineWidth = 2; cx.strokeRect(-14, -22, 28, 44);
     cx.fillStyle = "rgba(15,23,42,0.35)"; cx.fillRect(-14, -4, 28, 8);
-    cx.restore();
-    if (p.a >= ak.on && p.a <= ak.on + 2) { cx.strokeStyle = "rgba(255,255,255,0.8)"; cx.lineWidth = 3; cx.beginPath(); cx.arc(hx, hy, L + 14, p.f > 0 ? -1.6 : Math.PI - 1.4, p.f > 0 ? 1.4 : Math.PI + 1.6); cx.stroke(); }   // 振り下ろしの軌跡
+    cx.restore(); }
+    if (p.a >= ak.on && p.a <= ak.on + 2 && !(window.Fx2 && Fx2.crescent)) { cx.strokeStyle = "rgba(255,255,255,0.8)"; cx.lineWidth = 3; cx.beginPath(); cx.arc(hx, hy, L + 14, p.f > 0 ? -1.6 : Math.PI - 1.4, p.f > 0 ? 1.4 : Math.PI + 1.6); cx.stroke(); }   // 振り下ろしの軌跡
   }
   if ((p.hmT > 0 || (role === "client" && p.hmN && p.a > 0 && p.ak === 4)) && (p.hmN | 0) > 0 && p.al) {   // 勝負師: 頭の上に、出目の吹き出し（1 は灰、4・5 は赤い数字）
     const n = p.hmN | 0, bx = p.x + PLW / 2, by = p.y - 70 - LU;
@@ -7863,7 +7907,7 @@ function drawPlayer(p, i, me, now) {
     cx.fillRect(p.x, p.y + PLH + 4, wd ? PLW : PLW * (1 - k), 4);
     if (wd) { cx.fillStyle = "rgba(147,197,253,0.85)"; for (let j = 0; j < 3; j++) { const ph = (now / 500 + j / 3) % 1; cx.beginPath(); cx.arc(p.x + (j === 1 ? PLW + 4 : -4), p.y + 8 + ph * 26, 2.5, 0, 6.2832); cx.fill(); } }
   }
-  if (p.nc > 0 && p.al) {                                         // 敵のタバコでスピード −1: 頭の上に灰色のけむり
+  if (p.nc > 0 && p.al && !(window.Fx2 && Fx2.lights.fume(cx, p.x + PLW / 2, p.y, now))) {                                         // 敵のタバコでスピード −1: 頭の上に灰色のけむり
     cx.fillStyle = "rgba(148,163,184,0.5)";
     for (let k = 0; k < 3; k++) { const ph = (now / 900 + k / 3) % 1; cx.beginPath(); cx.arc(p.x + PLW / 2 + Math.sin(ph * 6 + k) * 5, p.y - 6 - ph * 18, 3 + ph * 4, 0, 6.2832); cx.fill(); }
   }
@@ -7903,8 +7947,10 @@ function drawPlayer(p, i, me, now) {
     if (p.a >= ak.on && p.a <= ak.off) {
       const k = (p.a - ak.on + 1) / (ak.off - ak.on + 1);
       cx.fillStyle = col;
+      if (window.Prop3 && Prop3.pic("ink", col, 0)) { for (let j = 0; j < 6; j++) { const dd = (j * 6.5 + k * 13) % ak.reach, s = 0.2 - dd / ak.reach * 0.08; Prop3.ink(cx, front + p.f * (4 + dd), p.y + (j % 2 ? 42 : 32) + (j - 2.5) * 1.3, col, now + j * 130, s * 1.25, s); } Fx2.glow(cx, front + p.f * 4, p.y + 32 + (p.a % 2) * 10, 15, col, 0.9); Fx2.glow(cx, front + p.f * 4, p.y + 32 + (p.a % 2) * 10, 8, "#ffffff", 1); }
+      else {
       for (let j = 0; j < 4; j++) { const dd = (j * 8 + k * 10) % ak.reach; cx.beginPath(); cx.arc(front + p.f * (4 + dd), p.y + (j % 2 ? 42 : 32) + (j - 1.5) * 1.5, 4 - dd / ak.reach * 1.5, 0, 6.2832); cx.fill(); }
-      cx.fillStyle = "rgba(255,255,255,0.45)"; cx.beginPath(); cx.arc(front + p.f * 3, p.y + 32 + (p.a % 2) * 10, 4, 0, 6.2832); cx.fill();   // 銃口の光
+      cx.fillStyle = "rgba(255,255,255,0.45)"; cx.beginPath(); cx.arc(front + p.f * 3, p.y + 32 + (p.a % 2) * 10, 4, 0, 6.2832); cx.fill(); }   // 銃口の光
     }
   } else if (p.al && p.a > 0 && p.ak === AXE_AK) {                  // 村人の斧
     drawAxe(cx, p, ATKS[AXE_AK], S3);
@@ -7935,7 +7981,8 @@ function drawPlayer(p, i, me, now) {
     } else {
       const g = p.umR > 0 ? 1 - p.umR / UMB_REGEN : 1, bx = p.f > 0 ? p.x + 4 : p.x + PLW - 4;
       cx.save(); cx.globalAlpha *= p.umR > 0 || umbOut(p) ? 0.5 : 1; cx.strokeStyle = "#4d7c0f"; cx.lineWidth = 6;
-      cx.beginPath(); cx.moveTo(bx, p.y + 46); cx.lineTo(bx - p.f * 6, p.y + 46 - 40 * g); cx.stroke(); cx.restore();
+      if (window.Prop3 && Prop3.umbShut(cx, bx, p.y + 46, p.f, g)) { cx.restore(); } else {
+      cx.beginPath(); cx.moveTo(bx, p.y + 46); cx.lineTo(bx - p.f * 6, p.y + 46 - 40 * g); cx.stroke(); cx.restore(); }
     }
   }
   // 盾が戻るまでのゲージ
@@ -7949,7 +7996,7 @@ function drawPlayer(p, i, me, now) {
     cx.strokeRect(p.x - 4, p.y - 4, PLW + 8, PLH + 8);
   }
   // 花で動けない（つるが巻きつく）
-  if (p.dz > 0 && p.al) {
+  if (p.dz > 0 && p.al && !(window.Fx2 && Fx2.lights.vine(cx, p.x, p.y, PLW, PLH, now))) {
     cx.strokeStyle = "#16a34a"; cx.lineWidth = 3;
     cx.beginPath(); cx.moveTo(p.x - 2, p.y + 52); cx.lineTo(p.x + PLW + 2, p.y + 38); cx.moveTo(p.x - 2, p.y + 32); cx.lineTo(p.x + PLW + 2, p.y + 46);
     cx.moveTo(p.x + 6, p.y + PLH); cx.lineTo(p.x + 10, p.y + 22); cx.stroke();
@@ -7975,7 +8022,7 @@ function drawPlayer(p, i, me, now) {
   }
   if (p.ws > 0 && p.al) { cx.save(); cx.fillStyle = "#ef4444"; cx.font = "bold 22px sans-serif"; cx.textAlign = "center"; cx.fillText("！", p.x + PLW / 2, p.y - 26 - LU); cx.restore(); }   // スキルの構え
   // 拘束魔法で動けない: 緑の輪が 2 本、体のまわりを回る
-  if (p.mb > 0 && p.al) {
+  if (p.mb > 0 && p.al && !(window.Fx2 && Fx2.lights.bind(cx, p.x + PLW / 2, p.y, PLW, now))) {
     const a = now / 180;
     cx.strokeStyle = "rgba(74,222,128,0.9)"; cx.lineWidth = 2.5;
     for (let k = 0; k < 2; k++) { cx.beginPath(); cx.ellipse(p.x + PLW / 2, p.y + 18 + k * 24, PLW * 0.75, 7, 0, a + k * 3, a + k * 3 + 4.6); cx.stroke(); }
@@ -7986,7 +8033,8 @@ function drawPlayer(p, i, me, now) {
   if ((p.mgr || p.mc > 0 || p.bm > 0) && p.al && chd.id === "wizard") {   // スキルを使っている間（ためが進んでいる・詠唱・ビーム）だけ光る。止まっているときは光らない（段階はスキルボタンの色で分かる）
     const lv = p.bm > 0 ? 4 : p.mc > 0 ? Math.max(1, p.ml) : magicLv(p.mg), M = MAGIC[lv - 1], on = true;
     const ox = p.f > 0 ? p.x + PLW + 2 : p.x - 2, oy = p.y + 38, r = M.r + (p.mc > 0 || p.bm > 0 ? 6 : 0) + Math.sin(now / 90) * 1.8;
-    const k0 = 1;
+    const k0 = 1, nx = p.mgr && lv < MAGIC.length;
+    cx.globalAlpha = alpha; if (!(window.Fx2 && Fx2.lights.charge(cx, { p, M, lv, ox, oy, r, now, next: nx ? MAGIC[lv].col : null, k: ((p.mg - 1) % MAGIC_STEP) / MAGIC_STEP, W: PLW, H: PLH }))) {
     cx.fillStyle = M.col; cx.globalAlpha = alpha * 0.55; cx.beginPath(); cx.arc(ox, oy, r * 2.4, 0, 6.2832); cx.fill();
     cx.globalAlpha = alpha * 0.3; cx.beginPath(); cx.arc(p.x + PLW / 2, p.y + PLH / 2, 44 + M.r, 0, 6.2832); cx.fill();   // 体ごと包む薄い光
     cx.globalAlpha = alpha * k0; cx.beginPath(); cx.arc(ox, oy, r, 0, 6.2832); cx.fill();
@@ -8006,25 +8054,27 @@ function drawPlayer(p, i, me, now) {
     if (p.mgr && lv < MAGIC.length) {                               // 次の段階までの円（次の段階の色）
       const k = ((p.mg - 1) % MAGIC_STEP) / MAGIC_STEP;
       cx.strokeStyle = MAGIC[lv].col; cx.lineWidth = 4; cx.beginPath(); cx.arc(ox, oy, r + 9, -Math.PI / 2, -Math.PI / 2 + 6.2832 * k); cx.stroke();
-    }
+    } }
   }
   // ためている間のリングと、テレポートの行き先（スワッパーは円そのものを、別に描く）
   if (p.ks > 0 && chd.skill && chd.skill.hold && p.al && chd.id !== "swapper") {
     const c = Math.min(1, p.ks / chd.skill.maxCharge);
     cx.strokeStyle = c >= 1 ? "#fde047" : "#ffffff"; cx.lineWidth = 3;
-    cx.beginPath(); cx.arc(p.x + PLW / 2, p.y + PLH / 2, 38, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * c); cx.stroke();
+    if (window.Fx2 && Fx2.gauge) Fx2.gauge(cx, p.x + PLW / 2, p.y + PLH / 2, 38, c, c >= 1 ? "#ffd23a" : "#eaf4ff", 4); else { cx.beginPath(); cx.arc(p.x + PLW / 2, p.y + PLH / 2, 38, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * c); cx.stroke(); }
     if (chd.id === "teleporter") {
       cx.globalAlpha = 0.55 * alpha; cx.strokeStyle = "#22d3ee"; cx.lineWidth = 2; cx.setLineDash([4, 3]);
       { const cc = p.tpM ? p.tpM / MAG_N : c, ax = p.tpAx || 0, ay = Math.abs(p.tpAy || 0) < 0.01 ? 0 : p.tpAy, d = tpDist(cc);   // 行き先（スライドした向き。fireHold と同じ: 真横は横の距離、ほかはだ円）
         const dx = ay ? ax * d : (Math.sign(ax) || p.f) * d, dy = ay ? ay * d * TP_V_MUL : 0;
-        cx.strokeRect(p.x + dx + 0.5, p.y + dy + 0.5, PLW - 1, PLH - 1); } cx.setLineDash([]);
+        if (S3 && S3 !== WAIT3 && window.Fx2 && Fx2.glow) { cx.setLineDash([]); cx.globalAlpha = 0.8 * alpha; Fx2.glow(cx, p.x + dx + PLW / 2, p.y + dy + PLH / 2, 44, "#22d3ee", 0.8, 56); cx.globalAlpha = 0.6 * alpha; SF3D.blit(cx, { x: p.x + dx, y: p.y + dy, f: p.f, i3: S3 }); }   // 行き先に、自分の姿がうっすら見える
+        else cx.strokeRect(p.x + dx + 0.5, p.y + dy + 0.5, PLW - 1, PLH - 1); } cx.setLineDash([]);
     }
     if (chd.id === "bomber") {                                    // ボマー: 爆弾が飛ぶ道すじ（点線）と、落ちる場所の爆風の範囲
       const bp = bombPath(p, p.bcl | 0), pts = bp.pts, end = pts[pts.length - 1];
       cx.globalAlpha = (me ? 0.8 : 0.45) * alpha; cx.strokeStyle = "#fde68a"; cx.lineWidth = 2; cx.setLineDash([5, 5]);
       cx.beginPath(); cx.moveTo(pts[0][0], pts[0][1]); for (const q of pts) cx.lineTo(q[0], q[1]); cx.stroke(); cx.setLineDash([]);
       if (bp.land) {
-        cx.fillStyle = "#fb923c"; cx.beginPath(); cx.arc(end[0], end[1], 5, 0, 6.2832); cx.fill();
+        if (window.Fx2 && Fx2.glow) { Fx2.glow(cx, end[0], end[1], 26, "#ff8a2a", 0.9); Fx2.glow(cx, end[0], end[1], 9, "#fff0c0", 1); } else {
+        cx.fillStyle = "#fb923c"; cx.beginPath(); cx.arc(end[0], end[1], 5, 0, 6.2832); cx.fill(); }
         cx.globalAlpha = (me ? 0.3 : 0.18) * alpha; cx.strokeStyle = "#fb923c"; cx.setLineDash([6, 5]);
         cx.beginPath(); cx.arc(end[0], end[1], BOMB_BLAST, 0, 6.2832); cx.stroke(); cx.setLineDash([]);
       }
@@ -8034,14 +8084,16 @@ function drawPlayer(p, i, me, now) {
   if (p.wl && p.al) {                                             // 蜘蛛の糸（手もとから、糸の先まで）
     const hx = p.x + PLW * sz / 2, hy = p.y + 20 * sz;
     cx.save(); cx.strokeStyle = "rgba(248,250,252,0.9)"; cx.lineWidth = 1.6;
-    cx.beginPath(); cx.moveTo(hx, hy); cx.lineTo(p.wl[0], p.wl[1]); cx.stroke();
+    if (window.Fx2 && Fx2.cord) Fx2.cord(cx, g => { g.moveTo(hx, hy); g.lineTo(p.wl[0], p.wl[1]); }, "#dfe6ef", "#ffffff", 2.4); else { cx.beginPath(); cx.moveTo(hx, hy); cx.lineTo(p.wl[0], p.wl[1]); cx.stroke(); }
     cx.fillStyle = "#f8fafc"; cx.beginPath(); cx.arc(p.wl[0], p.wl[1], 3, 0, 6.2832); cx.fill();
     cx.restore();
   }
   if (p.al && !clone && emoL[i]) emoDraw(cx, p, i, sz, LU * sz);
   if (p.al) addTag((clone ? "c" : "p") + i, clone ? "分身" : nameOf(i), col, me, p.x + PLW * sz / 2, p.y - 3 - LU * sz, game.ph !== "lobby" ? p.dm | 0 : -1, p.lv > 0, 1);   // 名前と % は、全員を描いたあとで、重ならないようにまとめて描く（drawTags）
 }
+// 飛び道具・小物の絵: 3D の絵（props3d.js の Prop3）→ 技の光（fx2.js の Fx2.lights）の順に使い、どちらも使えない端末だけ、下の 2D の絵にする
 function drawBomb(b, now) {
+  if (window.Prop3 && Prop3.bomb(cx, b, now)) return;
   const blink = b.t > BOMB_FUSE - 30 && Math.floor(b.t / 5) % 2 === 0;
   cx.fillStyle = blink ? "#ef4444" : "#1f2937"; cx.beginPath(); cx.arc(b.x, b.y, BOMB_R, 0, 6.2832); cx.fill();
   cx.fillStyle = "rgba(255,255,255,0.35)"; cx.beginPath(); cx.arc(b.x - 3, b.y - 3, 3, 0, 6.2832); cx.fill();
@@ -8049,6 +8101,11 @@ function drawBomb(b, now) {
   cx.fillStyle = Math.floor(now / 60) % 2 ? "#fde047" : "#fb923c"; cx.fillRect(b.x + 5, b.y - BOMB_R - 8, 3, 3);
 }
 function drawArrow(b) {
+  if (b.k !== -1 && window.Prop3) {
+    if (b.k === 1 && b.stk && b.t > ARROW_STK - 90 && Math.floor(b.t / 6) % 2 === 0) return;
+    if (!(b.k === 1 && (b.stk || b.vy))) { if (Prop3.arrow(cx, b)) return; }
+    else { cx.save(); cx.translate(b.x, b.y); cx.rotate(Math.atan2(b.vy, b.vx)); if (b.stk) cx.translate(6, 0); const ok = Prop3.arrow(cx, { x: 0, y: 0, vx: 1, pw: b.pw, own: b.own }); cx.restore(); if (ok) return; }
+  }
   if (b.k === 1 && (b.stk || b.vy)) {                    // 落ちる矢（2026-11-22）: 速さの向きに傾けて描く
     if (b.stk && b.t > ARROW_STK - 90 && Math.floor(b.t / 6) % 2 === 0) return;
     cx.save(); cx.translate(b.x, b.y); cx.rotate(Math.atan2(b.vy, b.vx)); cx.scale(1, Math.sign(b.vx) || 1);
@@ -8068,6 +8125,11 @@ function drawArrow(b) {
 function drawYurei(p, i, me, now) {
   const x = p.yrx, feet = p.yry, hover = 3 + Math.sin(now / 260 + i) * 1.5, y = feet - hover - 14, col = colOf(i), ready = p.yrc <= 0;
   const st = 1 + Math.min(0.18, Math.abs(p.yrvy || 0) * 0.012);
+  if (window.Prop3 && Prop3.pic("yurei", col, 0)) {              // 3D の幽霊（足もとが透けて、ゆれる）
+    cx.save(); cx.translate(x, feet); cx.scale(1 / st, st); cx.translate(-x, -feet); cx.globalAlpha = 0.45; if (window.Fx2) Fx2.glow(cx, x, y, 34, col, 0.8); cx.globalAlpha = 0.8; Prop3.yurei(cx, x, feet - hover + 2, p.f, col, now + i * 300);
+    if (ready) { cx.globalAlpha = 1; if (window.Fx2) Fx2.glow(cx, x + p.f * 23, y + 6, 15, "#8b5cf6", 0.8); Prop3.ybomb(cx, x + p.f * 23, y + 6 + Math.sin(now / 200) * 1.5, "#5a2fb0", YUREI_R); }
+    cx.restore(); addTag("y" + i, nameOf(i), col, me, x, y - 24, -1, false, 0.8); return;
+  }
   cx.save(); cx.globalAlpha = 0.62;
   cx.translate(x, feet); cx.scale(1 / st, st); cx.translate(-x, -feet);
   cx.fillStyle = "#f8fafc"; cx.strokeStyle = col; cx.lineWidth = 2.5;
@@ -8081,6 +8143,7 @@ function drawYurei(p, i, me, now) {
 }
 // 置かれた幽霊の爆弾: 爆風の範囲（点線の輪）の中で、置いた人の色の円が広がっていき（爆発の瞬間に輪いっぱい）、爆弾は爆発が近いほど速く点滅する
 function drawYureiBomb(b, now) {
+  if (window.Fx2 && Fx2.lights.ybomb(cx, b, now)) return;
   const left = Math.max(0, 1 - b.t / YUREI_FUSE), col = colOf(b.own) || "#ffffff";
   cx.save();
   cx.globalAlpha = 0.16 + 0.1 * (1 - left); cx.fillStyle = col; cx.beginPath(); cx.arc(b.x, b.y, YUREI_BLAST * (1 - left), 0, 6.2832); cx.fill();
@@ -8093,6 +8156,7 @@ function drawYureiBomb(b, now) {
 // 魔法使いの魔法: 段階の色の光の弾と、後ろに伸びる尾。拘束魔法は輪、究極魔法は太く長い光線
 // 究極魔法のビーム: 手もとから射程いっぱいまで、青い太い光と白い芯、黄色と青の稲妻。最後の 8 フレームで細くなって消える
 function drawBeam(b, now) {
+  if (window.Fx2 && Fx2.lights.beam(cx, b, now)) return;
   const M = MAGIC[3], d = b.dir || Math.sign(b.pw) || 1, L = M.range, k = Math.max(0, Math.min(1, (M.beam - b.t) / 8)), h = BEAM_HALF * (0.6 + 0.4 * k) * (1 + 0.12 * Math.sin(now / 30));
   const x0 = d > 0 ? b.x : b.x - L;
   cx.save();
@@ -8110,6 +8174,7 @@ function drawBeam(b, now) {
   cx.restore();
 }
 function drawMagic(b, now) {
+  if (window.Fx2 && Fx2.lights.magic(cx, b, now)) return;
   const M = MAGIC[(b.lv || 1) - 1] || MAGIC[0], d = Math.sign(b.vx) || 1, lv = b.lv || 1, L = [40, 52, 34, 140][lv - 1], r = [6, 9, 11, 14][lv - 1];
   cx.save();
   const g = cx.createLinearGradient(b.x - d * L, 0, b.x, 0); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(1, M.col);
@@ -8130,12 +8195,14 @@ function drawMagic(b, now) {
   cx.restore();
 }
 function drawThrownShield(b) {                     // ブーメラン使いが投げた盾（回りながら飛ぶ。縁は持ち主の色）
+  if (window.Prop3 && Prop3.shield(cx, b)) return;
   cx.save(); cx.translate(b.x, b.y); cx.rotate(b.t * 0.45);
   cx.fillStyle = "rgba(226,232,240,0.95)"; cx.fillRect(-4, -19, 8, 38);
   cx.strokeStyle = colOf(b.own) || "#ffffff"; cx.lineWidth = 2; cx.strokeRect(-4, -19, 8, 38);
   cx.restore();
 }
 function drawSpear(b) {                            // ゴブGの槍（飛ぶ向きに回す。茶色の柄と灰色の穂先）
+  if (window.Prop3 && Prop3.spear(cx, b)) return;
   cx.save(); cx.translate(b.x, b.y); cx.rotate(Math.atan2(b.vy, b.vx));
   cx.strokeStyle = "#92400e"; cx.lineWidth = 2.5; cx.beginPath(); cx.moveTo(-10, 0); cx.lineTo(5, 0); cx.stroke();
   cx.fillStyle = "#cbd5e1"; cx.beginPath(); cx.moveTo(11, 0); cx.lineTo(4, -3.5); cx.lineTo(4, 3.5); cx.fill();
@@ -8143,6 +8210,7 @@ function drawSpear(b) {                            // ゴブGの槍（飛ぶ向�
 }
 // クロスボウ（置き物）: 茶色の台座と柱の上に、横向きのクロスボウ。台座に持ち主の色の帯、上に耐久の点。足場に乗っている間は、射線を持ち主の色の薄い点線で出す
 function drawCb(c, now) {
+  if (window.Prop3 && Prop3.cb(cx, c, now)) return;
   const f = c.f, x = c.x, y = c.y, col = colOf(c.own) || "#ffffff", mx = f > 0 ? x + CB_W : x, on = c.rl >= 0;
   const blink = c.t >= CB_LIFE - CB_BLINK && Math.floor(now / 120) % 2;
   if (c.g !== undefined ? c.g : on) {              // 足場に乗っている間だけ（ホストは g、参加者は rl が -1 でないこと）
@@ -8172,6 +8240,7 @@ function drawCb(c, now) {
 }
 // ゴブGの手下: 緑の体に、持ち主の色の縁取り。前に小さな剣。斬る間は、黄色い弧が出る。残り 1 秒は点滅
 function drawMinion(m, now) {
+  if (window.Prop3 && Prop3.minion(cx, m, now)) return;
   const f = m.f, x = m.x, y = m.y, col = colOf(m.own) || "#ffffff";
   cx.save();
   if (m.t >= MN_LIFE - 60 && Math.floor(now / 120) % 2) cx.globalAlpha = 0.4;
@@ -8190,6 +8259,7 @@ function drawMinion(m, now) {
   cx.restore();
 }
 function drawFlower(f, now) {
+  if (window.Prop3 && Prop3.flower(cx, f, now)) return;
   const s = f.big ? FLOWER_BIG_SCALE : 1;                  // 大きな花は 1.6 倍（色は同じ）
   if (f.air) {                                             // 落ちている花: 花びらを下にして、くるくる回りながら落ちる
     cx.save(); cx.translate(f.x, f.y - 8 * s); cx.rotate(now / 120);
@@ -8210,6 +8280,7 @@ function drawFlower(f, now) {
 }
 // ヤク猫の注射器: 地面に横たわる、ピンクの薬が入った注射器（持ち主の色の押し子）。落ちている途中は、くるくる回る。効くまでは半透明、消える前の 2 秒は点滅
 function drawSyringe(s, now) {
+  if (window.Prop3 && Prop3.syringe(cx, s, now)) return;
   if (!s.air && s.t > SY_LIFE - 120 && Math.floor(now / 120) % 2) return;
   cx.save(); cx.translate(s.x, s.y - 4); if (s.air) cx.rotate(now / 90); else cx.rotate(-0.15);
   if (!s.air && s.t < SY_ARM) cx.globalAlpha = 0.5;
@@ -8221,6 +8292,7 @@ function drawSyringe(s, now) {
 }
 // タバコ: 白い紙と茶色のフィルター、先が赤く光り、煙がゆらゆら上がる。消える前の 2 秒は点滅
 function drawCig(c, now) {
+  if (window.Prop3 && Prop3.cig(cx, c, now)) return;
   if (c.t > CIG_LIFE - 120 && Math.floor(now / 120) % 2) return;
   const x = c.x, y = c.y;
   cx.fillStyle = "#f8fafc"; cx.fillRect(x - 7, y - 4, 10, 4);
@@ -8234,6 +8306,7 @@ function drawCig(c, now) {
 // ウルトラショットのインクの塊: 持ち主の色の大きな玉と、後ろにたれるしずく
 // 村人の苗木・大木（倒れるときは根もとを軸に回る。消える前の 2 秒は点滅）
 function drawTree(t, now) {
+  if (window.Prop3 && Prop3.tree(cx, t, now)) return;
   cx.save();
   const life = t.st === 0 ? VG_SAP_LIFE : VG_TREE_LIFE;
   if (t.st < 2 && t.t > life - 120 && Math.floor(now / 120) % 2) cx.globalAlpha = 0.45;
@@ -8259,6 +8332,7 @@ function drawTree(t, now) {
 }
 // 小人使いの小人（色ごと。頭に葉っぱ、白い目。持ち主の色の小さな点）
 function drawDwarf(d, now) {
+  if (window.Prop3 && Prop3.dwarf(cx, d, now)) return;
   const col = DW_COLS[d.c] || "#fff", x = d.x, y = d.y, f = d.f || 1, bob = d.st === 0 || d.st === 2 ? Math.abs(Math.sin(now / 90 + x)) * 2 : 0;
   cx.save(); cx.translate(x, y - bob);
   if (d.st === 1) cx.rotate((now / 60) % 6.2832 * f);
@@ -8274,6 +8348,7 @@ function drawDwarf(d, now) {
 }
 // ガンマンのカン（回りながら飛ぶ。撃たれた回数だけへこむ。最後の 1 発のあとは赤く点滅）
 function drawCan(b, now) {
+  if (window.Prop3 && Prop3.can(cx, b, now)) return;
   const n = Math.round(b.pw || 0);
   cx.save(); cx.translate(b.x, b.y); cx.rotate(b.t * 0.25 * (Math.sign(b.vx) || 1));
   cx.fillStyle = n >= CAN_SHOTS && Math.floor(now / 70) % 2 ? "#fde047" : "#cbd5e1"; cx.strokeStyle = "#15171c"; cx.lineWidth = 1.6;
@@ -8298,6 +8373,7 @@ function drawAxe(c, p, ak, S3) {
   c.restore();
 }
 function drawUltra(b, now) {
+  if (window.Fx2 && Fx2.lights.ultra(cx, b, now)) return;
   const c = colOf(b.own), d = Math.sign(b.vx) || 1, w = Math.sin(now / 40) * 2;
   cx.save(); cx.fillStyle = c;
   for (let j = 1; j <= 3; j++) { cx.globalAlpha = 0.6 - j * 0.15; cx.beginPath(); cx.arc(b.x - d * (US_R + j * 9), b.y + j * 2, US_R * (0.55 - j * 0.1), 0, 6.2832); cx.fill(); }
@@ -8306,6 +8382,7 @@ function drawUltra(b, now) {
   cx.restore();
 }
 function drawHadou(b, now) {
+  if (window.Fx2 && Fx2.lights.hadou(cx, b, now)) return;
   const r = hwRad(b.pw || 0, game.p[b.own]), d = Math.sign(b.vx) || 1;
   cx.save(); cx.shadowColor = "#38bdf8"; cx.shadowBlur = 12 + 12 * (b.pw || 0);
   cx.fillStyle = "rgba(56,189,248,0.3)"; cx.beginPath(); cx.ellipse(b.x - d * r * 1.2, b.y, r * 1.6, r * 0.7, 0, 0, 6.2832); cx.fill();
@@ -8315,6 +8392,7 @@ function drawHadou(b, now) {
 }
 // ヤニ猫の臭い息の雲: 黄緑のもやの玉がゆらゆら動く（出るときと消えるときはふわっと）
 function drawBreath(c, now) {
+  if (window.Fx2 && Fx2.lights.breath(cx, c)) return;
   const fade = Math.max(0, Math.min(1, c.t / 6, (BREATH_LIFE - c.t) / 20));
   cx.save(); cx.globalAlpha = fade;
   cx.fillStyle = "rgba(132,204,22,0.18)"; cx.beginPath(); cx.ellipse(c.x + c.w / 2, c.y + c.h / 2, c.w / 2, c.h / 2, 0, 0, 6.2832); cx.fill();
@@ -8328,6 +8406,7 @@ function drawBreath(c, now) {
 }
 // 天狗の風の場: うっすら色のついた範囲に、風下へ流れる線（出るときと消えるときはふわっと）
 function drawWind(w, now) {
+  if (window.Fx2 && Fx2.lights.wind(cx, w, now)) return;
   const fade = Math.max(0, Math.min(1, w.t / 10, (WIND_FRAMES - w.t) / 30));
   cx.save(); cx.globalAlpha = fade;
   cx.fillStyle = "rgba(186,230,253,0.10)"; cx.fillRect(w.x, w.y, w.w, w.h);
@@ -8346,6 +8425,7 @@ function drawWind(w, now) {
 }
 // スワッパーの ゾーン: ためている間はスワッパーを中心に広がり（点線）、張ったあとはその場所に残る（実線。消える前の 1 秒は点滅）。全員に見える
 function drawZoneCircle(x, y, r, placed, alpha) {
+  if (window.Fx2 && Fx2.lights.zone(cx, x, y, r, placed, alpha, performance.now())) return;
   cx.save(); cx.globalAlpha = alpha;
   cx.fillStyle = placed ? "rgba(103,232,249,0.14)" : "rgba(103,232,249,0.09)"; cx.strokeStyle = "rgba(103,232,249,0.85)"; cx.lineWidth = placed ? 2.5 : 2;
   if (!placed) cx.setLineDash([8, 6]);
@@ -8460,7 +8540,7 @@ function bannerBand(t, col, o = {}) {                                // 決着�
 const facePics = new Map();
 function facePic(i) {
   const p = game.p[i]; if (!p || !window.SF3D) return null; const key = p.ch + "|" + colOf(i); let a = facePics.get(key);
-  if (!a) { if (facePics.size > 8) facePics.clear(); a = document.createElement("canvas"); a.width = 220; a.height = 270; a.ok = SF3D.portrait(a, p.ch, colOf(i), { box: SF3D.BOX.panel }) === true; facePics.set(key, a); }
+  if (!a) { if (facePics.size > 8) facePics.clear(); a = document.createElement("canvas"); a.width = 220; a.height = 270; const pic = a; a.ok = SF3D.portrait(a, p.ch, colOf(i), { box: SF3D.BOX.panel, first: true, keep: true, done: () => { pic.ok = true; } }) === true; facePics.set(key, a); }
   return a.ok ? a : null;
 }
 // 通信が切れた人を待っている札: 切れた電波の絵と名前、残り 30 秒の棒
@@ -8842,8 +8922,8 @@ function render() {
     const h = p.hist || (p.hist = []);
     h.push(p.x, p.y); if (h.length > 14) h.splice(0, 2);
     const g3 = window.SF3D && window.Fx2 && SF3D.get(p);
-    if (p.al && p.rw > 0 && !g3 && rwGhosts.length < 80) rwGhosts.push({ x: p.x, y: p.y, f: p.f, ch: p.ch, t: 0 });
-    if (p.al && !g3 && (p.s > 0 || p.sp > 0)) {                          // 吹っ飛び中と、スパッタリーのステップ中
+    if (p.al && p.rw > 0 && !g3 && flat2D(p.ch) && rwGhosts.length < 80) rwGhosts.push({ x: p.x, y: p.y, f: p.f, ch: p.ch, t: 0 });
+    if (p.al && !g3 && flat2D(p.ch) && (p.s > 0 || p.sp > 0)) {                          // 吹っ飛び中と、スパッタリーのステップ中
       cx.save(); cx.fillStyle = p.isClone ? CLONE_COLOR : colOf(i);
       const tz = p.gt > 0 ? GIANT_SCALE : 1;
       for (let k = 0; k < h.length - 2; k += 2) { cx.globalAlpha = 0.05 + 0.2 * (k / h.length); cx.fillRect(h[k], h[k + 1], PLW * tz, PLH * tz); }

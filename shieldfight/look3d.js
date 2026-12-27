@@ -1,22 +1,28 @@
 // シールドファイト: 試合の状態 → 3D キャラの姿（2026-12-23）。試合の計算・当たり判定・通信には何もしない（読むだけ）
 // 使い方（index.html から）: SF3D.frame(dt, now) を 1 フレームに 1 回 → SF3D.get(p) があれば SF3D.blit(cx, p)。読み込めない端末では window.SF3D が無く、前の 2D の絵のまま
-import { Anim, initGL, warm, renderAll, renderTo, boneCopy, lost } from "./rig3d.js?v=2";
-import { build, has } from "./fighters3d.js?v=2";
+import { topOf, Anim, initGL, warm, renderAll, renderTo, boneCopy, lost } from "./rig3d.js?v=3";
+import { build, has } from "./fighters3d.js?v=3";
+import * as Rig from "./rig3d.js?v=3";
+import { makeProps } from "./props3d.js?v=1";
 
-const recs = new Map(), IDMAP = i => (CHARS[i] || CHARS[0]).id, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const waiting = [], recs = new Map(), IDMAP = i => (CHARS[i] || CHARS[0]).id, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const S = { ready: false, q: 1, list: [], t: 0 };
 const VIS = { berserker: { shield: false } };
 
 // ---------- 形を作る順番待ち（1 フレームに 1 体ずつ。画面が止まらないように） ----------
-const built = {}, queue = [], hot = new Set(); let beat = 0;
+const built = {}, queue = [], hot = new Set();
 const want = (id, first) => {
   if (built[id] || bad.has(id)) return; const k = queue.indexOf(id); if (!first) { if (k < 0) queue.push(id); return; }
   hot.add(id); if (k !== 0) { if (k > 0) queue.splice(k, 1); queue.unshift(id); }   // 急ぐものは、もう並んでいても先頭へ移す
 };
 function buildNow(id) { if (!built[id]) { try { built[id] = build(id); } catch (e) { console.error("3D", id, e); built[id] = null; bad.add(id); } } return built[id]; }
-const bad = new Set();
-function pump() { if (!queue.length || (!hot.has(queue[0]) && (game.ph !== "lobby" || ++beat % 2))) return; const id = queue.shift(); hot.delete(id);   // 試合中は、出ている人の形だけ作る（一覧の絵の残りは、試合のあと）
-  if (id && !built[id] && !bad.has(id)) buildNow(id); if (id) paintWaiting(id); }
+const bad = new Set(); let prepT = 0;
+// 1 コマに 9 ミリ秒ぶんまで、形を作り、待っている絵を描く。試合中は、出ている人の形だけ（一覧の絵の残りは、試合のあと）
+function pump() {
+  const t0 = performance.now(), left = () => performance.now() - t0 < 9; paintWaiting(left);
+  if (game.ph !== "lobby" && window.Prop3) { if (game.ph !== "play") Prop3.prep(left); else if (++prepT % 3 === 0) { let n = 1; Prop3.prep(() => n-- > 0); } }   // 飛び道具などの絵は、開始の合図の間に作っておく。試合中に残っていたら、3 コマに 1 枚だけ（重くしない）
+  while (queue.length && left() && (hot.has(queue[0]) || game.ph === "lobby")) { const id = queue.shift(); hot.delete(id); if (!built[id] && !bad.has(id)) buildNow(id); paintWaiting(left); }
+}
 
 // ---------- 状態を読む ----------
 function rec(key, p, id) {
@@ -80,17 +86,28 @@ function boxOf(s, p) {                             // 描く範囲（足もと�
   return { l, r, u, d };
 }
 
+// ステージの光（game.st の順: 天空・ふわふわ浮島・ワープ遺跡・ばねばね工場・終点）。背景の絵の太陽や窓の向き・色にそろえる
+const MOODS = [
+  { key: [1.05, 1.02, 0.95], amb: [0.6, 0.62, 0.78], gnd: [0.82, 0.78, 0.78], rim: [0.62, 0.56, 0.42], rd: [-0.8, 0.6, 0] },
+  { key: [1.04, 1.03, 0.94], amb: [0.58, 0.63, 0.72], gnd: [0.66, 0.74, 0.54], rim: [0.52, 0.5, 0.38], rd: [-0.6, 0.8, 0] },
+  { key: [1.08, 0.98, 0.86], amb: [0.62, 0.5, 0.66], gnd: [0.82, 0.62, 0.54], rim: [0.8, 0.5, 0.26], rd: [-0.9, 0.35, 0] },
+  { key: [1.03, 0.99, 0.92], amb: [0.58, 0.53, 0.6], gnd: [0.74, 0.62, 0.5], rim: [0.5, 0.45, 0.36], rd: [0.1, 1, 0] },
+  { key: [0.98, 0.98, 1.06], amb: [0.5, 0.48, 0.74], gnd: [0.56, 0.48, 0.82], rim: [0.36, 0.56, 0.95], rd: [0.75, 0.5, 0] },
+];
+
 // ---------- 1 フレーム ----------
-let slow = 16.7, tick = 0;
+let slow = 16.7, tick = 0, lostT = 0; S.off = false;
 S.frame = (dt, now) => {
-  S.list.length = 0; pump(); if (lost || document.body.classList.contains("ym")) return;
+  S.list.length = 0; if (!lost) pump(); lostT = lost ? lostT + dt : 0; if (lostT > 360 !== S.off) { S.off = !S.off; if (S.off) for (const w of waiting.splice(0)) if (w.o.fail) w.o.fail(); }   // 3D が 6 秒もどらない端末は、前の 2D の絵にする
+  if (show && !lost) showTick(dt);
+  if (lost || document.body.classList.contains("ym")) return;
   slow += (Math.min(60, dt * 16.667) - slow) * 0.02; tick++;                      // 遅い端末では、細かさを落とし、キャラの絵の作り直しを 1 コマおきにする（位置は毎コマ動く）
   S.q = clamp(S.q + (slow > 23 ? -0.004 : slow < 18.5 ? 0.002 : 0), 0.55, 1);
   const half = S.q < 0.75, dpr = window.devicePixelRatio || 1, fz = role === "client" ? game.hsf : game.hs > 0, adt = fz ? 0 : dt; S.t += dt; const job = S.list;
   const one = (p, i, key) => {
     if (!p || p.c === false || (!p.al && (p.yr || key[0] === "c"))) { recs.delete(key); return; }
     const chIdx = (game.ph === "lobby" && !p.isClone && i !== myId && !solo) ? 0 : p.ch, chd = CHARS[chIdx] || CHARS[0], id = chd.id; if (!has(id)) return;
-    const F = built[id]; if (!F) { want(id, true); return; }
+    const F = built[id] || (bad.has(id) ? null : buildNow(id)); if (!F) return;   // まだ形がない人は、この場で作る（試合の最初に、別の絵が見えないように）
     const r = rec(key, p, id); r.p = p; r.i = i;
     if (role !== "client" && p.vx !== undefined) { r.vx = p.vx; r.vy = p.vy; } else if (dt > 0) { let dx = (p.x - r.x) / dt, dy = (p.y - r.y) / dt; if (Math.abs(dx) > 60 || Math.abs(dy) > 60) dx = dy = 0; r.vx += (dx - r.vx) * 0.5; r.vy += (dy - r.vy) * 0.5; r.gnd = r.vy > -1 && feetOn(p); }
     r.x = p.x; r.y = p.y; const s = stateOf(r, p, i, chd, now), sz = szOf(p); if (r.sz && r.sz !== sz) r.A.land = 1; r.sz = sz;
@@ -101,12 +118,12 @@ S.frame = (dt, now) => {
     job.push(r); r.F = F; r.look = lookOf(r, p, i, chd, col, now); r.px = clamp(cam.s * dpr * sz, 0.6, 3.2) * S.q; r.mirror = p.f < 0;
   };
   for (let i = 0; i < MAX_PLAYERS; i++) { one(game.cl[i], i, "c" + i); one(game.p[i], i, "p" + i); }
-  if (!renderAll(job)) for (const r of job) r.sprite = null;
+  Rig.mood(MOODS[game.ph === "lobby" ? 0 : game.st | 0] || MOODS[0]); if (!renderAll(job)) for (const r of job) r.sprite = null;
 };
 const keyOf = p => { const i = game.p.indexOf(p); if (i >= 0) return "p" + i; const j = game.cl.indexOf(p); return j >= 0 ? "c" + j : null; };
 S.get = p => { const r = recs.get(keyOf(p)); return r && r.sprite && r.tick === tick ? r : null; };
 // 体の絵を写す。座標は当たり判定の左上（drawPlayer と同じ）
-S.blit = (c, p) => { const r = S.get(p); if (!r) return false; put(c, r.sprite, p.x + PLW / 2, p.y + PLH, p.f); return true; };
+S.blit = (c, p) => { const r = p.i3 || S.get(p); if (!r) return false; put(c, r.sprite, p.x + PLW / 2, p.y + PLH, p.f); return true; };
 function put(c, sp, fx, fy, f) { const b = sp.box; c.save(); c.translate(fx, fy); if (f < 0) c.scale(-1, 1); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(sp.cv, sp.x, sp.y, sp.w, sp.h, -b.l, -b.u, b.l + b.r, b.u + b.d); c.restore(); }
 S.cast = (ch, x, y) => { let best = null, bd = 90; for (const r of recs.values()) if (r.p && r.p.ch === ch) { const d = Math.hypot(r.p.x + 20 - x, r.p.y + 30 - y); if (d < bd) { bd = d; best = r; } } if (best) best.castT = 1; return best; };
 S.near = (x, y) => { let best = null, bd = 80; for (const r of recs.values()) if (r.p && r.p.al) { const z = szOf(r.p), d = Math.hypot(r.p.x + 20 * z - x, r.p.y + 30 * z - y); if (d < bd) { bd = d; best = r; } } return best; };
@@ -125,28 +142,50 @@ S.drawGhosts = (c, dt) => {
 };
 
 // ---------- 一覧・選択画面の絵 ----------
-const waiting = [], PA = {}, posed = {};
+const PA = {}, posed = {};
 function portraitBones(id) {
   if (posed[id]) return posed[id]; const F = built[id], A = new Anim(); A.ph = 1.4; A.blink = 999; const r = { }, p = { menu: 1, bd: 9, hw: 0, cw: 0 };
   const s = { vx: 0, vy: 0, f: 1, ground: true, sword: false, guns: id === "splat", shield: false, stun: 0, prop: PROPS[id] ? (k, B, t) => PROPS[id](k, B, t, p, r) : null, pose: Object.assign({ yaw: 0.42, ty: 0, hyw: 0.3 }, PORTRAIT[id] || PORTRAIT.def) };
   for (let i = 0; i < 40; i++) A.step(F, s, 1); return posed[id] = boneCopy(F);
 }
 const PORTRAIT = { def: { aRx: -0.25, eR: -0.9, aRz: -0.35, aLx: 0.1, aLz: 0.3, eL: -0.3 }, hadou: { aLx: -1.0, eL: -1.0, aRx: 0.1, aRz: -0.35 }, wizard: { aLx: -0.7, eL: -0.9 }, wrestler: { aRx: -0.5, eR: -1.9, aRz: -0.75, aLx: -0.5, eL: -1.9, aLz: 0.75 }, berserker: { aRx: -0.4, eR: -1.6, aRz: -0.7, aLx: -0.4, eL: -1.6, aLz: 0.7 }, splat: { aRx: -1.1, eR: -0.7, aRz: 0.1, aLx: -0.9, eL: -1.1, aLz: -0.1 }, ghost: { aRx: -1.2, aLx: -1.2, eR: -0.3, eL: -0.3 }, nao: { aRx: -2.6, aRz: -0.5, eR: -0.2 }, camp: { aRx: -2.5, aRz: -0.5, eR: -0.3 } };
-// cv いっぱいに、体 h 個分の高さで描く。まだ形ができていなければ、できたあとで描き直す
+// 3D では描けないキャラか（形を作るのに失敗した・3D がずっと止まっている）。このときだけ、前の 2D の絵を使う
+S.failed = idx => { const id = IDMAP(idx); return S.off || !has(id) || bad.has(id); };
+// cv いっぱいに、体 h 個分の高さで描く。まだ描けないときは空のままにして、描けるようになったら描く（o.keep: 画面に出していない絵も待つ / o.done・o.fail: 描けた・描けなかったとき）
 S.portrait = (cv, idx, col, o) => {
-  const id = IDMAP(idx); if (!has(id) || bad.has(id) || lost) return false;
+  const id = IDMAP(idx); if (S.failed(idx)) return false;
   for (let i = waiting.length - 1; i >= 0; i--) if (waiting[i].cv === cv) waiting.splice(i, 1);
-  if (!built[id]) { waiting.push({ cv, idx, col, o, id }); want(id, !!o.first); return "wait"; }
+  if (!built[id] || lost) { const c = cv.getContext("2d"); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.restore(); waiting.push({ cv, idx, col, o, id }); want(id, !!o.first); return "wait"; }
   paint(cv, id, col, o); return true;
 };
+// ---------- 1 体を大きく見せる（キャラ説明） ----------
+function actor(id, over) { const p = { menu: 1, bd: 9, hw: 0, cw: 0 }, r = {}, chd = CHARS.find(c => c.id === id) || CHARS[0], guns = (chd.atk | 0) === 5; return { A: new Anim(), chd, r, s: Object.assign({ vx: 0, vy: 0, f: 1, ground: true, sword: !guns, guns, shield: !chd.noShield, stun: 0, prop: PROPS[id] ? (k, B, t) => PROPS[id](k, B, t, p, r) : null }, over) }; }
+function paintActor(cv, id, col, a, b, line) { const c = cv.getContext("2d"), W = cv.width, H = cv.height, s = Math.min(W / (b.l + b.r), H / (b.u + b.d)), w = (b.l + b.r) * s, h = (b.u + b.d) * s; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.translate((W - w) / 2, H - h); renderTo(c, built[id], built[id].skel.out, { main: col, glow: id === "wizard" ? "#9a4a2f" : "#38bdf8", line: line || 1 }, b, w, h); c.setTransform(1, 0, 0, 1, 0, 0); }
+// 好きな姿勢の 1 枚（over: rig3d の Anim.step に渡す状態。n: 姿勢が決まるまで進める回数）
+S.still = (cv, idx, col, b, over, n = 40, line) => { const id = IDMAP(idx), F = built[id] || buildNow(id); if (!F) return false; const a = actor(id, over); a.A.blink = 999; for (let i = 0; i < n; i++) a.A.step(F, a.s, 1); paintActor(cv, id, col, a, b, line); return true; };
+// cv が画面にある間、ゆっくり動かして見せる。ときどき攻撃をする（S.showHit() ですぐに）
+let show = null; S.show = (cv, idx, col, b) => { const id = IDMAP(idx); if (S.failed(idx)) return false; show = Object.assign(actor(id), { cv, id, col, b, t: 0, acc: 0 }); return true; }; S.showHit = () => { if (show) show.t = 170; };
+function showTick(dt) {
+  const w = show; if (!w.cv.isConnected) { show = null; return; } w.acc += dt; if (w.acc < 1.6) return; const F = built[w.id] || buildNow(w.id); if (!F) return;
+  const ak = ATKS[w.chd.atk | 0] || ATKS[0], st = Math.min(4, w.acc); w.acc = 0; w.t += st; const a = Math.floor(w.t - 170); w.s.atk = null; w.s.shout = 0;
+  if (a > ak.total) w.t = 0; else if (a > 0) { const act = a >= ak.on && a <= ak.off, T = w.T || (w.T = {}); T.ext = swordTip(a, ak); T.h = 30 - (ak.lowY || 0); T.wind = a < ak.on; T.act = act; T.back = false; T.charge = false; T.k = T.wind ? Math.min(1, a / ak.on * 1.5) : act ? 1 : clamp(1 - (a - ak.off) / Math.max(1, ak.total - ak.off), 0, 1); w.s.atk = T; w.s.shout = act; }
+  w.A.step(F, w.s, st); paintActor(w.cv, w.id, w.col, w, w.b);
+}
+const fitBox = (F, b, W, H) => { const u = clamp(topOf(F) + 2, 62, 84), v = u + b.d, h = v * W / H / 2; return { l: h, r: h, u, d: b.d }; };   // 頭のてっぺん（帽子）に合わせて、顔をできるだけ大きく
 function paint(cv, id, col, o) {
-  const c = cv.getContext("2d"), W = cv.width, H2 = cv.height, b = o.box, s = Math.min(W / (b.l + b.r), H2 / (b.u + b.d)), w = (b.l + b.r) * s, h = (b.u + b.d) * s; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H2);
+  const c = cv.getContext("2d"), W = cv.width, H2 = cv.height, b = o.box.fit ? fitBox(built[id], o.box, W, H2) : o.box, s = Math.min(W / (b.l + b.r), H2 / (b.u + b.d)), w = (b.l + b.r) * s, h = (b.u + b.d) * s; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H2);
   const x = (W - w) / 2, y = H2 - h; c.translate(x, y); renderTo(c, built[id], portraitBones(id), { main: col, glow: id === "wizard" ? "#9a4a2f" : "#38bdf8", line: o.line || 1 }, b, w, h); c.restore();
 }
-function paintWaiting(id) { for (let i = waiting.length - 1; i >= 0; i--) { const w = waiting[i]; if (w.id !== id) continue; waiting.splice(i, 1); if (w.cv.isConnected && built[id]) paint(w.cv, id, w.col, w.o); } }
+function paintWaiting(left) {
+  for (let i = 0; i < waiting.length && left(); i++) {
+    const w = waiting[i], ok = built[w.id]; if (!ok && !bad.has(w.id)) continue; waiting.splice(i--, 1); if (!w.o.keep && !w.cv.isConnected) continue;
+    if (!ok) { if (w.o.fail) w.o.fail(); continue; }
+    paint(w.cv, w.id, w.col, w.o); if (w.o.done) w.o.done(); if (w.cv.isConnected && w.cv.animate) w.cv.animate([{ opacity: 0 }, { opacity: 1 }], 160);
+  }
+}
 S.BOX = { cell: { l: 36, r: 36, u: 69, d: -21 }, panel: { l: 34, r: 34, u: 78, d: 6 }, chip: { l: 32, r: 32, u: 78, d: 8 } };
 
 try {
-  initGL(); await warm(buildNow("normal")); S.ready = true; window.SF3D = S;
-  if (typeof sf3dReady === "function") sf3dReady();                       // 先に 2D で描いた一覧を、3D で描き直す
-} catch (e) { console.error("3D の準備に失敗（2D の絵で続ける）", e); }
+  initGL(); await warm(buildNow("normal")); S.ready = true; try { window.Prop3 = makeProps(Rig); } catch (e) { console.error("小物の 3D", e); } window.SF3D = S; window.sf3dFail = false;
+  sf3dReady(); for (const c of CHARS) want(c.id, false);                  // 待っている一覧の絵を描く。残りのキャラの形も、メニューの間に作っておく
+} catch (e) { console.error("3D の準備に失敗（2D の絵で続ける）", e); sf3dFailed(); }

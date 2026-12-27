@@ -104,7 +104,12 @@ export class Fighter {
 }
 
 // ---------- 材質（自前の軽いシェーダー: やわらかいアニメ調の影・ふちの光・つや） ----------
-const U = { uB: { value: new Float32Array(NB * 16) }, uMain: { value: new THREE.Vector3(1, 1, 1) }, uShd: { value: new THREE.Vector3(1, 1, 1) }, uGlow: { value: new THREE.Vector3(1, 1, 1) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uL: { value: new THREE.Vector3(-0.42, 0.72, 0.55) }, uW: { value: 1 }, uZ: { value: 0.6 }, uAura: { value: new THREE.Vector4(1, 1, 1, 1) }, uInk: { value: new THREE.Vector3(0.1, 0.1, 0.13) } };
+const U = { uB: { value: new Float32Array(NB * 16) }, uMain: { value: new THREE.Vector3(1, 1, 1) }, uShd: { value: new THREE.Vector3(1, 1, 1) }, uGlow: { value: new THREE.Vector3(1, 1, 1) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uL: { value: new THREE.Vector3(-0.42, 0.72, 0.55) }, uW: { value: 1 }, uZ: { value: 0.6 }, uAura: { value: new THREE.Vector4(1, 1, 1, 1) }, uInk: { value: new THREE.Vector3(0.1, 0.1, 0.13) },
+  uKey: { value: new THREE.Vector3() }, uAmb: { value: new THREE.Vector3() }, uGnd: { value: new THREE.Vector3() }, uRim: { value: new THREE.Vector3() }, uRd: { value: new THREE.Vector3() } };
+// その場の光（2026-12-28）: key 日なたの色 / amb 影の色（空の色がまわりこむ） / gnd 下からの照り返し / rim ふちの光 / rd ふちの光が来る向き。renderAll の前に mood() で決める。一覧の絵はいつも DAY
+const DAY = { key: [1.03, 1.01, 0.97], amb: [0.6, 0.58, 0.74], gnd: [0.72, 0.66, 0.68], rim: [0.42, 0.4, 0.36], rd: [-0.75, 0.55, 0] }; let mood0 = DAY;
+export function mood(m) { mood0 = m || DAY; }
+function setMood(m, mirror) { U.uKey.value.set(...m.key); U.uAmb.value.set(...m.amb); U.uGnd.value.set(...m.gnd); U.uRim.value.set(...m.rim); U.uRd.value.set(mirror ? -m.rd[0] : m.rd[0], m.rd[1], m.rd[2]).normalize(); }
 const VS = `attribute vec4 aC; attribute vec2 aA; uniform mat4 uB[${NB}]; uniform vec3 uMain, uShd, uGlow; uniform float uW, uZ; varying vec3 vN, vC; varying float vG;
 vec3 pick(vec4 c){ vec3 b = c.a > 0.8 ? uMain : c.a > 0.45 ? uShd : uGlow; float k = c.r * 2.0 - 1.0; return c.a < 0.1 ? c.rgb : k < 0.0 ? b * (1.0 + k) : mix(b, vec3(1.0), k); }
 void main(){ mat4 B = uB[int(aA.x + 0.5)]; vC = pick(aC); vG = aA.y; vec3 bn = mat3(B) * normal; float bl = length(bn); vN = bn / max(bl, 1e-5); vec4 p = B * vec4(position, 1.0);
@@ -112,9 +117,10 @@ void main(){ mat4 B = uB[int(aA.x + 0.5)]; vC = pick(aC); vG = aA.y; vec3 bn = m
  p.xyz += vN * uW * smoothstep(0.02, 0.4, bl); p.z -= uZ;
 #endif
  gl_Position = projectionMatrix * viewMatrix * p; }`;
-const matBody = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, side: THREE.DoubleSide, fragmentShader: `varying vec3 vN, vC; varying float vG; uniform vec3 uL; uniform vec4 uFlash;
+const matBody = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, side: THREE.DoubleSide, fragmentShader: `varying vec3 vN, vC; varying float vG; uniform vec3 uL, uKey, uAmb, uGnd, uRim, uRd; uniform vec4 uFlash;
 void main(){ vec3 n = normalize(vN); if (n.z < 0.0 && !gl_FrontFacing) n = -n; vec3 L = normalize(uL); float d = dot(n, L); vec3 c = vC;
- if (vG < 1.5) { float t = smoothstep(-0.10, 0.26, d); c *= mix(vec3(0.60, 0.56, 0.72), vec3(1.0), t); c *= 0.93 + 0.17 * max(d, 0.0); float r = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.6); c += r * 0.20 * (0.35 + 0.65 * max(n.y, 0.0));
+ if (vG < 1.5) { float t = smoothstep(-0.10, 0.26, d), w = 0.5 + 0.5 * d; c *= mix(mix(uAmb, uGnd, smoothstep(-0.1, 0.9, -n.y)), uKey, t); c *= 0.90 + 0.20 * w * w;
+  float e = 1.0 - clamp(n.z, 0.0, 1.0); c += e * e * e * 0.10 * (0.35 + 0.65 * max(n.y, 0.0)); c += uRim * smoothstep(0.42, 0.78, e) * smoothstep(-0.05, 0.55, dot(n, uRd)) * (0.45 + 0.55 * c);
   float s = pow(max(dot(n, normalize(L + vec3(0.0, 0.0, 1.0))), 0.0), 26.0); c += smoothstep(0.35, 0.75, s) * 0.55 * vG; }
  gl_FragColor = vec4(mix(c, uFlash.rgb, uFlash.a), 1.0); }` });
 const matLine = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, defines: { LINE: 1 }, side: THREE.BackSide, fragmentShader: `varying vec3 vN, vC; varying float vG; uniform vec3 uInk; uniform vec4 uFlash; void main(){ gl_FragColor = vec4(mix(mix(uInk, vC * 0.28, 0.45), uFlash.rgb, uFlash.a * 0.6), 1.0); }` });
@@ -155,7 +161,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2
 const EMO_REST = { ox: 0, oy: 0, roll: 0, lean: 0, yaw: 0.6, hy: 0, tx: 0, ty: 0, tz: 0, hx: 0, hyw: 0, hz: 0, aRx: 0, aRz: -0.1, eR: -0.2, aLx: 0, aLz: 0.1, eL: -0.2, lRx: 0, lRz: -0.06, kR: 0.1, lLx: 0, lLz: 0.06, kL: 0.1, sy: 1, gl: 0, ikR: 0, ikL: 0 };
 const TAU = PI * 2, sm = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }, hopU = v => { v = clamp(v, 0, 1); return 4 * v * (1 - v); }, near0 = a => a - TAU * Math.round(a / TAU);
 // 頭のてっぺん（帽子や髪もふくむ）の高さ。さかさになったとき、地面にめりこまないように使う
-function topOf(F) { if (F.topY) return F.topY; const k = F.o.scale || 1, p = F.mesh.geometry.attributes.position, a = F.mesh.geometry.attributes.aA; let y = 40; const up = new Set([BI.head, BI.torso, ...["x1", "x2", "x3"].filter(n => F.par[n] === "head").map(n => BI[n])]); for (let i = 0; i < p.count; i++) { if (up.has(a.getX(i))) y = Math.max(y, p.getY(i)); } return F.topY = clamp(y * k, 40, 96); }
+export function topOf(F) { if (F.topY) return F.topY; const k = F.o.scale || 1, p = F.mesh.geometry.attributes.position, a = F.mesh.geometry.attributes.aA; let y = 40; const up = new Set([BI.head, BI.torso, ...["x1", "x2", "x3"].filter(n => F.par[n] === "head").map(n => BI[n])]); for (let i = 0; i < p.count; i++) { if (up.has(a.getX(i))) y = Math.max(y, p.getY(i)); } return F.topY = clamp(y * k, 40, 96); }
 function emoPose(k, t, T, H, g) {
   const S = Math.sin, C = Math.cos, io = d => sm(t / d) * (1 - sm((t - T + d) / d)), kick = d => S(PI * clamp(t / d, 0, 1)) + S(PI * clamp((t - T + d) / d, 0, 1)); Object.assign(g, EMO_REST); g.own = 0;
   const arms = (x, z, el) => { g.aRx = g.aLx = x; g.aRz = z; g.aLz = -z; g.eR = g.eL = el; }, legs = (x, z, kn) => { g.lRx = g.lLx = x; g.lRz = -z; g.lLz = z; g.kR = g.kL = kn; };   // z: 腕は ＋ で内へ、足は ＋ で外へ
@@ -278,7 +284,9 @@ export async function warm(F) {
 function size(w, h) { AW = w; AH = h; R.setSize(w, h, false); atlas.width = w; atlas.height = h; }
 const hex3 = (v, h) => { const n = typeof h === "number" ? h : parseInt(String(h).slice(1), 16) || 0; v.set((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); return v; };
 const lum = v => v.x * 0.299 + v.y * 0.587 + v.z * 0.114;
+let M = DAY;
 function drawOne(F, bones, look, x, y, w, h, box, px, mirror) {
+  setMood(M, mirror);
   U.uB.value = bones; hex3(U.uMain.value, look.main); hex3(U.uShd.value, look.shield || 0xe2e8f0); hex3(U.uGlow.value, look.glow || 0x38bdf8);
   const fl = look.flash; if (fl) { hex3(U.uFlash.value, fl[0]); U.uFlash.value.w = fl[1]; } else U.uFlash.value.w = 0;
   U.uL.value.set(mirror ? 0.42 : -0.42, 0.72, 0.55); U.uW.value = clamp(1.0 / Math.max(0.6, Math.min(1.5, px * 0.6)), 0.72, 1.5) * (look.line || 1); const dk = lum(U.uMain.value) < 0.24; U.uInk.value.set(...(dk ? [0.52, 0.56, 0.66] : [0.09, 0.09, 0.12]));
@@ -290,7 +298,7 @@ function drawOne(F, bones, look, x, y, w, h, box, px, mirror) {
 }
 // list: [{ F, A（Anim）, look, box: {l,r,u,d}, px（1px あたりの画素）, mirror }] → それぞれに sprite（canvas と切り出す範囲）を付ける
 export function renderAll(list) {
-  if (!R || lost || !list.length) return false;
+  if (!R || lost || !list.length) return false; M = mood0;
   let k = 1, W, H;
   for (let tr = 0; tr < 12; tr++) {                 // 棚に並べて詰める。入らなければ、大きくするか、細かさを落とす
     let x = 0, y = 0, rowH = 0, mx = 0; W = AW; H = AH; let ok = true;
@@ -305,5 +313,5 @@ export function renderAll(list) {
   return true;
 }
 // 一覧や選択画面の絵: 1 体だけ描いて、自分の canvas に写す
-export function renderTo(ctx, F, bones, look, box, dw, dh) { if (!R || lost) return false; const s = Math.min(1, 1024 / Math.max(dw, dh)); const w = Math.round(dw * s), h = Math.round(dh * s); if (w > AW || h > AH) size(Math.max(AW, 1024), Math.max(AH, 1024)); R.setScissorTest(true); R.setScissor(0, 0, w, h); R.setViewport(0, 0, w, h); R.clear(); drawOne(F, bones, look, 0, 0, w, h, box, w / (box.l + box.r)); ctx.drawImage(R.domElement, 0, AH - h, w, h, 0, 0, dw, dh); return true; }
+export function renderTo(ctx, F, bones, look, box, dw, dh) { if (!R || lost) return false; M = DAY; const s = Math.min(1, 1024 / Math.max(dw, dh)); const w = Math.round(dw * s), h = Math.round(dh * s); if (w > AW || h > AH) size(Math.max(AW, 1024), Math.max(AH, 1024)); R.setScissorTest(true); R.setScissor(0, 0, w, h); R.setViewport(0, 0, w, h); R.clear(); drawOne(F, bones, look, 0, 0, w, h, box, w / (box.l + box.r)); ctx.drawImage(R.domElement, 0, AH - h, w, h, 0, 0, dw, dh); return true; }
 export function boneCopy(F) { return new Float32Array(F.skel.out); }
