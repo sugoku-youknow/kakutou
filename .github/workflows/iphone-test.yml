@@ -1,0 +1,43 @@
+# 調査用（このブランチだけで動く。main と公開中のゲームには関係しない）
+name: iphone-test
+on:
+  push:
+    branches: [iphone-test]
+permissions: {}
+concurrency: { group: iphone-test, cancel-in-progress: true }
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions: { contents: read }
+    env: { HOST: "::", OUT: out }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: 本物の部屋とデータにつながらないようにする
+        run: |
+          for h in 0.peerjs.com us-0.turn.peerjs.com eu-0.turn.peerjs.com shogi-bb4ce-default-rtdb.asia-southeast1.firebasedatabase.app identitytoolkit.googleapis.com securetoken.googleapis.com; do echo "127.0.0.1 $h"; echo "::1 $h"; done | sudo tee -a /etc/hosts > /dev/null
+          sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true
+          for h in 0.peerjs.com shogi-bb4ce-default-rtdb.asia-southeast1.firebasedatabase.app; do if curl -s -m 8 -o /dev/null "https://$h/"; then echo "まだつながる: $h"; exit 1; fi; done
+      - name: Appium を入れる
+        run: npm i -g appium@4.1.0 --no-fund --no-audit --loglevel=error && appium driver install --source=npm appium-xcuitest-driver@13.15.0
+      - name: 試験
+        run: mkdir -p out && node iphone-test/run.mjs 2>&1 | tee out/console.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: out, path: out, if-no-files-found: ignore }
+  publish:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: out, path: out }
+      - name: 結果を、結果だけのブランチに置く
+        env: { T: "${{ github.token }}" }
+        run: |
+          mkdir r && cd r && git init -q -b iphone-test-results && cp -r ../out/. . && echo "${{ github.sha }}" > SHA.txt
+          git config user.name github-actions && git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -A && git commit -qm "iPhoneシミュレーターの結果" && git push -qf "https://x-access-token:$T@github.com/${{ github.repository }}.git" iphone-test-results
