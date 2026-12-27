@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 60
     permissions: { contents: read }
     strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
-    env: { HOST: "::", OUT: out, PARTS: "one,kaitaku,sound,party" }
+    env: { HOST: "::", OUT: out, PARTS: "party,kaitaku,sound2" }
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
@@ -25,6 +25,10 @@ jobs:
           npm i -g appium@4.1.0 --no-fund --no-audit --loglevel=error && appium driver install --source=npm appium-xcuitest-driver@13.15.0
           appium driver run xcuitest download-wda-sim -- --platform=ios --outdir="$PWD/wda" || true
           echo "WDA=$(find "$PWD/wda" -maxdepth 3 -name '*.app' | head -1)" | tee -a "$GITHUB_ENV"
+      - name: 相手役のブラウザを入れる
+        run: |
+          npx -y @puppeteer/browsers@2 install chrome-headless-shell@stable --path "$PWD/shell" || true
+          echo "SHELL_BIN=$(find "$PWD/shell" -type f -name chrome-headless-shell | head -1)" | tee -a "$GITHUB_ENV"
       - name: 試験
         run: mkdir -p out && node iphone-test/run.mjs 2>&1 | tee out/console.txt
       - uses: actions/upload-artifact@v7

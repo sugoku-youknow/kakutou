@@ -3,7 +3,7 @@ export const CLICK = re => `(()=>{const b=[...document.querySelectorAll('button,
 const wait = ms => new Promise(r => setTimeout(r, ms));
 export const GAMES = {
   home: { url: "/" }, tameru: { url: "/tameru/", play: async p => { await p.ev("(__dbg.startCpu(1),1)"); await wait(1500); } },
-  shougi: { url: "/shougi/", play: async p => { const a = [await p.ev(CLICK("/CPUと対戦/"))]; await wait(1200); a.push(await p.ev(CLICK("/対局開始|はじめる|開始|スタート|準備完了/"))); await wait(5000); return a; } },
+  shougi: { url: "/shougi/", play: async p => { const a = [await p.ev(CLICK("/^[^友]{0,3}と対戦/"))]; await wait(1200); a.push(await p.ev(CLICK("/対局開始|はじめる|開始|スタート|準備完了/"))); await wait(5000); return a; } },
   gomu: { url: "/gomu/", play: async p => { await p.in("(startCpuGame(),1)"); await wait(5000); }, left: "drags.size" },
   soinsu: { url: "/soinsu/", play: async p => { await p.ev("(__dbg.setPractice({bots:3}),__dbg.startPractice(),1)"); await p.until("__dbg.screen==='game'", 15000); await wait(4000); }, left: "touches.size" },
   jenga: { url: "/jenga/", ready: "!!window.__ev", play: async p => { const a = await p.ev(CLICK("/^スタート/")); await wait(3500); return a; }, left: "ptrs.size" },
