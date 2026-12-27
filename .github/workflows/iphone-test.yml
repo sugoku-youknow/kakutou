@@ -7,11 +7,11 @@ permissions: {}
 concurrency: { group: iphone-test, cancel-in-progress: true }
 jobs:
   test:
-    runs-on: macos-26
-    timeout-minutes: 35
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     permissions: { contents: read }
-    strategy: { fail-fast: false, matrix: { part: [screens, touch, away] } }
-    env: { HOST: "::", OUT: out, PART: "${{ matrix.part }}" }
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
+    env: { HOST: "::", OUT: out, PARTS: "touch,away,screens" }
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
@@ -29,7 +29,7 @@ jobs:
         run: mkdir -p out && node iphone-test/run.mjs 2>&1 | tee out/console.txt
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: "out-${{ matrix.part }}", path: out, if-no-files-found: ignore }
+        with: { name: "out-${{ matrix.os }}", path: out, if-no-files-found: ignore }
   publish:
     needs: test
     if: always()
