@@ -45,7 +45,7 @@ export class Play {
   effect(s) { const p = this.me, k = kindOf(s); if (k === "dash") p.dash = DASH_T[lvOf(s)]; else if (k === "bal") p.bal = true; }
   put(m) { for (const o of m.L) this.C.ban.push({ id: o.id, by: m.by, t: m.T, x: o.x, y: o.y, z: o.z, a: o.a, k: o.tile ?? -1, mine: m.mine || 0 }); }
   area(m) { const L = this.C.area; for (let i = L.length - 1; i >= 0; i--) if (this.t > L[i].T + Sim.AREA_FLY + L[i].dur) L.splice(i, 1); L.push({ id: m.id, by: m.by, k: m.b, lv: m.lv, T: m.T, fx: m.fx, fy: m.fy, fz: m.fz, x: m.x, y: m.y, z: m.z, r: BOMB.r[m.lv], dur: BOMB.dur[m.lv] }); }
-  pay(v) { const p = this.me; if (this.watch || this.stop) return; p.coins += v; this.fx({ e: "coin", v, pop: 1 }, p); }
+  pay(v) { const p = this.me; if (this.watch || this.stop) return; p.coins += v; this.fx({ e: "coin", v, pop: 1 }, p); if (this.over && this.out) this.out({ t: "pay", T: Math.max(this.t, p.fin || 0), c: p.coins }); }   // ゴールしたあと・脱落したあとの分は、位置の知らせでは届かないので、別に知らせる（2026-12-27）
   // ほかの人のできごと
   remote(e) {
     const p = this.me; if (e.k === "tile") { if (e.i >= 10000) Sim.signal(this.C, e.i - 10000, e.T); else if (e.i >= 5000) Sim.stepCrumb(this.C, e.i - 5000, e.T); else if (this.C.van && e.i >= 0 && e.i < this.C.van.length) Sim.stepTile(this.C, e.i, e.T); else if (this.C.open && e.i >= 0 && e.i < this.C.open.length) this.C.open[e.i] = Math.min(this.C.open[e.i], e.T); }

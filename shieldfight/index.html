@@ -1189,13 +1189,14 @@ function platforms() {
 function stageCarry(list) {
   if ((game.st | 0) !== 1) { game.stT++; return; }
   const on = list.map(e => { const pl = platformUnder(e); return pl && pl.mv ? pl : null; });
-  // 浮島の上に置かれた物（花・注射器・クロスボウ・ゴブGの手下）も一緒に運ぶ: [物, 足もとの x, 足もとの y からの y のずれ]
+  // 浮島の上に置かれた物（花・注射器・クロスボウ・ゴブGの手下・タバコ）も一緒に運ぶ: [物, 足もとの x, 足もとの y からの y のずれ]
   const mvAt = (x, y) => platforms().find(q => q.mv && Math.abs(q.y - y) < 1.5 && x > q.x && x < q.x + q.w) || null;
   const items = [];
   for (const f of game.fl) if (!f.air) items.push([f, mvAt(f.x, f.y)]);
   for (const q of game.sy) if (!q.air) items.push([q, mvAt(q.x, q.y)]);
   for (const c of game.cb) if (c.g) items.push([c, mvAt(c.x + CB_W / 2, c.y + CB_H)]);
   for (const m of game.mn) if (m.g) items.push([m, mvAt(m.x + MN_W / 2, m.y + MN_H)]);
+  for (const g of game.cg) items.push([g, mvAt(g.x, g.y)]);   // タバコも（2026-12-27。前は運ばれず、浮島に出たものがすぐ消えていた）
   game.stT++;
   const now = platforms();
   const move = (e, o) => {
@@ -1953,7 +1954,7 @@ function biteStep(p) {
 }
 function endBite(p) {
   const t = p.vbTgt;
-  if (t) { if (p.vbAmt > 0) { t.dm = Math.min(DMG_MAX, (t.dm || 0) + p.vbAmt); p.dm = Math.max(0, (p.dm || 0) - p.vbAmt); } t.hd = 0; t.vx = p.f * 2; }
+  if (t) { if (p.vbAmt > 0) { t.dm = Math.min(DMG_MAX, (t.dm || 0) + p.vbAmt); p.dm = Math.max(0, (p.dm || 0) - p.vbAmt); } t.hd = 0; if (!(t.s > 0)) t.vx = p.f * 2; }   // ほかの人に殴られて飛んでいるときは、その勢いのまま（2026-12-27）
   p.vbT = 0; p.vbTgt = null; p.vbAmt = 0;
 }
 // ---- 波動士: 波動弾 ----
@@ -2683,9 +2684,9 @@ function physics(p, inp, neutral) {
       emit("umo", ecx(p) + p.f * 28, ecy(p), p.f);
     } else if (apress && !p.nsw && p.a === 0 && p.cd === 0 && p.ks === 0 && p.cn === 0 && p.mc === 0) {   // nsw: 剣を奪われている間は攻撃できない
       p.ba = 0;
-      const bair = !p.ground && (!chd.atk || chd.atk === 2) && dir === -p.f;   // 空中後ろ攻撃（剣の人と槍兵。振り向かない）
+      let bair = !p.ground && (!chd.atk || chd.atk === 2) && dir === -p.f;   // 空中後ろ攻撃（剣の人と槍兵。振り向かない）
       if (!p.ground && dir && !bair) p.f = dir;                 // 空中では、移動ボタンを押しながら攻撃すると、その方向へ振り向いて攻撃する（剣の人は、後ろを押すと空中後ろ攻撃）
-      if (zone && !predicting && inZone(zone, p)) zoneWarp(p, zone);           // 円の中なら、敵の背後へ回り込んでから攻撃する
+      if (zone && !predicting && inZone(zone, p) && zoneWarp(p, zone)) bair = false;           // 円の中なら、敵の背後へ回り込んでから攻撃する（敵の方を向くので、後ろ攻撃にはしない。2026-12-27）
       if (chd.id === "wizard" && !p.isClone) { p.msA = p.msw > 0 ? 1 : 0; if (p.msw > 0 && --p.msw === 0) p.mswT = MSW_REGEN; }   // 魔法の剣で振る（1 回減る）
       p.a = 1; p.ak = chd.atk === 2 ? (p.ground ? 2 : bair ? LANCE_BAIR_AK : LANCE_AIR_AK) : chd.atk || (p.ground ? 0 : bair ? BAIR_AK : AIR_AK); p.hit = [];   // 通常攻撃（槍兵は長い槍）。剣は空中なら空中攻撃
       emit("s", ecx(p), ecy(p));
@@ -2862,13 +2863,14 @@ function counterHit(kn, att) {
 // キルアの感電（盾無視）: KL_SHOCK % と、地上なら KL_SHOCK_F フレーム動けない（相手の % で長さが変わる）
 function klShock(p, t) {
   addDmg(t, KL_SHOCK); t.hf = 12;
+  const fly = !t.ground && t.s > 0;              // ふっとんでいる最中の相手は、勢いを変えない（2026-12-27。前は、ここで止まって撃墜にならなかった）
   if (t.ground) {
     grabBroken(t); releaseGrab(t); stopWeb(t); freeBind(t);
     t.a = 0; t.ak = 0; t.cd = 0; t.ks = 0; t.cn = 0; t.mc = 0; t.vx = 0;
     t.fz = Math.max(t.fz, bindLen(t, KL_SHOCK_F)); t.bnd = 1;
   }
   const bd = Math.sign(ecx(t) - ecx(p)) || p.f;                      // とても小さな吹っ飛ばし（キルアから離れる向きへ少し。地上の相手は上へは浮かない）
-  t.vx = bd * KL_BUMP; if (!t.ground) t.vy = Math.min(t.vy, -KL_BUMP_UP);
+  if (!fly) { t.vx = bd * KL_BUMP; if (!t.ground) t.vy = Math.min(t.vy, -KL_BUMP_UP); }
   emit("kls", ecx(t), ecy(t));
 }
 // キルアのカンムル中: ①ステップすると通った道に雷を残す（p.kt。ステップ中は伸び、終わってから KL_TR_LIFE フレームで消える。同じ雷では 1 人 1 回）
@@ -3721,6 +3723,8 @@ function aiTarget(c, owner, B, ccx, feet) {            // 狙う敵: 近い（�
   for (let j = 0; j < MAX_PLAYERS; j++) { eat(game.p[j], 1); if (B.clones) eat(game.cl[j], 1.6); }
   return t;
 }
+// 2026-12-27: 前へ d px 突っ込んでも、メインの足場の上に残るか（CPU が、つかみ・突進の勢いで自分から崖の外へ落ちていた）
+function aiRoom(c, d) { const m = mainPlat(), x = ecx(c) + c.f * d; return !!m && x > m.x + 12 && x < m.x + m.w - 12; }
 function aiSkill(c, t, X, B) {                         // スキルを使うなら KEY.k（使わなければ 0）。条件はキャラごと
   const ch = chOf(c), id = ch.id;
   if (!ch.skill || c.kc > 0 || c.kp || c.a > 0 || c.cn > 0 || c.s > 0 || c.fz > 0 || Math.random() >= B.skill) return 0;
@@ -3761,7 +3765,7 @@ function aiSkill(c, t, X, B) {                         // スキルを使うな�
 
     }
 
-    case "wrestler": return g && face && sameLevel && gap < GRAB_REACH + 120 && t.a === 0 && t.cd === 0 && ((shieldUp(t) && tFaces) || t.cn > 0) ? KEY.k : 0;   // 盾やカウンターで固めた敵へ、ダッシュしてつかむ
+    case "wrestler": return g && face && aiRoom(c, 200) && sameLevel && gap < GRAB_REACH + 120 && t.a === 0 && t.cd === 0 && ((shieldUp(t) && tFaces) || t.cn > 0) ? KEY.k : 0;   // 盾やカウンターで固めた敵へ、ダッシュしてつかむ
     case "tengu": if (g && face && ((sameLevel && gap < 200) || (!t.ground && t.y + phOf(t) > PY + 4 && gap < 280))) { c.aiCh = gap > 150 ? 60 : 20; return KEY.k; } return 0;   // 戦う場所か、崖の外の敵へ風の場を出す
     case "boomer":                                                                                                      // 盾をこちらへ向けた敵の向こうまで投げて、帰りで背中に当てる。盾を見て止まっている敵にも
       return g && face && sameLevel && c.sbk === 0 && !c.bt && ((shieldUp(t) && tFaces && gap > 100 && gap < 250) || (tFaces && gap > 20 && gap <= 100 && t.a === 0 && Math.abs(t.vx) < 0.6)) ? KEY.k : 0;
@@ -3769,7 +3773,7 @@ function aiSkill(c, t, X, B) {                         // スキルを使うな�
     case "camp": return face && Math.abs(dyFeet) < 40 && gap > 60 && gap < 600 && c.um === 0 ? KEY.k : 0;                     // 前の敵へウルトラショット
     case "splat": return g && face && sameLevel && gap > 30 && gap < 260 ? KEY.k : 0;                                         // 前の敵へサメで突っ込む（爆発は盾が効かない）
     case "cf": return g && face && gap < CF_REACH - 6 && Math.abs(dyFeet) < 40 && t.s === 0 && t.ground ? KEY.k : 0;              // 地上の敵を蹴り上げる（盾を構えていても）
-    case "vamp": return face && gap < GRAB_REACH + 120 && t.cd === 0 && Math.abs(dyFeet) < 40 && t.s === 0 && t.a === 0 ? KEY.k : 0;       // ダッシュで噛みつける距離（盾を構えた相手にも）
+    case "vamp": return face && aiRoom(c, g ? 200 : 260) && gap < GRAB_REACH + 120 && t.cd === 0 && Math.abs(dyFeet) < 40 && t.s === 0 && t.a === 0 ? KEY.k : 0;       // ダッシュで噛みつける距離（盾を構えた相手にも）
     case "gambler": return face && sameLevel && gap < ATKS[4].reach - 8 ? KEY.k : 0;                                         // ハンマーが届く距離
     case "hadou": {                                                                                                     // 魔法使いと同じく、狙った長さまでためて、敵が射線にいたら撃つ
       if (!c.hw) { if (!g || gap > HW_RANGE) return 0; c.aiHw = [20, 40, 60, 90, 180][Math.floor(Math.random() * 5)]; return KEY.k; }
@@ -3803,7 +3807,7 @@ function aiSkill(c, t, X, B) {                         // スキルを使うな�
       return gap > 480 || c.kz < 10 ? KEY.k : 0;
     case "yaku": return g && sameLevel && t.ground && gap > 40 && gap < 220 ? KEY.k : 0;                                       // 敵が来る道の足もとに注射器を落とす
     case "yani": { const hy = c.y + 22 * szOf(c); return face && hy + 20 >= t.y && hy - 20 <= t.y + phOf(t) && gap <= BREATH_W - 30 && t.s === 0 ? KEY.k : 0; }   // 息の雲が届く距離の敵へ                                                         // 地上の敵が近いとき、手下を呼ぶ
-    case "lancer": return g && face && sameLevel && shieldUp(t) && tFaces && gap >= 80 && gap <= 200 ? KEY.k : 0;              // 盾で待つ敵へ、突進して盾を割る
+    case "lancer": return g && face && aiRoom(c, 170) && sameLevel && shieldUp(t) && tFaces && gap >= 80 && gap <= 200 ? KEY.k : 0;              // 盾で待つ敵へ、突進して盾を割る
     case "xbow": {                                                                                                          // 同じ高さの敵が射線に入るところへ、クロスボウを置く（置ける数（ふだん 1 台、ラストスパート中は 2 台）に達している間は置かない）
       if (!g || cbsOf(c).length >= xbowMax()) return 0;
       const by = c.y + phOf(c) - CB_BOLT;
@@ -4001,6 +4005,9 @@ function aiThink(c, owner, pls, B) {
     steer(inward > 0 ? pl.x + pl.w + 30 : pl.x - 30);
     return inp;
   }
+  // 4.5) 同じ高さの、別の台にいる敵（天空・ワープ遺跡）: 敵のほうの端から下のメインへ降りて、向こうの台へ登り直す（2026-12-27。前は台の端で止まったままだった）
+  const main2 = pl && tpl && c.ground && !pl.main && !tpl.main && Math.abs(pl.x - tpl.x) > 1 && Math.abs(dyFeet) <= 45, cross = main2 ? (sgn > 0 ? pl.x + pl.w + 30 : pl.x - 30) : 0;
+  const crossOk = main2 && cross > main.x + 20 && cross < main.x + main.w - 20;
   // 5) 同じ高さ: 盾が向いていない側（背中側）へ回り込んで、近づいて殴る
   const rel = Math.sign(ccx - tcx) || -sgn;                     // 敵から見て、自分のいる側（+1 = 右）
   if (c.aiTgt !== t) { c.aiTgt = t; c.aiSideT = 0; c.aiWait = 0; }
@@ -4012,7 +4019,8 @@ function aiThink(c, owner, pls, B) {
   if (B.punish >= 1 && tFaces && tCan && !t.isClone && c.ground && t.a === 0 && t.cd === 0 && shieldUp(t) && gap > R + 2 && gap <= tr + 16 && c.aiWait < 40) hold = true;   // 間合いの外で、敵が出てくるのを待つ（待ちすぎない）
   c.aiWait = hold ? c.aiWait + B.think : Math.max(0, c.aiWait - B.think);
   const turn = () => { const b = sgn > 0 ? KEY.r : KEY.l; inp |= b; c.aiOnce |= b; };   // 向きを変えるだけ（押し続けると敵をまたいでしまうので、1 回だけ）
-  if (hold) { if (c.f !== sgn && c.ground) turn(); }
+  if (crossOk) { c.aiDrop = true; steer(cross); }
+  else if (hold) { if (c.f !== sgn && c.ground) turn(); }
   else if (rel !== want) steer(tcx + want * (sd + R * K));       // 敵をまたいで反対側へ
   else if (gap > R * K + 8) steer(tcx - sgn * (sd + R * K));   // 殴れる間合いまで近づく（steer の不感帯 8px のぶん余裕を見て、向き直る処理へ必ず進めるようにする）
   else if (c.f !== sgn && c.ground) turn();                      // 向きだけ合わせる
@@ -4083,7 +4091,16 @@ function aiWarpAvoid(c, inp) {
     const w = WARPS[k], dx = w[0] - x;
     if (!warpOn(k) || Math.sign(dx) !== dir || Math.abs(dx) > WARP_R + 10 + pwOf(c) / 2 + 24 || Math.abs(y - w[1]) > 60) continue;
     const good = t && t.al && Math.abs(WARPS[w[2]][0] - ecx(t)) + 80 < Math.abs(x - ecx(t));
-    if (!good) inp &= ~(KEY.l | KEY.r);
+    if (good) continue;
+    // 2026-12-27: 敵がゲートのすぐそばにいるとき。前は 84px 手前で止まったまま、攻撃しなかった
+    const td = t && t.al && Math.abs(t.y + phOf(t) - c.y - phOf(c)) < 60 ? (ecx(t) - w[0]) * dir : 1e9;       // ゲートから見た敵の位置（+ = 向こう側）
+    if (Math.abs(td) < 110 && Math.abs(dx) > WARP_R + 12 + Math.abs(c.vx) * 1.5) continue;                      // 入らないぎりぎりまで近づく
+    inp &= ~(KEY.l | KEY.r);
+    if (td > 6 && td < 110 && Math.abs(c.vx) < 0.8) {            // すぐ向こう側にいる: 届くならその場で殴り、届かなければ跳び越す
+      const gap = Math.abs(ecx(t) - x) - (pwOf(c) + pwOf(t)) / 2;
+      if (gap <= ATKS[chOf(c).atk || 0].reach * szOf(c) - 2) { if (c.a === 0 && c.cd === 0 && c.f === dir && Math.random() < 0.06) inp |= KEY.a; }
+      else inp |= KEY.u;
+    }
   }
   return inp;
 }
@@ -4106,7 +4123,10 @@ function aiInput(c, owner, B) {                                // 毎フレー�
     if (!(inp & (d > 0 ? KEY.r : KEY.l)) || Math.abs(d) < Math.abs(c.vx) * 1.5 + 3) inp &= ~(KEY.l | KEY.r);
   }
   if (clock && c.rw > 0 && c.rwN >= (c.aiRw | 0)) { inp &= ~KEY.k; c.aiIn &= ~KEY.k; }   // 時計師: 狙った時点まで戻ったら離す
-  if (chOf(c).id === "hadou" && c.hwr && c.ground) inp &= ~(KEY.l | KEY.r | KEY.u | KEY.a);   // 波動士: ためている間は、地上で動かない（動くと玉が消える）
+  if (chOf(c).id === "hadou" && c.hwr && c.ground) {   // 波動士: ためている間は、地上で動かない（動くと玉が消える）
+    c.aiHwT = c.hw >= (c.aiHw || HW_MIN) || c.hw >= HW_MAX ? (c.aiHwT | 0) + 1 : 0;   // 2026-12-27: 狙った大きさになって 1 秒撃てなければ（敵が別の高さの台にいるなど）、玉をあきらめて動く。前は、ラウンドの終わりまで立ったままだった
+    if (c.aiHwT < 60) inp &= ~(KEY.l | KEY.r | KEY.u | KEY.a);
+  }
   if (c.aiCh > 0 && c.ks >= c.aiCh && (inp & KEY.k)) {   // ためる長さに届いた: 離して発動する
     inp &= ~KEY.k; c.aiIn &= ~KEY.k; c.aiCh = 0;
     if (chOf(c).id === "bomber") { inp &= ~(KEY.l | KEY.r); if (c.aiBd) inp |= (c.aiBd * c.f > 0) ? KEY.r : KEY.l; }   // ボマー: 投げ方の方向を押しながら離す（考えない間でも）
@@ -4617,6 +4637,7 @@ function startHost() {
       if (!back) {
         spawn(p, slot, connectedSlots().length);
         p.al = game.ph === "lobby";            // 試合中の参加は、キャラを選んで次のラウンドから
+        if (game.tmd) p.tg = teamForNew(slot);   // 2026-12-27: チーム戦を選んだあとに来た人は、人数の少ないチームへ（前は「なしチーム」で、1 人で両方と戦っていた）
       }
       inputs[slot] = held[slot] = latch[slot] = inQs[slot] = ackQ[slot] = ackAge[slot] = 0; metaLeft.fill(8);
       if (fastConns[slot]) { try { fastConns[slot].close(); } catch (e) {} fastConns[slot] = null; }
@@ -4957,7 +4978,8 @@ function releaseSlide(id) {
 const SLIDE_MIN = 18, SLIDE_FULL = 130;   // スライドとみなす長さ / これ以上動かすといちばん遠く（px）
 const myTeleporter = () => { const me = game.p[myId]; return !!me && chOf(me).id === "teleporter"; };
 const myMonado = () => isMonado(game.p[myId]);
-const touchDown = new Map();                 // 画面のボタン: 指（pointerId）ごとに、押しているボタン
+const touchDown = new Map();                 // 画面のボタン: 指（pointerId）ごとに、押しているボタン（古い順）
+const fingerIds = new Set();                 // そのうち、指（touch）のもの。マウスとペンは入れない
 const tbEls = [...document.querySelectorAll("#touch .tb")]; let tbOn = "";
 function recalcKeys() {
   const on = [...touchDown.values()].join("");
@@ -5053,7 +5075,7 @@ function onVisibility() {
 document.addEventListener("visibilitychange", onVisibility);
 document.querySelectorAll(".tb").forEach(el => {
   const k = el.dataset.k;
-  el.addEventListener("pointerdown", e => { e.preventDefault(); if (editing) { startBtnDrag(e, k); return; } touchDown.set(e.pointerId, k);
+  el.addEventListener("pointerdown", e => { e.preventDefault(); if (editing) { startBtnDrag(e, k); return; } touchDown.delete(e.pointerId); touchDown.set(e.pointerId, k); if (e.pointerType === "touch") fingerIds.add(e.pointerId); else fingerIds.delete(e.pointerId);
     if (k === "k" && slideRel >= 0) { if (touchDown.get(slideRel) === "k") touchDown.delete(slideRel); slideRel = -1; aimBits = 0; }   // 前のスライドの離しを待っている間にまた押した
     if (k === "k" && (myTeleporter() || myMonado())) { try { el.setPointerCapture(e.pointerId); } catch (er) {} const q = toLocal(e.clientX, e.clientY); slide = { id: e.pointerId, x: q.x, y: q.y }; aimBits = 0; }
     recalcKeys(); });
@@ -5113,8 +5135,19 @@ function mnRingUpdate() {
   if (e.pointerId === slideRel) return;
   if (touchDown.delete(e.pointerId)) recalcKeys();
 }, true));
-["touchend", "touchcancel"].forEach(ev => addEventListener(ev, e => {
-  if (e.touches.length === 0 && touchDown.size && !editing && slideRel < 0) { touchDown.clear(); recalcKeys(); }
+// 2026-12-27: 別の指が触れている間も気づけるように、touch のイベントに毎回入っている「今さわっている指の全部」と数を合わせる。
+// ボタンごとに（◀▶ は合わせて 1 つとして）、さわっている指より多く押されていたら、古いほうを離したことにする
+const padGroup = k => k === "l" || k === "r" ? "lr" : k;
+["touchstart", "touchmove", "touchend", "touchcancel"].forEach(ev => addEventListener(ev, e => {
+  if (!touchDown.size || editing) return;
+  const n = {}; for (const t of Array.from(e.touches)) { const b = t.target && t.target.closest && t.target.closest(".tb"); if (b) { const g = padGroup(b.dataset.k); n[g] = (n[g] || 0) + 1; } }
+  let lost = false;
+  for (const [id, k] of [...touchDown].reverse()) {
+    if (!fingerIds.has(id) || id === slideRel) continue;
+    const g = padGroup(k); if (n[g] > 0) { n[g]--; continue; }
+    touchDown.delete(id); lost = true; if (slide && slide.id === id) { slide = null; aimBits = 0; }
+  }
+  if (lost) recalcKeys();
 }, { capture: true, passive: true }));
 // 戦闘中は、文字の選択とコピーのメニューを出さない（CSS の user-select が効かなかったときの保険。入力欄は除く）
 const inBattleUi = e => document.body.classList.contains("battle") && !(e.target && e.target.closest && e.target.closest("input, textarea"));
@@ -5972,17 +6005,20 @@ function bindStageSel(root) {
 }
 // CPU の席の設定（キャラは -1 = ランダム。試合を始めるときに決める）。ホストの部屋でも CPU を足せる（2026-11-09）
 function rollCpuCh(p) { if (p && p.cpu) p.ch = p.cpuCh >= 0 ? p.cpuCh : Math.floor(Math.random() * CHARS.length); }
-function addRoomCpu() {
-  if (role !== "host" || solo || game.ph !== "lobby") return;
+// チーム戦の部屋に、あとから入る人・CPU のチーム: 赤と青で、人数の少ないほう
+function teamForNew(slot) { const n = [0, 0]; for (const j of connectedSlots()) { const t = tgOf(j); if (j !== slot && (t === 1 || t === 2)) n[t - 1]++; } return n[0] <= n[1] ? 1 : 2; }
+function addRoomCpu() {   // 足した席の番号を返す（足せなければ -1）
+  if (role !== "host" || solo || game.ph !== "lobby") return -1;
   let slot = -1;
   for (let i = 1; i < MAX_PLAYERS; i++) if (!game.p[i] || !game.p[i].c) { slot = i; break; }
-  if (slot < 0) return;
+  if (slot < 0) return -1;
   if (conns[slot]) { try { conns[slot].close(); } catch (e) {} conns[slot] = null; }
   const p = game.p[slot] = newPlayer();
   p.own = slot; p.c = true; p.rd = true; p.cpu = true; p.cpuLv = 1; p.cpuCh = -1; p.n = "CPU" + slot; p.tg = 0;
   inputs[slot] = held[slot] = latch[slot] = 0;
   spawn(p, slot, connectedSlots().length); p.al = true;
-  renderUI();
+  if (game.tmd) p.tg = teamForNew(slot);
+  renderUI(); return slot;
 }
 function removeRoomCpu(i) {
   const p = game.p[i];
@@ -6551,9 +6587,8 @@ function ymOnClick(e) {
   const pop = e.target.closest(".ym-pop");
   if (pop) {                                              // ホスト: CPU を足す（強さを選ぶ）
     const b = e.target.closest("[data-lv]"); if (!b) return;
-    pop.remove(); addRoomCpu();
-    const i = connectedSlots().filter(j => game.p[j].cpu).pop();
-    if (i != null) { const p = game.p[i]; p.cpuLv = +b.dataset.lv; if (game.tmd) p.tg = i % 2 ? 2 : 1; }
+    pop.remove(); const i = addRoomCpu();   // 2026-12-27: いま足した席に強さを付ける（前は、いちばん後ろの CPU に付いていた）
+    if (i >= 0) game.p[i].cpuLv = +b.dataset.lv;
     renderUI(); return;
   }
   st.querySelectorAll(".ym-pop").forEach(p => p.remove());
@@ -6599,6 +6634,7 @@ function renderUI() {
   refreshHud();
   const me = game.p[myId];
   let key;
+  if (soloStage && !solo && role === "host" && game.ph === "lobby" && (readySlots().length < 2 || sidesOf(readySlots()) < 2)) soloStage = false;   // 2026-12-27: ステージを選んでいる間に人が抜けて始められなくなった: 理由の出るキャラ選択へ戻す
   if (editing) key = "layout";
   else if (role === null) key = ymCharInfo ? "chars" : "title";
   else if (net === "error") key = "error";

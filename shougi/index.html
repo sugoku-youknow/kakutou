@@ -1291,6 +1291,7 @@ const ART = (() => {
     // 2026-11-12: パーティでないオンライン対局にも「退出する」を出す
     // 2026-12-27: パーティは「ゲーム一覧へ」。前は出していなかったので、決着の画面から出られなかった（ホストとつながっているゲストには CSS で隠す）
     const om = document.getElementById('overlayMenuBtn'); if(om) om.textContent = !onlineMode ? 'メニューへ' : PARTY ? 'ゲーム一覧へ' : '退出する';
+    if(name==='lobby') netLost = false;   // 2026-12-27: 前の対局の「ホストとの接続が切れました」を、次の対局に残さない
     lobbyScreen.classList.toggle('active', name==='lobby');
     battleScreen.classList.toggle('active', name==='battle');
     if(name==='battle') requestAnimationFrame(fitBoard);
@@ -1422,6 +1423,7 @@ const ART = (() => {
   function seatsChanged(){
     if(!isHost) return;
     readyState = {sente: readyIds.has('host'), gote: allReady()};
+    if(countdownUntil>0 && !matchStarted && !allReady()){ clearTimeout(startT); countdownUntil = 0; }   // 2026-12-27: 3・2・1 の間に相手が抜けた: 始めない
     checkMatchStart();
     if(netActive) broadcastSync();
     updateReadyUI();
@@ -1721,10 +1723,12 @@ const ART = (() => {
     renderPlates();
   }
 
+  let startT = 0;   // 3・2・1 のタイマー
   function checkMatchStart(){
     if(isHost && allReady() && !matchStarted && countdownUntil<=0){   // 2026-11-09: 座っている人全員＋後手に誰か（CPU でもよい）
       countdownUntil = now()+3000;
-      setTimeout(()=>{
+      startT = setTimeout(()=>{
+        if(!allReady()){ seatsChanged(); return; }   // 数えている間に、席の人がかわった（seatsChanged で数えるのをやめる）
         if(!matchStarted){
           matchStarted = true;
           countdownUntil = 0;
@@ -1809,9 +1813,13 @@ const ART = (() => {
       // 「3 人目」として観戦にされ、「準備完了」が出なかった。観戦を選んだ人と、相手がいるときの別の人だけ観戦にする
       const meta = c.metadata || {};
       const sameTab = !!(PARTY && conn && meta.tab && conn.metadata && conn.metadata.tab === meta.tab);
+      // 2026-12-27: 前のつながりが切れたことに、まだ気づいていないうちに入り直した人（同じタブ、または同じ端末で前のほうがもう届いていない）。
+      // 前のつながりを先に片づけて、その席を渡す（前は観戦のままになって、指せなかった）
+      let carry = null, wasConn = false;
+      if(!meta.spec && !sameTab) for(const o of allRemotes()) if(o.__seat && samePerson(o.metadata, meta) && ((meta.tab && o.metadata.tab === meta.tab) || !alive(o))){ carry = o.__seat; o.__seat = null; wasConn = o === conn; try { o.close(); } catch(e){} break; }
       // 2026-11-09: パーティでなくても、2 人目より後に来た人は（断らずに）観戦にする。ホストが席を決めればチームに入れる
       // 2026-11-09: 対局中に席の人が抜けていたら、つなぎ直してきた人（観戦でない人）にその席を返す（前は観戦にされて二度と指せなかった）
-      const reseat = (!meta.spec && !sameTab && matchStarted && lostSeats.length) ? lostSeats.shift() : null;
+      const reseat = carry && (matchStarted || !wasConn) ? carry : (!meta.spec && !sameTab && matchStarted && lostSeats.length) ? lostSeats.shift() : null;
       if(meta.spec || reseat || (conn && conn.open && !sameTab)){   // 観戦を選んだ人・3 人目以降は観戦
         c.__seat = reseat;
         c.on('open', ()=>{
@@ -1822,13 +1830,15 @@ const ART = (() => {
         c.on('data', (data)=>{ handleRemote(data, c); });
         c.on('close', ()=>{
           spectators = spectators.filter(x => x !== c); readyIds.delete(c.peer);
-          if(c.__seat && matchStarted) lostSeats.push(c.__seat);
-          if(c.__seat && !matchStarted) seatsChanged(); else { syncLobby(); renderSeatPanel(); }
+          const had = c.__seat; if(had) freeSeat(c);
+          if(had && !matchStarted) seatsChanged(); else { syncLobby(); renderSeatPanel(); }
         });
         return;
       }
       // 2026-11-09: つなぎ直した同じ人は前の席のまま。対局が始まってから来た人は観戦
-      c.__seat = (sameTab && conn) ? conn.__seat : (matchStarted ? null : 'gote');
+      let own = sameTab && conn ? conn.__seat : null;
+      if(own && matchStarted && !conn.open){ const i = lostSeats.indexOf(own); if(i >= 0) lostSeats.splice(i, 1); else own = null; }   // 切れたあとに来た: 空けてあった席をもらう（もうほかの人に渡していたら観戦）
+      c.__seat = (sameTab && conn) ? own : (matchStarted ? null : carry || 'gote');
       if(sameTab && conn && readyIds.has(conn.peer)) readyIds.add(c.peer);
       if(PARTY && conn && conn !== c){ const old = conn; old.__replaced = true; try { old.close(); } catch(e){} }   // 前のつなぎは静かに閉じる
       conn = c;
@@ -1845,7 +1855,7 @@ const ART = (() => {
       conn.on('data', (data)=>{ if(conn === c) handleRemote(data, c); });
       conn.on('close', ()=>{
         if(c.__replaced || conn !== c) return;
-        if(c.__seat && matchStarted) lostSeats.push(c.__seat);
+        if(c.__seat) freeSeat(c);
         peerCount = 0;
         readyIds.delete(c.peer);
         if(!matchStarted) seatsChanged();
@@ -1875,6 +1885,19 @@ const ART = (() => {
     });
   }
 
+  // 2026-12-27: 席の人のつながりが切れた。もう入り直して観戦になっていたら、その場で席を返す。まだなら、次に来たときに返す
+  function freeSeat(c){
+    const seat = c.__seat;
+    const back = allRemotes().find(x => x !== c && !x.__seat && x.metadata && !x.metadata.spec && samePerson(c.metadata, x.metadata));
+    if(!back){ if(matchStarted) lostSeats.push(seat); return; }
+    c.__seat = null; back.__seat = seat; try { back.send({kind:'seat', color: seat}); } catch(e){}
+    broadcastSync(); syncLobby(); renderSeatPanel(); renderPlates();
+  }
+  const samePerson = (a, b) => !!(a && b && ((a.tab && a.tab === b.tab) || (a.dev && a.dev === b.dev)));
+  const alive = c => { const pc = c.peerConnection; return !!c.open && !(pc && (/disconnected|failed|closed/.test(pc.connectionState) || /disconnected|failed|closed/.test(pc.iceConnectionState))); };
+  // PeerJS は、相手のアプリが急に終わったとき「切れた」を知らせないことがある。つながりが失敗になっていたら、こちらから閉じる
+  setInterval(()=>{ if(isHost && netActive) for(const c of allRemotes()) if(c.peerConnection && c.peerConnection.connectionState === 'failed'){ try { c.close(); } catch(e){} } }, 1000);
+
   function connectRoom(){
     const code = roomInput.value.trim();
     if(!/^\d$/.test(code)){
@@ -1900,7 +1923,7 @@ const ART = (() => {
     peer = new Peer();
 
     peer.on('open', ()=>{
-      const c = conn = peer.connect(netId(code), {reliable:true, metadata: {spec: !!(PARTY && PARTY.spec), tab: window.ykgTabId, name: PARTY ? PARTY.name : ''}});
+      const c = conn = peer.connect(netId(code), {reliable:true, metadata: {spec: !!(PARTY && PARTY.spec), tab: window.ykgTabId, dev: (window.ykgId || {}).dev, name: PARTY ? PARTY.name : ''}});
       netSend = netSendFn;
       // パーティ: ホストの部屋がまだ開いていないとき。PeerJS は 2 回目以降の「見つからない」を知らせないことがあるので、
       // 2.5 秒たってもつながらなければ peer から作り直してつなぎ直す
@@ -1940,6 +1963,7 @@ const ART = (() => {
       conn.on('error', (err)=>{
         if(PARTY) return;   // パーティ: 上の時間切れで探し直す
         console.error(err);
+        if(conn === c && colorAssigned){ if(!c.open){ netLost = true; setBattleStatus('ホストとの接続が切れました'); } return; }   // 2026-12-27: 部屋に入ったあとに切れた（前は「部屋番号を確認してください」と出て、次の対局もできなかった）
         connectBtn.disabled = false;
         createRoomBtn.disabled = false;
         showSub('friend');
@@ -1951,6 +1975,7 @@ const ART = (() => {
     peer.on('error', (err)=>{
       if(PARTY && err.type === 'peer-unavailable') return;   // パーティ: ホストがまだ来ていない。時間切れで探し直す
       console.error(err);
+      if(colorAssigned && conn && conn.open) return;   // 2026-12-27: ホストとつながったまま、合図のサーバーだけ切れた: 対局はそのまま続ける
       const msg = (err.type === 'peer-unavailable')
         ? '部屋が見つかりません。番号をご確認ください'
         : '接続エラーが発生しました(' + err.type + ')';

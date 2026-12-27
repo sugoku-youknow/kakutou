@@ -515,21 +515,22 @@ function hostParty(code, again) {
   if (typeof Peer !== "function") { errMsg = "通信の部品を読み込めませんでした（ネットを確かめて開き直してください）"; party = null; partyStore.set(null); render(); return; }
   const name = party ? party.name : myName();
   code = CODE; hostReady = false;
-  peer = new Peer(PP + code);
+  const P = peer = new Peer(PP + code), still = () => peer === P && party && party.role === "host";   // still: 作り直しを待っている間に「パーティを解散」や「入室」を押していない（2026-12-27）
   peer.on("open", () => {
     tries = 0; errMsg = "";
     party = { role: "host", code, name: party && party.code !== "…" ? party.name : name }; saveParty();
     hostReady = true; sendMembers(); enterPlaza();
   });
   peer.on("error", e => {
+    if (peer !== P) return;
     if (e.type === "unavailable-id" && ++tries < (again ? 120 : 4)) {   // 戻ってきたとき: ゲームのページの待ち受けが残っていることがあるので長めに待つ
       try { peer.destroy(); } catch (x) {}
-      setTimeout(() => hostParty(code, again), 1000);   // 同じ番号が空くのを待つ（新しく作るときは少しだけ）
+      setTimeout(() => { if (still()) hostParty(code, again); }, 1000);   // 同じ番号が空くのを待つ（新しく作るときは少しだけ）
       return;
     }
     if (e.type !== "unavailable-id") {   // 中継のサーバーにつながらない（network など）: 少し待って作り直す（一度つながったあとの切れ目は party-beacon.js がつなぎ直す）
       try { peer.destroy(); } catch (x) {}
-      setTimeout(() => { if (party && party.role === "host") hostParty(party.code === "…" ? null : party.code, party.code !== "…"); }, 1500);
+      setTimeout(() => { if (still()) hostParty(party.code === "…" ? null : party.code, party.code !== "…"); }, 1500);
       return;
     }
     try { peer.destroy(); } catch (x) {} peer = null;

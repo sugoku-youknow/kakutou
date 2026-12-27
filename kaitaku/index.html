@@ -1526,7 +1526,12 @@ function netFail() { errMsg = "オフラインのため通信できません。C
 function cleanupNet() { try { peer && peer.destroy(); } catch (e) {} peer = null; hostConn = null; host.conns.clear(); host.specs.clear(); host.playing = false; clearLeft(); setSending(false); }
 function peerOk() { if (typeof Peer !== "undefined" && !isOffline()) return true; netFail(); return false; }
 function lobbyMsg() { return { t: "lobby", code: host.code, seats: host.seats.map(s => ({ av: s.av, name: s.name, bot: !!s.bot, pid: s.pid, diff: s.diff || "norm" })), specs: [...host.specs.values()].map(c => c.pname), diff: host.diff, cfg }; }
-function hostLobby() { lobbyInfo = lobbyMsg(); sendAll(lobbyInfo); renderUI(); }
+// 観戦になっていた人も、席があいたら遊ぶ人にする（観戦をえらんだ人は、そのまま）。2026-12-27: 部屋で CPU をはずしたとき・人がぬけたときも（前は「部屋にもどる」のときだけ）
+function hostPromote() {
+  if (host.playing) return;
+  for (const [id, c] of host.specs) { if (host.seats.length >= 4) break; if (c.wantSpec) continue; host.specs.delete(id); c.spec = false; host.conns.set(id, c); host.seats.push({ pid: id, name: c.pname, av: c.pav }); try { c.send({ t: "welcome", you: id }); } catch (e) {} }
+}
+function hostLobby() { hostPromote(); lobbyInfo = lobbyMsg(); sendAll(lobbyInfo); renderUI(); }
 function startHost() {
   if (!peerOk()) return;
   mode = "host"; screen = "connecting"; errMsg = ""; myPid = 0; spectating = false; G = null;
@@ -1625,8 +1630,6 @@ function hostBackToLobby() {
   clearTimeout(cpuTimer); host.playing = false; G = null; screen = "lobby"; ui.modal = null; clearLeft(); sendAll({ t: "wait", n: "" });
   // 試合中にぬけた人の席（CPU になったもの）は、部屋からはずす
   host.seats = host.seats.filter(s => s.bot || s.pid === 0 || host.conns.has(s.pid));
-  // 観戦していた人も、席があいていれば遊ぶ人にもどす
-  for (const [id, c] of host.specs) { if (host.seats.length >= 4) break; if (c.wantSpec) continue; host.specs.delete(id); c.spec = false; host.conns.set(id, c); host.seats.push({ pid: id, name: c.pname, av: c.pav }); try { c.send({ t: "welcome", you: id }); } catch (e) {} }
   hostLobby();
 }
 function joinRoom(code) {
@@ -2064,13 +2067,29 @@ function renderBoard() {
 }
 // ズーム: 指・マウスの動き。動かしたあとのクリックは、置く操作にしない
 const ptrs = new Map(); let pinch0 = null, panFrom = null, dragged = false;
+// 2026-12-27: 指を離した知らせが届かないことがある（盤は手が進むたびに作り直すので、さわっていた絵が消える）。前は、その指が残って、盤のタップが全部きかなくなっていた。
+// touch のイベントに毎回入っている「今さわっている指の全部」とくらべて、もうない指は離したことにする
+// 今さわっている指（touches）と組になるものを、近い順に外していって、残った「もう画面にない指」の番号を返す。L: [番号, x, y] のリスト
+function lostFingers(L, touches) {
+  const left = L.slice();
+  for (const t of touches) { let k = -1, b = Infinity; left.forEach((p, i) => { const d = Math.hypot(p[1] - t.clientX, p[2] - t.clientY); if (d < b) { b = d; k = i; } }); if (k >= 0) left.splice(k, 1); }
+  return left.map(p => p[0]);
+}
+function dropPtrs(touches) {
+  const L = lostFingers([...ptrs].filter(([, p]) => p.t).map(([id, p]) => [id, p.x, p.y]), touches); if (!L.length) return;
+  for (const id of L) ptrUp({ pointerId: id });
+  if (ptrs.size === 2) startPinch();
+}
+for (const ev of ["touchstart", "touchmove", "touchend", "touchcancel"]) addEventListener(ev, e => { if (ptrs.size) dropPtrs(Array.from(e.touches).filter(t => !t.target.isConnected || $("board").contains(t.target))); }, { capture: true, passive: true });
+function startPinch() { const [a, b] = [...ptrs.values()]; pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, k: zoom.k }; dragged = true; }
 $("board").addEventListener("pointerdown", e => {
-  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const touch = e.pointerType === "touch"; if (touch && e.isPrimary) dropPtrs([]);   // 1 本目の指 = ほかの指はもう画面にない
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: touch });
   if (ptrs.size === 1) { panFrom = { x: e.clientX, y: e.clientY, cx: zoom.cx, cy: zoom.cy }; dragged = false; }
-  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, k: zoom.k }; dragged = true; }
+  if (ptrs.size === 2) startPinch();
 });
 $("board").addEventListener("pointermove", e => {
-  if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.pointerType === "touch" });
   if (ptrs.size >= 2 && pinch0) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); zoomAt(pinch0.k * d / pinch0.d / zoom.k, (a.x + b.x) / 2, (a.y + b.y) / 2); return; }
   if (panFrom && zoom.k > 1) {
     const dx = e.clientX - panFrom.x, dy = e.clientY - panFrom.y; if (!dragged && Math.hypot(dx, dy) < 8) return;

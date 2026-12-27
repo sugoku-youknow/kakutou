@@ -861,14 +861,16 @@ function moveBullet(b, dt, hooks) {
       if (Math.abs(gx) > MW / 2 - .55 || Math.abs(gz) > MH / 2 - .55) return false;
       b.x = gx; b.z = gz; continue;
     }
-    const nx = b.x + b.vx * h, nz = b.z + b.vz * h, w = rectAt(nx, nz, pad);
+    const nx = b.x + b.vx * h, nz = b.z + b.vz * h; let w = rectAt(nx, nz, pad), pd = pad;
+    // 2026-12-27: 壁にくっついて撃つと、弾が最初から壁の余白（pad）の中にいる。そのときは、本当の壁の面まで進めてから跳ね返す（前は、その場で縦横とも逆向きになって自分に当たっていた）
+    if (w && !w.out && pad && b.x >= w.x0 - pad && b.x <= w.x1 + pad && b.z >= w.z0 - pad && b.z <= w.z1 + pad) { pd = 0; w = rectAt(nx, nz); }
     if (!w) { b.x = nx; b.z = nz; continue; }
     if (w.kind === "c") { if (hooks && hooks.crate) hooks.crate(w.n); return false; }
     if (!(b.bnc > 0)) return false;
-    let fx = b.x < w.x0 - pad || b.x > w.x1 + pad, fz = b.z < w.z0 - pad || b.z > w.z1 + pad;
+    let fx = b.x < w.x0 - pd || b.x > w.x1 + pd, fz = b.z < w.z0 - pd || b.z > w.z1 + pd;
     if (w.out || (!fx && !fz)) fx = fz = true;
     else if (fx && fz) {   // 角: 先にぶつかった面で跳ね返る
-      const ex = b.vx ? ((b.vx > 0 ? w.x0 - pad : w.x1 + pad) - b.x) / b.vx : -1, ez = b.vz ? ((b.vz > 0 ? w.z0 - pad : w.z1 + pad) - b.z) / b.vz : -1;
+      const ex = b.vx ? ((b.vx > 0 ? w.x0 - pd : w.x1 + pd) - b.x) / b.vx : -1, ez = b.vz ? ((b.vz > 0 ? w.z0 - pd : w.z1 + pd) - b.z) / b.vz : -1;
       if (ex > ez) fz = false; else fx = false;
     }
     b.bnc--; if (fx) b.vx = -b.vx; if (fz) b.vz = -b.vz;
@@ -1008,7 +1010,8 @@ function assignTeams(list) {
     p.tm = host.tm.get(p.id);
   }
 }
-function goLobby() { clearLeft(); clearGame(); host.playing = false; host.match = null; screen = "lobby"; hostLobby(); }
+let lobbyAt = -1e9;   // 結果の画面から部屋にもどった時刻（同じ場所に「スタート」が出るので、2 度押しで次の試合が始まらないように。2026-12-27）
+function goLobby() { lobbyAt = performance.now(); clearLeft(); clearGame(); host.playing = false; host.match = null; screen = "lobby"; hostLobby(); }
 // to: 0=赤 1=青（省略すると反対側へ）。試合が終わった画面からでも変えられる（部屋にもどる）
 function swapTeam(id, to) {
   if (!host.tm.has(id)) return;
@@ -1047,6 +1050,8 @@ function openPrep(first) {
   const M = host.match; if (!M) return;
   M.waiting = true; M.ready = new Set();
   broadcast(prepMsg(first));
+  // 遊ぶ人が CPU だけ（ホストは観戦）: 準備OKを押す人がいないので、少し待って自動で始める（2026-12-27）
+  if (!M.players.some(p => !p.bot && !p.gone)) { const n = M.round; setTimeout(() => { if (host.match === M && M.waiting && M.round === n) checkReady(); }, first ? 1200 : 3500); }
 }
 function hostReady(id, load, on) {
   const M = host.match; if (!M || !M.waiting || !M.players.some(p => p.id === id && !p.gone)) return;
@@ -1113,20 +1118,23 @@ function hostFire(id, a, cid, late = 0, from = null) {
   if (!gun.ghost && solidAt(sx, sz)) return false;   // 砲身が壁にめりこんでいるときは撃てない（ゴーストはよい）
   t.cdUntil = Math.max(ft, t.cdUntil) + gun.cd; t.tu = a;
   const ff = Math.round(clamp(late, 0, 0.18) * 60);
+  const nm = G.mines.filter(m => m.ow === id && onMine(m, sx, sz, gun.r)).map(m => m.id);   // 足もとの自分の地雷には当たらない（2026-12-27。前は、置いて動かずに撃つと自爆した）
   const n = gun.pellets || 1, vol = n > 1 ? G.nextB : 0;   // 同じ 1 回で撃った散弾どうしは消し合わない
   for (let k = 0; k < n; k++) {   // 散弾: 真ん中と左右（真ん中の 1 発だけが予測の弾と入れかわる）
     const aa = a + (k - (n - 1) / 2) * (gun.spread || 0);
-    G.bullets.push({ id: G.nextB++, ow: id, tm: t.tm, cid: k === (n - 1) / 2 || n === 1 ? cid || 0 : 0, ty, x: sx, z: sz, vx: Math.cos(aa) * gun.spd, vz: Math.sin(aa) * gun.spd, bnc: gun.bnc, age: 0, r: gun.r, life: gun.life || 0, home: gun.home || 0, hd: gun.homeDelay || .25, boom: gun.boom || 0, steer: gun.steer || 0, gh: gun.ghost ? 1 : 0, vol, ff, mx: sx, mz: sz });
+    G.bullets.push({ id: G.nextB++, ow: id, tm: t.tm, cid: k === (n - 1) / 2 || n === 1 ? cid || 0 : 0, ty, x: sx, z: sz, vx: Math.cos(aa) * gun.spd, vz: Math.sin(aa) * gun.spd, bnc: gun.bnc, age: 0, r: gun.r, life: gun.life || 0, home: gun.home || 0, hd: gun.homeDelay || .25, boom: gun.boom || 0, steer: gun.steer || 0, gh: gun.ghost ? 1 : 0, vol, ff, mx: sx, mz: sz, nm: nm.slice() });
   }
   if (id === myId || mode === "local") sfx("shot");
   return true;
 }
+const onMine = (m, x, z, r) => Math.hypot(m.x - x, m.z - z) < .22 + r + .05;   // その場所の弾が、地雷に重なっているか
 function hostMine(id) {
   if (!G || G.phase !== "play") return false;
   const t = G.tanks.get(id);
   if (!t || !t.alive) return false;
   if (G.mines.filter(m => m.ow === id).length >= MINE_MAX) return false;
   if (G.mines.some(m => Math.hypot(m.x - t.x, m.z - t.z) < 0.6)) return false;
+  for (const b of G.bullets) if (b.ow === id && onMine(t, b.x, b.z, b.r)) b.nm.push(G.nextM);   // 撃った直後に置いたとき
   G.mines.push({ id: G.nextM++, ow: id, x: t.x, z: t.z, t0: G.time, fuse: G.time + MINE_FUSE });
   return true;
 }
@@ -1189,6 +1197,7 @@ function finishMatch(forced) {
   const active = M.players.filter(p => !p.gone);
   if (M.team) {
     wteam = M.teamScore[0] === M.teamScore[1] ? -1 : M.teamScore[0] > M.teamScore[1] ? 0 : 1;
+    const rest = new Set(active.map(p => p.tm)); if (forced && rest.size === 1) wteam = [...rest][0];   // 片方のチームが全員ぬけて終わった: 残っているチームの勝ち（2026-12-27）
     winners = wteam < 0 ? [] : M.players.filter(p => p.tm === wteam).map(p => p.id);
   } else {
     const best = Math.max(0, ...active.map(p => M.score.get(p.id) || 0));
@@ -1262,7 +1271,8 @@ function hostReturn(conn, m) {   // 戻ってきた人なら、席を返して t
   broadcast({ t: "ev", e: "back", id });
   const t = G && G.tanks.get(id); if (t) { t.posQ = 0; t.fids = null; t.off = null; }
   if (host.hold && !shortOf(M)) {   // 待っていた: 途中だったラウンドは数えずに、準備からやり直す
-    clearLeft(); if (G && G.phase === "hold") M.round--;
+    clearTimeout(host.waitT); host.waitT = null; host.hold = false; broadcast({ t: "wait", n: "" });   // 待つのをやめるだけ。まだ戻っていない人の席の記録（host.left）は残す（2026-12-27。前は消していて、2 人目が観戦になった）
+    if (G && G.phase === "hold") M.round--;
     G = null; openPrep(true); return true;
   }
   if (host.hold) broadcast({ t: "wait", n: M.players.filter(q => q.gone).map(q => q.name).join("・") });
@@ -1327,7 +1337,11 @@ function hostTick(dt) {
     if (!moveBullet(b, dt, hooks)) { dead.add(b); continue; }
     for (const t of all) {
       // 2026-11-19: 弾がおそくなったので、自分で追いついてしまわないように、自分の弾は「1 回跳ね返ったあと」からあたる
-      if (!t.alive || (t.id === b.ow && !b.bd)) continue;
+      if (!t.alive) continue;
+      if (t.id === b.ow) {   // 2026-12-27: 一度自分からはなれてから（すぐそばの壁で跳ね返った弾で、撃った瞬間に自爆しないように）
+        if (Math.hypot(t.x - b.x, t.z - b.z) > TANK_R + b.r + .06) b.lv = 1;
+        if (!b.bd || !b.lv) continue;
+      }
       if (Math.hypot(t.x - b.x, t.z - b.z) < TANK_R + b.r) {
         dead.add(b);
         killSrc = "bullet";
@@ -1337,7 +1351,7 @@ function hostTick(dt) {
       }
     }
     if (dead.has(b)) continue;
-    for (const m of G.mines) if (Math.hypot(m.x - b.x, m.z - b.z) < 0.22 + b.r) { dead.add(b); m.fuse = Math.min(m.fuse, G.time); break; }
+    for (const m of G.mines) if (Math.hypot(m.x - b.x, m.z - b.z) < 0.22 + b.r && !(b.nm && b.nm.includes(m.id))) { dead.add(b); m.fuse = Math.min(m.fuse, G.time); break; }
   }
   // 弾どうし: 威力に関係なく両方消える
   for (let i = 0; i < G.bullets.length; i++) {
@@ -1393,7 +1407,14 @@ function botGun(t, ai, dist, L) {
 // 当てられる撃ち方をさがす（まっすぐ → ホーミング → 跳ね返り）。見つからなければ null
 function findShot(t, foes, all, gun, L) {
   const reach = gun.life ? gun.spd * gun.life : 24;
+  // すぐ近くの地雷に当たる向きには撃たない（2026-12-27。前は、置いたばかりの自分の地雷を撃って自爆していた）
+  const mineWay = a => G.mines.some(m => {
+    const ux = m.x - t.x, uz = m.z - t.z, c = Math.cos(a), s = Math.sin(a);
+    if (Math.hypot(ux, uz) > MINE_R + .35 || (m.ow === t.id && onMine(m, t.x + c * (TANK_R + .07), t.z + s * (TANK_R + .07), gun.r))) return false;
+    return ux * c + uz * s > 0 && Math.abs(ux * s - uz * c) < .3 + gun.r;
+  });
   const test = (a, far) => {
+    if (mineWay(a)) return null;
     const sx = t.x + Math.cos(a) * (TANK_R + .07), sz = t.z + Math.sin(a) * (TANK_R + .07);
     const r = trace(sx, sz, a, gun.bnc, far || reach, gun.r, gun.ghost);
     const h = pathHits(r.pts, all, t.id, TANK_R + gun.r + .03);
@@ -1410,7 +1431,7 @@ function findShot(t, foes, all, gun, L) {
   if (gun.home) {
     const o = foes.reduce((a, b) => Math.hypot(b.x - t.x, b.z - t.z) < Math.hypot(a.x - t.x, a.z - t.z) ? b : a);
     const a = Math.atan2(o.z - t.z, o.x - t.x);
-    if (Math.hypot(o.x - t.x, o.z - t.z) < 10 && lineClear(t.x, t.z, t.x + Math.cos(a) * 1.4, t.z + Math.sin(a) * 1.4)) return a;
+    if (!mineWay(a) && Math.hypot(o.x - t.x, o.z - t.z) < 10 && lineClear(t.x, t.z, t.x + Math.cos(a) * 1.4, t.z + Math.sin(a) * 1.4)) return a;
   }
   if (L.sweep && gun.bnc > 0) {
     const n = L.sweep, off = Math.random() * TAU / n;
@@ -1680,6 +1701,7 @@ const randCode = () => String(Math.floor(1000 + Math.random() * 9000));
 let hostTries = 0;
 function startHost() {
   if (!peerOk()) return;
+  if (host.room) { Object.assign(host, host.room); host.room = null; }
   host.train = false; host.hostSpec = false; spectating = false; mode = "host"; screen = "connecting"; errMsg = ""; myId = 0; spectating = false; host.nextId = 1; host.loads.clear(); host.loads.set(0, LOAD); host.tm.clear(); renderUI();
   const code = PARTY ? PARTY.code : randCode();
   try { peer = new Peer(netId(code)); } catch (e) { netFail(); return; }
@@ -1740,13 +1762,13 @@ function joinRoom(code) {
     hc.on("close", () => {
       showWait("");
       if (PARTY) { if (hc.opened) toGames(); return; }
-      if (screen !== "menu") { errMsg = "ホストとの接続が切れました"; clearGame(); cleanupNet(); mode = "none"; screen = "menu"; renderUI(); }
+      if (screen !== "menu") { errMsg = "ホストとの接続が切れました"; hideGarage(); clearGame(); cleanupNet(); mode = "none"; screen = "menu"; renderUI(); }
     });
   });
   peer.on("error", e => {
     if (PARTY && e.type === "peer-unavailable") return;
     errMsg = e.type === "peer-unavailable" ? "部屋が見つかりません（番号ちがい、またはホストが閉じました）" : "接続エラー: " + e.type;
-    clearGame(); cleanupNet(); mode = "none"; screen = "menu"; renderUI();
+    hideGarage(); clearGame(); cleanupNet(); mode = "none"; screen = "menu"; renderUI();
   });
 }
 // 2026-11-28: 練習 = 動かない・撃たない「まと」の戦車を全部たおす（train=true）。CPUと対戦は train=false
@@ -1754,6 +1776,7 @@ let practiceTrain = false;
 function startPractice(train) {
   if (train != null) practiceTrain = !!train;
   host.train = practiceTrain;
+  if (!host.room) host.room = { bots: host.bots, cpuLv: host.cpuLv, stage: host.stage, team: host.team };   // 部屋の設定は、練習・CPU 対戦のものと混ぜない（startHost で戻す。2026-12-27）
   if (practiceTrain) { mode = "local"; myId = 0; spectating = false; host.code = ""; host.bots = 3; host.stage = practiceStage; host.team = false; host.cpuLv = 0; host.tm.clear();
     host.loads.clear(); host.loads.set(0, LOAD);
     lobbyPs = [{ id: 0, name: myName() }].concat([0, 1, 2].map(i => ({ id: 100 + i, name: "まと" + (i + 1), bot: true })));
@@ -1766,9 +1789,10 @@ function startPractice(train) {
   assignTeams(lobbyPs);
   hostStart();
 }
+function hideGarage() { $("garage").classList.add("hidden"); gBack = null; }   // 試合をぬけたとき: パーツの画面を残さない（2026-12-27）
 function leave() {
   if (PARTY) { toGames(); return; }
-  clearGame(); cleanupNet(); mode = "none"; screen = "menu"; overInfo = null; roundInfo = null; renderUI();
+  hideGarage(); clearGame(); cleanupNet(); mode = "none"; screen = "menu"; overInfo = null; roundInfo = null; renderUI();
 }
 
 // ================= 3D =================
@@ -2971,8 +2995,8 @@ function readyBox() {
 }
 function prepButtons() {
   if (!S.prep) return "";
-  if (spectating) return `<div class="note">観戦中: みんなの準備を待っています…</div>`;
   const c = readyCount(), first = S.prep.first;
+  if (spectating) return `<div class="note">観戦中: みんなの準備を待っています…</div>` + (mode === "host" && c && c.n < c.humans.length ? `<button class="btn sub" data-a="force">みんなを待たずに始める</button>` : "");
   return (iAmReady() ? `<button class="btn sub" data-a="unready">準備OKを取り消す</button><div class="note">ほかの人を待っています…</div>`
       : `<button class="btn red" data-a="ready">${first ? "準備OK（バトル開始）" : "次のバトルへ"}</button>`)
     + `<button class="btn gar" data-a="garage"><svg class="ic"><use href="#i-wrench"/></svg>${first ? "戦車をカスタマイズ" : "パーツを変える"}</button><div class="loadsum">${esc(loadText(LOAD))}</div>`
@@ -3389,7 +3413,7 @@ $("screen").addEventListener("click", async e => {
   else if (a === "leave") leave();
   else if (a === "bot+") { if (lobbyPs.length < MAX_PLAYERS) { host.bots++; hostLobby(); } }
   else if (a === "bot-") { host.bots = Math.max(0, host.bots - 1); hostLobby(); }
-  else if (a === "start") { if (lobbyPs.length >= 2 && teamsReady()) hostStart(); }
+  else if (a === "start") { if (performance.now() - lobbyAt > 700 && lobbyPs.length >= 2 && teamsReady()) hostStart(); }
   else if (a === "again") startPractice();
   else if (a === "tolobby") goLobby();
   else if (a === "share") {

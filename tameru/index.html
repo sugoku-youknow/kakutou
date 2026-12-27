@@ -767,7 +767,7 @@
   function freshState(hostName, guestName, hpSetting, maxChargeSetting, mode, custom){
     var hp = hpSetting || START_HP;
     var maxCharge = maxChargeSetting || START_MAX_CHARGE;
-    custom = custom || {};
+    custom = (mode === 'custom' && custom) || {};   // 「通常」と CPU 対戦では、前にカスタマイズで変えた時間・表示を使わない（2026-12-27）
     return putAv({
       mode: mode === 'custom' ? 'custom' : 'normal',
       round: 1,
@@ -1048,6 +1048,7 @@
         else { sendPartyMode(); render(); }
         return;
       }
+      oppLeft = false;   // 2026-12-27: 切れた相手が入り直した（前は残っていて、試合のあと「もう一度」ができなかった）
       state = freshState(ui.nameInput.trim() || 'Player 1', msg.name || 'Player 2', ui.hostHp, ui.hostMaxCharge, ui.selectedMode, {
         turnMs: ui.hostTurnMs,
         showOppHp: ui.hostShowOppHp,
@@ -1629,6 +1630,11 @@
       onClose: function(how){ if(how === 'resume') resumeGame(); },
       items: { sound: true, help: showHelp, restart: solo ? function(){ resumeGame(); doRestart(); } : null, exit: function(){ resumeGame(); if(PARTY) toGames(); else if(cpu.on) leaveCpu(); else leaveRoom(); } } });
   }
+
+  // ひとりの CPU 対戦: ほかのアプリへ行ったら ≡ を開いて止める（2026-12-27。前は、見ていない間も時計が進んで負けていた）
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden && cpu.on && !PARTY && state && ui.screen === 'battle' && state.status !== 'ready' && state.status !== 'finished' && !pausedAt && !(window.YkgUI && YkgUI.active)) openMenu();
+  });
 
   // ---------- 描き直し ----------
   function render(){

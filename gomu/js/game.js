@@ -192,19 +192,18 @@ export class Game {
   _startHostLoop() {
     const limit = timeLimitMs(this.config.playerCount);
     const startedAt = this._now();
-    let last = startedAt, acc = 0, lastSend = 0, suddenAt = 0;
+    let last = startedAt, acc = 0, lastSend = 0, suddenAt = 0, elapsed = 0;   // elapsed: 試合の時計。玉が動いた分だけ進める（2026-12-27。前は、ほかのアプリへ行って止まっていた間もへっていた）
     clearInterval(this._timer);
     this._timer = setInterval(() => {
       if (this.phase !== 'playing') { clearInterval(this._timer); return; }
       if (this.paused) return;
       const now = this._now();
-      acc += Math.min(now - last, 250); last = now;
+      const dt = Math.min(now - last, 250); acc += dt; elapsed += dt; last = now;
       let steps = 0;
       while (acc >= STEP_MS && steps < 15) { stepWorld(this.engine, STEP_MS); acc -= STEP_MS; steps++; }
       if (steps >= 15) acc = 0;
       if (this.cpuBrains.size) this._runCpus(now);
 
-      const elapsed = now - startedAt;
       // 半分を過ぎたら真ん中を開ける（3〜4人）
       if (!this.innerOpen && elapsed > limit / 2 && this.config.playerCount > 2) {
         removeInnerWalls(this.engine);
@@ -242,8 +241,8 @@ export class Game {
         const min = Math.min(...liveSides);
         const leaders = liveSides.flatMap((c, k) => (c === min ? zonesOf(k) : []));
         if (liveSides.filter((c) => c === min).length === 1) { this._declareWinners(leaders, counts); return; }
-        if (!this.sudden) { this.sudden = true; suddenAt = now; }
-        else if (now - suddenAt >= SUDDEN_MS) { this._declareWinners(leaders, counts); return; }
+        if (!this.sudden) { this.sudden = true; suddenAt = elapsed; }
+        else if (elapsed - suddenAt >= SUDDEN_MS) { this._declareWinners(leaders, counts); return; }
       }
 
       // 2026-12-13: 動いている間は 1 コマごとに必ず送る（前は「16ms 以上たったら」で、タイマーが 16.67ms より少し早く来ると 1 回飛ばしになり、33ms あいてカクついた）

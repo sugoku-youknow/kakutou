@@ -42,6 +42,7 @@ export class Match {
   p(pid) { return this.S.P.find(p => p.pid === pid); }
   get playing() { return this.S.sc !== "lobby"; }
   active() { return this.S.P.filter(p => !p.spec); }
+  // name = 画面に出す名前（10 文字まで）、pn = パーティの名前そのまま（ゲーム一覧の成績は、この名前で数える。2026-12-27）
   // 番号（pid）を返すだけ。つながりを登録してから welcome(pid) を呼ぶと、今の状態が届く
   // 同じ人（同じタブ、または同じ端末で切れている人）なら、元の席にもどす
   join(m) {
@@ -49,7 +50,7 @@ export class Match {
     if (seat) { this.cut(seat.pid); seat.on = true; this.ids.set(seat.pid, { tab, dev, want: !m.spec }); this.dirty = true; return seat.pid; }
     const used = new Set(this.S.P.map(p => p.col)); let col = 0; while (used.has(col)) col++;
     const pid = this.next++, spec = !!m.spec || this.playing || this.active().length >= MAXP, base = String(m.name || "").replace(/\s+/g, " ").trim().slice(0, 10) || "ゲスト"; let name = base, k = 2; while (this.S.P.some(p => p.name === name)) name = base.slice(0, 9) + k++;
-    this.ids.set(pid, { tab, dev, want: !m.spec }); this.S.P.push({ pid, name, av: clamp(Math.floor(+m.av) || 0, 0, 24), col: col % 8, on: true, spec, ...FRESH() }); this.dirty = true; return pid;
+    this.ids.set(pid, { tab, dev, want: !m.spec }); this.S.P.push({ pid, name, pn: String(m.name || "").slice(0, 12), av: clamp(Math.floor(+m.av) || 0, 0, 24), col: col % 8, on: true, spec, ...FRESH() }); this.dirty = true; return pid;
   }
   welcome(pid) { this.flush(pid); }
   // 消える床の途中で切れた人は、最後に動いていた時刻でそのラウンドは終わり（入り直して上の階から始められないように）
@@ -109,7 +110,8 @@ export class Match {
   // 位置の知らせ（通信の部分から呼ばれる）: 進んだ距離とコインを覚えておく（途中で切れても順位とコインが残る）
   pos(pid, o) { const c = this.rec.get(pid); if (!c || this.S.sc !== "round") return; c.at = this.now(); c.T = Math.max(c.T, o.T); if (!c.fin && !c.out) { c.s = Math.max(c.s, o.s); if (o.T >= c.cT) { c.c = clamp(o.c, 0, CMAX); c.cT = o.T; } } }
   tick() {
-    const S = this.S, now = this.now(), on = this.active().filter(p => p.on);
+    const S = this.S, now = this.now(), on = this.active().filter(p => p.on), gap = now - (this.tk ?? now); this.tk = now;
+    if (gap > 800) for (const [pid, c] of this.rec) if (pid) c.at = Math.min(now, c.at + gap);   // ホスト（0 番）が画面を離れていて止まっていた間は、ほかの人が「だまっていた」時間に数えない（2026-12-27。前は、もどった瞬間に全員が脱落した）
     if (S.sc === "load") { if (now >= S.until || (on.length && on.every(p => p.rd))) { S.R.T0 = now + LEAD; S.sc = "round"; for (const c of this.rec.values()) c.at = S.R.T0; this.dirty = true; } }
     else if (S.sc === "round") {
       const st = STAGES[S.R.kind], t = this.raceT(), L = [...this.rec].map(([pid, c]) => ({ p: this.p(pid), c })).filter(x => x.p);

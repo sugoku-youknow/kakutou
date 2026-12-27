@@ -416,7 +416,8 @@
     <h3>あそびかた</h3>
     <div class="howto">
       <b>ハンドル</b><span><em>左半分</em>をさわって左右にずらす。バイクはいつも前に走る</span>
-      <b>煙</b><span><em>敵の煙</em>に当たるとアウト。自分の煙と置物は大丈夫（ぶつかると減速）。前に回りこんで当てさせよう</span>
+      <b>煙</b><span><em>煙</em>に当たるとアウト。<em>自分の煙</em>でもアウト。敵の前に回りこんで当てさせよう</span>
+      <b>耐久</b><span>壁や置物に<em>強くぶつかる</em>と減る。なくなるとアウト。しばらくぶつからなければ少しずつもどる</span>
       <b>ブースト</b><span>押している間スピードアップ。ゲージは時間でたまる</span>
       <b>ジャンプ</b><span>ボタンか、<em>左のスティックを上にはじく</em>。煙を飛び越えられる。白いジャンプ台でも跳ねる</span>
       <b>ドリフト</b><span>曲がりながら押すと<em>小さく</em>曲がれる。火花が 青 → オレンジ → むらさき とたまり、離すと<em>ターボ</em>。スティックを内側に倒すほど小さく回り、たまりやすい</span>
@@ -938,7 +939,7 @@ function gmAi(b, A, lv) {   // CPU: しかけに合わせた行き先 [向き, �
   return null;
 }
 function gmRoundReset() {   // ラウンドの最初（ゲストも）
-  for (const b of G.bikes) { b.tq = 0; b.otq = 0; b.onG = true; b.hpJ = false; b.wv = 0; b.rl = 0; b.flT = 0; b.brk = false; b.knT = b.rampT = b.wvT = b.rlT = -9; }   // G.t はラウンドごとに 0 にもどるので、待ち時間の記録も消す
+  for (const b of G.bikes) { b.tq = 0; b.otq = 0; b.onG = true; b.hpJ = false; b.wv = 0; b.rl = 0; b.flT = 0; b.brk = false; b.knT = b.rampT = b.wvT = b.rlT = b.lastHitT = -9; }   // G.t はラウンドごとに 0 にもどるので、待ち時間の記録も消す
   prC = { key: "", L: [] }; gmWalls(0);
   GMV.prevT = 0;
   if (ARENA_FX.gm && ARENA_FX.gm.reset) ARENA_FX.gm.reset();
@@ -3369,7 +3370,11 @@ function openSetup() {   // あそぶ → ① ルールを決める
 }
 let setupStep = 1;
 const GO_IC = '<svg viewBox="0 0 26 20"><path d="M1 6.500h13V1l11 9-11 9v-5.500H1z" fill="currentColor"/></svg>';
+// 2026-12-27: 画面が変わった直後は「つぎへ / スタート」を受けつけない（同じ場所にあるので、2 度押しで次の画面を飛ばしてしまう。作り直しで止まっている間に押した分も、ここで捨てる）
+let goHold = false, goHoldT = 0;
+function holdGo() { goHold = true; clearTimeout(goHoldT); requestAnimationFrame(() => { clearTimeout(goHoldT); goHoldT = setTimeout(() => { goHold = false; }, 450); }); goHoldT = setTimeout(() => { goHold = false; }, 1500); }
 function setStep(n) {
+  holdGo();
   setupStep = n; const el = $("setup"); el.classList.toggle("s1", n === 1); el.classList.toggle("s2", n === 2);
   $("goB").innerHTML = n === 1 ? "つぎへ" + GO_IC : "スタート"; $("goB").classList.toggle("start", n === 2);
   if (n === 2) { camState.orbit = 0.75; garageDrag.spin = 0; renderBike(); showGarage(); }   // ② バイクをえらぶ（ななめ前から見る。ドラッグで回せる）
@@ -3448,7 +3453,7 @@ function openMenu() {
 $("pauseB").addEventListener("click", togglePause);
 $("resMenu").addEventListener("click", () => { if (NET.role) leaveOnline(); else goHome(); });
 $("resAgain").addEventListener("click", () => { if (NET.role === "host") backToLobby(); else startMatch(); });
-$("goB").addEventListener("click", () => { initAudio(); if (setupStep === 1) setStep(2); else startMatch(); });
+$("goB").addEventListener("click", () => { initAudio(); if (goHold) return; if (setupStep === 1) setStep(2); else startMatch(); });
 
 
 
@@ -4191,9 +4196,9 @@ function hostOver() {
   for (const c of NET.conns.values()) try { c.send({ t: "over", fin }); } catch (e) {}
   // パーティの成績（人だけ）
   if (PARTY && PARTY.role === "host") {
-    const L = G.bikes.filter(b => b.human || b.local).slice().sort(G.rule === "time" ? (a, b) => b.kills - a.kills || a.deaths - b.deaths : (a, b) => b.wins - a.wins);
-    if (L.length) { const top = L[0], key = b => G.rule === "time" ? b.kills * 100 - b.deaths : b.wins; const w = L.filter(b => key(b) === key(top)).map(b => b.name), l = L.filter(b => key(b) !== key(top)).map(b => b.name);
-      try { const a = JSON.parse(sessionStorage.getItem("ykg-results") || "[]"); a.push({ game: "bike", w, l }); sessionStorage.setItem("ykg-results", JSON.stringify(a)); } catch (e) {} }
+    const L = G.bikes.slice().sort(G.rule === "time" ? (a, b) => b.kills - a.kills || a.deaths - b.deaths : (a, b) => b.wins - a.wins);
+    if (L.length) { const top = L[0], key = b => G.rule === "time" ? b.kills * 100 - b.deaths : b.wins; const H = L.filter(b => b.human || b.local), w = H.filter(b => key(b) === key(top)).map(b => b.name), l = H.filter(b => key(b) !== key(top)).map(b => b.name);   // 1 位は CPU もふくめて決める（2026-12-27。前は、CPU が優勝しても人の 1 位が勝ちになっていた）
+      if (H.length) try { const a = JSON.parse(sessionStorage.getItem("ykg-results") || "[]"); a.push({ game: "bike", w, l }); sessionStorage.setItem("ykg-results", JSON.stringify(a)); } catch (e) {} }
   }
 }
 function backToLobby() {   // ホスト: 結果 → バイクえらびへ（2026-12-05 もどるのは「バイクえらび」。見学の人も参加にする）
@@ -4269,7 +4274,7 @@ function applySnap(m) {
     }
     b.ox = b.x; b.oz = b.z; b.oy = b.y; b.oh = b.h;
     b.x = a[1] / 100; b.z = a[2] / 100; b.y = a[3] / 100; b.h = a[4] / 1000; b.spd = a[5] / 10; b.steer = a[6] / 100;
-    b.boosting = !!(a[7] & 1); b.drift = a[7] & 2 ? 1 : 0; b.inv = a[7] & 4 ? 0.5 : 0; b.boost = a[8] / 100; b.hp = a[9] / 10;
+    b.boosting = !!(a[7] & 1); b.drift = a[7] & 2 ? 1 : 0; b.inv = a[7] & 4 ? 0.05 + now / 1000 % 1.6 : 0; b.boost = a[8] / 100; b.hp = a[9] / 10;   // inv: 復活してすぐの点滅。時計で値を変える（2026-12-27。前は 0.5 のままで、点滅せずにずっと消えていた）
     if (a.length > 20) { b.fh = wrapA(b.h + a[17] / 100); b.dr = { dir: a[18], ch: 0, lv: a[19] }; b.turbo = a[20] / 10; } else b.fh = b.h;
     if (a.length > 21) { b.otq = b.tq || 0; b.tq = a[21] / 100; }
     b.wv = a[7] & 8 ? 1 : 0; b.rl = a[7] & 16 ? 1 : 0;
@@ -4549,7 +4554,8 @@ function renderLobbyUI() {
   if (sc === "wait") { off = R.length < 2; if (off) note = "仲間を待つか、CPU を入れてね"; }
   else if (sc === "bike") off = left > 0;
   else off = sc === "roul" && !(olRA && olRA.done);
-  const st = sc === "stage" || sc === "roul", gh = st ? "スタート" : sc === "bike" && off ? `<span class="wt">あと ${left} 人がえらび中</span>` : "つぎへ" + GO_IC;
+  if (sc !== "wait" && !left && R.length < 2) { off = true; note = "相手がいません。「もどる」で仲間か CPU を入れてね"; }   // 2026-12-27: 仲間が抜けて 1 人になった（前は、押しても何も起きなかった）
+  const st = sc === "stage" || sc === "roul", gh = st ? "スタート" : sc === "bike" && off && left > 0 ? `<span class="wt">あと ${left} 人がえらび中</span>` : "つぎへ" + GO_IC;
   if (go.dataset.k !== gh) { go.dataset.k = gh; go.innerHTML = gh; } go.classList.toggle("start", st);
   go.classList.toggle("off", off); $("olGoNote").textContent = host ? (NET.status || note) : "";
   let wm = "";
@@ -4580,9 +4586,10 @@ function olHostScene(sc) {
   if (NET.role !== "host") return;
   const from = NET.scene;
   if (sc === "bike" && from === "wait" && NET.roster.length < 2) return;
-  if (sc === "stage" && from === "bike") { if (!humans().every(p => p.bike >= 0)) return; assignCpuBikes(); for (const p of NET.roster) p.flag = -1; }
+  if (sc === "stage" && from === "bike") { if (NET.roster.length < 2 || !humans().every(p => p.bike >= 0)) return; assignCpuBikes(); for (const p of NET.roster) p.flag = -1; }
   if (sc === "bike" && (from === "stage" || from === "roul")) for (const p of NET.roster) if (p.cpu) p.bike = -1;
   if (sc === "wait" || sc === "bike") { promoteSpecs(); fillCpus(); }
+  if (sc !== from) holdGo();
   NET.scene = sc; if (sc !== "roul") NET.roul = null;
   broadcastLobby();
 }
@@ -4635,7 +4642,7 @@ $("olScene").addEventListener("click", e => {
 });
 $("olGo").addEventListener("click", () => {
   initAudio();
-  if (NET.role !== "host") return;
+  if (NET.role !== "host" || goHold) return;
   const sc = NET.scene;
   if (sc === "wait") olHostScene("bike");
   else if (sc === "bike") olHostScene("stage");

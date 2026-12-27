@@ -1305,7 +1305,7 @@ function onMsg(m) {
     case "use": applyUse(m); return;
     case "gone": { const v = view.get(m.id); if (v) { v.alive = false; addFeed(v, "exit", null, "k"); } if (selId === m.id) closePad(); return; }
     case "msg": toast(m.s); return;
-    case "over": if (!overInfo) overSfx(m); overInfo = m; closePad(); closeMenu(); break;
+    case "over": if (!overInfo) overSfx(m); overInfo = m; closePad(); closeMenu(); setPause(false); break;   // 止めたまま終わらない（2026-12-27。決着のすぐあとに ≡ を開くと、次の試合が止まったままだった）
   }
   renderUI();
 }
@@ -1448,6 +1448,7 @@ function joinRoom(code) {
   });
 }
 function startPractice() {
+  setPause(false);
   mode = "local"; myId = 0; host.bots = practiceBots; host.code = "";
   host.stage = practiceStage; host.team = practiceTeam; host.tm.clear();
   lobbyPs = [{ id: 0, name: myName() }];
@@ -1978,7 +1979,7 @@ addEventListener("orientationchange", recheckSize);
 try { window.screen.orientation?.addEventListener?.("change", recheckSize); } catch (e) {}
 try { window.visualViewport?.addEventListener("resize", recheckSize); } catch (e) {}
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { restFingers(); return; }
+  if (document.hidden) { restFingers(); if (mode === "local" && !pauseAt && !(G && G.over)) openMenu(); return; }   // CPU との練習は、≡ を開いて止める（2026-12-27）
   recheckSize();
   // 2026-11-12: ほかのアプリから戻ったとき、止まっていた間を「応答なし」と数えない（つながったままなら、そのまま続けられる）
   const t = performance.now(); hostSeen = t;

@@ -195,17 +195,22 @@ async function joinRoom(name, code) {
   showScreen('waiting');
 }
 
-document.getElementById('btn-create-room').addEventListener('click', async () => {
+let linking = false;   // つないでいる途中と、もう入ったあと（ボタンが見えない）の 2 度押しを受けつけない（2026-12-27。前は、同じ人が 2 人入っていた）
+document.getElementById('btn-create-room').addEventListener('click', async (ev) => {
+  if (linking || !ev.currentTarget.offsetParent) return;
   lobbyError.textContent = '';
   playerName = playerNameInput.value.trim();
   if (!playerName) { lobbyError.textContent = 'なまえを書いてください'; showSub('home'); lobbyError.textContent = 'なまえを書いてください'; return; }
   try { localStorage.setItem('gomu-name', playerName); } catch (e) {}
   if (isOffline()) { lobbyError.textContent = 'オフラインです。CPUと対戦で遊べます。'; return; }
+  linking = true;
   try { await hostRoom(playerName); }
   catch (e) { console.error(e); lobbyError.textContent = '部屋を作れませんでした。電波をたしかめてください'; }
+  finally { linking = false; }
 });
 
-document.getElementById('btn-join-room').addEventListener('click', async () => {
+document.getElementById('btn-join-room').addEventListener('click', async (ev) => {
+  if (linking || !ev.currentTarget.offsetParent) return;
   lobbyError.textContent = '';
   playerName = playerNameInput.value.trim();
   if (!playerName) { lobbyError.textContent = 'なまえを書いてください'; showSub('home'); lobbyError.textContent = 'なまえを書いてください'; return; }
@@ -213,9 +218,10 @@ document.getElementById('btn-join-room').addEventListener('click', async () => {
   const code = document.getElementById('input-room-code').value.trim();
   if (!/^[0-9]$/.test(code)) { lobbyError.textContent = '番号をえらんでください'; return; }
   if (isOffline()) { lobbyError.textContent = 'オフラインです。CPUと対戦で遊べます。'; return; }
-  lobbyError.textContent = 'つないでいます…';
+  lobbyError.textContent = 'つないでいます…'; linking = true;
   try { await joinRoom(playerName, code); lobbyError.textContent = ''; }
   catch (e) { console.error(e); lobbyError.textContent = '部屋が見つかりません。番号をたしかめてください'; }
+  finally { linking = false; }
 });
 
 // ---- 待機画面 ----------------------------------------------------------
@@ -494,6 +500,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (game.phase !== 'playing' || game.isSpectator || game.paused) return;
   const p = canvasPointToBoard(e.clientX, e.clientY);
   const mine = new Set(game.getMyZoneBallIds());
+  if (e.pointerType === 'touch' && e.isPrimary) dropFingers([]);   // 1 本目の指 = ほかの指はもう画面にない
   const busy = new Set([...drags.values()].map((d) => d.ballId));   // ほかの指がつかんでいる玉はつかまない
   let closest = null, closestDist = Infinity;
   game.getRenderBalls().forEach((b) => {
@@ -503,7 +510,7 @@ canvas.addEventListener('pointerdown', (e) => {
   });
   const reach = BALL_RADIUS_PX * (game.config.playerCount > 2 ? 3.5 : 2.5);   // 3〜4人の盤面は玉が小さく見えるので、つかめる範囲を広く
   if (closest && closestDist <= reach) {
-    drags.set(e.pointerId, { ballId: closest.id, originX: closest.x, originY: closest.y, pointerX: p.x, pointerY: p.y });
+    drags.set(e.pointerId, { touch: e.pointerType === 'touch', cx: e.clientX, cy: e.clientY, ballId: closest.id, originX: closest.x, originY: closest.y, pointerX: p.x, pointerY: p.y });
     sfx('pick');   // 2026-11-13: 玉をつかんだ
     try { canvas.setPointerCapture(e.pointerId); } catch (x) {}
   }
@@ -511,8 +518,8 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   const d = drags.get(e.pointerId); if (!d) return;
   const p = canvasPointToBoard(e.clientX, e.clientY);
-  d.pointerX = p.x;
-  d.pointerY = p.y;
+  d.pointerX = p.x; d.cx = e.clientX;
+  d.pointerY = p.y; d.cy = e.clientY;
 });
 function endDrag(e) {
   const d = drags.get(e.pointerId); if (!d) return;
@@ -527,6 +534,16 @@ function endDrag(e) {
     } else sfx('miss');
   }
 }
+// 2026-12-27: 指を離した知らせ（pointerup）が届かないことがある。前は、その玉が「つかんだまま」になって、試合の終わりまで動かせなかった。
+// touch のイベントに毎回入っている「今さわっている指の全部」とくらべて、もうない指の玉は放す（発射はしない）
+// 今さわっている指（touches）と組になるものを、近い順に外していって、残った「もう画面にない指」の番号を返す。L: [番号, x, y] のリスト
+function lostFingers(L, touches) {
+  const left = L.slice();
+  for (const t of touches) { let k = -1, b = Infinity; left.forEach((p, i) => { const d = Math.hypot(p[1] - t.clientX, p[2] - t.clientY); if (d < b) { b = d; k = i; } }); if (k >= 0) left.splice(k, 1); }
+  return left.map(p => p[0]);
+}
+function dropFingers(touches) { for (const id of lostFingers([...drags].filter(([, d]) => d.touch).map(([id, d]) => [id, d.cx, d.cy]), touches)) drags.delete(id); }
+for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) window.addEventListener(ev, (e) => { if (drags.size) dropFingers(Array.from(e.touches).filter((t) => t.target === canvas)); }, { capture: true, passive: true });
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
 
@@ -692,6 +709,8 @@ function openMenu() {
     onClose: (how) => { if (how !== 'move') game.setPaused(false); } });
 }
 if (window.YkgUI) screens.game.appendChild(YkgUI.menuButton({ skin: 'gm', onTap: openMenu }));
+// CPU と対戦: ほかのアプリへ行ったら、≡ を開いて止める（2026-12-27）
+document.addEventListener('visibilitychange', () => { if (document.hidden && network.local && !game.paused && (game.phase === 'playing' || game.phase === 'countdown')) openMenu(); });
 function openHelp(inGame) {
   const el = $('help'), P = (d, o = '') => `<svg viewBox="0 0 112 80" aria-hidden="true"${o}>${d}</svg>`;
   const puck = (x, y, c, r = 9) => `<circle cx="${x + 1.5}" cy="${y + 2.500}" r="${r}" fill="#0003"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="#4a2c10" stroke-width="1.500"/><circle cx="${x}" cy="${y}" r="${r - 3}" fill="none" stroke="#fff8" stroke-width="1.200"/>`;
