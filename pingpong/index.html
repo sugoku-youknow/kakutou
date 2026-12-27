@@ -58,6 +58,7 @@
   input[type=range].spdR { -webkit-appearance:none; appearance:none; flex:1; width:100%; min-width:0; height:40px; margin:0; padding:0; background:repeating-linear-gradient(90deg,#d9d4c6b0 0 1px,#0000 1px 10%) 7px calc(50% + 12px)/calc(100% - 14px) 4px no-repeat,linear-gradient(#050506,#17181b) 50% 50%/100% 6px no-repeat; border-radius:3px; }
   input[type=range].spdR::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:15px; height:26px; border:0; border-radius:3px; background:linear-gradient(90deg,#0000 0 6.5px,#d8343c 6.5px 8.5px,#0000 8.5px),linear-gradient(#fdfdfb,#b9bcc2 46%,#8d9098 52%,#d9dbdf); box-shadow:0 0 0 1px #0a0b0d,0 3px 5px #000b; }
   input[type=range].spdR::-moz-range-thumb { width:15px; height:26px; border:0; border-radius:3px; background:linear-gradient(90deg,#0000 0 6.5px,#d8343c 6.5px 8.5px,#0000 8.5px),linear-gradient(#fdfdfb,#b9bcc2 46%,#8d9098 52%,#d9dbdf); box-shadow:0 0 0 1px #0a0b0d,0 3px 5px #000b; }
+  #emoB { position:fixed; left:calc(8px + var(--sal)); top:calc(60px + var(--sat)); width:46px; height:44px; padding:0; display:grid; place-items:center; z-index:31; border:0; border-radius:6px; background:linear-gradient(#ffffff1a,#0000 34%),var(--st); box-shadow:var(--ed),0 2px 0 #0b0c0f,0 6px 12px #0009; touch-action:none; } #emoB.on { filter:brightness(1.5); }   /* エモート */
   #mon { position:fixed; pointer-events:none; border:6px solid #24272c; border-radius:9px; box-shadow:0 0 0 1px #07080a,0 6px 14px #000a,inset 0 0 0 1px #000,inset 0 2px 10px #000c; background:linear-gradient(112deg,#ffffff1f 0 26%,#0000 26.5%); }   /* 右上の、球のアップを映す画面のわく */
   #mon::before { content:""; position:absolute; inset:-6px; border-radius:9px; box-shadow:inset 0 1px 0 #ffffff45,inset 0 0 0 1px #ffffff12; } #mon::after { content:""; position:absolute; right:7px; bottom:-4.5px; width:3px; height:3px; border-radius:50%; background:#7dffa0; box-shadow:0 0 5px #4cff7a; }
   #mon i { position:absolute; bottom:calc(100% + 6px); width:5px; height:60px; background:linear-gradient(90deg,#5b606a,#c9ced6 45%,#4a4e57); } #mon i:first-child { left:18%; } #mon i:last-child { right:18%; }
@@ -225,6 +226,7 @@
 <div id="shot"></div>
 <div id="hint"></div>
 <button id="pause" class="yu-mb yu-pp" type="button" aria-label="メニュー" data-nosfx hidden></button>
+<button id="emoB" class="yu-pp" type="button" aria-label="エモート" data-nosfx hidden></button>
 <div id="spd" hidden aria-label="キャラの移動速度"><svg viewBox="0 0 17 22" aria-hidden="true"><circle cx="11" cy="3" r="2.5" fill="currentColor"/><path d="M10 7L5.500 8.500 3 12M10 7L8.500 13.500 12 16l-.5 5M8.500 13.500L6 17.500l-4.500.8M9.800 8.500l2.200 3.200 3.500.3" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"/></svg><input type="range" class="spdR" min="1" max="2" step="0.01"><span class="spdV led"></span></div>
 
 <div class="screen home" id="title">
@@ -319,18 +321,31 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=17"></script>
-<script src="../ykg-sfx.js?v=1"></script>
+<script src="../party-beacon.js?v=18"></script>
+<script src="../ykg-sfx.js?v=2"></script>
+<script src="../ykg-emote.js?v=1"></script>
 <script src="../ykg-ui.js?v=1"></script>
 <script>window.YkgUI||(window.YkgUI={active:false,icon:k=>({menu:"≡",back:"←",snd:"♪",mute:"×",help:"?"}[k]||""),menuButton(o){const b=document.createElement("button");b.type="button";b.className="yu-mb";b.style.cssText="position:absolute;left:8px;top:8px;width:46px;height:44px;z-index:5;pointer-events:auto;color:#222;background:#fff;border:2px solid #222;border-radius:8px;font:900 24px/1 sans-serif";b.textContent="≡";b.onclick=()=>o.onTap();return b},corner(){const d=document.createElement("div");d.refresh=()=>{};return d},open(o){const x=o.items&&o.items.exit;setTimeout(()=>{const y=confirm("退出しますか？");if(o.onClose)o.onClose(y?"move":"resume");if(y&&x)x()},0)},close(){}})</script>
+<script>
+// 3D の部品を読めなかったとき・とても遅いときに、やり直すか戻れるようにする（2026-12-27）。あとから読めたときは、ふつうに始まる
+function ppLoadFail() {
+  clearTimeout(window.ppLoadT); if (window.__ppReady || document.getElementById("ppFail")) return;
+  const d = document.createElement("div"); d.id = "ppFail"; d.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#10202ef2;color:#fff;font:700 17px/1.6 system-ui,sans-serif;text-align:center;padding:20px";
+  const b = "font:inherit;padding:12px 22px;border:0;border-radius:12px;background:#fff;color:#123;margin:0 6px"; d.innerHTML = '<div>読み込めませんでした。<br>電波を確かめてください</div><div><button style="' + b + '" onclick="location.reload()">もう一度</button><button style="' + b + '" onclick="location.replace(\'../\')">ゲーム一覧へ</button></div>';
+  document.body.appendChild(d);
+}
+window.ppLoadT = setTimeout(ppLoadFail, 15000);
+addEventListener("error", e => { if (e.target && e.target.type === "module") ppLoadFail(); }, true);
+</script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
 <script type="module">
+window.__ppReady = true; clearTimeout(window.ppLoadT); { const d = document.getElementById("ppFail"); if (d) d.remove(); }
 // ゆび卓球（2026-11-18 作成）: 3D の卓球。CPU と対戦。横画面専用。
 // 左の指＝体の移動（スティック方式／ダイレクト方式＝指を動かした分だけ体も動く）、右の指＝スワイプでラケットを振る。
 // 単位はメートル・秒。台の中心が原点、台の長さ方向が z（手前＝自分＝+z、奥＝CPU＝-z）。
 import * as THREE from "three";
 import { make as make3d } from "./chars3d.js?v=1";   // 3D のキャラ（2026-12-22）
-import { makeHall, makeTable, makeRacket, makeAthlete, makeTrail, makeFx, LOOK, blobTex, ringTex } from "./hall3d.js?v=1";   // 会場・観客・台・選手の見た目（2026-12-24）
+import { makeHall, makeTable, makeRacket, makeAthlete, makeTrail, makeFx, LOOK, blobTex, ringTex } from "./hall3d.js?v=2";   // 会場・観客・台・選手の見た目（2026-12-24）
 const $ = id => document.getElementById(id);
 // 電光の玉の数字（5×7 の玉。ついていない玉も、うすく見える）。文字が変わったときだけ書き直す
 const DOT = { 0: [14, 17, 17, 17, 17, 17, 14], 1: [4, 12, 4, 4, 4, 4, 14], 2: [14, 17, 1, 6, 8, 16, 31], 3: [14, 17, 1, 6, 1, 17, 14], 4: [2, 6, 10, 18, 31, 2, 2], 5: [31, 16, 30, 1, 1, 17, 14], 6: [14, 16, 16, 30, 17, 17, 14], 7: [31, 1, 2, 4, 8, 8, 8], 8: [14, 17, 17, 14, 17, 17, 14], 9: [14, 17, 17, 15, 1, 1, 14], "-": [0, 0, 0, 14, 0, 0, 0], ".": [0, 0, 0, 0, 0, 0, 1], " ": [0, 0, 0, 0, 0, 0, 0] };
@@ -703,15 +718,30 @@ const _hw = V();
 function poseChar(ch, dt) {
   const sh = ch.show; solidify(ch, !!sh); ch.g.position.set(sh ? sh.x : ch.pos.x, 0, sh ? sh.z : ch.pos.z); ch.g.rotation.y = sh ? sh.r : ch === P || ch.ls === 0 ? 0 : Math.PI;
   const sp = sh ? 0 : Math.hypot(ch.vel.x, ch.vel.z);
-  ch.walk += dt * sp * 9;
+  emoTick(ch, dt, sp); ch.walk += dt * sp * 9;
   const fk = fallAmt(ch), cr = clamp(ch.crouch || 0, 0, 1) * (1 - fk);
   pose3d(ch, dt, sp, cr, fk);
+}
+// ----- エモート（2026-12-27）: 種類・動き・絵・音は ../ykg-emote.js。見た目だけで、打球や移動には関係しない。動く・打つ・飛びつく・トスを上げると、すぐやめる -----
+const YE = window.YkgEmote || null;
+function startEmo(ch, k) { if (!YE || !YE.ok(k) || !ch || !ch.m3 || ch.fallT < FALL.end) return false; ch.em = k; ch.emT = 0; ch.emW = 1; ch.emX = false; return true; }
+function emoTick(ch, dt, sp) {
+  if (!ch.em) return; ch.emT += dt;
+  if (!ch.show && (sp > 0.5 || ch.swingT < Math.min(0.2, ch.emT) || ch.fallT < FALL.end || (st.phase === "serve" && st.tossed && serverChar(st.server) === ch))) ch.emX = true;
+  if (ch.emX) ch.emW -= dt / 0.12; if (ch.emW <= 0 || ch.emT >= YE.LIST[ch.em].T) ch.em = 0;
+}
+// ラケットは、いつもの持ち手（armL）の先に持たせたままにする
+const _mh = new THREE.Matrix4(), _hand = V(0, -0.42, 0);
+function emoRacket(ch, c, u, back) {
+  const A = c.parts.armL.g; ch.g.updateMatrixWorld(true); _mh.compose(A.position, A.quaternion, A.scale).premultiply(A.parent.matrixWorld);
+  _g3.copy(c.man ? _hand : c.armInfo("armL").hand).applyMatrix4(_mh); _shl.setFromMatrixPosition(_mh); ch.g.worldToLocal(_g3); ch.g.worldToLocal(_shl); _dir.copy(_g3).sub(_shl).normalize();
+  _qb.setFromUnitVectors(UP_Y, _dir); if (back > 0) _qb.multiply(FLIP_Y); _g3.addScaledVector(_dir, 0.11 * ch.racket.scale.x); ch.racket.position.lerp(_g3, u); ch.racket.quaternion.slerp(_qb, u);
 }
 // 3D のキャラのポーズ（2026-12-22）。ラケットは、体が太い分だけ外がわ・前へ出す。手はラケットの柄までのばす
 const FLIP_Y = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI), _g3 = V(), _e3 = new THREE.Euler(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
 function pose3d(ch, dt, sp, cr, fk) {
   const m = ch.m3, c = m.rig, p = c.parts, B = c.body, now = performance.now() / 1000 + m.ph, go = Math.min(1, sp) * (1 - fk);
-  c.setExpr(moodOf(ch));
+  const em = ch.em && YE ? YE.LIST[ch.em] : null; c.setExpr(em ? em.face : moodOf(ch));
   for (const k in c.fx) if (c.fx[k].visible) c.fx[k].children.forEach((f, i) => { if (f.userData.s == null) { f.userData.s = f.scale.x; f.userData.y = f.position.y; } const w = Math.sin(now * 5 + i * 2); f.scale.setScalar(f.userData.s * (k === "h" ? 0.8 + 0.25 * w : 1)); if (k === "p") f.position.y = f.userData.y - 0.05 * ((now * 1.2 + i * 0.5) % 1); });
   c.pose("idle", now);   // 全部をもとの形にもどす（息・羽・しっぽ）
   // 歩き: 進む向きに足をふり、体を少しかたむける（体はいつも台のほうを向いている）
@@ -733,7 +763,7 @@ function pose3d(ch, dt, sp, cr, fk) {
   if (s >= 1) t.add(ch.fing);
   _e3.set(lerp(0.2, -0.2, f) + sw * (cut ? 0.9 : -0.9), lerp(0.5, -0.35, f) - sw * 0.6 * ch.hand, lerp(0.5, -0.45, f)); _qa.setFromEuler(_e3);
   // サーブの前: ボールをラケットの上にのせて待つ
-  const wait = st.phase === "serve" && !st.tossed && serverChar(st.server) === ch, show = ch.show, jug = !!(show && show.jug), u = (now * 1.55) % 1;
+  const wait = !em && st.phase === "serve" && !st.tossed && serverChar(st.server) === ch, show = ch.show, jug = !!(show && show.jug), u = (now * 1.55) % 1;
   if (jug) { ch.g.updateMatrixWorld(true); ball.p.set(0.30 + 0.02 * Math.sin(now), 0.90 * m.hs + 0.06, -m.rz - 0.12); ch.g.localToWorld(ball.p); ball.p.y += 1.35 * u * (1 - u); }   // ホーム: ラケットの上で球をつく
   if (show && show.win) { const j = Math.abs(Math.sin(now * 5.2)); t.set(m.rx + 0.02, 1.36 * m.hs + 0.05 * j, m.bk - 0.10); _qa.setFromEuler(_e3.set(-0.15, 0.1, -0.35 + 0.12 * Math.sin(now * 5.2))); m.hop = 0.11 * j; } else m.hop = 0;   // 勝った人: ラケットを上げて、とびはねる
   m.sv += ((wait || jug ? 1 : 0) - m.sv) * (1 - Math.exp(-dt * (wait ? 12 : 30)));
@@ -745,7 +775,8 @@ function pose3d(ch, dt, sp, cr, fk) {
   if (c.man && !jug) { c.root.rotation.y -= 0.85 * m.sv; c.root.position.set(0.05 * m.sv, m.hop, m.bk - 0.06 * m.sv); }   // サーブの前: 横を向いて、手のひらにボールをのせる
   if (p.head) p.head.g.rotation.y = -lerp(0.5, -0.2, f) * 0.6 + (c.man ? 0.6 * m.sv : 0);
   if (fk > 0) divePose(ch, c, p, B, now, back, fk);
-  if (c.limbs) { ch.g.updateMatrixWorld(true); c.limbs(fk, wait ? c.root.worldToLocal(_g3.copy(ball.p)) : null, m.sv, now, sw); }
+  let eu = 0; if (em) { eu = YE.amt(ch.em, ch.emT, { w: ch.emW }); c.root.position.y *= 1 - eu; YE.pose(c, ch.em, ch.emT, { w: ch.emW }); emoRacket(ch, c, eu, back); }
+  if (c.limbs) { ch.g.updateMatrixWorld(true); c.limbs(fk, wait ? c.root.worldToLocal(_g3.copy(ball.p)) : null, m.sv, now, sw, eu); }
   // 手をラケットの柄へ
   ch.g.updateMatrixWorld(true); _g3.set(0, -0.11, 0); ch.racket.localToWorld(_g3); c.reach("armL", _g3);
 }
@@ -903,6 +934,7 @@ function startMatch() {
   startMatchCore(cfg.games === "3" ? 2 : 1, null);
 }
 function startMatchCore(need, sv, svp) {
+  P.em = C.em = 0;
   // 得点板の名前: ひとり用は あなた/CPU、通信対戦は あなた/相手（観戦は 2 人の名前）
   const nm = document.querySelectorAll("#hud .nm");
   if (nm.length === 2) {
@@ -1008,8 +1040,8 @@ function finish() {
   st.phase = "over"; st.hold = false; $("pause").hidden = true; closeMenu(); hint("");
   const win = st.games[0] > st.games[1];
   const winW = ON ? (win ? ON.side : 1 - ON.side) : 0;   // 勝ったチーム（世界の A = 0 / B = 1）
-  let title;
-  if (ON && ON.spec) title = `チーム${winW ? "B" : "A"}（${teamNames(winW).join("・")}）の勝ち`;
+  let title; const tn = ON ? ON.endN || [teamNames(0), teamNames(1)] : [[], []]; if (ON) ON.endN = null;
+  if (ON && ON.spec) title = `チーム${winW ? "B" : "A"}（${tn[winW].join("・")}）の勝ち`;
   else if (ON) title = win ? "あなたのチームの勝ち！" : "相手のチームの勝ち…";
   else title = win ? "あなたの勝ち！" : "CPUの勝ち…";
   $("resTitle").textContent = title; $("resTitle").dataset.w = win ? 0 : 1; $("resTitle").classList.toggle("long", title.length > 13);
@@ -1018,7 +1050,7 @@ function finish() {
   $("again").hidden = !!(ON && !ON.host); $("resWait").hidden = !(ON && !ON.host);
   $("toTitle").textContent = PARTY ? "ゲーム一覧へ" : ON ? "やめる" : "タイトルへ";
   $("result").hidden = false;
-  if (ON && ON.host) { ON.playing = false; partyReport(teamNames(winW), teamNames(1 - winW)); }
+  if (ON && ON.host) { ON.playing = false; partyReport(tn[winW], tn[1 - winW]); }
   if (!(ON && ON.spec)) { if (win) Sfx.win(); else Sfx.lose(); }
 }
 
@@ -1529,8 +1561,8 @@ ov.addEventListener("pointermove", e => {
 });
 function endSwipe() {
   // 指を離す直前のスライドも、少しのあいだ有効（離した瞬間に当たっても回転がかかる）
-  swP.pts = swP.pts.slice(-10); swP.id = null;
-  setTimeout(() => { if (swP.id === null) swP.pts = []; }, 260);
+  const pts = swP.pts = swP.pts.slice(-10); swP.id = null;
+  setTimeout(() => { if (swP.id === null && swP.pts === pts) swP.pts = []; }, 260);   // すぐ次にはじいた指の分は消さない（2026-12-27）
 }
 function endPointer(e) {
   rightIds.delete(e.pointerId);
@@ -1540,7 +1572,7 @@ function endPointer(e) {
 ov.addEventListener("pointerup", endPointer);
 ov.addEventListener("pointercancel", endPointer);
 const keyOf = e => ({ KeyA: "a", KeyD: "d", KeyW: "w", KeyS: "s" })[e.code] || String(e.key).toLowerCase();   // 日本語入力がオンでも動けるように、キーの場所で見る
-addEventListener("keydown", e => { keys[keyOf(e)] = true; if (e.key === "Escape" && st.phase !== "title") togglePause(); });
+addEventListener("keydown", e => { if (emu && st.phase !== "title" && emu.key(e)) return; keys[keyOf(e)] = true; if (e.key === "Escape" && st.phase !== "title") togglePause(); });
 addEventListener("keyup", e => { keys[keyOf(e)] = false; });
 
 function updatePlayer(dt) {
@@ -1654,12 +1686,12 @@ function stage() {
 }
 function render(rdt) {
   if ($("spd").hidden !== $("pause").hidden) { $("spd").hidden = $("mon").hidden = $("hud").hidden = $("pause").hidden; layHud(); }   // 試合中だけ出す（ポーズボタンと同じ）
-  const SC = stage();
+  const SC = stage(); { const b = !!emu && (!$("pause").hidden || SC.over) && !(ON && ON.spec) && !menuOpen; if ($("emoB").hidden === b) { $("emoB").hidden = !b; if (!b) emu.close(); } }
   C.g.visible = !ON; P.g.visible = !(ON && ON.spec) && !SC.room; if (SC.room) C.g.visible = false;   // 通信対戦では、CPU は出ない。観戦のときは自分のキャラも出ない
   poseChar(P, rdt); poseChar(C, rdt);
   if (ON) for (const a of ON.av.values()) poseChar(a, rdt);
   if (st.phase !== "rally") ballOff.set(0, 0, 0); else ballOff.multiplyScalar(Math.exp(-rdt / 0.045));
-  ballMesh.position.copy(ball.p).add(ballOff);
+  ballMesh.position.copy(ball.p).add(ballOff); ballMesh.visible = ballShadow.visible = !(st.phase === "serve" && !st.tossed && serverChar(st.server).em);   // サーブを待つ人がエモートをしている間は、ボールをしまう
   const tnow = performance.now() * 0.001, wob = st.lob && (st.phase === "rally" || st.phase === "dead");
   if (wob) { ballMesh.position.x += Math.sin(tnow * 22) * 0.035; ballMesh.position.y += Math.sin(tnow * 17 + 1) * 0.03; }   // ひょろひょろ
   ballMesh.scale.setScalar(wob ? 1 + Math.sin(tnow * 14) * 0.12 : 1);
@@ -1684,7 +1716,7 @@ function render(rdt) {
   const k = off && !camOff ? 1 : 1 - Math.pow(0.004, rdt); camOff = off;   // ホーム・結果になったときは、すぐにその場所から
   camPos.lerp(tp, k); camLook.lerp(tl, k);
   // ボールが近くにあるとき・低いときは、自分のからだをさらに透けさせる（打つ瞬間に球が見えるように）
-  { const near = following && st.hitter === 1 && ball.p.z > P.pos.z - 2.6 && ball.p.z < P.pos.z + 0.6, to = off ? 1 : near ? 0.28 : following ? 0.5 : 0.75;   // 手前の面だけがすけるので、少し濃くても球が見える
+  { const near = following && st.hitter === 1 && ball.p.z > P.pos.z - 2.6 && ball.p.z < P.pos.z + 0.6, to = off || P.em ? 1 : near ? 0.28 : following ? 0.5 : 0.75;   // 手前の面だけがすけるので、少し濃くても球が見える
     for (const m of P.mats) m.opacity += (Math.min(1, to * (m.userData.k || 1)) - m.opacity) * Math.min(1, rdt * 14); }   // ふちの線は濃いめに残す
   camera.position.copy(camPos); camera.lookAt(camLook);
   // カメラの外側（うしろ）にあるフェンスは、ボールをかくさないように消す
@@ -2050,6 +2082,7 @@ function hostPickServer(localSide) {
 function dropConn(c) {
   if (!ON || !ON.host || !ON.conns.has(c)) return;
   ON.conns.delete(c);
+  if (ON.phase === "playing" && ON.playing && st.phase === "dead" && st.over && !ON.endN) ON.endN = [teamNames(0), teamNames(1)];   // 勝負がついたあと、結果の前に切れた人も成績に入れる（2026-12-27）
   const pid = c.pid, was = ON.players.get(pid); ON.players.delete(pid);
   const av = ON.av.get(pid); if (av) { drop3d(av); scene.remove(av.g); ON.av.delete(pid); }
   if (ON.phase === "playing" && ON.playing && was && was.slot >= 0) {
@@ -2076,7 +2109,7 @@ function matchStop(why) {
 function hostStartMatch() {
   if (!ON || !ON.host || ON.phase === "slots" || !lineupOk()) return;
   clearLeft();
-  ON.phase = "playing"; ON.playing = true; ON.need = cfg.games === "3" ? 2 : 1; ON.serveIdx = [0, 0]; ON.pending = -1;
+  ON.phase = "playing"; ON.playing = true; ON.need = cfg.games === "3" ? 2 : 1; ON.serveIdx = [0, 0]; ON.pending = -1; ON.endN = null;
   recomputeMe(); syncAvatars();
   st.firstServer = Math.random() < 0.5 ? 0 : 1;
   setVenue(pickVenue());
@@ -2152,6 +2185,7 @@ function onNet(m, c) {
     case "pg": if (host) sendTo(c, { t: "po", c: m.c }, true); return;          // 往復時間を測る合図（2026-12-13）: ホストはすぐ返す
     case "po": if (!host) gotPong(m.c); return;
     case "toss": if (host) relay(m, c); applyToss(m); return;
+    case "em": { if (host) { if (c.pid == null) return; m = { t: "em", pid: c.pid, k: m.k }; } if (!YE || !YE.ok(m.k) || m.pid === ON.pid) return; if (host) relay(m, c); startEmo(ON.av.get(m.pid), m.k); return; }   // エモート（見た目だけ）
     case "welcome": ON.pid = m.pid; applyLobby(m); return;
     case "lobby": applyLobby(m); return;
     case "start": applyStart(m); return;
@@ -2159,7 +2193,7 @@ function onNet(m, c) {
     case "np": applyNp(m); return;
     case "pt": applyPt(m); return;
     case "svp": st.serverPid = m.pid; return;
-    case "over": if (st.phase === "dead" || st.phase === "rally") finish(); return;
+    case "over": if (st.phase !== "title" && st.phase !== "over") finish(); return;
     case "stop": ON.playing = false; ON.phase = "slots"; matchStop("ホストが始めるのを待っています…"); return;
   }
 }
@@ -2178,7 +2212,7 @@ function applyNp(m) {
   newPoint(lid(m.sv), m.svp);
 }
 function applyPt(m) {
-  if (st.phase !== "rally") return;
+  if (st.phase !== "rally" && st.phase !== "serve") return;   // serve: ラリーの途中に来た人・サーブの知らせがぬけた人
   pointApply(lid(m.w), { s: swapIf(m.s), g: swapIf(m.g), ov: !!m.ov, gw: m.gw < 0 ? -1 : lid(m.gw) });
 }
 function applyPos(m) {
@@ -2266,6 +2300,9 @@ function tryLandscape() {
 // 試合中のメニュー（左上の ≡）。中の並びは全部のゲームで同じ（ykg-ui.js）。2026-12-23
 const menuX = $("menuX"); menuX.remove(); menuX.hidden = false;
 let menuOpen = false;
+// エモートのボタン（左上の ≡ の下）と、10 個の絵の窓
+function emote(k) { if (st.phase === "title" || st.paused || (ON && ON.spec) || !startEmo(P, k)) return; YE.play(k); if (ON) bcast({ t: "em", pid: ON.pid, k }); }
+const emu = YE ? YE.ui({ host: $("app"), btn: $("emoB"), skin: "pp", can: () => st.phase !== "title" && !st.paused && !menuOpen && !(ON && ON.spec), onPick: emote, vars: { "--ye-left": "calc(64px + var(--sal))", "--ye-tx": "0px", "--ye-top": "calc(60px + var(--sat))", "--ye-bottom": "auto", "--ye-z": "31" } }) : null; if (YE) YE.sound();
 function closeMenu() { if (menuOpen) { menuOpen = false; YkgUI.close("move"); } }
 function openMenu() {
   menuOpen = true;

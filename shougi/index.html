@@ -220,6 +220,7 @@
   @media (orientation:portrait) and (max-height:700px){ :root{--tray:51px;} .seat.top .plate{height:calc(var(--sat) + 54px);} .plate{height:42px;} .seat.top{gap:6px;} .seat.bot{gap:4px;} #battleScreen.active{padding-bottom:calc(var(--sab) + 5px);} .rbody{gap:9px;padding-top:12px;} .kakeita{min-height:98px;padding-top:9px;padding-bottom:11px;} .lbl{margin-bottom:7px;} .p-cpu{gap:6px;} }
   /* 広い画面（PC・タブレット）: 帯の中身を盤の幅にそろえる */
   @media (min-width:700px) and (min-height:521px){ .seat.top .plate{padding-left:max(66px,calc(50% - var(--bw,372px)/2));padding-right:max(12px,calc(50% - var(--bw,372px)/2));} .seat.bot .plate{width:var(--bw,372px);padding:0;} .kake .fuda{width:82px;} .hand-piece .st{width:min(var(--cw),70px);} }
+  body.norematch #playAgain{display:none}
   @media (prefers-reduced-motion:reduce){ .piece.mv,.piece.dp,.piece.wk,.jiku,.overlay.show{animation:none;} }
 </style>
 </head>
@@ -302,8 +303,8 @@
 <section id="help" role="dialog" aria-label="あそびかた"></section>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=17"></script>
-<script src="../ykg-sfx.js?v=1"></script>
+<script src="../party-beacon.js?v=18"></script>
+<script src="../ykg-sfx.js?v=2"></script>
 <!-- 2026-12-24: 共通のボタンの置き場所とメニュー（YkgUI）。読めなかったときの小さい代わりつき -->
 <script src="../ykg-ui.js?v=1"></script>
 <script>window.YkgUI||(window.YkgUI={active:false,icon:k=>({menu:"≡",back:"←",snd:"♪",mute:"×",help:"?"}[k]||""),menuButton(o){const b=document.createElement("button");b.type="button";b.className="yu-mb";b.style.cssText="position:absolute;left:8px;top:8px;width:46px;height:44px;z-index:5;pointer-events:auto;color:#222;background:#fff;border:2px solid #222;border-radius:8px;font:900 24px/1 sans-serif";b.textContent="≡";b.onclick=()=>o.onTap();return b},corner(){const d=document.createElement("div");d.refresh=()=>{};return d},open(o){const x=o.items&&o.items.exit;setTimeout(()=>{const y=confirm("退出しますか？");if(o.onClose)o.onClose(y?"move":"resume");if(y&&x)x()},0)},close(){}})</script>
@@ -653,6 +654,12 @@ const ART = (() => {
     if(v){ if(!netActive && !onlineMode && !pausedAt) pausedAt = performance.now(); }
     else if(pausedAt){ skew += performance.now()-pausedAt; pausedAt = 0; }
   }
+  // 2026-12-27: アプリを裏にした（電話など）ときも止める。前は、Android で CPU だけが指し続けた
+  let hidPause = false;
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.hidden){ if(!pausedAt && !gameOver && battleScreen.classList.contains('active')){ setPaused(true); hidPause = !!pausedAt; } }
+    else if(hidPause){ hidPause = false; if(!YkgUI.active) setPaused(false); }
+  });
   function isCooling(p){ return p.cooldownUntil > now(); }
 
   function onCellClick(r,c){
@@ -1303,6 +1310,7 @@ const ART = (() => {
   // 2026-12-24: いまの場面を body に書く（lobby / room = 始まる前の部屋 / count = 3・2・1 / play / over / lost = ホストが切れた）
   let viewNow = '', netLost = false;
   function syncView(){
+    const nr = spectating || netLost; if(document.body.classList.contains('norematch') !== nr) document.body.classList.toggle('norematch', nr);   // 「もう一度」は、押しても始められない人（観戦・ホストが切れた）には出さない
     const pre = onlineMode && (!colorAssigned || (!matchStarted && countdownUntil<=0));
     const v = !battleScreen.classList.contains('active') ? 'lobby' : netLost && !gameOver && !PARTY ? 'lost' : pre ? 'room' : !matchStarted ? 'count' : gameOver ? 'over' : 'play';
     if(v===viewNow) return;
@@ -1845,8 +1853,14 @@ const ART = (() => {
       if(PARTY && conn && conn !== c){ const old = conn; old.__replaced = true; try { old.close(); } catch(e){} }   // 前のつなぎは静かに閉じる
       conn = c;
       if(PARTY && meta.name) guestName = String(meta.name).slice(0, 12);
+      const rival = ()=>{ if(!PARTY && conn !== c && !conn.open && !conn.__gone && !matchStarted){ conn.__seat = null; c.__seat = 'gote'; conn = c; } };   // 同じときに 2 人来た: 先につながった人が席に座る
+      const watch = ()=>{   // もう席がうまっていた: 断らずに観戦にする（2026-12-27。前は何も届かず、待ち続けていた）
+        c.__seat = null; c.__late = true; spectators.push(c); syncLobby(); renderSeatPanel(); broadcastSync();
+        try { c.send({kind:'spectate'}); const st = serializeState(); st.seq = syncSeq; c.send({kind:'sync', state: st}); } catch(e){}
+      };
       conn.on('open', ()=>{
-        if(conn !== c) return;
+        rival();
+        if(conn !== c){ if(!c.__replaced && !PARTY) watch(); return; }
         peerCount = 1;
         requestAnimationFrame(fitBoard);   // 相手が来たら部屋番号の箱を隠して盤を大きくする
         try { c.send({kind:'seat', color: c.__seat}); } catch(e){}   // 2026-11-09: 席を知らせる（ふつうは後手）
@@ -1854,8 +1868,10 @@ const ART = (() => {
         broadcastSync();
         updateNetStatus(peerCount);
       });
-      conn.on('data', (data)=>{ if(conn === c) handleRemote(data, c); });
+      conn.on('data', (data)=>{ if(conn === c || c.__late) handleRemote(data, c); });
       conn.on('close', ()=>{
+        c.__gone = true;
+        if(c.__late && conn !== c){ spectators = spectators.filter(x => x !== c); readyIds.delete(c.peer); const had = c.__seat; if(had) freeSeat(c); if(had && !matchStarted) seatsChanged(); else { syncLobby(); renderSeatPanel(); } return; }
         if(c.__replaced || conn !== c) return;
         if(c.__seat) freeSeat(c);
         peerCount = 0;

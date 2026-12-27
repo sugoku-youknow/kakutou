@@ -1,6 +1,6 @@
 // シールドファイト: 32 キャラの 3D モデル（2026-12-23）。土台は rig3d.js。見る: _mockup/sf-3d.html
 // build(id) → Fighter。"m" = 体の色（色選び・チームの色で変わる）。ほかの色はキャラごとに固定
-import { THREE, INK, Fighter, ell, ball, cap, rope, limb, spike, lathe, cyl, ring, rbox, slab, plate, both } from "./rig3d.js?v=1";
+import { THREE, INK, Fighter, ell, ball, cap, rope, limb, spike, lathe, cyl, ring, rbox, slab, plate, both } from "./rig3d.js?v=2";
 const PI = Math.PI, SKIN = 0xf8d9b8, TAN = 0xdca377, STEEL = 0xd9e0ea, DSTEEL = 0x8b95a6, GOLD = 0xf0b93a, WOOD = 0x8a5a34, WHITE = 0xfafaf7, RED = 0xd93636, LEATH = 0x7a4a2a, BLK = 0x26262e;
 const H = [0, 46, 0, 13.4, 12.6, 12.3];         // 頭のだ円体
 const hz = (x, y, h = H) => { const q = 1 - ((x - h[0]) / h[3]) ** 2 - ((y - h[1]) / h[4]) ** 2; return h[2] + h[5] * Math.sqrt(Math.max(0.02, q)); };

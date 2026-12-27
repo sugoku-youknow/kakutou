@@ -66,8 +66,9 @@
   #grabB { right:calc(128px + env(safe-area-inset-right)); bottom:98px; }
   #emoB, .gh[data-id=emoB] { width:calc(48px * var(--s,1)); height:calc(48px * var(--s,1)); background:#ffb3c7; }
   #emoB { right:calc(156px + env(safe-area-inset-right)); bottom:176px; } #emoB svg, .gh[data-id=emoB] svg { width:66%; height:66%; }
-  #emoP { position:absolute; left:50%; bottom:20px; transform:translateX(-50%); display:grid; grid-template-columns:repeat(4,56px); gap:7px; padding:9px; background:var(--paper); border:3px solid var(--ink); border-radius:18px; pointer-events:auto; }
-  #emoP button { position:relative; width:56px; height:52px; border:3px solid var(--ink); border-radius:13px; background:#fff; display:grid; place-items:center; touch-action:none; } #emoP button:active { background:var(--yel); } #emoP svg { width:42px; height:42px; } #emoP b { position:absolute; left:4px; top:0; font-size:12px; }
+  #emoP { z-index:6; }   /* 選ぶ窓の見た目は ../ykg-emote.js */
+  #emoR { display:none; left:calc(18px + env(safe-area-inset-left)); bottom:18px; width:60px; height:60px; background:#ffb3c7; z-index:5; } #emoR svg { width:66%; height:66%; }
+  #app:has(:is(#fin,#res):not([hidden])) #emoR:not([hidden]) { display:grid; } #app:has(:is(#fin,#res):not([hidden])) #emoP { --ye-left:calc(12px + env(safe-area-inset-left)); --ye-tx:0px; --ye-bottom:86px; }
   #fade { position:absolute; inset:0; background:#fffaf0; opacity:0; pointer-events:none; }
   #fps { position:absolute; left:calc(12px + env(safe-area-inset-left)); top:60px; font:700 12px/1.45 monospace; background:rgba(255,255,255,.85); padding:4px 8px; border-radius:6px; white-space:pre; pointer-events:none; }
 
@@ -93,7 +94,7 @@
   .item svg { width:calc(42px * var(--s,1)); height:calc(42px * var(--s,1)); }
   .item b { position:absolute; right:-4px; top:-7px; font-size:12px; background:var(--ink); color:#fff; border-radius:8px; padding:0 6px; line-height:19px; }
   #it0 { right:calc(24px + env(safe-area-inset-right)); bottom:136px; } #it1 { right:calc(24px + env(safe-area-inset-right)); bottom:202px; } #it2 { right:calc(90px + env(safe-area-inset-right)); bottom:202px; }
-  #hud.see :is(#stk, #knob, .act, #emoP) { display:none; }   /* 見ているだけのとき */
+  #hud.see :is(#stk, #knob, .act), #hud.see:not([hidden]) ~ #emoP { display:none; }   /* 見ているだけのとき */
   #who { position:absolute; left:50%; bottom:20px; transform:translateX(-50%); pointer-events:auto; display:flex; align-items:center; gap:10px; }
   #who div { height:44px; border:3px solid var(--ink); border-radius:14px; background:var(--paper); display:flex; align-items:center; gap:8px; padding:0 14px 0 6px; font-size:15px; white-space:nowrap; }
   #who img { width:32px; height:32px; border-radius:9px; background:#dff1fb; }
@@ -106,7 +107,7 @@
   /* ===== 視点とボタン配置を変える画面（pad.js） ===== */
   #app.editing > :is(#home, #lobby, #pause, #how, #stg, #tst) { display:none !important; }
   #app.editing #hud { display:block !important; }
-  #app.editing #hud :is(#stk, #knob, .act, #who, #big, #emoP, #card, #gear, #rdy) { display:none !important; }
+  #app.editing #hud :is(#stk, #knob, .act, #who, #big, #card, #gear, #rdy), #app.editing #emoP { display:none !important; }
   #edit { z-index:7; touch-action:none; }
   .gh { position:absolute; bottom:auto; pointer-events:none; }
   .gh.stk { margin:0; } .gh.stk i { left:50%; top:50%; }
@@ -239,6 +240,7 @@
     <div id="who" hidden><button class="btn sq" id="whoP" aria-label="前の人">◀</button><div><img alt=""><span></span></div><button class="btn sq" id="whoN" aria-label="次の人">▶</button></div>
   </div>
   <div id="fade"></div>
+  <button class="act" id="emoR" data-nosfx aria-label="エモート"></button>
   <div id="stg" hidden><em></em><h1></h1><p></p></div>
   <div id="tst" hidden></div>
 
@@ -277,10 +279,11 @@
   <div id="fps" hidden></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=17"></script>
-<script src="../ykg-sfx.js?v=1"></script>
+<script src="../party-beacon.js?v=18"></script>
+<script src="../ykg-sfx.js?v=2"></script>
+<script src="../ykg-emote.js?v=1"></script>
 <!-- 中の部品の番号（?v=）: 部品を変えて公開するときは、全部まとめて 1 つ上げる（古い部品と新しい部品が混ざらないように） -->
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","./sim.js":"./sim.js?v=19","./way.js":"./way.js?v=19","./parts.js":"./parts.js?v=19","./parts4.js":"./parts4.js?v=19","./scene5.js":"./scene5.js?v=19","./gim3.js":"./gim3.js?v=19","./gim4.js":"./gim4.js?v=19","./course4.js":"./course4.js?v=19","./scene6.js":"./scene6.js?v=19","./course3.js":"./course3.js?v=19","./scene.js":"./scene.js?v=19","./scene2.js":"./scene2.js?v=19","./course.js":"./course.js?v=19","./course2.js":"./course2.js?v=19","./gim.js":"./gim.js?v=19","./moves.js":"./moves.js?v=19","./shop.js":"./shop.js?v=19","./shopview.js":"./shopview.js?v=19","./goods3d.js":"./goods3d.js?v=19","./parts3.js":"./parts3.js?v=19","./parts2.js":"./parts2.js?v=19","./scene4.js":"./scene4.js?v=19","./scene3.js":"./scene3.js?v=19","./play.js":"./play.js?v=19","./pad.js":"./pad.js?v=19","./client.js":"./client.js?v=19","./match.js":"./match.js?v=19","./net.js":"./net.js?v=19","./online.js":"./online.js?v=19","./actor.js":"./actor.js?v=19","./chars3d.js":"./chars3d.js?v=19","./face.js":"./face.js?v=19","./icons.js":"./icons.js?v=19","./dev.js":"./dev.js?v=19","./bots.js":"./bots.js?v=19"}}</script>
-<script type="module" src="main.js?v=19"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","./sim.js":"./sim.js?v=21","./way.js":"./way.js?v=21","./parts.js":"./parts.js?v=21","./parts4.js":"./parts4.js?v=21","./scene5.js":"./scene5.js?v=21","./gim3.js":"./gim3.js?v=21","./gim4.js":"./gim4.js?v=21","./course4.js":"./course4.js?v=21","./scene6.js":"./scene6.js?v=21","./course3.js":"./course3.js?v=21","./scene.js":"./scene.js?v=21","./scene2.js":"./scene2.js?v=21","./course.js":"./course.js?v=21","./course2.js":"./course2.js?v=21","./gim.js":"./gim.js?v=21","./moves.js":"./moves.js?v=21","./shop.js":"./shop.js?v=21","./shopview.js":"./shopview.js?v=21","./goods3d.js":"./goods3d.js?v=21","./parts3.js":"./parts3.js?v=21","./parts2.js":"./parts2.js?v=21","./scene4.js":"./scene4.js?v=21","./scene3.js":"./scene3.js?v=21","./play.js":"./play.js?v=21","./pad.js":"./pad.js?v=21","./client.js":"./client.js?v=21","./match.js":"./match.js?v=21","./net.js":"./net.js?v=21","./online.js":"./online.js?v=21","./actor.js":"./actor.js?v=21","./chars3d.js":"./chars3d.js?v=21","./face.js":"./face.js?v=21","./icons.js":"./icons.js?v=21","./dev.js":"./dev.js?v=21","./bots.js":"./bots.js?v=21"}}</script>
+<script type="module" src="main.js?v=21"></script>
 </body>
 </html>

@@ -501,8 +501,8 @@ html.vshort .card.rc{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;paddi
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=17"></script>
-<script src="../ykg-sfx.js?v=1"></script>
+<script src="../party-beacon.js?v=18"></script>
+<script src="../ykg-sfx.js?v=2"></script>
 <script src="../ykg-ui.js?v=1"></script>
 <script>window.YkgUI||(window.YkgUI={active:false,icon:k=>({menu:"≡",back:"←",snd:"♪",mute:"×",help:"?"}[k]||""),menuButton(o){const b=document.createElement("button");b.type="button";b.className="yu-mb";b.style.cssText="position:absolute;left:8px;top:8px;width:46px;height:44px;z-index:5;pointer-events:auto;color:#222;background:#fff;border:2px solid #222;border-radius:8px;font:900 24px/1 sans-serif";b.textContent="≡";b.onclick=()=>o.onTap();return b},corner(){const d=document.createElement("div");d.refresh=()=>{};return d},open(o){const x=o.items&&o.items.exit;setTimeout(()=>{const y=confirm("退出しますか？");if(o.onClose)o.onClose(y?"move":"resume");if(y&&x)x()},0)},close(){}})</script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
@@ -919,7 +919,7 @@ let mode = "none";        // local / host / client
 let screen = "menu";      // menu / connecting / lobby / game
 let peer = null, hostConn = null, hostUch = null, posQ = 0;
 // 2026-12-22 弾のずれをなくす: 行って帰ってくる時間（rtt）と、ホストの時計を見て、弾を「ホストで当たりを決めるとき」の場所に出す
-const LAGC = { rtt: 0, off: null, pingT: 0, ver: 0 };   // rtt = 往復の時間（ms）/ off = ホストの時計とのずれ（いちばん早く届いたもの）/ ver = ホストの版
+const LAGC = { rtt: 0, off: null, pingT: 0, ver: 0, bad: 0 };   // rtt = 往復の時間（ms）/ off = ホストの時計とのずれ（いちばん早く届いたもの）/ ver = ホストの版
 const minTrack = (v, s, k) => v == null || s < v ? s : v + (s - v) * k;   // いちばん小さい値を覚える（少しずつ忘れる）
 let snapQ = 0, lastSnapQ = -1, snapAt = 0;   // 2026-12-13: スナップショットの番号（ホストが付ける / 参加者が最後に使った番号）と、届いた時刻
 const host = { code: "", conns: new Map(), specs: new Map(), nextId: 1, playing: false, bots: 1, stage: "random", team: false, tm: new Map(), cpuLv: 1, loads: new Map(), match: null, left: [] };
@@ -965,7 +965,7 @@ function sendSnap() {
 // 2026-11-29: 観戦席。だれでも（ホストも）自分で座ったり、遊ぶ側にもどったりできる
 function hostSeat(id, to) {
   if (host.playing && !overInfo) return;
-  if (host.playing && overInfo) goLobby();
+  if (host.playing && overInfo && id === myId) goLobby();
   const base = host.hostSpec ? 0 : 1;
   if (id === myId) {
     if (to === "spec") { host.hostSpec = true; spectating = true; }
@@ -998,10 +998,13 @@ function hostLobby() {
   host.bots = Math.max(0, Math.min(host.bots, MAX_PLAYERS - base - host.conns.size));
   lobbyPs = host.hostSpec ? [] : [{ id: 0, name: myName() }];
   for (const [id, c] of host.conns) lobbyPs.push({ id, name: c.pname });
-  for (let i = 0; i < host.bots; i++) lobbyPs.push({ id: 100 + i, name: "CPU-" + "ABC"[i], bot: true });
+  for (let i = 0; i < host.bots; i++) lobbyPs.push({ id: 100 + i, name: "CPU-" + "ABCD"[i], bot: true });
   assignTeams(lobbyPs);
   lobbySpecs = (host.hostSpec ? [myName()] : []).concat([...host.specs.values()].map(c => c.pname));
-  broadcast({ t: "lobby", ps: lobbyPs, code: host.code, specs: lobbySpecs, stage: host.stage, team: host.team, lv: host.cpuLv });
+  const m = { t: "lobby", ps: lobbyPs, code: host.code, specs: lobbySpecs, stage: host.stage, team: host.team, lv: host.cpuLv };
+  if (host.playing && G && G.phase === "done") {   // ホストがまだ結果を見ている: 結果を見ている人は動かさず、あとから来た人にだけ送る（2026-12-27。前は、1 人ぬけると全員が待合室へ移っていた）
+    for (const c of [...host.conns.values(), ...host.specs.values()]) if (c.late) try { c.send(m); } catch (e) {}
+  } else broadcast(m);
 }
 function assignTeams(list) {
   for (const id of [...host.tm.keys()]) if (!list.some(p => p.id === id)) host.tm.delete(id);
@@ -1015,8 +1018,8 @@ function goLobby() { lobbyAt = performance.now(); clearLeft(); clearGame(); host
 // to: 0=赤 1=青（省略すると反対側へ）。試合が終わった画面からでも変えられる（部屋にもどる）
 function swapTeam(id, to) {
   if (!host.tm.has(id)) return;
-  if (host.playing && overInfo) goLobby();
-  if (host.playing) return;
+  if (host.playing && overInfo && id === myId) goLobby();
+  if (host.playing && !overInfo) return;
   host.tm.set(id, to === 0 || to === 1 ? to : 1 - host.tm.get(id)); hostLobby(); if (screen === "lobby") renderUI();
 }
 const teamCount = k => lobbyPs.filter(p => p.tm === k).length;
@@ -1207,6 +1210,7 @@ function finishMatch(forced) {
   if (winners.length) partyReport(M.players.filter(p => human(p) && winners.includes(p.id)).map(p => p.name), M.players.filter(p => human(p) && !winners.includes(p.id)).map(p => p.name));
   const ps = M.players.map(p => ({ id: p.id, name: p.name, tm: p.tm, color: p.color, wins: M.score.get(p.id) || 0, gone: !!p.gone }))
     .sort((a, b) => (winners.includes(b.id) - winners.includes(a.id)) || (b.wins - a.wins));
+  for (const c of [...host.conns.values(), ...host.specs.values()]) c.late = false;   // この結果を見ている人（あとから来た人だけ、late = true になる）
   broadcast({ t: "over", ps, winners, team: M.team ? wteam : undefined, ts: M.teamScore, hist: M.hist || [] });
 }
 function hostHandle(id, m) {
@@ -1266,7 +1270,7 @@ function hostReturn(conn, m) {   // 戻ってきた人なら、席を返して t
   if (old) { host.conns.delete(id); old.pid = 0; setTimeout(() => { try { old.close(); } catch (e) {} }, 100); } else host.left = host.left.filter(r => r !== rec);
   conn.pid = id; conn.pname = old ? old.pname : rec.name; conn.spec = false; host.conns.set(id, conn); host.loads.set(id, fixLoad(m.load));
   conn.send({ t: "welcome", you: id }); sfx("join");
-  if (!live) { hostLobby(); return true; }
+  if (!live) { conn.late = true; hostLobby(); return true; }
   const p = M.players.find(q => q.id === id); if (p) p.gone = false;
   broadcast({ t: "ev", e: "back", id });
   const t = G && G.tanks.get(id); if (t) { t.posQ = 0; t.fids = null; t.off = null; }
@@ -1290,7 +1294,7 @@ function hostTick(dt) {
   } else if (G.phase === "play") {
     G.tleft -= dt;
     if (G.endAt && G.time >= G.endAt) finishRound(false);
-    else if (G.tleft <= 0) finishRound(true);
+    else if (G.tleft <= 0 && !G.endAt) finishRound(true);   // 決着がついたあとの 1 秒の間に時間が切れても、時間切れにしない
   } else if (G.phase === "end") {
     if (G.over && G.t >= 2.6) finishMatch();
     return;
@@ -1633,7 +1637,10 @@ function applySnap(m) {
     t.tx = x; t.tz = z; t.th = h; t.ttu = tu; t.alive = !!al; t.tvx = +vx || 0; t.tvz = +vz || 0; t.cur = cu | 0;
   }
   const seen = new Set();
-  if (m.h != null) LAGC.off = minTrack(LAGC.off, snapAt - m.h, 0.002);
+  if (m.h != null) {
+    const d = snapAt - m.h; if (LAGC.off != null && d - LAGC.off > 250) { if (++LAGC.bad > 20) { LAGC.off = d; LAGC.bad = 0; } } else LAGC.bad = 0;   // ホストのスマホが眠ると、時計がずれたままになる: 続けてずれていたら合わせ直す（2026-12-27）
+    LAGC.off = minTrack(LAGC.off, d, 0.002);
+  }
   for (const [id, ow, cid, ty, x, z, vx, vz, bnc, age] of m.b) {
     seen.add(id);
     let b = S.bullets.get(id);
@@ -1728,6 +1735,7 @@ function startHost() {
           if (host.playing && host.match) {
             if (G && G.phase !== "done") conn.send(roundMsg());
             if (host.match.waiting) conn.send(prepMsg(!G));
+            if (G && G.phase === "done") { conn.late = true; hostLobby(); }
           } else hostLobby();
           return;
         }
@@ -1784,7 +1792,7 @@ function startPractice(train) {
   mode = "local"; myId = 0; spectating = false; host.code = ""; host.bots = practiceBots; host.stage = practiceStage; host.team = practiceTeam; host.cpuLv = practiceLv; host.tm.clear();
   host.loads.clear(); host.loads.set(0, LOAD);
   lobbyPs = [{ id: 0, name: myName() }];
-  for (let i = 0; i < practiceBots; i++) lobbyPs.push({ id: 100 + i, name: "CPU-" + "ABC"[i], bot: true });
+  for (let i = 0; i < practiceBots; i++) lobbyPs.push({ id: 100 + i, name: "CPU-" + "ABCD"[i], bot: true });
   if (practiceTeam) { const c = [0, 0]; c[practiceSide]++; host.tm.set(0, practiceSide); for (const p of lobbyPs.slice(1)) { const k = c[0] <= c[1] ? 0 : 1; c[k]++; host.tm.set(p.id, k); } }
   assignTeams(lobbyPs);
   hostStart();
@@ -3152,7 +3160,7 @@ function lobbyHTML() {
   const card = `<div class="lcard${isHost ? "" : " ro"}">
     <div class="lbl">ステージ</div><div class="opts">${Object.entries(STAGES).map(([k, n]) => opt("hs", k, n, k === host.stage)).join("")}</div>
     <div class="lbl">ルール</div><div class="opts">${opt("ht", 0, "個人戦", !team)}${opt("ht", 1, "チーム戦", team)}<span class="plain">3本先取</span></div>
-    <div class="lbl">CPU <small>${host.bots}体</small></div><div class="opts">${LV.map((l, i) => opt("hl", i, l.name, i === host.cpuLv)).join("")}
+    <div class="lbl">CPU <small>${lobbyPs.filter(p => p.bot).length}体</small></div><div class="opts">${LV.map((l, i) => opt("hl", i, l.name, i === host.cpuLv)).join("")}
       ${isHost ? `<button class="add" data-a="bot+" ${lobbyPs.length >= MAX_PLAYERS ? "disabled" : ""}>＋追加</button><button class="add" data-a="bot-" ${host.bots ? "" : "disabled"}>－へらす</button>` : ""}</div>
 </div>`;
   const ticket = `<div class="ticket"><small>${PARTY ? "" : "部屋番号"}</small><b>${esc(PARTY ? "パーティ" : host.code)}</b><i></i>${isHost && !PARTY ? `<button data-a="share">招待リンクを送る</button>` : `<span>${lobbyPs.length} / ${MAX_PLAYERS}人</span>`}</div>`;
@@ -3388,7 +3396,7 @@ $("screen").addEventListener("click", async e => {
   else if (a === "games") toGames();
   else if (a === "noop") return;
   else if (a === "go-setup") { fixName(); errMsg = ""; screen = "setup"; renderUI(); }
-  else if (a === "go-train") { fixName(); errMsg = ""; startPractice(true); }
+  else if (a === "go-train") { fixName(); errMsg = ""; if (screen === "stages" && !HALF[practiceStage]) practiceStage = Object.keys(HALF)[0];   /* 「ステージを見る」で出ているステージで始める */ startPractice(true); }
   else if (a === "go-stages") { screen = "stages"; renderUI(); }
   else if (a.startsWith("sv-")) { practiceStage = STAGES[a.slice(3)] ? a.slice(3) : "plaza"; store.set("tank-stage", practiceStage); renderUI(); }
   else if (a === "online") { onlineOpen = true; renderUI(); }
@@ -3486,7 +3494,8 @@ function gEquip(key, k) {
 }
 function gStep(key, d) { const n = PARTS[catOf(key)].length; gEquip(key, (gTmp[key] + d + n) % n); }
 function gDown(e) {
-  if (gDrag || (e.pointerType === "mouse" && e.button)) return;
+  if (e.pointerType === "mouse" && e.button) return;
+  if (gDrag) { if (!e.isPrimary && e.pointerId !== gDrag.id) return; gDrop(); }   // 離した知らせがぬけて残っていた指は、次に触ったときに捨てる（2026-12-27）
   const it = e.target.closest(".gcard"), sl = e.target.closest(".gslot"); if (!it && !sl) return;
   const q = toLocal(e.clientX, e.clientY), from = sl ? sl.dataset.s : null;
   gDrag = { id: e.pointerId, c: it ? it.dataset.c : catOf(from), k: it ? +it.dataset.k : gTmp[from], from, x: q.x, y: q.y, el: null };

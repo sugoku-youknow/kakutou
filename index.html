@@ -12,9 +12,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=3">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
 <title>you know games</title>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","./plaza/world.js":"./plaza/world.js?v=1","./plaza/actor.js":"./plaza/actor.js?v=1","./plaza/kit.js":"./plaza/kit.js?v=1","./plaza/props.js":"./plaza/props.js?v=1"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","./plaza/world.js":"./plaza/world.js?v=1","./plaza/actor.js":"./plaza/actor.js?v=2","./plaza/kit.js":"./plaza/kit.js?v=1","./plaza/props.js":"./plaza/props.js?v=1"}}</script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="party-beacon.js?v=17"></script>
+<script src="party-beacon.js?v=18"></script>
 <script src="plaza/vote.js?v=1"></script>
 <script>
 // 招待リンクの読みかえ。前からの「?zone=」（シールドファイト）と「?room=」（ジェンガ）は、そのゲームのページへそのまま送る
@@ -175,7 +175,7 @@
     .partybtn { margin-top:16px; padding:10px; } button.install { margin-top:10px; } .foot { margin-top:10px; }
   }
 </style>
-<link rel="stylesheet" href="plaza/plaza.css?v=2">
+<link rel="stylesheet" href="plaza/plaza.css?v=3">
 </head>
 <body>
 <div id="pz" hidden><div class="pz-cover"><div class="dots"><i></i><i></i><i></i></div></div></div>
@@ -546,12 +546,14 @@ function hostParty(code, again) {
         const tab = typeof m.tab === "string" ? m.tab.slice(0, 20) : "", old = tab ? [...guests].find(([k, q]) => k !== conn.peer && q.tab === tab) : null;
         if (old) { guests.delete(old[0]); try { old[1].conn.send({ t: "dup" }); } catch (x) {} setTimeout(() => { try { old[1].conn.close(); } catch (x) {} }, 300); }
         const name = uniqueName(cleanName(m.name), conn.peer), id = g ? g.id : tabIds.get(tab) ?? nextId++; if (tab) tabIds.set(tab, id);
+        // 切れている間に名前を変えて入り直した人は、成績の行も付けかえる（2026-12-27）
+        const ask = cleanName(m.name), was = tab && tabNames.get(tab); if (was && was.ask !== ask) renameStats(was.name, name); if (tab) tabNames.set(tab, { ask, name });
         const me = { conn, name, spec: !!m.spec, av: clampAv(m.av), id, tab, pz: !!m.pz, v: m.spec ? null : voteKey(m.v), seen: Date.now(), away: false };
         guests.set(conn.peer, me); if (me.pz) me.u = lossy(conn, a => guestPos(me, a));
         conn.send({ t: "you", name, id }); sendMembers(); if (goingTo) conn.send({ t: "go", game: goingTo });
       } else if (m.t === "name" && g) {
         const name = uniqueName(cleanName(m.name), conn.peer);
-        renameStats(g.name, name); g.name = name;
+        renameStats(g.name, name); g.name = name; if (g.tab) tabNames.set(g.tab, { ask: cleanName(m.name), name });
         conn.send({ t: "you", name }); sendMembers();
       } else if (m.t === "av" && g) { g.av = clampAv(m.av); sendMembers(); }
       else if (m.t === "spec" && g) { g.spec = !!m.spec; if (g.spec) g.v = null; sendMembers(); }
@@ -582,7 +584,7 @@ function startGame(game) {
 // ---------- 広場（2026-12-23） ----------
 // ホストは、投票・抽選の判定と、みんなの位置の中継をする。位置は「落としてよい通り道」で送る（届かなくても次がすぐ来る）
 const pzEl = document.getElementById("pz"), pzOn = () => !pzEl.hidden;
-let PZ = null, pzLoad = null, pzDead = false, myId = null, myVote = null, voteAt = 0, nextId = 1; const tabIds = new Map();   // ホスト: タブの印 → 番号（入り直しても同じ番号）
+let PZ = null, pzLoad = null, pzDead = false, myId = null, myVote = null, voteAt = 0, nextId = 1; const tabNames = new Map(), tabIds = new Map();   // ホスト: タブの印 → 番号（入り直しても同じ番号）
 const partyGames = () => { const f = (q, sub) => [...document.querySelectorAll(q + " a.game[data-party]")].map(a => ({ key: a.getAttribute("href"), name: a.querySelector(".name").textContent.trim(), label: a.querySelector(".name").innerHTML, html: a.querySelector(".icon").innerHTML, sub })); return [...f(".store", false), ...f("#foldergames", true)]; };
 const voteKey = k => typeof k === "string" && partyGames().some(g => g.key === k) ? k : null;
 const VOTE = new PlazaVote({ send: m => { toGuests(m); plazaMsg(m); }, go: startGame });
@@ -615,9 +617,10 @@ function castVote(k) {
   if (party.role === "host") { sendMembers(); return; }
   try { hostConn?.send({ t: "vote", g: k }); } catch (e) {} members = members.map(m => m.id === myId ? { ...m, v: k } : m); render();
 }
-const loadCode = () => import("./plaza/plaza.js?v=4");
+const loadCode = () => import("./plaza/plaza.js?v=5");
 async function loadPlaza() {
-  if (!window.YkgSfx) await new Promise(r => { const s = document.createElement("script"); s.src = "ykg-sfx.js?v=1"; s.onload = s.onerror = r; document.head.appendChild(s); });
+  if (!window.YkgSfx) await new Promise(r => { const s = document.createElement("script"); s.src = "ykg-sfx.js?v=2"; s.onload = s.onerror = r; document.head.appendChild(s); });
+  if (!window.YkgEmote) await new Promise(r => { const s = document.createElement("script"); s.src = "ykg-emote.js?v=1"; s.onload = s.onerror = r; document.head.appendChild(s); });   // エモート（読めなくても広場は動く）
   const { createPlaza } = await loadCode();
   return createPlaza({ root: pzEl, games: partyGames(), sheet: sheetEl, dbg: /[?&]pzdbg/.test(location.search),
     me: () => ({ id: party && party.role === "host" ? 0 : myId, name: party ? party.name : "", av: myAv(), spec: !!(party && party.spec), host: !!party && party.role === "host", v: myVote }),
@@ -684,7 +687,7 @@ function connectHost() {
   c.on("close", () => { if (hostConn !== c || !party || !c.opened) return; status = "looking"; members = []; plazaMsg({ t: "vs", ph: "open" }); render(); setTimeout(connectHost, 1500); });
 }
 function leaveParty() {
-  VOTE.close(); myVote = myId = null; nextId = 1; tabIds.clear(); hostReady = false; fresh.clear(); errMsg = "";
+  VOTE.close(); myVote = myId = null; nextId = 1; tabIds.clear(); tabNames.clear(); hostReady = false; fresh.clear(); errMsg = "";
   party = null; partyStore.set(null); members = []; status = ""; errMsg = ""; guests.clear(); stats = {}; showStats = false;
   sjson.set("ykg-stats", null); sjson.set("ykg-results", null);
   try { peer?.destroy(); } catch (e) {} peer = null; hostConn = null;

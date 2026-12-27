@@ -298,8 +298,8 @@
 <body>
 <div id="app"></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=17"></script>
-<script src="../ykg-sfx.js?v=1"></script>
+<script src="../party-beacon.js?v=18"></script>
+<script src="../ykg-sfx.js?v=2"></script>
 <script src="../ykg-ui.js?v=1"></script>
 <script>window.YkgUI||(window.YkgUI={active:false,icon:k=>({menu:"≡",back:"←",snd:"♪",mute:"×",help:"?"}[k]||""),menuButton(o){const b=document.createElement("button");b.type="button";b.className="yu-mb";b.style.cssText="position:absolute;left:8px;top:8px;width:46px;height:44px;z-index:5;pointer-events:auto;color:#222;background:#fff;border:2px solid #222;border-radius:8px;font:900 24px/1 sans-serif";b.textContent="≡";b.onclick=()=>o.onTap();return b},corner(){const d=document.createElement("div");d.refresh=()=>{};return d},open(o){const x=o.items&&o.items.exit;setTimeout(()=>{const y=confirm("退出しますか？");if(o.onClose)o.onClose(y?"move":"resume");if(y&&x)x()},0)},close(){}})</script>
 <script>
@@ -669,9 +669,10 @@
     if(role === 'host'){
       if(hostLocalClosed) return;
       hostLocalClosed = true; render();
-      graceTimer = later(function(){
+      graceTimer = later(function closeRound(){
         graceTimer = null;
         if(!state || state.status !== 'playing' || roundClosed) return;
+        if(spPend){ graceTimer = later(closeRound, 30); return; }   // ホストの必殺技が決まるのを待っている間は、締め切らない（押したのに消えないように）
         roundClosed = true;
         if(!hostPending.p1) hostPending.p1 = moveForAction('barrier');
         if(!hostPending.p2) hostPending.p2 = moveForAction('barrier');
@@ -1086,6 +1087,8 @@
     if(msg.type === 'special-win'){
       if(!state || state.status!=='playing' || msg.round!==state.round || roundClosed || specialAnimating) return;
       if(state.players.p2.charge < state.players.p2.maxCharge) return;
+      if(spPend && !(+msg.at < spPend)) return;   // ほぼ同時: ホストのほうが先に押していた
+      spPend = 0;
       clearRoundTimer(); stopTimerBarAnimation();
       state.status='special';
       state.winner='p2';
@@ -1493,13 +1496,27 @@
     render();
   }
 
+  // 2026-12-27: ほぼ同時に押したときは、先に押した人の勝ち。前は、届くまでの時間のぶんだけ、いつもホストが先になっていた。
+  // ホストは、ゲストの知らせが届くまでの時間（往復の半分＋少し）だけ待ってから決める。spPend = ホストが押した時刻
+  var spPend = 0;
   function useSpecialWin(){
-    if(!state || state.status!=='playing' || specialAnimating) return;
+    if(!state || state.status!=='playing' || specialAnimating || spPend) return;
     var myKey=role==='host'?'p1':'p2'; var me=state.players[myKey];
     if(me.charge < me.maxCharge) return;
     if(role==='host'){
       if(roundClosed) return;
       clearRoundTimer(); stopTimerBarAnimation();
+      if(conn && conn.open){
+        var at = spPend = Date.now(), r0 = state.round;
+        setTimeout(function(){ if(spPend !== at) return; spPend = 0; if(state && state.status==='playing' && state.round===r0 && !roundClosed) hostSpecial(); }, Math.min(260, (guestRtt || 0) / 2 + 40));
+        return;
+      }
+      hostSpecial();
+    }else{
+      conn.send({type:'special-win',round:state.round,at:Date.now()+hostClockOffset});
+    }
+  }
+  function hostSpecial(){
       // 必殺技演出中であることをホストのstateにも即時反映し、
       // ゲスト側が「playing」のまま取り残されないようにする。
       state.status='special';
@@ -1507,9 +1524,6 @@
       state.specialEndsAt=Date.now()+SPECIAL_TOTAL_MS;
       startSpecialAnimation('p1',SPECIAL_TOTAL_MS);
       if(conn) conn.send({type:'state',state:state});
-    }else{
-      conn.send({type:'special-win',round:state.round});
-    }
   }
 
   function pickMove(action){

@@ -290,16 +290,16 @@ game.onImpact = (v) => {
 document.getElementById('btn-start-game').addEventListener('click', () => {
   try { game.startAsHost(); } catch (e) { console.error(e); }
 });
-const leave = () => { if (PARTY) { toGames(); return; } network.leave(); location.reload(); };
+const leave = () => { if (PARTY) { toGames(); return; } network.onHostLost = () => {}; network.leave();   /* 自分でぬけたときは「切れました」を出さない */ location.reload(); };
 document.getElementById('btn-leave-waiting').addEventListener('click', leave);
 document.getElementById('btn-back-to-lobby').addEventListener('click', () => {
   if (network.local) { startCpuGame(); return; }   // CPU と対戦: 同じ設定でもう一回
   if (PARTY && network.isHost) { setupWaitingScreen(true); showScreen('waiting'); game.phase = 'lobby'; return; }   // ホスト: もう一回（同じ部屋で）
   if (PARTY) { setupWaitingScreen(false); showScreen('waiting'); game.phase = 'lobby'; return; }
-  location.reload();
+  setupWaitingScreen(network.isHost); showScreen('waiting'); game.phase = 'lobby';   // 2026-12-27: ふつうの部屋でも、同じ部屋でもう一回（前はページを開き直して、みんな追い出されていた）
 });
 document.getElementById('btn-games').addEventListener('click', toGames);
-document.getElementById('btn-games-end').addEventListener('click', () => { if (network.local) location.reload(); else toGames(); });
+document.getElementById('btn-games-end').addEventListener('click', () => { if (PARTY) toGames(); else if (network.local) location.reload(); else leave(); });
 
 // ---- ゲーム画面: キャンバス描画 ---------------------------------------
 const canvas = document.getElementById('game-canvas');
@@ -602,13 +602,13 @@ game.onPhaseChange = (phase) => {
     const msg = $('ended-message'), counts = game.finalCounts || [], draw = game.teams ? new Set(game.winnerZones.map((z) => game.teams[z])).size !== 1 : game.winnerZones.length > 1;
     const won = game.myZone != null && game.winnerZones.includes(game.myZone), watch = game.myZone == null;
     let head, sub = '';
-    if (draw) head = 'ひきわけ';
+    if (draw && (won || watch || game.teams)) head = 'ひきわけ';   // 3〜4 人で 2 人が同率 1 位のとき、負けた人は「負け…」（2026-12-27）
     else if (watch) head = game.teams ? `${TEAM_NAMES[game.teams[game.winnerZones[0]]]}の勝ち` : 'おしまい';
     else head = won ? '勝ち!' : '負け…';
     if (game.teams) { const tt = game.teamTotals(counts); sub = `あか ${tt[0]} ／ あお ${tt[1]}`; }
     else if (!counts.some((c) => c === 0)) sub = game.timeLeftMs > 1500 ? '相手が退出' : '時間切れ';   // 残り時間があるのに終わった = 相手が抜けた
-    if (!watch) sfx(won ? (draw ? 'draw' : 'win') : 'lose');   // 2026-11-13: 観戦の人は鳴らさない
-    endHead = { text: head, colors: draw ? ['#e0a83a', '#3f7fc4', '#e2703a', '#4caf7d'] : won || watch ? ['#e2703a', '#e0a83a', '#c8402c', '#4caf7d'] : ['#56779c', '#6b86a6', '#56779c'] };
+    if (!watch) sfx(draw && (won || game.teams) ? 'draw' : won ? 'win' : 'lose');   // 2026-11-13: 観戦の人は鳴らさない
+    endHead = { text: head, colors: head === 'ひきわけ' ? ['#e0a83a', '#3f7fc4', '#e2703a', '#4caf7d'] : won || watch ? ['#e2703a', '#e0a83a', '#c8402c', '#4caf7d'] : ['#56779c', '#6b86a6', '#56779c'] };
     $('ended-text').textContent = head;
     msg.innerHTML = '';
     const orderZ = counts.map((_, z) => z).sort((a, b) => (game.winnerZones.includes(b) - game.winnerZones.includes(a)) || counts[a] - counts[b] || a - b);
@@ -622,9 +622,9 @@ game.onPhaseChange = (phase) => {
       msg.appendChild(row);
     });
     if (sub) { const p = document.createElement('p'); p.textContent = sub; msg.appendChild(p); }
-    document.getElementById('btn-back-to-lobby').firstElementChild.textContent = network.local ? 'もう一回' : PARTY ? (network.isHost ? 'もう一回' : '待機画面へ') : 'さいしょの画面へ';
-    document.getElementById('btn-games-end').classList.toggle('hidden', !PARTY && !network.local);
-    document.getElementById('btn-games-end').firstElementChild.textContent = network.local ? 'メニューへ' : 'ゲーム一覧へ';
+    document.getElementById('btn-back-to-lobby').firstElementChild.textContent = network.local ? 'もう一回' : network.isHost ? 'もう一回' : '待機画面へ';
+    document.getElementById('btn-games-end').classList.remove('hidden');
+    document.getElementById('btn-games-end').firstElementChild.textContent = network.local ? 'メニューへ' : PARTY ? 'ゲーム一覧へ' : '部屋をぬける';
     showScreen('ended');
   }
 };

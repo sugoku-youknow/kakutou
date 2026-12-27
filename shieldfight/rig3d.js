@@ -151,6 +151,28 @@ class Skel {
 // 角度の一覧（なめらかにつなぐ）。x: 前後（＋ = 前へ倒す）、z: 左右
 const CH = ["ox", "oy", "roll", "lean", "yaw", "hy", "tx", "ty", "tz", "hx", "hyw", "hz", "aRx", "aRz", "eR", "aLx", "aLz", "eL", "lRx", "lRz", "kR", "lLx", "lLz", "kL", "sy", "gx", "gy", "ga", "gl", "ikR", "ikL", "sx2", "sh"], CI = Object.fromEntries(CH.map((n, i) => [n, i]));
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
+// エモート（2026-12-27）: 種類・長さ・絵は ../ykg-emote.js と同じ番号。ここは、この骨の人形のための動き。返すのは角度の一覧（CH）と own（体の軸まわりの回転）。H = 頭のてっぺんの高さ
+const EMO_REST = { ox: 0, oy: 0, roll: 0, lean: 0, yaw: 0.6, hy: 0, tx: 0, ty: 0, tz: 0, hx: 0, hyw: 0, hz: 0, aRx: 0, aRz: -0.1, eR: -0.2, aLx: 0, aLz: 0.1, eL: -0.2, lRx: 0, lRz: -0.06, kR: 0.1, lLx: 0, lLz: 0.06, kL: 0.1, sy: 1, gl: 0, ikR: 0, ikL: 0 };
+const TAU = PI * 2, sm = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }, hopU = v => { v = clamp(v, 0, 1); return 4 * v * (1 - v); }, near0 = a => a - TAU * Math.round(a / TAU);
+// 頭のてっぺん（帽子や髪もふくむ）の高さ。さかさになったとき、地面にめりこまないように使う
+function topOf(F) { if (F.topY) return F.topY; const k = F.o.scale || 1, p = F.mesh.geometry.attributes.position, a = F.mesh.geometry.attributes.aA; let y = 40; const up = new Set([BI.head, BI.torso, ...["x1", "x2", "x3"].filter(n => F.par[n] === "head").map(n => BI[n])]); for (let i = 0; i < p.count; i++) { if (up.has(a.getX(i))) y = Math.max(y, p.getY(i)); } return F.topY = clamp(y * k, 40, 96); }
+function emoPose(k, t, T, H, g) {
+  const S = Math.sin, C = Math.cos, io = d => sm(t / d) * (1 - sm((t - T + d) / d)), kick = d => S(PI * clamp(t / d, 0, 1)) + S(PI * clamp((t - T + d) / d, 0, 1)); Object.assign(g, EMO_REST); g.own = 0;
+  const arms = (x, z, el) => { g.aRx = g.aLx = x; g.aRz = z; g.aLz = -z; g.eR = g.eL = el; }, legs = (x, z, kn) => { g.lRx = g.lLx = x; g.lRz = -z; g.lLz = z; g.kR = g.kL = kn; };   // z: 腕は ＋ で内へ、足は ＋ で外へ
+  if (k === 1) { const s = S(t * 19); g.tx = -0.32 + s * 0.07; g.hx = -0.3 + s * 0.09; g.oy = Math.abs(s) * 2.2; arms(-0.75, 0.3 + s * 0.06, -1.25); legs(-0.12, 0.1, 0.25); }
+  else if (k === 2) { const s = S(t * 9); g.tx = 0.34; g.hx = 0.4; g.hz = s * 0.08; g.tz = s * 0.05; g.hy = -1.2; arms(-2.0, 0.34, -1.15); legs(-0.2, 0.06, 0.45); }
+  else if (k === 3) { const c = 0.5 + 0.5 * C(t * 17); g.oy = Math.abs(S(t * 8.5)) * 2.4; g.hz = S(t * 4.2) * 0.14; g.tz = S(t * 4.2) * 0.06; arms(-1.45, -0.35 + 0.95 * c, -0.25); }
+  else if (k === 4) { const a = t * 14, q = t * 1.15, s = Math.floor(q) % 2 ? -1 : 1, i = q % 1, w = s * (sm(i / 0.3) * 2 - 1); g.ox = w * 7; g.oy = hopU(i / 0.3) * 7 + Math.abs(S(t * 7.2)) * 1.5; g.yaw = 0.35 + w * 0.6; g.tz = -w * 0.2; g.hz = w * 0.14; g.sy = 1 - 0.1 * Math.max(0, 1 - Math.abs(i - 0.36) * 9);
+    g.aRx = -1.35 + S(a) * 0.75; g.aLx = -1.35 - S(a) * 0.75; g.aRz = 0.35 + C(a) * 0.3; g.aLz = -0.35 + C(a) * 0.3; g.eR = -0.9 + C(a) * 0.4; g.eL = -0.9 - C(a) * 0.4; g.lRz = w > 0 ? -0.08 : -0.55; g.lLz = w > 0 ? 0.55 : 0.08; }
+  else if (k === 5) { const s = S(t * 9), h = Math.abs(s); g.hy = -6.5 + h * 1.5; g.oy = h * 7; g.tx = -0.18; g.tz = s * 0.12; g.hz = -s * 0.14; g.yaw = 0.7; g.aRx = -1.35; g.aLx = -1.2; g.aRz = 0.75; g.aLz = -0.75; g.eR = g.eL = -0.95; const f = (n, v) => { g["l" + n + "x"] = -1.75 + 0.2 * v; g["k" + n] = 2.15 * (1 - v); }; f("R", sm(s)); f("L", sm(-s)); }
+  else if (k === 6) { const u = io(0.45), w = S(t * 6) * 0.25; g.roll = PI * u; g.oy = (H - 60) * u + 14 * kick(0.45); g.yaw = 0.6 + near0(TAU * 6 * t / T); arms(0, -1.9 * u, -0.1); g.lRx = w * u; g.lLx = -w * u; g.lRz = -1.05 * u; g.lLz = 1.05 * u; g.kR = g.kL = 0.1; }
+  else if (k === 7) { const u = io(0.4), a = TAU * 5 * t / T, s = S(a), y = 0.6 + near0(-TAU * 4 * t / T); g.lean = -1.42 * u; g.yaw = y; g.own = near0(a) * u; g.ox = 29 * S(y) * u; g.oy = 14 * u + 8 * kick(0.4); arms(-0.4 * u, -1.15 * u, -0.1); g.lRx = -0.45 * s * u; g.lLx = 0.45 * s * u; g.lRz = -1.05 * u; g.lLz = 1.05 * u; g.kR = g.kL = 0.05; }
+  else if (k === 8) { const u = t / 0.72 % 1, a = TAU * u; g.roll = -a; g.yaw = 0.95; g.oy = (H - 58) * (1 - C(a)) / 2 + 17 * Math.abs(S(a)); g.hx = -0.35 * S(PI * u); g.tx = -0.25 * S(PI * u); const w = sm(u / 0.15) * (1 - sm((u - 0.8) / 0.2)); g.aRx = g.aLx = -2.9 * w; g.eR = g.eL = -0.1; g.lRx = g.lLx = -0.45 * S(a); g.kR = g.kL = 0.35 * Math.abs(S(a)); }
+  else if (k === 9) { const p = t % 1.65, v = clamp((p - 0.35) / 0.8, 0, 1), pre = sm(p / 0.26) * (1 - sm((p - 0.35) / 0.06)), land = sm((p - 1.15) / 0.05) * (1 - sm((p - 1.2) / 0.28)), e = sm(v) * 0.5 + v * 0.5, f = v > 0 && v < 1 ? sm(hopU(v) * 3) : 0;
+    g.roll = -TAU * e; g.yaw = 0.6 + near0(TAU * 2 * e); g.oy = hopU(v) * 42; g.sy = 1 - 0.2 * pre - 0.17 * land; arms(0.9 * pre - 0.9 * f, -0.3 - 0.9 * land + 0.6 * f, -0.2 - 1.0 * f); g.hy = -3 * (pre + land); legs(-0.7 * (pre + land), 0.05 + 0.2 * land, 1.3 * (pre + land) + 0.1); }
+  else { const p = t % 2.6, u = sm(p / 0.8) * (1 - sm((p - 1.9) / 0.45)), l = hopU((p - 2.35) / 0.25), b = p * 5; g.yaw = 0.6 + near0(TAU * 9 * sm(p / 2.4)); g.oy = 20 * u; g.ox = S(b) * 5 * u; g.roll = S(b) * 0.16 * u; arms(0, -0.1 - 1.5 * u, -0.05); g.lRx = -0.7 * u; g.kR = 1.1 * u; g.lLx = 0.2 * u; g.sy = 1 + 0.08 * u - 0.14 * l; }
+  return g;
+}
 export class Anim {
   constructor() { this.v = new Float32Array(CH.length); this.init = false; this.ph = Math.random() * 6; this.f = 1; this.turn = 1; this.blink = 60 + Math.random() * 200; this.cast = 0; this.land = 0; this.flip = 0; this.spin = 0; this.vx = 0; this.vy = 0; this.sway = 0; this.swayV = 0; this.lift = 0; this.tip = [0, 0]; this.grip = [0, 0]; }
   // s: 試合の状態（下の stateOf が作る）。dt: 1 = 1/60 秒
@@ -209,18 +231,21 @@ export class Anim {
     // 布・髪・しっぽのゆれ
     const drag = clamp((spd * 0.09 + (s.ground ? 0 : 0.15)) - (s.vy > 0 && !s.ground ? 0 : 0), 0, 1.1), lf = clamp(s.ground ? 0 : s.vy * 0.07, -0.3, 1.1); this.swayV += ((drag - this.sway) * 0.16 - this.swayV * 0.3) * dt; this.sway += this.swayV * dt; if (!(Math.abs(this.sway) < 4)) this.sway = this.swayV = 0; this.lift += (lf - this.lift) * Math.min(1, 0.2 * dt);
     this.blink -= dt; if (this.blink < -7) this.blink = 90 + Math.random() * 220;
-    this.apply(F, s, t);
+    // エモート: いつもの姿勢（v）はそのままにして、その上に重ねる。s.em = { k, t, T, u: 形の割合 0〜1, sh: 盾を出すか }
+    const E = s.em; if (!E || !(E.u > 0)) { this.own = 0; this.apply(F, s, t); return; }
+    const o = this.ev || (this.ev = { g: {}, v: new Float32Array(CH.length) }), G2 = emoPose(E.k, E.t, E.T, topOf(F), o.g); if (!E.sh) G2.sh = 0; else delete G2.sh; o.v.set(v); for (const n in G2) if (CI[n] !== undefined) { const i = CI[n]; o.v[i] += (G2[n] - o.v[i]) * E.u; }
+    this.own = G2.own * E.u; this.v = o.v; try { this.apply(F, s, t); } finally { this.v = v; }
   }
   apply(F, s, t) {
     const S = F.skel, v = this.v, G = n => v[CI[n]], mo = F.motion, k = F.o.scale || 1, turn = ease(clamp((this.turn + 1) / 2, 0, 1)) * 2 - 1;
     for (let i = 0; i < NB; i++) { S.q[i].identity(); S.s[i].set(1, 1, 1); S.t[i].set(0, 0, 0); }
     // 体ごと: 足もと → 回転（宙返り・きりもみ）→ 向き
     const spin = this.spin + G("roll") + (this.flip > 0 ? -ease(1 - this.flip) * PI * 2 * 0.999 : 0), sy = G("sy"), sx = 1 / Math.sqrt(Math.max(0.5, sy)), c = 30;
-    S.base.makeTranslation(G("ox"), G("oy") + c, 0); if (Math.abs(spin) > 0.001) S.base.multiply(mR.makeRotationZ(-spin)); S.base.multiply(mR.makeTranslation(0, -c, 0)); S.base.multiply(mR.makeRotationY(G("yaw") * turn + (s.yaw || 0))); S.base.multiply(mR.makeScale(sx * k, sy * k, sx * k)); if (G("lean")) S.base.multiply(mR.makeRotationX(G("lean")));
+    S.base.makeTranslation(G("ox"), G("oy") + c, 0); if (Math.abs(spin) > 0.001) S.base.multiply(mR.makeRotationZ(-spin)); S.base.multiply(mR.makeTranslation(0, -c, 0)); S.base.multiply(mR.makeRotationY(G("yaw") * turn + (s.yaw || 0))); S.base.multiply(mR.makeScale(sx * k, sy * k, sx * k)); if (G("lean")) S.base.multiply(mR.makeRotationX(G("lean"))); if (this.own) S.base.multiply(mR.makeRotationY(this.own));
     S.t[BI.hip].y = G("hy"); S.rot("torso", G("tx"), G("ty"), G("tz")); S.rot("head", G("hx") - G("tx") * 0.5, G("hyw") - G("ty") * 0.9 - 0.34 * turn, G("hz"));
     S.rot("uaR", G("aRx"), 0, G("aRz")); S.rot("faR", G("eR"), 0, 0); S.rot("uaL", G("aLx"), 0, G("aLz")); S.rot("faL", G("eL"), 0, 0);
     S.rot("thR", G("lRx"), 0, G("lRz")); S.rot("shR", G("kR"), 0, 0); S.rot("thL", G("lLx"), 0, G("lLz")); S.rot("shL", G("kL"), 0, 0);
-    const X = s.hurt; S.s[BI.eyes].set(1, X ? 0.001 : this.blink < 0 && !mo.noBlink ? 0.12 : 1, X ? 0.001 : 1); if (X) S.s[BI.eyes].x = 0.001; else S.s[BI.eyesX].setScalar(0.001); const O = X || s.shout; S.s[BI.mouth].setScalar(O ? 0.001 : 1); S.s[BI.mouthO].setScalar(O ? 1 : 0.001);
+    const X = s.hurt, FC = !X && s.em && (s.em.k === 1 || s.em.k === 2); S.s[BI.eyes].set(1, X ? 0.001 : (this.blink < 0 || FC) && !mo.noBlink ? 0.12 : 1, X ? 0.001 : 1); if (X) S.s[BI.eyes].x = 0.001; else S.s[BI.eyesX].setScalar(0.001); const O = X || s.shout || FC; S.s[BI.mouth].setScalar(O ? 0.001 : 1); S.s[BI.mouthO].setScalar(O ? 1 : 0.001);
     for (const n of ["x1", "x2", "x3"]) { const m = mo[n]; if (!m) continue; const w = Math.sin(t * (m.sp || 4) + (m.ph || 0)) * (m.wag || 0), a = this.sway, l = this.lift; S.rot(n, (m.rx || 0) + a * (m.drag || 0) + l * (m.lift || 0) + (m.ax ? w : 0), m.ax ? 0 : w * (m.ay === undefined ? 1 : m.ay), m.az ? w * m.az : 0); if (m.pop) S.s[BI[n]].setScalar(1 + Math.sin(t * 9) * m.pop); }
     if (s.prop) s.prop(S, BI, t);
     for (const n of ["hip", "torso", "head"]) S.calc(BI[n]);

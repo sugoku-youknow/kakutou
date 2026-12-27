@@ -58,7 +58,10 @@
   .blowb { position:absolute; right:12px; bottom:calc(env(safe-area-inset-bottom) + 16px); width:108px; height:95px; margin:0; padding:20px 0 0; border:0; border-radius:46%;
     background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 88'%3E%3Cpath d='M27 73C13 73 5 63 7 52 8 43 15 37 23 36 24 22 35 12 48 12c11 0 20 6 24 16 12 0 21 9 21 21 0 13-9 23-22 24z' transform='translate(0 6)' fill='%234a2e14' stroke='%234a2e14' stroke-width='7' stroke-linejoin='round'/%3E%3Cpath d='M27 73C13 73 5 63 7 52 8 43 15 37 23 36 24 22 35 12 48 12c11 0 20 6 24 16 12 0 21 9 21 21 0 13-9 23-22 24z' fill='%23ffffff' stroke='%234a2e14' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M12 58c4 9 10 12 18 12h40c10 0 17-6 20-15-6 5-12 6-20 6H32c-8 0-14 0-20-3z' fill='%23cfeaf8'/%3E%3Cpath d='M34 24c5-6 15-7 18-1 2 5-4 8-7 5M60 27c5-3 11-1 10 4' fill='none' stroke='%234fb2ea' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E") center/100% 100% no-repeat; color:#4a2e14; font-size:20px; font-weight:900; line-height:1.15; box-shadow:none; overflow:visible; filter:none;
     pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }   /* 2026-12-23: pointer-events が抜けていて（#ui は none）、触っても下の 3D の画面に届き、視点が動くだけだった / 2026-12-24: 息の雲の形に */
-  .blowb small { display:block; font-size:11px; font-weight:800; }
+  #emoB { position:fixed; left:12px; bottom:calc(env(safe-area-inset-bottom) + 18px); width:62px; height:62px; margin:0; padding:0; display:grid; place-items:center; z-index:6; border:3px solid #4a2e14; border-radius:50%; background:#ffe3a8; box-shadow:0 4px 0 #4a2e14; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }   /* エモート（ほかの人の番と、結果の画面だけ） */
+  #emoB[hidden] { display:none; } #emoB:active, #emoB.on { background:#ffd23a; } #emoB.sc { top:calc(env(safe-area-inset-top) + 10px); bottom:auto; width:54px; height:54px; }
+  .ordt .ei { position:absolute; width:32px; height:32px; margin-top:-16px; border:2px solid #4a2e14; border-radius:9px; background:#fffaf0; animation:bcin .22s ease-out; } .ordt .ei svg { display:block; width:100%; height:100%; }   /* だれが何のエモートをしているか */
+  .ye-p button { margin:0; } .blowb small { display:block; font-size:11px; font-weight:800; }
   .blowb:active { transform:translateY(4px) scale(.96); box-shadow:none; }
   /* この番ではもう吹いた */
   .blowb.used { opacity:1; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 88'%3E%3Cpath d='M27 73C13 73 5 63 7 52 8 43 15 37 23 36 24 22 35 12 48 12c11 0 20 6 24 16 12 0 21 9 21 21 0 13-9 23-22 24z' transform='translate(0 6)' fill='%236d5c48' stroke='%236d5c48' stroke-width='7' stroke-linejoin='round'/%3E%3Cpath d='M27 73C13 73 5 63 7 52 8 43 15 37 23 36 24 22 35 12 48 12c11 0 20 6 24 16 12 0 21 9 21 21 0 13-9 23-22 24z' fill='%23c9c2b8' stroke='%236d5c48' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M12 58c4 9 10 12 18 12h40c10 0 17-6 20-15-6 5-12 6-20 6H32c-8 0-14 0-20-3z' fill='%23b3aa9e'/%3E%3Cpath d='M34 24c5-6 15-7 18-1 2 5-4 8-7 5M60 27c5-3 11-1 10 4' fill='none' stroke='%239a8f80' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E"); color:#6d5c48; font-size:17px; transform:translateY(3px) scale(.94); }
@@ -266,20 +269,32 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=17"></script>
-<script src="../ykg-sfx.js?v=1"></script>
+<script src="../party-beacon.js?v=18"></script>
+<script src="../ykg-sfx.js?v=2"></script>
+<script src="../ykg-emote.js?v=1"></script>
 <script src="../ykg-ui.js?v=1"></script>
 <script>window.YkgUI||(window.YkgUI={active:false,icon:k=>({menu:"≡",back:"←",snd:"♪",mute:"×",help:"?"}[k]||""),menuButton(o){const b=document.createElement("button");b.type="button";b.className="yu-mb";b.style.cssText="position:absolute;left:8px;top:8px;width:46px;height:44px;z-index:5;pointer-events:auto;color:#222;background:#fff;border:2px solid #222;border-radius:8px;font:900 24px/1 sans-serif";b.textContent="≡";b.onclick=()=>o.onTap();return b},corner(){const d=document.createElement("div");d.refresh=()=>{};return d},open(o){const x=o.items&&o.items.exit;setTimeout(()=>{const y=confirm("退出しますか？");if(o.onClose)o.onClose(y?"move":"resume");if(y&&x)x()},0)},close(){}})</script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
 </head>
 <body>
 <canvas id="c"></canvas>
+<button id="emoB" type="button" aria-label="エモート" data-nosfx hidden></button>
 <div id="ui"><div class="screen"><div class="card"><h1>ジェンガ</h1><p class="lead">読み込み中…</p></div></div></div>
+<script>
+// 部品（3D・物理）を読めなかったとき・とても遅いときに、やり直すか戻れるようにする（2026-12-27）。あとから読めたときは、ふつうに始まる
+function jgLoadFail() {
+  clearTimeout(window.jgLoadT); if (window.__jgReady) return;
+  document.querySelector("#ui .card").innerHTML = '<h1>ジェンガ</h1><p class="lead">読み込めませんでした。<br>電波を確かめてください</p><button style="font:inherit;font-weight:700;padding:12px 18px;margin:4px" onclick="location.reload()">もう一度</button><button style="font:inherit;font-weight:700;padding:12px 18px;margin:4px" onclick="location.replace(\'../\')">ゲーム一覧へ</button>';
+}
+window.jgLoadT = setTimeout(jgLoadFail, 15000);
+addEventListener("error", e => { if (e.target && e.target.type === "module") jgLoadFail(); }, true);
+</script>
 <script type="module">
 import * as THREE from "three";
 import RAPIER from "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.12.0/rapier.es.js";
 
 await RAPIER.init();
+window.__jgReady = true; clearTimeout(window.jgLoadT);
 
 // ================= 数値 =================
 // 長さの単位：ブロックの幅 = 1（本物のジェンガ 7.5×2.5×1.5cm を 3×1×0.6 に）
@@ -1336,7 +1351,7 @@ function send(m) {
       else hostConn.send(m);
     } catch (e) {}
   }
-  else hostHandle(m.t === "blow" ? myId : mode === "local" || (cpuTurn() && m.t !== "look") ? curId : 0, m);   // ふーっ は CPU の番でも自分から   // CPU の番の動きは、その CPU から来たことにする
+  else hostHandle(m.t === "blow" || m.t === "emo" ? myId : mode === "local" || (cpuTurn() && m.t !== "look") ? curId : 0, m);   // ふーっ は CPU の番でも自分から   // CPU の番の動きは、その CPU から来たことにする
 }
 function bcast(m, except) {
   const str0 = m.t === "snap" ? JSON.stringify(m) : null; let full = null;
@@ -1405,6 +1420,10 @@ function hostStart() {
 function hostHandle(from, m) {
   if (m.t === "hello") return;
   if (host.conns.get(from)?.spec) return;   // 観戦の人からの操作は受けない
+  if (m.t === "emo") {   // エモート（見た目だけ）: 遊んでいる人から。自分の番の間は出せない。終わったあとの画面では、だれでも出せる
+    if (!YE || !YE.ok(m.k) || cpuOf(from) || !(host.ps || []).some(p => p.id === from) || (host.playing && from === order[host.turnI % order.length])) return;
+    bcast({ t: "emo", id: from, k: m.k }); return;
+  }
   if (!host.playing) return;
   if (m.t === "look") { bcast({ t: "look", id: from, yaw: m.yaw }, from); return; }
   const cur = order[host.turnI % order.length];
@@ -1420,7 +1439,9 @@ function hostHandle(from, m) {
   if (from !== cur) return;
   if (m.t === "snap") {
     if (!freshSnap(from, m) || (m.c && m.n !== host.n)) return;
-    host.last = m.c ? putDelta(host.last || host.turnD.slice(), m.c) : m.d; host.ph = m.ph; bcast(m, from);
+    host.last = m.c ? putDelta(host.last || host.turnD.slice(), m.c) : m.d;
+    if (m.ph === "fallen" && host.ph !== "fallen") { const n = host.n; setTimeout(() => fallNow(from, n), 8000); }   // 倒した人の端末が止まって「終わり」が届かないとき、ほかの人が待ち続けないように
+    host.ph = m.ph; bcast(m, from);
   }
   else if (m.t === "end") {
     host.turnD = m.d; host.last = null; host.n++; host.ph = ""; host.turnI = (host.turnI + 1) % order.length;
@@ -1433,6 +1454,8 @@ function hostHandle(from, m) {
     bcast({ t: "over", loser: from, d: m.d, n: host.n }); if (mode === "host") hostLobby();   // 2026-12-27: 途中で来て観戦だった人を、部屋の人に入れる
   }
 }
+// 倒れている途中で止まった・読み込み直した: 倒した人の負けで終わりにする（2026-12-27）
+function fallNow(id, n) { if (host.playing && host.ph === "fallen" && host.n === n && order[host.turnI % order.length] === id) hostHandle(id, { t: "fall", d: host.last || host.turnD }); }
 // ---------------- 2026-12-22: 席の復帰 ----------------
 // 試合中に切れた人は 30 秒待つ（ほかの人の番はそのまま進み、その人の番になったら止まって待つ）。戻らなければ抜いて続ける。
 // そのあとでも同じ人（同じタブか同じ端末）が入り直したら、試合が続いていれば順番に入れ直す
@@ -1490,7 +1513,8 @@ function hostReturn(conn, m) {   // 戻ってきた人なら、席を返して t
     if (!order.includes(id)) { ord = order.slice(); ord.splice(host.turnI, 0, id); host.turnI++; }   // もう抜いたあと: いまの番の人のすぐ前（いちばんあとに番が来る）に入れ直す
     if (ord) bcast({ t: "order", order: ord, back: id }, id);
     sendGame(conn);
-    if (order[host.turnI % order.length] === id) { host.last = null; host.ph = ""; bcast({ t: "turn", cur: id, d: host.turnD, n: host.n }, id); }
+    if (host.ph === "fallen") fallNow(id, host.n);   // 倒したあとに読み込み直しても、負けは消えない
+    else if (order[host.turnI % order.length] === id) { host.last = null; host.ph = ""; bcast({ t: "turn", cur: id, d: host.turnD, n: host.n }, id); }
   }
   hostLobby(); hostWaitMsg(); renderUI(); return true;
 }
@@ -1535,6 +1559,7 @@ function onMsg(m) {
       if (isMine() && !spectating && players.length > 1) sfx("turn");   // 自分の番になった（ひとりで練習は毎回なので鳴らさない。turn は番ごとに 1 回だけ届く）
       break;
     case "look": { const a = avatars.get(m.id); if (a) a.tyaw = m.yaw; return; }
+    case "emo": if (screen === "game" && YE && YE.ok(m.k)) emos.set(m.id, { k: m.k, t0: performance.now() }); return;
     case "blow": {
       if (screen !== "game") return;
       const a = avatars.get(m.id); if (a) { a.blowUntil = performance.now() + 1500; const w = a.tyaw = windYaw(m); setTimeout(() => { if (a.tyaw === w) a.tyaw = m.yaw; }, 1600); }   // 風の来るほうへ回りこんで吹き、もどる
@@ -1812,6 +1837,7 @@ const TAB_IC = {
   pass: `<rect x="8.500" y="2.500" width="9" height="16.500" rx="2" fill="#fff"/><path d="M5 6.500q-3 4.500 0 9M21 6.500q3 4.500 0 9" stroke="#fff" stroke-width="2.200" fill="none" stroke-linecap="round"/>`,
   solo: `<rect x="4" y="3.500" width="18" height="4.600" rx="1.500" fill="#fff"/><rect x="4" y="9" width="18" height="4.600" rx="1.500" fill="#fff"/><rect x="4" y="14.500" width="18" height="4.600" rx="1.500" fill="#fff"/>`,
 };
+let codeIn = urlRoom;   // 入れかけの部屋番号（画面を書きかえても消えないように）
 let menuTab = store.get("jenga-tab") || "cpu", passN = Math.min(4, Math.max(2, +store.get("jenga-pass-n") || 2));
 if (urlRoom) menuTab = "room";
 function toyHome() {
@@ -1822,7 +1848,7 @@ function toyHome() {
   if (tab === "cpu") {
     o = rw("CPUの数", sg([[1, "1人"], [2, "2人"], [3, "3人"]], menuCpuN, "ncpu-")) + rw("強さ", sg(Object.entries(CPU_LV).map(([k, d]) => [k, d.label]), cpuLv, "mlv-"));
     if (menuCpuN === 3) o += rw("ルール", sg([[0, "みんな敵"], [1, "2対2"]], menuTeams ? 1 : 0, "mteam-"));
-  } else if (tab === "room") o = rw("番号で入る", `<input id="code" inputmode="numeric" maxlength="4" placeholder="4けた" autocomplete="off" value="${esc(urlRoom)}"><button class="k2 join" data-a="join">入る</button>`);
+  } else if (tab === "room") o = rw("番号で入る", `<input id="code" inputmode="numeric" maxlength="4" placeholder="4けた" autocomplete="off" value="${esc(codeIn)}"><button class="k2 join" data-a="join">入る</button>`);
   else if (tab === "pass") o = rw("人数", sg([[2, "2人"], [3, "3人"], [4, "4人"]], passN, "npass-"));
   const stk = Object.entries(DIFFS).map(([k, d], i) => `<button class="${+k <= +diff ? "on" : ""}" style="background:${TL_COLS[i]};height:${20 + i * 9}px" data-a="diff-${k}" aria-label="倒れやすさ ${esc(d.label)}">${esc(d.label)}</button>`).join("");
   return `<div class="hm"><button class="k2 hback" data-a="games">${uic("back")}ゲーム一覧</button><div class="hname">${toyName()}</div><div style="flex:1"></div>
@@ -1913,6 +1939,7 @@ function renderUI() {
   if (homeCorner && screen === "menu" && !PARTY && !rulesOpen) { homeCorner.refresh(); ui.appendChild(homeCorner); }
   if (screen !== "game" && window.YkgUI) YkgUI.close("move");
   const nm = document.getElementById("name"); if (nm) nm.oninput = () => store.set("jenga-name", nm.value);
+  const cd = document.getElementById("code"); if (cd) cd.oninput = () => { codeIn = cd.value; };
   partyLobby();
 }
 // 結果の見出し
@@ -2002,12 +2029,12 @@ const scene3 = new THREE.Scene(), cam3 = new THREE.PerspectiveCamera(22, 1, 0.1,
 // まるく開く動き（scIn）が終わるまでは、うしろで崩れたタワーを描いておく。終わりの知らせが来ないときも 1.6 秒で出す
 sceneEl.addEventListener("animationend", e => { if (e.animationName === "scIn" && sc3 && !sc3.at) sc3.at = performance.now(); });
 function startScene3() {
-  endScene3(); if (!C3) return;
+  endScene3(); emos.clear(); if (!C3) return;
   const els = [...sceneEl.querySelectorAll(".sc-ch.d3")], mid = els.findIndex(e => e.classList.contains("lose"));
   sc3 = { t0: performance.now(), at: 0, list: els.map((el, k) => {
     const i = +el.dataset.i, lose = el.classList.contains("lose"), rig = takeRig(+sceneAv(players[i], i)); rig.setDim(false); rig.root.scale.setScalar(1); rig.root.position.set(0, 0, 0); rig.root.visible = false; scene3.add(rig.root);
     const cloud = lose ? C3.rainCloud() : null; if (cloud) { cloud.root.visible = false; scene3.add(cloud.root); }
-    return { rig, box: el.querySelector(".sc-box"), sh: el.querySelector(".sc-shadow"), lose, cloud, ph: i * 0.23, yaw: lose ? 0 : Math.sign(mid - k) * 0.35 };
+    return { id: players[i].id, rig, box: el.querySelector(".sc-box"), sh: el.querySelector(".sc-shadow"), lose, cloud, ph: i * 0.23, yaw: lose ? 0 : Math.sign(mid - k) * 0.35 };
   }) };
 }
 function endScene3() {
@@ -2026,7 +2053,7 @@ function drawScene3(now, dt) {
     const r = o.box.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return;
     const u = Math.min(1, Math.max(0, (age - k * 0.07) / 0.38)), pop = u <= 0 ? 0 : 1 + 2.2 * (u - 1) ** 3 + 1.2 * (u - 1) ** 2;   // ぽんっと出る
     if (pop <= 0.01) return;
-    o.rig.act(o.lose ? "cry" : "happy", now / 1000 + o.ph, { face: o.lose ? "c" : "h", dt }); o.rig.root.scale.setScalar(pop); o.rig.root.rotation.y = o.yaw + (o.lose ? 0 : Math.sin(now / 900 + o.ph * 5) * 0.12);
+    const em = emoOf(o.id, now); o.rig.act(em ? "idle" : o.lose ? "cry" : "happy", now / 1000 + o.ph, { face: em ? YE.LIST[em.k].face : o.lose ? "c" : "h", dt }); if (em) YE.pose(o.rig, em.k, (now - em.t0) / 1000); o.rig.root.scale.setScalar(pop); o.rig.root.rotation.y = o.yaw + (o.lose ? 0 : Math.sin(now / 900 + o.ph * 5) * 0.12);
     if (o.cloud) { o.cloud.act(now / 1000, Math.min(o.rig.top, 1.75) + 0.36); o.cloud.root.scale.setScalar(pop); }
     o.sh.style.transform = `scale(${(pop * (1 - 0.4 * o.rig.hopH)).toFixed(3)})`;
     // 1（約 1.5 = キャラの高さ）が何 px か。はみ出す分（跳ねる・涙・雲）も入るよう、場所より大きく描く
@@ -2104,6 +2131,33 @@ const LOOKS = [   // 人ごとの見た目（部屋に入った順）
   { body: 0x9b59d0, skin: 0xf5d5b8, hair: 0xb04a2a, hat: "crown", hatC: 0xf5c542, pants: 0x3a2f4a },
 ];
 const avatars = new Map();   // id → アバター
+// ----- エモート（2026-12-27）: 種類・動き・絵・音は ../ykg-emote.js。ほかの人の番の間と、結果の画面で出せる（自分の番には出せない = ユーザーの決定） -----
+const YE = window.YkgEmote || null, emos = new Map();   // だれが何をいつ始めたか: id → { k, t0 }
+const emoOf = (id, now, stop) => { const e = emos.get(id); if (!e) return null; if (stop || (now - e.t0) / 1000 >= YE.LIST[e.k].T) { emos.delete(id); return null; } return e; };
+const sceneOn = () => !!(sc3 && sc3.at);
+function canEmo() {
+  if (!YE || !C3 || screen !== "game" || spectating || rulesOpen || (window.YkgUI && YkgUI.active) || !players.some(p => p.id === myId) || (mode === "local" && !players.some(p => p.cpu))) return false;
+  return sceneOn() || (phase !== "over" && !crashed && curId !== myId && !isMine());
+}
+const emoB = document.getElementById("emoB"), emu = YE ? YE.ui({ host: document.body, btn: emoB, skin: "jg", can: canEmo, onPick: k => { YE.play(k); send({ t: "emo", k }); }, vars: { "--ye-z": "6" } }) : null; if (YE) YE.sound();
+addEventListener("keydown", e => { if (emu && screen === "game" && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || "")) emu.key(e); });
+function emoChips() {   // ほかの人のエモートの絵を、名前の札の横に出す（その人が画面の外にいても分かる）
+  const el = document.querySelector(".ordt"); if (!el) return;
+  el.querySelectorAll("span").forEach((s, i) => { const k = order[i] !== myId && emos.get(order[i])?.k || 0; if ((s._em || 0) === k) return; s._em = k; s._ei?.remove(); s._ei = null; if (!k) return; const d = s._ei = document.createElement("i"); d.className = "ei"; d.innerHTML = YE.LIST[k].ic; d.style.left = s.offsetLeft + s.offsetWidth + 6 + "px"; d.style.top = s.offsetTop + s.offsetHeight / 2 + "px"; el.append(d); });
+}
+function emoTick() {   // ボタンを出す・しまう。結果の画面では左上へ
+  if (!emu) return; emoChips(); const on = canEmo(), sc = sceneOn(); if (emoB.hidden === on) { emoB.hidden = !on; if (!on) emu.close(); }
+  if (emoB.classList.contains("sc") !== sc || !emu.el.style.getPropertyValue("--ye-bottom")) { emu.close(); emoB.classList.toggle("sc", sc); const S = emu.el.style, set = (k, v) => S.setProperty("--ye-" + k, v); set("top", sc ? "calc(env(safe-area-inset-top) + 74px)" : "auto"); set("bottom", sc ? "auto" : "calc(env(safe-area-inset-bottom) + 122px)"); set("left", sc ? "12px" : "50%"); set("tx", sc ? "0px" : "-50%"); }
+}
+// 自分のキャラ: ほかの人の番の間だけ、画面の手前に小さく立つ（縦の画面はまん中の下、横の画面は右の下。カメラを動かしても同じ所に見える）。いつもは少しこちらを向き、エモートでは正面、ふーっ ではタワーを向く
+const _mv = new THREE.Vector3();
+function placeMine(a, dt, em, blow) {
+  const tall = jgW < jgH; _mv.set(tall ? 0.04 : 0.42, tall ? -0.92 : -0.8, 0.5).unproject(camera).sub(camera.position).normalize();
+  const d = Math.min(_mv.y < -0.02 ? camera.position.y / -_mv.y : 99, cam.dist * 1.1), G = a.g, dep = d * _mv.dot(camera.getWorldDirection(new THREE.Vector3()));
+  G.position.copy(camera.position).addScaledVector(_mv, d); G.scale.setScalar(Math.max(0.001, a.sz * dep * Math.tan(camera.fov * Math.PI / 360) * 2 * (tall ? 0.15 : 0.34) / (Math.min(a.rig.top, 1.7) * CH_S)));
+  const toCam = Math.atan2(camera.position.x - G.position.x, camera.position.z - G.position.z), want = blow ? Math.atan2(-G.position.x, -G.position.z) : toCam - (em ? 0.15 : 0.7);
+  a.dir = a.dir == null ? want : a.dir + angDiff(want, a.dir) * (1 - Math.exp(-dt * 12)); G.rotation.set(0, a.dir, 0);
+}
 // 3D のキャラ（2026-12-22）: chars3d.js（25 体。_mockup/make_jenga_chars.py で作る）。読めなかったとき・読みこみ中は、これまでの絵の板や人形を使う
 let C3 = null;
 const CH_S = 4.7;            // キャラの大きさ（1.3〜1.6 × これ = ブロックの長さの単位での背の高さ）
@@ -2126,13 +2180,13 @@ function nameSprite(name, on) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-function make3dAvatar(p, idx) {
+function make3dAvatar(p, idx, mine) {
   const g = new THREE.Group(), rig = takeRig(+sceneAv(p, idx));
   rig.root.scale.setScalar(CH_S); rig.root.position.set(0, 0, 0); rig.root.rotation.set(0, 0, 0); rig.root.visible = true; rig.setDim(false); g.add(rig.root);
   const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameSprite(p.name, false), transparent: true, depthWrite: false }));
   label.scale.set(4, 1, 1); label.position.set(0, Math.min(rig.top, 1.7) * CH_S + 1.5, 0); g.add(label); scene.add(g);
   const yaw = 0.65 + idx * spreadAngle();
-  avatars.set(p.id, { id: p.id, name: p.name, g, rig, label, mats: [label.material], yaw, tyaw: yaw, on: false, texOff: label.material.map, texOn: null, hapUntil: 0,
+  avatars.set(p.id, { id: p.id, name: p.name, g, rig, label, mats: [label.material], yaw, tyaw: yaw, on: false, texOff: label.material.map, texOn: null, hapUntil: 0, mine: !!mine, sz: mine ? 0 : 1,
     r0: Math.max(AV_R, CH_GAP + rig.zf * CH_S), r: Math.max(AV_R, CH_GAP + rig.zf * CH_S), ph: idx * 1.7, st: "", stAt: 0 });
 }
 function makeAvatar(p, idx) {
@@ -2209,12 +2263,12 @@ function clearAvatars() {
     for (const m of a.mats) { m.map?.dispose(); m.dispose(); }
     a.texOn?.dispose();
   }
-  avatars.clear(); activeInfo = null;
+  avatars.clear(); emos.clear(); activeInfo = null;
 }
 function buildAvatars() {
   clearAvatars(); prepRigs();
   if (mode === "local" && !players.some(p => p.cpu)) return;   // 1台で交代のときは出さない。CPU と対戦のときは CPU の姿を出す
-  players.forEach((p, i) => { if (p.id !== myId) makeAvatar(p, i); });
+  players.forEach((p, i) => { if (p.id !== myId) makeAvatar(p, i); else if (C3 && !spectating) make3dAvatar(p, i, true); });   // 自分のキャラは、ほかの人の番の間だけ見せる（2026-12-27）
 }
 // 結果の画面で使うキャラを、始まって少ししてから 1 体ずつ作っておく（くずれた瞬間に引っかからないように）
 let prepT = 0;
@@ -2228,11 +2282,11 @@ const shoulderOf = a => a.g.localToWorld(new THREE.Vector3(1.5, 6.0, 0.1));
 const restHand = a => a.g.localToWorld(new THREE.Vector3(1.6, 3.2, 0.3));
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 // 崩れたら、崩した人の 3D の姿がテーブルの向こうに正面から見えるよう視点を回す（姿のふちが画面の外に切れて表情が見えないため）。
-// 自分が崩したとき（自分の姿はない）は、いま見ている向きにいちばん近い人のほうへ回す
+// 自分が崩したとき（自分の姿は出ていない）は、いま見ている向きにいちばん近い人のほうへ回す
 function focusLoser(id) {
   if (screen !== "game") return;
-  let a = avatars.get(id);
-  if (!a) { let best = 9; for (const b of avatars.values()) { const d = Math.abs(angDiff(b.yaw + Math.PI, cam.yaw)); if (d < best) { best = d; a = b; } } }
+  let a = id === myId ? null : avatars.get(id);
+  if (!a) { let best = 9; for (const b of avatars.values()) { if (b.mine) continue; const d = Math.abs(angDiff(b.yaw + Math.PI, cam.yaw)); if (d < best) { best = d; a = b; } } }
   if (!a) return;
   cam.goal = null; cam.focus = a.rig ? { yaw: a.yaw + Math.PI + 0.55, pitch: 0.2, dist: 13.5, ty: 4.6 }   // 3D のキャラは背が低いので、残ったタワーの横から顔が見えるように少し回りこむ
     : { yaw: a.yaw + Math.PI, pitch: 0.12, dist: 13, ty: 5.5 };
@@ -2241,6 +2295,7 @@ let avT = 0;
 function updateAvatars() {
   const now = performance.now(), dt = Math.min(0.1, (now - avT) / 1000); avT = now;
   for (const a of avatars.values()) {
+    if (a.mine) { const v = curId !== myId && !isMine(); a.sz += ((v ? 1 : 0) - a.sz) * (1 - Math.exp(-dt * 14)); a.g.visible = a.sz > 0.02; a.yaw = a.tyaw = cam.yaw; }
     a.yaw += angDiff(a.tyaw, a.yaw) * 0.12;
     const ar = a.r || AV_R;
     a.g.position.set(Math.sin(a.yaw) * ar, 0, Math.cos(a.yaw) * ar);
@@ -2279,14 +2334,15 @@ function updateAvatars() {
       if (a.drawn && ex !== a.ex) { a.ex = ex; a.sm.map = a.tex[ex]; a.sm.needsUpdate = true; }
     }
     // 自分の視点のすぐ前に立っている人は、透けさせる（タワーが見えなくならないように）
-    const near = Math.abs(angDiff(a.yaw, cam.yaw)) < 0.45;
+    const near = !a.mine && Math.abs(angDiff(a.yaw, cam.yaw)) < 0.45;
     if (a.rig) {   // 3D のキャラ: 表情に合わせたしぐさ。番の人は、右手をつまんでいるブロックのほうへのばす
       const st = { c: "cry", h: "happy", b: "blow" }[ex] || (ex === "p" ? (on && info ? "pull" : "panic") : on ? (info && (info.ph === "carry" || info.ph === "place") ? "carry" : "turn") : "idle");
       if (st !== a.st) { a.st = st; a.stAt = now; }
-      a.rig.setDim(near); a.rig.act(st, now / 1000 + a.ph, { face: ex, dt, aim: st === "pull" || st === "carry" ? tgt : null, age: (now - a.stAt) / 1000 });
-      a.label.material.opacity = near ? 0.18 : 1;
+      const em = emoOf(a.id, now, on || ex === "b" || ex === "p" || ex === "c");   // 番が来た・吹く・くずれたら、すぐやめる
+      a.rig.setDim(near); a.rig.act(em ? "idle" : st, now / 1000 + a.ph, { face: em ? YE.LIST[em.k].face : ex, dt, aim: st === "pull" || st === "carry" ? tgt : null, age: (now - a.stAt) / 1000 }); if (em) YE.pose(a.rig, em.k, (now - em.t0) / 1000);
+      a.label.material.opacity = near ? 0.18 : 1; if (a.mine) { placeMine(a, dt, em, ex === "b"); continue; }
       // 引いているブロックが体に刺さらないよう、出てきたぶんだけ後ろへ下がる
-      const back = st === "pull" && tgt ? tgt.x * Math.sin(a.yaw) + tgt.z * Math.cos(a.yaw) + 0.2 + a.rig.zf * CH_S : 0;
+      const back = st === "pull" && tgt ? tgt.x * Math.sin(a.yaw) + tgt.z * Math.cos(a.yaw) + 0.2 + a.rig.zf * CH_S : em && em.k > 4 ? a.r0 + 1.6 : 0;   // 大きく動くエモートは、テーブルから少しはなれて
       a.r += (Math.max(a.r0, Math.min(back, a.r0 + 3)) - a.r) * 0.15;
       continue;
     }
@@ -2313,7 +2369,8 @@ function sendLook(now) {
 let acc = 0, last = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  const sim = screen === "game" && simHere() && ACTIVE.includes(phase);
+  const stop = mode === "local" && players.some(p => p.cpu) && (rulesOpen || (window.YkgUI && YkgUI.active));   // CPU との試合は、≡ とあそびかたの間 止める（2026-12-27）
+  const sim = !stop && screen === "game" && simHere() && ACTIVE.includes(phase);
   if (sim) {
     acc += dt; let k = 0;
     while (acc >= DT && k < 8) { physStep(); acc -= DT; k++; }
@@ -2322,7 +2379,7 @@ function frame(now) {
   } else if (screen === "game") { acc = 0; if (!simHere() || phase === "over") lerpMeshes(dt); }
   updateCamera(); updateXray();
   if (screen === "game") { if (!sc3 || !canvas.classList.contains("over")) updateAvatars(); sendLook(now); }
-  updateBlowFx(); room?.tick(now / 1000);
+  updateBlowFx(); room?.tick(now / 1000); emoTick();
   if (!drawScene3(now, dt)) renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }

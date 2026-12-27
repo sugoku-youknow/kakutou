@@ -137,10 +137,32 @@ export function makeRider(av, T, hc, env) {
 }
 // 毎コマ: 曲がる方へ体をたおして顔を向け、手はハンドルについていく。sq: ハンドルの向き（steer グループの quaternion）
 export function poseRider(R, o, sq) {
+  if (R.em) { R.em = false; R.g.position.copy(R.root); R.g.quaternion.identity(); }   // エモートの形をもとにもどす
   R.t += o.dt; const k = Math.min(1, o.dt * 8), t = R.t, sp = clamp(o.spd / 25, 0, 1.4); R.st += (o.steer - R.st) * k; R.cr += ((o.boost ? 1 : 0) - (o.air ? 0.8 : 0) - R.cr) * k; R.bob += (o.sus - R.bob) * Math.min(1, o.dt * 20);
   const P = R.P, st = R.st; R.body.rotation.set(R.lean + R.cr * (R.av < 0 ? 0.08 : 0.11) + R.bob * 0.1, -st * 0.1, st * 0.16); R.body.position.set(-st * 0.035, -R.bob * 0.02 + Math.sin(t * 31) * 0.0025 * sp, R.cr * 0.02);
   const sq2 = R.av < 0 ? 0 : R.bob * 0.06; R.body.scale.set(1 + sq2 * 0.6, 1 - sq2, 1 + sq2 * 0.6);
   if (P.head) P.head.rotation.set(-R.lean * 0.8 - R.cr * 0.08 + R.bob * 0.08, -st * 0.42, -st * 0.1);
   if (P.tail) P.tail.rotation.set(-0.15 * sp + Math.sin(t * 9) * 0.05, Math.sin(t * 7) * 0.28, 0); for (const [n, d] of [["earL", -1], ["earR", 1]]) if (P[n]) P[n].rotation.set(-0.3 * sp + Math.sin(t * 17 + d) * 0.05 * sp - R.cr * 0.15, 0, -d * 0.05 + st * 0.08); if (P.wingL) { const w = Math.sin(t * R.flap) * 0.4; P.wingL.rotation.y = w; P.wingR.rotation.y = -w; }
   R.body.updateMatrix(); for (const a of R.arms) { _s.copy(a.sh).applyMatrix4(R.body.matrix); _g.copy(R.grip); _g.x *= a.s; if (sq) _g.applyQuaternion(sq); _g.add(_d.set(...R.T.H)).sub(R.root); if (R.av >= 0) _g.y += 0.012, _g.z -= 0.008; _d.copy(_g).sub(_s); const l = _d.length(); a.m.position.copy(_s); a.m.quaternion.copy(_q.setFromUnitVectors(a.dir, _d.multiplyScalar(1 / l))); a.m.scale.setScalar(l / a.len); }
+}
+// エモート（2026-12-27）: 種類・長さ・絵は ../ykg-emote.js と同じ番号。足はバイクに乗った形のままなので、体を起こす・手をはなす・体ごと跳んで回る動きにする。poseRider のあとに呼ぶ。u = 形の割合（0〜1）
+const _g0 = V(0, 0, 0), _g1 = V(0, 0, 0), _a1 = V(0, 0, 0), _e1 = new THREE.Quaternion(), _e2 = new THREE.Quaternion(), _eu = new THREE.Euler(), AX = { x: V(1, 0, 0), y: V(0, 1, 0), z: V(0, 0, 1) };
+export function emoteRider(R, k, t, T, u) {
+  if (!(u > 0)) return; R.em = true; const S = Math.sin, TA = PI * 2, sm = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }, hop = v => { v = clamp(v, 0, 1); return 4 * v * (1 - v); }, io = d => sm(t / d) * (1 - sm((t - T + d) / d)), H = Math.max(0.7, R.top - R.root.y);
+  let b = [0, 0, 0], h = [0, 0, 0], lift = 0, sq = 0, arm; const q = _e1.identity(), rot = (...a) => { for (let i = 0; i < a.length; i += 2) q.multiply(_e2.setFromAxisAngle(AX[a[i]], a[i + 1])); };
+  if (k === 1) { const s = S(t * 19); b = [-0.28 + s * 0.06, 0, 0]; h = [-0.3 + s * 0.08, 0, 0]; lift = Math.abs(s) * 0.04; arm = s2 => [-s2 * 0.5, -0.3 + s * 0.1, 0.75]; }
+  else if (k === 2) { const s = S(t * 9); b = [0.32, 0, s * 0.04]; h = [0.42, 0, s * 0.07]; arm = s2 => [-s2 * 0.25, 0.42, 0.6]; }
+  else if (k === 3) { const c = 0.5 + 0.5 * Math.cos(t * 17); b = [-0.06, 0, S(t * 4.2) * 0.08]; h = [0, 0, S(t * 4.2) * 0.1]; lift = Math.abs(S(t * 8.5)) * 0.04; arm = s2 => [s2 * (-0.4 + 0.75 * c), 0.35, 0.85]; }
+  else if (k === 4) { const a = t * 14, w = S(t * 3.6); b = [0.02, w * 0.6, -w * 0.18]; h = [0, -w * 0.3, 0]; lift = Math.abs(S(t * 7.2)) * 0.08; arm = s2 => [-s2 * 0.25, S(a + (s2 > 0 ? 0 : PI)) * 0.75, 0.75 + Math.cos(a + (s2 > 0 ? 0 : PI)) * 0.3]; }
+  else if (k === 5) { const s = S(t * 9), a = Math.abs(s); b = [-0.2, 0, s * 0.16]; h = [0.05, 0, -s * 0.16]; lift = a * 0.26; sq = 0.12 * (1 - a); rot("z", s * 0.14); arm = s2 => [-s2 * 0.85, 0.02 + s2 * 0.06, 0.6]; }
+  else if (k === 6) { const e = io(0.45); rot("x", PI * e, "y", t * 9 * sm(t / 0.45)); lift = e * 0.42 + 0.3 * (S(PI * clamp(t / 0.45, 0, 1)) + S(PI * clamp((t - T + 0.45) / 0.45, 0, 1))); arm = s2 => [s2 * 0.9, 0.5 * e, 0.15]; }
+  else if (k === 7) { const e = io(0.4), a = t * 7.5; rot("y", -a * 0.9 * e, "x", -1.42 * e, "y", a * e); lift = e * 0.42; arm = s2 => [s2 * 0.85, 0.5 * e, -0.2]; }
+  else if (k === 8) { const a = -TA * (t / 0.72 % 1), e = io(0.2); rot("x", a); lift = e * 0.35 + 0.4 * Math.abs(S(a)); arm = s2 => [s2 * 0.18, 1, 0.12]; }
+  else if (k === 9) { const p = t % 1.65, v = clamp((p - 0.35) / 0.8, 0, 1), e = sm(v) * 0.5 + v * 0.5, f = v > 0 && v < 1 ? 1 : 0; rot("y", TA * 2 * e, "x", -TA * e); lift = hop(v) * 1.25; sq = 0.2 * sm(p / 0.26) * (1 - sm((p - 0.35) / 0.06)) + 0.16 * sm((p - 1.15) / 0.05) * (1 - sm((p - 1.2) / 0.28)); arm = s2 => f ? [-s2 * 0.4, 0.1, 0.6] : [s2 * 0.6, 0.6, 0.1]; }
+  else { const p = t % 2.6, v = sm(p / 0.8) * (1 - sm((p - 1.9) / 0.45)); rot("y", TA * 9 * sm(p / 2.4)); lift = v * 0.62; arm = s2 => [s2, 0.12 + 0.3 * (1 - v), 0.05]; }
+  const B = R.body, mix = (x, y) => x + (y - x) * u, bs = 1 - sq; B.rotation.set(mix(B.rotation.x, R.lean * 0.4 + b[0]), mix(B.rotation.y, b[1]), mix(B.rotation.z, b[2])); B.position.multiplyScalar(1 - u); B.scale.set(mix(B.scale.x, 1 + sq * 0.6), mix(B.scale.y, bs), mix(B.scale.z, 1 + sq * 0.6));
+  if (R.P.head) R.P.head.rotation.set(mix(R.P.head.rotation.x, h[0] - R.lean * 0.3), mix(R.P.head.rotation.y, h[1]), mix(R.P.head.rotation.z, h[2]));
+  B.updateMatrix(); for (const a of R.arms) { _s.copy(a.sh).applyMatrix4(B.matrix); a.m.position.lerp(_s, u); a.m.quaternion.slerp(_q.setFromUnitVectors(a.dir, _a1.set(...arm(a.s)).normalize()), u); a.m.scale.setScalar(mix(a.m.scale.x, 1)); }
+  // 体のまん中を軸に、体ごと回す・持ち上げる
+  _g0.set(0, H * 0.45, 0); _g1.copy(_g0).applyQuaternion(q); R.g.quaternion.identity().slerp(q, u); R.g.position.copy(R.root).addScaledVector(_g0.sub(_g1), u); R.g.position.y += lift * u;
 }

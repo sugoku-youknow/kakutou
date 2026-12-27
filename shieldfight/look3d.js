@@ -1,7 +1,7 @@
 // シールドファイト: 試合の状態 → 3D キャラの姿（2026-12-23）。試合の計算・当たり判定・通信には何もしない（読むだけ）
 // 使い方（index.html から）: SF3D.frame(dt, now) を 1 フレームに 1 回 → SF3D.get(p) があれば SF3D.blit(cx, p)。読み込めない端末では window.SF3D が無く、前の 2D の絵のまま
-import { Anim, initGL, warm, renderAll, renderTo, boneCopy, lost } from "./rig3d.js?v=1";
-import { build, has } from "./fighters3d.js?v=1";
+import { Anim, initGL, warm, renderAll, renderTo, boneCopy, lost } from "./rig3d.js?v=2";
+import { build, has } from "./fighters3d.js?v=2";
 
 const recs = new Map(), IDMAP = i => (CHARS[i] || CHARS[0]).id, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const S = { ready: false, q: 1, list: [], t: 0 };
@@ -50,6 +50,7 @@ function stateOf(r, p, i, chd, now) {
     if (r.castT > 0) { s.cast = 1; r.castT = 0; }
   }
   s.win = al && !clone && (game.ph === "round" || game.ph === "match") && game.win >= 0 && (game.wt ? tgOf(i) === game.wt : i === game.win) && s.ground;
+  s.em = clone ? null : emoOf(i); if (s.em) { s.em.sh = s.shield && !s.win; s.win = false; }   // エモート（index.html）
   s.prop = PROPS[id] ? (sk, B, t) => PROPS[id](sk, B, t, p, r) : null;
   return s;
 }
@@ -75,6 +76,7 @@ function boxOf(s, p) {                             // 描く範囲（足もと�
   if (s.stun > 0 || s.kneel) { l = r = 66; u = 100; d = 30; }
   else if (s.atk) { const e = 26 + Math.max(16, s.atk.ext); if (s.atk.back) { l = Math.max(48, e); } else r = Math.max(48, e); l = Math.max(l, 50); }
   else if (s.swing != null) { r = 78; u = 96; d = 16; } else if (s.win || s.grab || s.hold) u = 104;
+  if (s.em) { l = r = 74; u = 128; d = 16; }
   return { l, r, u, d };
 }
 

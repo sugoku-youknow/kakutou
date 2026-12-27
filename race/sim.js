@@ -3,7 +3,7 @@
 // - 当たり判定の大きさと速さは、どのキャラも同じ
 // 単位は m と秒。y が上。向き a のとき、前 = (sin a, cos a)、右 = (-cos a, sin a)
 import { BUILD } from "./course.js"; import { BUILD2 } from "./course2.js"; import { BUILD4C } from "./course4.js"; import { gimInit, gimParts, gimMov, gimTouch, underPress, windAt, tubeFloor, SLIDE, BOUNCE, EARLY, LATE, CRUMB } from "./gim.js"; import { shopCourse } from "./shop.js"; import { tryMove, moveStep, holdTick, areaTick, mineTick, guard, HOLDS, tie, TIE } from "./moves.js"; import { BUILD3 } from "./course3.js"; import { gim3Init, gim3Parts, gim3Mov, gim3Pre, gim3Post, gloveAt, goldAt, fly, water, swimY, tubGo } from "./gim3.js";   // たがいに読みこむが、使うのは make() の中だけなので問題ない
-export { seeTick, seeY, stepCrumb, runAt, lampAt, tubeVoid } from "./gim.js"; export { guard, endMove, EMOTES, EM_T, AREA_FLY, areaK } from "./moves.js"; export { wear, nearShelf, atExit } from "./shop.js"; export { SWAP, signal, goldAt, swapAt, golemAt, twisAt, polyAt, arcAt, arcD, lastSig, nearRail, carAt, poolAt, sluiceAt, waveAt, polyD, wetAt } from "./gim3.js";
+export { seeTick, seeY, stepCrumb, runAt, lampAt, tubeVoid } from "./gim.js"; export { guard, endMove, EM_T, AREA_FLY, areaK } from "./moves.js"; export { wear, nearShelf, atExit } from "./shop.js"; export { SWAP, signal, goldAt, swapAt, golemAt, twisAt, polyAt, arcAt, arcD, lastSig, nearRail, carAt, poolAt, sluiceAt, waveAt, polyD, wetAt } from "./gim3.js";
 export { vineAt, vineG, hipAt, rhinoAt, rhinoU, monkAt, nutAt, toastAt, popAt, hotAt, hsAt, sodaAt, bubAt, bubN, owlAt, hideAt } from "./gim4.js";
 export const DT = 1 / 120;
 export const P = {

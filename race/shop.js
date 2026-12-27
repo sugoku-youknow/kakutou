@@ -27,6 +27,8 @@ export const GOODS = {
 export const kindOf = s => s.slice(0, -1), lvOf = s => +s.slice(-1) || 1;
 export const info = s => { const G = GOODS[kindOf(s)], i = lvOf(s) - 1; return G && G.c[i] ? { k: kindOf(s), lv: i + 1, n: G.n[i], d: G.d[i], c: G.c[i], g: !!G.g, u: !!G.u, s: !!G.s, key: !!G.k } : null; };
 export const slotsOf = p => 2 + (p.g && p.g.bag ? 1 : 0);
+// いま買った物（b = 買った記録）を返せるか: もっと良い段を付けている・袋を返すと手に持ちきれない、は返せない
+export const canBack = (p, b) => { const t = info(b.s); return t.g ? p.g[t.k] === t.lv && (t.k !== "bag" || !!b.old || p.items.length <= 2) : t.s ? p.sh === SHIELD[t.lv] : p.items.includes(b.s); };
 export const SHIELD = [0, 1, 2, 4], BOMB = { r: [0, 2.1, 2.7, 3.4], dur: [0, 6, 8, 11] }, NBAN = [0, 1, 3, 5], DASH_T = [0, 3, 5, 8];
 // 身につけている物の効き目を、動きの計算へわたす
 export function wear(p, g = {}, sh = 0, keys = 0) { const v = (k, L) => L[g[k] || 0]; p.gspd = v("spd", [1, 1.04, 1.08, 1.12]); p.gclb = v("clb", [1, 1.25, 1.5, 1.8]); p.fallK = v("soft", [1, 0.88, 0.76, 0.62]); p.kbK = v("kb", [1, 0.85, 0.68, 0.5]); p.tumbleK = v("up", [1, 0.85, 0.7, 0.5]); p.upK = v("up", [1, 0.8, 0.55, 0.25]); p.insK = v("ins", [0.5, 0.3, 0.15, 0]); p.coinK = v("coin", [1, 1.5, 2]); p.dj = !!g.dj; p.mag = !!g.mag; p.sh = sh; p.keys = keys; return p; }

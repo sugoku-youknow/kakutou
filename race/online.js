@@ -1,6 +1,6 @@
 // みんなで遊ぶ（パーティから入る）: 待合室 → ラウンド → 結果 → お店 → … → 表彰 の画面と、ほかの人の表示
 import { Net } from "./net.js";
-import { STAGES, ROUNDS } from "./match.js"; import { info, wear, nearShelf, atExit, slotsOf, SHIELD } from "./shop.js";
+import { STAGES, ROUNDS } from "./match.js"; import { info, canBack, wear, nearShelf, atExit, slotsOf, SHIELD } from "./shop.js";
 import { packMe, Smooth, Ties } from "./client.js"; import { wishVec } from "./moves.js";
 import { Actor } from "./actor.js";
 import { Tag, COLS, css, PODIUM } from "./scene2.js";
@@ -13,7 +13,7 @@ export async function online(X) {
   show("againB", false); let party = null; try { party = JSON.parse(sessionStorage.getItem("ykg-party") || "null"); } catch (e) {} if (!party || party.code == null || party.code === "…") return false;
   const av = X.validAv(party.av) >= 0 ? X.validAv(party.av) : X.myAv(), toGames = () => window.ykgToGames ? window.ykgToGames() : location.href = "../", me = () => net.cl.me(), host = party.role === "host";
   await X.setAvatar(av);
-  const N = G.net = { sc: "", r: -1, T: -99, others: new Map(), watch: null, note: "", at: 0, sent: 0, sst: "", myTag: null, noteT: 0, clk: new Smooth(), ties: new Ties(), purse: () => { const p = net0() && net0().me(); return p ? p.coins : 0; } };
+  const N = G.net = { host, sc: "", r: -1, T: -99, others: new Map(), watch: null, note: "", at: 0, sent: 0, sst: "", myTag: null, noteT: 0, clk: new Smooth(), ties: new Ties(), purse: () => { const p = net0() && net0().me(); return p ? p.coins : 0; } };
   $("quitB").textContent = "試合をやめて待合室へ"; show("quitB", host);
   // ---------- ほかの人 ----------
   class Other {
@@ -36,7 +36,10 @@ export async function online(X) {
     if (S.sc === "lobby") { if (ch) lobby(); drawLobby(S); } else if (S.sc === "round" && N.sc !== "round") { N.go = false; } else if (S.sc === "result" && ch) result(S, old); else if (S.sc === "shop") { if (ch) shop(S); drawShop(S); } else if (S.sc === "final" && ch) final(S);
     N.sc = S.sc; items();
   }
-  function onE(e) { if (e.k === "back") { if (G.pl.resume) G.pl.resume(e.me); if (G.pl.moved) cam.cut = true; } else if (N.inR) G.pl.remote(e); }
+  // 表彰台のエモート（位置は送っていないので、知らせで伝える）
+  const stand = (s, k) => { s.em = ((s.em & 240) + 16 & 240) | k; s.emAt = performance.now(); };
+  N.emo = k => { if (N.sc !== "final") return false; if (N.mine) { stand(N.mine, k); SE.emo(k); net0().send({ t: "em", k }); } return true; };
+  function onE(e) { if (e.k === "em") { const o = N.others.get(e.p); if (N.sc === "final" && o && o.stand && window.YkgEmote && YkgEmote.ok(e.i)) stand(o.stand, e.i); return; } if (e.k === "back") { if (G.pl.resume) G.pl.resume(e.me, raw()); if (G.pl.moved) cam.cut = true; } else if (N.inR) G.pl.remote(e); }
   const net = N.net = new Net({ party, av, rounds: +(store.get("race-rounds") || 5), onS, onE, away: toGames, onNote: t => { N.note = t; if (net0() && net0().S && net0().S.sc === "lobby") drawLobby(net0().S); else if (!net0() || !net0().S) { $("load").textContent = t || "読みこみ中…"; } }, onPos: L => { const c = net0(); if (c) { const t = raw(); c.pos(L, t > -90 ? t : L[0].T); } } });
   // 今の時計（通信が届いた瞬間にも使うので、描く時計とは分ける）。待合室とお店は、ホストの時計そのまま
   function raw() { const c = net0(), S = c && c.S; return !S ? -99 : S.sc === "lobby" || S.sc === "shop" ? c.raceT(0) : S.R && S.R.T0 ? c.raceT(S.R.T0) : -99; }
@@ -151,7 +154,7 @@ export async function online(X) {
     const Q = S.P.filter(q => !q.spec && q.on), any = Q.some(q => q.rd); show("rdy", any); if (any) $("rdy").innerHTML = Q.map(q => `<span class="face${q.rd ? " rd" : ""}" style="--c:${css(COLS[q.col])}"><img src="${avSrc(q.av)}" alt=""></span>`).join(""); N.cardK = ""; card(S);
   }
   // 目の前の品物の札
-  function state(p, q) { const it = info(q.s), b = (p.buys || []).some(b => b.i === N.near && b.s === q.s); if (b) return ["返す", "ret"]; if (q.n < 1) return ["売り切れ", "no"]; if (it.g && (p.g[it.k] || 0) >= it.lv || it.s && p.sh >= SHIELD[it.lv] || it.key && p.key >= it.lv) return ["持っている", "no"]; if (it.u && p.items.length >= slotsOf(p)) return ["手がいっぱい", "no"]; if (p.coins < q.c) return ["足りない", "no"]; return ["買う", ""]; }
+  function state(p, q) { const it = info(q.s), b = (p.buys || []).some(b => b.i === N.near && b.s === q.s && canBack(p, b)); if (b) return ["返す", "ret"]; if (q.n < 1) return ["売り切れ", "no"]; if (it.g && (p.g[it.k] || 0) >= it.lv || it.s && p.sh >= SHIELD[it.lv] || it.key && p.key >= it.lv) return ["持っている", "no"]; if (it.u && p.items.length >= slotsOf(p)) return ["手がいっぱい", "no"]; if (p.coins < q.c) return ["足りない", "no"]; return ["買う", ""]; }
   function card(S) {
     const p = me(), i = N.near; G.stage.focus = i; if (!p || p.spec || i === -1) { show("card", false); N.cardK = ""; return; } let h; if (i === -2) h = `${CANDY}<div><b>あめの機械</b><p>1回だけ、お金が出てくる</p></div><button class="buy${p.candy ? " no" : ""}">${p.candy ? `出た<span>+${p.candy}</span>` : "まわす"}</button>`;
     else { const q = S.shop.L[i], it = info(q.s), [t, c] = state(p, q), pay = c === "ret" ? "+" + yen(p.buys.find(b => b.i === i && b.s === q.s).c) : yen(q.c); h = `${icon(q.s)}<div><b>${it.n}</b><p>${it.d}</p><small>${q.h < 0 ? `<s>${yen(it.c)}</s><em>${q.off}% 引き</em>` : q.h > 0 ? `<em class="up">${q.h > 1 ? "割高" : "ちょい高"}</em>` : ""}${it.key || q.n < 1 ? "" : `のこり${q.n}`}</small></div><button class="buy ${c}">${t}<span>${pay}</span></button>`; }
@@ -160,7 +163,7 @@ export async function online(X) {
   const CANDY = '<svg viewBox="0 0 48 48" aria-hidden="true"><g stroke="#3b3029" stroke-width="2.8" stroke-linejoin="round"><path d="M13 27h22l3 17H10z" fill="#f0503c"/><circle cx="24" cy="17" r="13" fill="#e6f7ff"/><circle cx="19" cy="20" r="3.500" fill="#ffcf33"/><circle cx="27" cy="22" r="3.500" fill="#8fdcc4"/><circle cx="25" cy="14" r="3.500" fill="#ff8fb0"/><path d="M20 35h8" stroke-linecap="round"/></g></svg>';
   N.buy = () => {
     const S = net.cl.S, p = me(), t = performance.now(); if (S.sc !== "shop" || !p || p.spec || N.near === -1 || $("card").hidden) return false; if (t < N.buyT) return true; N.buyT = t + 350; if (N.near === -2) { if (!p.candy) net.cl.send({ t: "candy" }); return true; }
-    const q = S.shop.L[N.near], [, c] = state(p, q); if (c === "no") { SE.no(); return true; } if (c === "ret") { SE.back(); net.cl.send({ t: "back", i: N.near }); return true; } SE.buy(); G.actor.sq = -0.18; { const o = G.C.shelf[N.near]; bits.stars(o.x, o.y + 1.5, o.z); } net.cl.send({ t: "buy", i: N.near, s: q.s, c: q.c }); return true;
+    const q = S.shop.L[N.near], [, c] = state(p, q); if (c === "no") { SE.no(); return true; } if (c === "ret") { if (N.got && N.got.i === N.near && t - N.got.t < 1000) return true; /* 買った直後の 2 度押しで返さない */ SE.back(); net.cl.send({ t: "back", i: N.near }); return true; } SE.buy(); N.got = { i: N.near, t }; G.actor.sq = -0.18; { const o = G.C.shelf[N.near]; bits.stars(o.x, o.y + 1.5, o.z); } net.cl.send({ t: "buy", i: N.near, s: q.s, c: q.c }); return true;
   };
   $("card").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); X.audio(); if (e.target.closest(".buy")) N.buy(); });
   function shopTick(S) {
@@ -170,13 +173,13 @@ export async function online(X) {
 
   // ---------- 表彰 ----------
   function final(S) {
-    only("fin"); big(""); N.inR = false; N.watch = null; N.rank = S.rank; G.ctl = false; N.at = performance.now(); N.pop = 0; X.enter({ kind: "podium", pid: net.cl.pid, watch: true }); G.pl.t = 0; const at = (i, y) => { const [x, h, f = 0] = PODIUM[Math.min(i, 7)]; return { x, y: h, z: -3 + f, vx: 0, vy: 0, vz: 0, yaw: x * -0.05, st: "run", ground: true, stT: 0, cheer: i < 3, s: 0, c: 0 }; };
-    for (const o of N.others.values()) o.stand = null; let mineAt = null; S.rank.forEach((r, i) => { const s = at(i); s.rk = i; if (r.pid === net.cl.pid) mineAt = s; else { const o = N.others.get(r.pid); if (o) o.stand = s; } }); const p = G.me; if (mineAt) { Object.assign(p, mineAt, { dead: false }); G.pl.mark(); } N.mine = mineAt;
+    only("fin"); big(""); N.inR = false; N.watch = null; N.rank = S.rank; G.ctl = false; N.at = performance.now(); N.pop = 0; X.enter({ kind: "podium", pid: net.cl.pid, watch: true }); G.pl.t = 0; const at = (i, y) => { const [x, h, f = 0] = PODIUM[Math.min(i, 7)]; return { x, y: h, z: -3 + f, vx: 0, vy: 0, vz: 0, yaw: x * -0.05, st: "run", ground: true, stT: 0, em: 0, cheer: i < 3, s: 0, c: 0 }; };
+    for (const o of N.others.values()) o.stand = null; let mineAt = null; S.rank.forEach((r, i) => { const s = at(i); s.rk = i; if (r.pid === net.cl.pid) mineAt = s; else { const o = N.others.get(r.pid); if (o) o.stand = s; } }); const p = G.me; if (mineAt) { Object.assign(p, mineAt, { dead: false }); G.pl.mark(); } N.mine = mineAt; $("emoR").hidden = !mineAt;
     $("fin").querySelector(".rows").innerHTML = S.rank.map(r => { const q = net.cl.p(r.pid); return q ? row(q, r.rk, `<span class="t">${r.pts}</span>`) : ""; }).join(""); $("fin").querySelector(".rowb").innerHTML = host ? `<button class="btn" data-a="list">ゲーム一覧</button><button class="btn yel" data-a="again">もう1回</button>` : `<div class="note" style="flex:1;text-align:center">ホストを待っているよ</div>`; put($("fin"), S.rank.map(r => r.pid)); N.fit(); const mr = S.rank.find(r => r.pid === net.cl.pid); if (Sfx) (mr && mr.rk === 1 ? Sfx.win() : Sfx.go());
     if (host) try { const w = S.rank.filter(r => r.rk === 1).map(r => pname(r.pid)), l = S.rank.filter(r => r.rk > 1).map(r => pname(r.pid)); if (l.length) { const a = JSON.parse(sessionStorage.getItem("ykg-results") || "[]"); a.push({ game: "race", w, l }); sessionStorage.setItem("ykg-results", JSON.stringify(a)); } } catch (e) {}
   }
   $("fin").querySelector(".rowb").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.a === "again") net.M.again(); else toGames(); });
-  function hop(s, t) { const h = PODIUM[Math.min(s.rk, 7)][1]; if (s.rk > 2) return; const k = (t * (1.25 - s.rk * 0.12) + s.rk * 0.3) % 1, j = k < 0.62 ? Math.sin(k / 0.62 * Math.PI) * (0.8 - s.rk * 0.2) : 0; s.y = h + j; s.ground = j <= 0.01; s.cheer = false; }
-  function podiumStep(dt) { const t = (performance.now() - N.at) / 1000; for (const o of N.others.values()) if (o.stand) hop(o.stand, t); if (N.mine) { hop(N.mine, t); G.me.y = N.mine.y; G.me.ground = N.mine.ground; G.me.cheer = false; G.pl.mark(); G.pl.acc = 0; } if (t > N.pop && t < 14) { N.pop = t + 1.1; bits.confetti((Math.random() - 0.3) * 5, 3.6, -2.4, 46); } }
+  function hop(s, t) { const h = PODIUM[Math.min(s.rk, 7)][1]; if (s.em & 15) { if (performance.now() - s.emAt < X.Sim.EM_T[s.em & 15] * 1000) { s.y = h; s.ground = true; s.cheer = false; return; } s.em &= 240; } if (s.rk > 2) return; const k = (t * (1.25 - s.rk * 0.12) + s.rk * 0.3) % 1, j = k < 0.62 ? Math.sin(k / 0.62 * Math.PI) * (0.8 - s.rk * 0.2) : 0; s.y = h + j; s.ground = j <= 0.01; s.cheer = false; }
+  function podiumStep(dt) { const t = (performance.now() - N.at) / 1000; for (const o of N.others.values()) if (o.stand) hop(o.stand, t); if (N.mine) { hop(N.mine, t); G.me.y = N.mine.y; G.me.ground = N.mine.ground; G.me.em = N.mine.em | 0; G.me.cheer = false; G.pl.mark(); G.pl.acc = 0; } if (t > N.pop && t < 14) { N.pop = t + 1.1; bits.confetti((Math.random() - 0.3) * 5, 3.6, -2.4, 46); } }
   if (net.cl.S) onS(net.cl.S, null); return true;
 }

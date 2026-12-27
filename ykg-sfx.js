@@ -22,7 +22,7 @@
       buf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);   // ノイズの素材（1 秒）
       const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    if (ac.state === "suspended" && !document.hidden) { try { const r = ac.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+    if (ac.state !== "running" && ac.state !== "closed" && !document.hidden) { try { const r = ac.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
   }
   const ready = () => ac && !muted && !document.hidden && ac.state === "running";
   const env = (g, t0, dur, vol) => {
@@ -59,7 +59,7 @@
   document.addEventListener("visibilitychange", () => {
     if (!ac) return;
     try {
-      const r = document.hidden ? (ac.state === "running" ? ac.suspend() : null) : (ac.state === "suspended" ? ac.resume() : null);
+      const r = document.hidden ? (ac.state === "running" ? ac.suspend() : null) : (ac.state !== "running" && ac.state !== "closed" ? ac.resume() : null);
       if (r && r.catch) r.catch(() => {});
     } catch (e) {}
   });

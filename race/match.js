@@ -1,5 +1,5 @@
 // 試合の進行（ホストだけが動かす。画面も通信も使わないので、これだけで試せる）
-import { info, kindOf, lvOf, slotsOf, stock, put, SHIELD, NBAN, BOMB, ROOMS } from "./shop.js";
+import { info, canBack, kindOf, lvOf, slotsOf, stock, put, SHIELD, NBAN, BOMB, ROOMS } from "./shop.js";
 // 待合室 lobby → 準備 load → ラウンド round → 結果 result → お店 shop → …（ラウンド数だけくり返し）→ 表彰 final
 // 変わるたびに、全部の状態 S をみんなに送る（入り直した人にも S と、そのラウンドのできごと log を送るだけですむ）
 export const STAGES = {
@@ -79,6 +79,7 @@ export class Match {
   on(pid, m) {
     const S = this.S, p = this.p(pid); if (!p || !m) return; const c = this.rec.get(pid);
     if (m.t === "rdy" && S.sc === "load" && m.r === S.r) { p.rd = true; this.tick(); }
+    else if (m.t === "em") { if (S.sc === "final" && Number.isInteger(m.k) && m.k > 0 && m.k < 16) for (const q of S.P) if (q.on && q.pid !== pid) this.send(q.pid, { t: "e", r: S.r, e: { k: "em", p: pid, i: m.k } }); }   // 表彰台のエモート（記録には残さない）
     else if (S.sc === "round" && m.r === S.r && c) {
       const T = clamp(+m.T || 0, 0, STAGES[S.R.kind].limit), live = !c.fin && !c.out; if (m.c !== undefined && T >= c.cT) { c.c = clamp(m.c | 0, 0, CMAX); c.cT = T; }   // お金は落ちるとへるので、いちばん新しい知らせを使う
       if (m.t === "fin" && live && STAGES[S.R.kind].kind === "race") { c.fin = Math.max(T, 0.01); this.relay({ k: "fin", p: pid, T: c.fin }); }
@@ -93,7 +94,7 @@ export class Match {
       if (m.t === "buy" && it && q.s === m.s && q.c === m.c && q.n > 0 && p.coins >= q.c && this.can(p, it)) {
         const old = it.g ? p.g[it.k] || 0 : it.s ? p.sh : 0; p.coins -= q.c; if (!it.key) q.n--; if (it.g) p.g[it.k] = it.lv; else if (it.s) p.sh = SHIELD[it.lv]; else if (it.key) p.key = it.lv; else p.items.push(q.s); if (!it.key) p.buys.push({ i: m.i | 0, s: q.s, c: q.c, old }); if (!q.n) q.at = this.now() + RESTOCK; this.dirty = true;
       } else if (m.t === "back") {   // いま買った物は、同じ台にもどせる（はらった分がかえる）
-        const j = p.buys.findIndex(b => b.i === (m.i | 0)), b = p.buys[j]; if (!b || q.s !== b.s) return; const t = info(b.s); if (t.g) { if (p.g[t.k] !== t.lv) return; if (b.old) p.g[t.k] = b.old; else delete p.g[t.k]; if (p.items.length > slotsOf(p)) { p.g[t.k] = t.lv; return; } } else if (t.s) { if (p.sh !== SHIELD[t.lv]) return; p.sh = b.old; } else { const k = p.items.lastIndexOf(b.s); if (k < 0) return; p.items.splice(k, 1); } p.coins += b.c; p.buys.splice(j, 1); q.n++; q.at = 0; this.dirty = true;
+        const j = p.buys.findIndex(b => b.i === (m.i | 0)), b = p.buys[j]; if (!b || q.s !== b.s || !canBack(p, b)) return; const t = info(b.s); if (t.g) { if (b.old) p.g[t.k] = b.old; else delete p.g[t.k]; } else if (t.s) p.sh = b.old; else p.items.splice(p.items.lastIndexOf(b.s), 1); p.coins += b.c; p.buys.splice(j, 1); q.n++; q.at = 0; this.dirty = true;
       } else if (m.t === "candy" && !p.candy) { p.candy = [50, 100, 100, 100, 200, 200, 300, 500][Math.floor(this.rnd() * 8)]; p.coins += p.candy; this.dirty = true; }
       else if (m.t === "ready" && p.rd !== !!m.v) { p.rd = !!m.v; this.dirty = true; }
       this.flush(); this.tick();
@@ -120,8 +121,8 @@ export class Match {
     else if (S.sc === "round") {
       const st = STAGES[S.R.kind], t = this.raceT(), L = [...this.rec].map(([pid, c]) => ({ p: this.p(pid), c })).filter(x => x.p);
       if (st.kind === "live" && t > 0) for (const { p, c } of L) if (!c.out && now - c.at > SILENT) { c.out = Math.max(0.01, c.T || t - SILENT / 1000); this.relay({ k: "out", p: p.pid, T: c.out }); }   // 画面を離れた・切れた人は、最後に動いていた時刻で終わり
-      const left = L.filter(({ p, c }) => p.on && !c.fin && !c.out).length, fin = L.filter(x => x.c.fin).length, solo = L.length < 2;
-      const done = st.kind === "race" ? left === 0 || (fin > 0 && left <= 1 && !solo) : left <= (solo ? 0 : 1);
+      const left = L.filter(({ p, c }) => p.on && !c.fin && !c.out).length, fin = L.filter(x => x.c.fin).length, solo = L.filter(({ p, c }) => p.on || c.T > 0).length < 2;   // 始まる前にぬけた人は数えない（1 人だけ残ったら、1 人で遊ぶ）
+      const done = st.kind === "race" ? left === 0 || (fin > 0 && left <= 1 && !solo) : t > 0 && left <= (solo ? 0 : 1);
       if (!done) this.endAt = 0; else if (!this.endAt) this.endAt = now + GRACE;   // 決まる直前のゴールが、おくれて届くのを少し待つ
       if (now >= this.calm && ((this.endAt && now >= this.endAt) || t >= st.limit + GRACE / 1000)) this.close();
     } else if (S.sc === "result" && now >= S.until) { if (S.r + 1 >= S.order.length) this.final(); else { S.sc = "shop"; S.until = now + SHOP; S.shop = stock(this.rnd, on.length); for (const p of S.P) { p.rd = false; p.buys = []; p.candy = 0; } this.dirty = true; } }

@@ -625,8 +625,8 @@ button.rc:disabled{opacity:.35;filter:saturate(.3)}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=17"></script>
-<script src="../ykg-sfx.js?v=1"></script>
+<script src="../party-beacon.js?v=18"></script>
+<script src="../ykg-sfx.js?v=2"></script>
 <script src="../ykg-ui.js?v=1"></script>
 <script>window.YkgUI||(window.YkgUI={active:false,icon:k=>({menu:"≡",back:"←",snd:"♪",mute:"×",help:"?"}[k]||""),menuButton(o){const b=document.createElement("button");b.type="button";b.className="yu-mb";b.style.cssText="position:absolute;left:8px;top:8px;width:46px;height:44px;z-index:5;pointer-events:auto;color:#222;background:#fff;border:2px solid #222;border-radius:8px;font:900 24px/1 sans-serif";b.textContent="≡";b.onclick=()=>o.onTap();return b},corner(){const d=document.createElement("div");d.refresh=()=>{};return d},open(o){const x=o.items&&o.items.exit;setTimeout(()=>{const y=confirm("退出しますか？");if(o.onClose)o.onClose(y?"move":"resume");if(y&&x)x()},0)},close(){}})</script>
 <script>
@@ -1472,7 +1472,7 @@ const ui = { mode: null, modal: null, give: null, get: null, picks: [], overSeen
 
 // 状態が変わったあと: ゲストへ送る・描く・CPU を動かす
 function afterChange() {
-  if (mode === "host") sendAll({ t: "st", G });
+  if (mode === "host") sendAll({ t: "st", G, now: Date.now() });
   render(); schedule();
 }
 function doAct(s, a) {
@@ -1485,12 +1485,14 @@ function schedule() {
   if (FAST || !G || G.phase === "over" || (mode !== "local" && mode !== "host")) return;
   if (!G.ps[G.cur].bot) return;
   const delay = G.phase === "setup" ? 450 : lastWasRoll ? 1150 : 650;
-  cpuTimer = setTimeout(() => {
+  const step = () => {
     if (!G || G.phase === "over" || !G.ps[G.cur].bot) return;
+    if (mode === "local" && (YkgUI.active || (ui.back && ui.modal))) { if (G.offer) G.offer.t += 250; cpuTimer = setTimeout(step, 250); return; }   // CPU 対戦: ≡ メニューと、そこから開いた小窓の間は止める（2026-12-27）
     const a = cpuStep();
     if (a.k === "wait") { schedule(); return; }
     G.ver++; lastWasRoll = a.k === "roll"; checkWin(); afterChange();
-  }, delay);
+  };
+  cpuTimer = setTimeout(step, delay);
 }
 // 自分の行動（ゲストはホストへ送る）
 // 2026-12-22: ゲストは、ホストの返事（新しい盤面かエラー）が来るまで次の行動を送らない（連打で 2 回買う・2 回置くのを防ぐ）。返事が来ないときは 1.5 秒で解く
@@ -1516,7 +1518,7 @@ function startLocal() {
   startGame(shuffle(seats));   // 順番はランダム
 }
 function startGame(seats, c = cfg) {
-  G = newGame(seats, c); setBoardGeo(); screen = "game"; ui.mode = null; ui.modal = null; ui.overSeen = -1; ui.trade = false; ui.turnKey = null; ui.probMode = false; ui.sfx = null; ui.stealSeen = 0; ui.pend = null; shownRoll = -1; lastWasRoll = false;
+  G = newGame(seats, c); setBoardGeo(); screen = "game"; ui.mode = null; ui.modal = null; ui.overSeen = -1; ui.trade = false; ui.turnKey = null; ui.probMode = false; ui.sfx = null; ui.stealSeen = 0; ui.pend = null; ui.rolling = false; shownRoll = -1; lastWasRoll = false;
   addLog(`島がうまれた！ はじめの村と道を ${G.setupN} 回ずつ置こう`);
   renderUI(); afterChange();
 }
@@ -1527,7 +1529,7 @@ function sendAll(m) { for (const c of [...host.conns.values(), ...host.specs.val
 function netFail() { errMsg = "オフラインのため通信できません。CPUと対戦で遊べます"; cleanupNet(); mode = "none"; screen = "menu"; renderUI(); }
 function cleanupNet() { try { peer && peer.destroy(); } catch (e) {} peer = null; hostConn = null; host.conns.clear(); host.specs.clear(); host.playing = false; clearLeft(); setSending(false); }
 function peerOk() { if (typeof Peer !== "undefined" && !isOffline()) return true; netFail(); return false; }
-function lobbyMsg() { return { t: "lobby", code: host.code, seats: host.seats.map(s => ({ av: s.av, name: s.name, bot: !!s.bot, pid: s.pid, diff: s.diff || "norm" })), specs: [...host.specs.values()].map(c => c.pname), diff: host.diff, cfg }; }
+function lobbyMsg() { return { t: "lobby", code: host.code, seats: host.seats.map(s => ({ av: s.av, name: s.name, bot: !!s.bot, pid: s.pid, diff: s.diff || "norm" })), specs: [...host.specs.values()].map(c => c.pname), diff: host.diff, cfg, play: !!host.playing }; }
 // 観戦になっていた人も、席があいたら遊ぶ人にする（観戦をえらんだ人は、そのまま）。2026-12-27: 部屋で CPU をはずしたとき・人がぬけたときも（前は「部屋にもどる」のときだけ）
 function hostPromote() {
   if (host.playing) return;
@@ -1561,7 +1563,7 @@ function clearLeft() { for (const r of host.left) clearTimeout(r.timer); host.le
 function seatToCpu(rec) {
   rec.timer = null; hostWaitMsg();
   const s = G ? G.ps.findIndex(p => !p.bot && p.pid === rec.pid) : -1;
-  if (s < 0 || !host.playing) return;
+  if (s < 0 || !host.playing || G.phase === "over") return;   // 勝負がついたあとは CPU に代わらない（2026-12-27。前は結果の小窓と音がもう一度出た）
   G.ps[s].bot = true; G.ps[s].diff = "norm"; if (G.offer && G.offer.resp[s] === null) G.offer.resp[s] = cpuRespond(s, G.offer) ? "ok" : "no";
   if (G.phase === "discard" && G.disc[s] > 0) { discard(s, cpuDiscard(s, G.disc[s])); if (!G.disc.some(x => x)) G.phase = "crow"; }
   addLog(`${G.ps[s].name} がぬけたので CPU が代わります`); G.ver++; afterChange();
@@ -1590,7 +1592,7 @@ function hostMsg(conn, m) {
     // 観戦: 観戦をえらんだ人・始まったあとに来た人・4人いっぱいのとき
     if (m.spec || host.playing || host.seats.length >= 4) {
       conn.spec = true; host.specs.set(id, conn); conn.send({ t: "welcome", you: id, spec: 1 });
-      if (host.playing && G) { conn.send(lobbyMsg()); conn.send({ t: "st", G }); } else hostLobby();
+      if (host.playing && G) { conn.send(lobbyMsg()); conn.send({ t: "st", G, now: Date.now() }); } else hostLobby();
       if (host.playing) { lobbyInfo = lobbyMsg(); sendAll(lobbyInfo); render(); }
       return;
     }
@@ -1613,7 +1615,7 @@ function hostDrop(conn) {
     const s = G.ps.findIndex(p => !p.bot && p.pid === conn.pid);
     if (s >= 0) {
       const rec = { pid: conn.pid, tab: conn.tab, dev: conn.dev, name: conn.pname, av: conn.pav, timer: null };
-      host.left.push(rec); rec.timer = setTimeout(() => seatToCpu(rec), SEAT_WAIT); hostWaitMsg();
+      host.left.push(rec); if (G.phase !== "over") { rec.timer = setTimeout(() => seatToCpu(rec), SEAT_WAIT); hostWaitMsg(); }
     }
   } else { host.seats = host.seats.filter(x => x.pid !== conn.pid); hostLobby(); }
 }
@@ -1666,10 +1668,10 @@ function onMsg(m) {
   if (m.t === "welcome") { myPid = m.you; spectating = !!m.spec; return; }
   if (m.t === "lobby") {
     lobbyInfo = m;
-    if (screen === "game" && G && G.phase !== "over") return;   // 試合中（観戦の人が来たなど）は画面を変えない
+    if (screen === "game" && G && (m.play || G.phase !== "over")) return;   // 試合中・結果を見ている間（観戦の人が来たなど）は画面を変えない。ホストが部屋へもどったときだけ待合室へ
     screen = "lobby"; G = null; ui.modal = null; renderUI(); return;
   }
-  if (m.t === "st") { const first = !G || screen !== "game"; G = m.G; GEO = geoFor(G.size || "std"); setBoardGeo(); if (first) { screen = "game"; ui.mode = null; ui.overSeen = -1; ui.probMode = false; ui.sfx = null; ui.stealSeen = G.stealN || 0; ui.pend = null; shownRoll = -1; renderUI(); } else render(); return; }
+  if (m.t === "st") { const first = !G || screen !== "game"; G = m.G; if (G.offer && m.now) G.offer.t += Date.now() - m.now;   /* ホストとの時計のずれをなくす（「あと N 秒」） */ GEO = geoFor(G.size || "std"); setBoardGeo(); if (first) { screen = "game"; ui.mode = null; ui.overSeen = -1; ui.probMode = false; ui.sfx = null; ui.stealSeen = G.stealN || 0; ui.pend = null; ui.rolling = false; shownRoll = -1; renderUI(); } else render(); return; }
   if (m.t === "err") { toast(m.msg); if (window.YkgSfx) YkgSfx.error(); return; }
 }
 function leave() {
@@ -1965,12 +1967,14 @@ for (const el of BSVG) el.setAttribute("preserveAspectRatio", "xMidYMid meet");
 const CROW_SVG = `<ellipse cx="0" cy="10" rx="11" ry="4" fill="#0007"/><path d="M-9 10 Q-9 0 -4 -4 L4 -4 Q9 0 9 10 Z" fill="#2b2b2b" stroke="#fff" stroke-width="1.5"/><ellipse cx="0" cy="-5" rx="6.5" ry="2.6" fill="#2b2b2b" stroke="#fff" stroke-width="1.3"/><circle cx="0" cy="-12" r="6" fill="#2b2b2b" stroke="#fff" stroke-width="1.5"/>`;
 const VIL_PATH = "M-8 7 L-8 -2 L0 -10 L8 -2 L8 7 Z";
 const TOWN_PATH = "M-13 8 L-13 -3 L-6 -10 L1 -3 L1 -1 L13 -1 L13 8 Z";
+// サイコロがまだ回っているか（出た目で変わるものは、止まるまで見せない。2026-12-27）
+const rolling = () => !FAST && !!G && !!G.rollN && (ui.rolling || (shownRoll >= 0 && shownRoll !== G.rollN));
 function highlights() {
   // いま自分がタップできる場所: { v: [], e: [], t: [] }
   const s = mySeat(), o = { v: [], e: [], t: [] };
   if (!G || s < 0 || G.cur !== s || G.phase === "over") return o;
   if (G.phase === "setup") { if (G.su.step === "v") o.v = GEO.verts.map((_, v) => v).filter(v => canVil(s, v, true)); else if (G.su.step === "r") o.e = validRoads(s); }
-  else if (G.phase === "crow") o.t = GEO.hex.map((_, i) => i).filter(i => i !== G.crow);
+  else if (G.phase === "crow") o.t = rolling() ? [] : GEO.hex.map((_, i) => i).filter(i => i !== G.crow);
   else if (G.phase === "main") {
     if (ui.mode === "road") o.e = validRoads(s);
     else if (ui.mode === "vil") o.v = validVils(s);
@@ -2019,7 +2023,7 @@ function renderBoard() {
   // 2026-11-12: サイコロで当たった土地を目立たせる。となりの土地に線が隠れないよう、全部の土地のあとに描く。
   // サイコロが止まった直後の 2.7 秒は、白く光る・金の輪が広がる演出（描き直しても途中から続くように animation-delay をずらす）
   const hitAge = Date.now() - (ui.hitAt || 0), dl = `style="animation-delay:-${hitAge}ms"`;
-  GEO.hex.forEach((h, i) => {
+  if (!rolling()) GEO.hex.forEach((h, i) => {
     const t = G.tiles[i]; if (!(t.n && t.n === sum && G.rollN && i !== G.crow)) return;
     const x = h.x * S, y = h.y * S;
     s += `<g pointer-events="none"><polygon points="${poly(h)}" fill="none" stroke="#fff3a0" stroke-width="10" stroke-opacity=".6" stroke-linejoin="round"/><polygon points="${poly(h)}" fill="none" stroke="#ffc400" stroke-width="4.5" stroke-linejoin="round"/>`
@@ -2147,8 +2151,9 @@ function updDice() {
   const d = G.dice.slice(), t = d[0] + d[1], gains = rollGains();
   ui.pend = null; clearTimeout(ui.pendT);
   const fin = () => { big.innerHTML = ""; el.innerHTML = dieHtml(d[0]) + dieHtml(d[1]) + `<span class="sum ${t === 7 ? "seven" : ""}">${t}</span>`; };
-  clearInterval(diceT);
+  clearInterval(diceT); ui.rolling = false;
   if (first || FAST) { fin(); return; }
+  ui.rolling = true;
   el.innerHTML = ""; let k = 0;
   // 2026-11-18: もらった資源は、カードが手もとに届いてから数をふやす（それまでは、まだ来ていない分を引いて見せる）
   if (gains.length && screen === "game") {
@@ -2161,7 +2166,7 @@ function updDice() {
     if (++k >= 10 || !G) {
       clearInterval(diceT); if (!G) return;
       big.innerHTML = dieHtml(d[0]) + dieHtml(d[1]);
-      setTimeout(() => { if (G && shownRoll === G.rollN) { fin(); if (t === 7 && window.YkgSfx) YkgSfx.warn(); ui.hitAt = Date.now(); renderBoard(); flyRes(gains); } }, 420);
+      setTimeout(() => { if (G && shownRoll === G.rollN) { ui.rolling = false; fin(); if (t === 7 && window.YkgSfx) YkgSfx.warn(); ui.hitAt = Date.now(); if (t === 7) render(); else renderBoard(); flyRes(gains); } }, 420);
       return;
     }
     big.innerHTML = dieHtml(1 + Math.floor(Math.random() * 6)) + dieHtml(1 + Math.floor(Math.random() * 6));
@@ -2258,9 +2263,12 @@ function sfxWatch(s) {
 }
 
 // ---------------- 案内・手もと ----------------
+const offerLeft = () => `あと ${Math.max(0, Math.ceil((OFFER_WAIT - (Date.now() - G.offer.t)) / 1000))} 秒`;
+setInterval(() => { const c = document.querySelector("#offerBox .cd"); if (c && G && G.offer) { const t = offerLeft(); if (c.textContent !== t) c.textContent = t; } }, 250);   // のこり時間を数える（2026-12-27。前は出たときの数字のまま）
 function bannerText() {
   const s = mySeat(), cp = G.ps[G.cur], who = `<i class="dot" style="background:${COLS[G.cur]}"></i>${esc(cp.name)}`;
   if (G.phase === "over") return { my: false, h: `🏆 ${esc(G.ps[G.winner].name)} の勝ち！` };
+  if (rolling() && (G.phase === "discard" || G.phase === "crow" || G.phase === "steal")) return { my: false, h: `${s < 0 ? "観戦中 ・ " : ""}${who} サイコロをふります` };
   if (s < 0 || G.cur !== s) {
     if (G.phase === "discard" && !(s >= 0 && G.disc[s] > 0)) return { my: false, h: `🌪️ ${G.ps.filter((_, i) => G.disc[i] > 0).map((q, k) => esc(q.name)).join("・")} がすてるカードをえらんでいます` };
     const what = G.phase === "setup" ? "はじめの村と道を置いています" : G.phase === "roll" ? "サイコロをふります" : G.phase === "crow" || G.phase === "steal" ? "盗賊を動かしています" : "の番です";
@@ -2341,7 +2349,7 @@ function render() {
   }
   $("acts").innerHTML = emo((r1 ? `<div class="r">${r1}</div>` : "") + `<div class="r">${r2}</div>`);
   // 勝負がついたら結果を出す（1 回だけ）
-  if (G.phase === "over" && ui.overSeen !== G.ver) { ui.overSeen = G.ver; ui.modal = "over"; if (s >= 0 && !spectating && window.YkgSfx) (G.winner === s ? YkgSfx.win : YkgSfx.lose)(); }
+  if (G.phase === "over" && ui.overSeen < 0) { ui.overSeen = 1; ui.modal = "over"; if (s >= 0 && !spectating && window.YkgSfx) (G.winner === s ? YkgSfx.win : YkgSfx.lose)(); }
   // 7 のとき、だれからもらうかは、まん中の小窓でえらぶ
   if (myTurn && G.phase === "steal") ui.modal = "steal"; else if (ui.modal === "steal") ui.modal = null;
   if (G.phase === "discard" && s >= 0 && G.disc[s] > 0) {
@@ -2353,7 +2361,7 @@ function render() {
   const o = G.offer; let oh = "";
   if (o && s >= 0 && s !== o.from && o.resp[s] === null)
     oh = `<div class="ot"><i class="dot" style="background:${COLS[o.from]}"></i>${esc(G.ps[o.from].name)} からの交換</div>`
-      + (G.ps[o.from].bot ? `<div class="cd">あと ${Math.max(0, Math.ceil((OFFER_WAIT - (Date.now() - o.t)) / 1000))} 秒</div>` : "")
+      + (G.ps[o.from].bot ? `<div class="cd">${offerLeft()}</div>` : "")
       + `<div class="orow"><span class="ol">もらえる</span>${RES.filter(r => o.give[r]).map(r => cardHtml(r, "+" + o.give[r], "p")).join("")}</div>`
       + `<div class="orow"><span class="ol">わたす</span>${RES.filter(r => o.get[r]).map(r => cardHtml(r, "−" + o.get[r], "m")).join("")}</div>`
       + `<div class="ob"><button data-o="no" aria-label="ことわる">✕</button><button data-o="ok" aria-label="OK">✓</button></div>`;
@@ -2483,7 +2491,7 @@ function openModal(k) { ui.modal = k; ui.picks = []; renderModal(); }
 function renderModal() {
   const box = document.querySelector("#modal .box"), k = ui.modal;
   $("modal").classList.toggle("hidden", !k);
-  if (!k) return;
+  if (!k) { ui.modalK = null; return; }
   const s = mySeat(), me = G && s >= 0 ? G.ps[s] : null, myTurn = G && s >= 0 && G.cur === s;
   let h = "";
   if (k === "rules") h = `<h2>あそびかた</h2>${rulesHtml()}<button data-m="close">とじる</button>`;
@@ -2534,7 +2542,7 @@ function renderModal() {
       + (me.vpC ? `<div class="cl"><span class="ci">⭐</span><div class="cd"><b>勝利点</b> ×${me.vpC}<br>持っているだけで +${me.vpC}点（ほかの人には見えない）</div></div>` : "")
       + `<div class="note">カードは ${costHtml(COST.card)} で買える。1番に1まいだけ使える。</div><button data-m="close">とじる</button>`;
   } else if (k === "harvest") {
-    h = `<h2>🧺 大豊作</h2><div class="note">好きな資源を2まいえらぼう（同じのを2回でもOK）</div>
+    h = `<h2>🧺 発見</h2><div class="note">好きな資源を2まいえらぼう（同じのを2回でもOK）</div>
       <div class="g4 rcg">${RES.map(r => rcard(r, { tag: "button", attrs: `data-m="pick" data-r="${r}" ${ui.picks.length >= 2 ? "disabled" : ""}`, sub: RN[r], sel: ui.picks.filter(x => x === r).length || "" })).join("")}</div>
       <div class="picks">${ui.picks.length ? ui.picks.map(r => cardHtml(r, "+1", "p")).join("") : `<span class="note">まだえらんでいません</span>`}</div>
       <button class="main" data-m="doharvest" ${ui.picks.length === 2 ? "" : "disabled"}>もらう</button><button data-m="repick">えらびなおす</button><button data-m="close">やめる</button>`;
@@ -2558,8 +2566,9 @@ function renderModal() {
         : mode === "host" ? `<button class="main" data-m="lobby">部屋にもどる</button><button data-m="close">盤を見る</button>`
           : `<div class="note" style="text-align:center">ホストが部屋にもどるのを待っています…</div><button data-m="close">盤を見る</button><button data-m="quit">${PARTY ? "ゲーム一覧へ" : "ぬける"}</button>`) + "</div>";
   }
-  box.innerHTML = emo(h);
-
+  const lg = k === "log" && ui.modalK === "log" ? box.querySelector(".note") : null, top = lg ? lg.scrollTop : 0, bt = ui.modalK === k ? box.scrollTop : 0;   // 開いている間に作り直しても、見ていた所のまま（2026-12-27）
+  ui.modalK = k; box.innerHTML = emo(h); box.scrollTop = bt;
+  if (top) box.querySelector(".note").scrollTop = top;
 }
 $("modal").addEventListener("click", e => {
   if (e.target.id === "modal") ui.back = false;

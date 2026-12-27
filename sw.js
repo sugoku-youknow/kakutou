@@ -5,16 +5,16 @@
 //   - 外のライブラリ（three.js・PeerJS・Matter.js。URL に版が入っていて中身が変わらない）: 保存した分を先に使う。
 //   - PeerJS の中継サーバーとの通信などには手を出さない。
 // ページ本体は、ブラウザが保存している分（GitHub Pages は 10 分）も使わず、毎回サーバーに新しい版がないか確かめる（2026-10-18）
-// 2026-12-24: 試合中の見た目を作り直した版（この行が変わると、端末がファイルを取り直す）
+// 2026-12-27: エモートを入れた版（この行が変わると、端末がファイルを取り直す）
 const CACHE = "ykg-v1";
 const CDN_HOSTS = ["cdn.jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com", "www.gstatic.com"];   // gstatic: Firebase の部品（将棋バトル）
 // 入れたときに先に保存しておくもの（取れなかったものは飛ばす。あとで開いたときにも保存される）
 const PRE = [
-  "./", "index.html", "manifest.json", "party-beacon.js?v=17", "ykg-sfx.js?v=1", "ykg-ui.js?v=1", "icon-192.png?v=3", "apple-touch-icon.png?v=3",
-  "shieldfight/", "shieldfight/icon.png", "shieldfight/fx2.js?v=2", "shieldfight/stages.js?v=1", "shieldfight/look3d.js?v=1", "shieldfight/rig3d.js?v=1", "shieldfight/fighters3d.js?v=1", "jenga/", "jenga/chars3d.js", "jenga/room3d.js", "tameru/", "shougi/", "soinsu/", "soinsu/tex3d.js?v=1", "soinsu/school3d.js?v=1", "soinsu/cast3d.js?v=1", "kaitaku/", "pingpong/", "pingpong/hall3d.js?v=1", "pingpong/chars3d.js?v=1", "tank/", "bike/", "bike/bikekit.js", "bike/bikes3d.js", "bike/riders3d.js", "bike/chars3d.js", "bike/face3d.js", "bike/stagekit.js", "bike/stages3d.js", "bike/gimmicks3d.js",
+  "./", "index.html", "manifest.json", "party-beacon.js?v=18", "ykg-sfx.js?v=2", "ykg-ui.js?v=1", "ykg-emote.js?v=1", "icon-192.png?v=3", "apple-touch-icon.png?v=3",
+  "shieldfight/", "shieldfight/icon.png", "shieldfight/fx2.js?v=2", "shieldfight/stages.js?v=1", "shieldfight/look3d.js?v=2", "shieldfight/rig3d.js?v=2", "shieldfight/fighters3d.js?v=2", "jenga/", "jenga/chars3d.js", "jenga/room3d.js", "tameru/", "shougi/", "soinsu/", "soinsu/tex3d.js?v=1", "soinsu/school3d.js?v=1", "soinsu/cast3d.js?v=1", "kaitaku/", "pingpong/", "pingpong/hall3d.js?v=2", "pingpong/chars3d.js?v=1", "tank/", "bike/", "bike/bikekit.js", "bike/bikes3d.js", "bike/riders3d.js?v=2", "bike/chars3d.js", "bike/face3d.js", "bike/stagekit.js", "bike/stages3d.js", "bike/gimmicks3d.js",
   "shogibattle/", "shogibattle/config.js", "shogibattle/rules.js", "shogibattle/store.js",
-  "race/", "race/main.js?v=19", "race/sim.js?v=19", "race/way.js?v=19", "race/scene.js?v=19", "race/scene2.js?v=19", "race/course.js?v=19", "race/course2.js?v=19", "race/gim.js?v=19", "race/parts2.js?v=19", "race/scene4.js?v=19", "race/scene3.js?v=19", "race/parts.js?v=19", "race/play.js?v=19", "race/pad.js?v=19", "race/client.js?v=19", "race/match.js?v=19", "race/net.js?v=19", "race/online.js?v=19", "race/actor.js?v=19", "race/chars3d.js?v=19", "race/face.js?v=19", "race/icons.js?v=19", "race/moves.js?v=19", "race/shop.js?v=19", "race/shopview.js?v=19", "race/goods3d.js?v=19", "race/parts3.js?v=19", "race/parts4.js?v=19", "race/scene5.js?v=19", "race/gim3.js?v=19", "race/gim4.js?v=19", "race/course4.js?v=19", "race/scene6.js?v=19", "race/course3.js?v=19",
-  "plaza/plaza.css?v=2", "plaza/vote.js?v=1", "plaza/plaza.js?v=4", "plaza/world.js?v=1", "plaza/actor.js?v=1", "plaza/kit.js?v=1", "plaza/props.js?v=1", "race/chars3d.js", "race/face.js",
+  "race/", "race/main.js?v=21", "race/sim.js?v=21", "race/way.js?v=21", "race/scene.js?v=21", "race/scene2.js?v=21", "race/course.js?v=21", "race/course2.js?v=21", "race/gim.js?v=21", "race/parts2.js?v=21", "race/scene4.js?v=21", "race/scene3.js?v=21", "race/parts.js?v=21", "race/play.js?v=21", "race/pad.js?v=21", "race/client.js?v=21", "race/match.js?v=21", "race/net.js?v=21", "race/online.js?v=21", "race/actor.js?v=21", "race/chars3d.js?v=21", "race/face.js?v=21", "race/icons.js?v=21", "race/moves.js?v=21", "race/shop.js?v=21", "race/shopview.js?v=21", "race/goods3d.js?v=21", "race/parts3.js?v=21", "race/parts4.js?v=21", "race/scene5.js?v=21", "race/gim3.js?v=21", "race/gim4.js?v=21", "race/course4.js?v=21", "race/scene6.js?v=21", "race/course3.js?v=21",
+  "plaza/plaza.css?v=3", "plaza/vote.js?v=1", "plaza/plaza.js?v=5", "plaza/world.js?v=1", "plaza/actor.js?v=2", "plaza/kit.js?v=1", "plaza/props.js?v=1", "race/chars3d.js", "race/face.js",
   "gomu/", "gomu/style.css", "gomu/js/main.js", "gomu/js/look.js", "gomu/js/game.js", "gomu/js/board.js", "gomu/js/network.js", "gomu/js/physics.js", "gomu/js/cpu.js",
   "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
   "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/geometries/RoundedBoxGeometry.js",
@@ -39,6 +39,7 @@ function unwrap(r) {
 const save = (req, r) => { if (r && r.ok && r.type !== "opaque") { const cp = r.clone(); caches.open(CACHE).then(c => c.put(req, cp)).catch(() => {}); } return r; };
 const fromCache = req => caches.match(req).then(r => r || caches.match(req, { ignoreSearch: true }));
 
+let slowAt = 0; const oldPages = new Set();   // oldPages: 保存した分で開いたページ
 self.addEventListener("fetch", e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET") return;
@@ -48,7 +49,17 @@ self.addEventListener("fetch", e => {
     return;
   }
   const page = req.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith(".html");
+  // 2026-12-27: 電波がとても弱くて返事が来ないときは、6 秒で保存した分に切りかえる（一度そうなったら、30 秒の間は 1.5 秒で）。
+  // 古いページと新しい部品を混ぜない: 保存した分で開いたページの部品は、同じ保存した分から出す。番号（?v=）の無い部品は中身が変わっているかもしれないので、時間では切りかえない
+  if (!page && oldPages.has(e.clientId)) { e.respondWith(caches.match(req).then(hit => hit || fetch(req.url, { cache: "no-cache", credentials: "same-origin" }).then(r => save(req, r)).catch(() => fromCache(req).then(h => h || Response.error())))); return; }
+  let late = false; const old = () => { late = true; if (e.resultingClientId) oldPages.add(e.resultingClientId); };
   const net = page ? fetch(req.url, { cache: "no-cache", credentials: "same-origin" }).then(unwrap) : fetch(req.url, { cache: "no-cache", credentials: "same-origin" });   // js・css も毎回新しい版を確かめる（ゴム弾きの js が古いまま残ったので）
-  e.respondWith(net.then(r => save(req, r)).catch(() => fromCache(req).then(hit => hit || (page ? fromCache(new Request(url.pathname)) : null))
-    .then(hit => hit || Response.error())));
+  const got = net.then(r => page && late ? r : save(req, r)).catch(() => { if (page) old(); return fromCache(req).then(hit => hit || (page ? fromCache(new Request(url.pathname)) : null)).then(hit => hit || Response.error()); });
+  if (!page && !/[?&]v=/.test(url.search)) { e.respondWith(got); return; }
+  e.waitUntil(got.catch(() => {}));
+  e.respondWith(new Promise(done => {
+    let end = false; const fin = r => { if (!end) { end = true; clearTimeout(t); done(r); } };
+    const t = setTimeout(() => caches.match(req, { ignoreSearch: page }).then(hit => { if (hit && !end) { slowAt = Date.now(); if (page) old(); fin(hit); } }).catch(() => {}), Date.now() - slowAt < 30000 ? 1500 : 6000);
+    got.then(fin);
+  }));
 });

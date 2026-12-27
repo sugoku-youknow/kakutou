@@ -655,24 +655,31 @@ export function makeAthlete({ shirt = 0x2f7fe0, name = "", seed = 0 } = {}) {
   // 立っている形: 腰を落として少し前かがみ（低い球では深く）
   c.stand = s => { state = s; const lean = 0.20 + 0.42 * s.cr + 0.08 * s.go * Math.max(0, s.fz), hy = 0.66, drop = 0.045 + 0.20 * s.cr + 0.008 * Math.sin(s.t * 5.2) - 0.03 * s.go * Math.abs(Math.sin(s.w)); B.scale.set(1, 1, 1); B.rotation.set(lean, 0, -0.07 * s.go * s.fx); B.position.set(0.05 * s.go * s.fx, hy - drop - hy * Math.cos(lean), -hy * Math.sin(lean) - 0.05 - 0.05 * s.cr); c.parts.head.g.rotation.set(-lean * 0.85, 0, 0); };
   // 足・ラケットを持たない手。fk = 飛びついている割合、hold = 手にのせるボール（root の中の場所）
-  c.limbs = (fk, hold, hk, tm, sw = 0) => {
-    state.sw = sw;
+  // em = エモートの形の割合（0〜1）: 手足を、部品（armL など）の角度の向きへまっすぐ出す
+  c.limbs = (fk, hold, hk, tm, sw = 0, em = 0) => {
+    state.sw = sw; state.em = em;
     B.updateMatrix(); const dy = c.root.rotation.y - Math.PI, un = -dy * 0.75, cs = Math.cos(un), sn = Math.sin(un);
     [["L", -1], ["R", 1]].forEach(([n, d]) => {
       const P = c.parts["leg" + n].g, ph = state.w + (d < 0 ? 0 : Math.PI), go = state.go, sd = Math.sin(ph) * 0.17 * go, up = Math.max(0, Math.cos(ph)) * 0.085 * go;
       A.copy(P.position).applyMatrix4(B.matrix); const sx = d * (0.165 + 0.045 * state.cr) + state.fx * sd, sz = -d * -0.055 + state.fz * sd; T.set(sx * cs + sz * sn, 0.068 + up, -sx * sn + sz * cs);
       if (fk > 0) { q0.copy(B.quaternion).multiply(P.quaternion); X.set(0, -(LEN.th + LEN.sh) * 0.96, 0).applyQuaternion(q0).add(A); T.lerp(X, fk); if (T.y < 0.07) T.y = 0.07; }
-      K.set(d * 0.32, 0.1, 1); if (fk > 0) { X.set(0, 0, 1).applyQuaternion(B.quaternion); K.lerp(X, fk); } bend(S["th" + n], S["sh" + n], A, T, LEN.th, LEN.sh, K, F.set(d * 0.2, 0, 1));
-      const f = S["ft" + n]; f.position.copy(T); q0.setFromAxisAngle(X.set(0, 1, 0), un + d * 0.22); f.quaternion.copy(q0); f.quaternion.multiply(q0.setFromAxisAngle(X.set(1, 0, 0), up * 3.2)); if (fk > 0) { q0.copy(B.quaternion).multiply(P.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(X.set(1, 0, 0), 1.1)); f.quaternion.slerp(q0, fk); }
+      K.set(d * 0.32, 0.1, 1); F.set(d * 0.2, 0, 1); if (fk > 0) { X.set(0, 0, 1).applyQuaternion(B.quaternion); K.lerp(X, fk); }
+      if (em > 0) { q0.copy(B.quaternion).multiply(P.quaternion); X.set(0, -0.572, 0).applyQuaternion(q0).add(A); T.lerp(X, em); if (T.y < 0.068) T.y = 0.068; X.set(0, 0, 1).applyQuaternion(q0); K.lerp(X, em); F.lerp(X, em); }
+      bend(S["th" + n], S["sh" + n], A, T, LEN.th, LEN.sh, K, F);
+      const f = S["ft" + n]; f.position.copy(T); q0.setFromAxisAngle(X.set(0, 1, 0), un + d * 0.22); f.quaternion.copy(q0); f.quaternion.multiply(q0.setFromAxisAngle(X.set(1, 0, 0), up * 3.2)); if (fk > 0) { q0.copy(B.quaternion).multiply(P.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(X.set(1, 0, 0), 1.1)); f.quaternion.slerp(q0, fk); } if (em > 0) { q0.copy(B.quaternion).multiply(P.quaternion); f.quaternion.slerp(q0, em); }
     });
     // ラケットを持たない手: 前でかるく曲げてつり合いをとる。打つときは後ろへ引く。サーブの前は、手のひらにボールをのせる
     A.copy(c.parts.armR.g.position).applyMatrix4(B.matrix); T.set(0.235, 0.80 - 0.02 * state.sw, 0.27 - 0.20 * Math.max(0, state.sw)); T.x += 0.02 * Math.sin(state.w) * state.go; T.applyMatrix4(B.matrix);
     if (fk > 0) { X.set(0.52, 1.02, 0.10).applyMatrix4(B.matrix); T.lerp(X, fk); if (T.y < 0.05) T.y = 0.05; }
     if (hold && hk > 0.01) T.lerp(X.copy(hold).add(Y.set(0, -0.045, -0.02)), hk);
-    D.copy(T).sub(A).normalize(); bend(S.uaR, S.faR, A, T.addScaledVector(D, -0.035), LEN.ua, LEN.fa, K.set(0.55, -0.75, -0.5), F.set(0, 0.2, 1));
+    K.set(0.55, -0.75, -0.5); F.set(0, 0.2, 1); if (em > 0) { q0.copy(B.quaternion).multiply(c.parts.armR.g.quaternion); X.set(0, -0.43, 0).applyQuaternion(q0).add(A); T.lerp(X, em); if (T.y < 0.05) T.y = 0.05; K.lerp(X.set(0.4, 0, -0.9).applyQuaternion(q0), em); F.lerp(X.set(0, 0, 1).applyQuaternion(q0), em); }
+    D.copy(T).sub(A).normalize(); bend(S.uaR, S.faR, A, T.addScaledVector(D, -0.035), LEN.ua, LEN.fa, K, F);
     tw += (clamp(state.vz * 0.5 + 0.12, -0.2, 1.1) - tw) * 0.15; tails.forEach(g => { const s = g.userData.s; g.rotation.set(tw + 0.10 * Math.sin(tm * 6 + s), 0, s * 0.22 + 0.10 * Math.sin(tm * 4.3 + s * 2)); });
   };
-  c.reach = (n, w) => { c.root.updateWorldMatrix(true, false); T.copy(w); c.root.worldToLocal(T); B.updateMatrix(); A.copy(c.parts.armL.g.position).applyMatrix4(B.matrix); D.copy(T).sub(A).normalize(); bend(S.uaL, S.faL, A, T.addScaledVector(D, -0.02), LEN.ua, LEN.fa, K.set(-0.75, -0.75, -0.35), F.set(0, 0.2, 1)); };
+  c.reach = (n, w) => { c.root.updateWorldMatrix(true, false); T.copy(w); c.root.worldToLocal(T); B.updateMatrix(); A.copy(c.parts.armL.g.position).applyMatrix4(B.matrix); D.copy(T).sub(A).normalize(); K.set(-0.75, -0.75, -0.35); F.set(0, 0.2, 1); if (state.em > 0) { q0.copy(B.quaternion).multiply(c.parts.armL.g.quaternion); K.lerp(X.set(-0.4, 0, -0.9).applyQuaternion(q0), state.em); F.lerp(X.set(0, 0, 1).applyQuaternion(q0), state.em); }
+    bend(S.uaL, S.faL, A, T.addScaledVector(D, -0.02), LEN.ua, LEN.fa, K, F); };
+  // エモートで、体のいちばん低い所を調べるための点（部品ごと。骨で動く形なので、形からは集められない）
+  { const ring = (y, x, z) => [x, y, 0, -x, y, 0, 0, y, z, 0, y, -z], ln = (n, r) => [0.1, 0.25, n].flatMap(y => ring(-y, r, r)); c.touch = { torso: [...ring(0.60, 0.17, 0.13), ...ring(0.80, 0.16, 0.12), ...ring(1.04, 0.19, 0.12)], head: [0, 0.32, 0, 0, 0.29, 0.09, 0, 0.29, -0.09, 0.1, 0.28, 0, -0.1, 0.28, 0, ...ring(0.165, 0.155, 0.15), ...ring(0.06, 0.09, 0.1)], armL: ln(0.47, 0.035), armR: ln(0.47, 0.035), legL: [...ln(0.45, 0.06), ...ring(-0.639, 0.045, 0.1), 0, -0.639, 0.13], legR: [...ln(0.45, 0.06), ...ring(-0.639, 0.045, 0.1), 0, -0.639, 0.13] }; }
   c.setExpr = e => { if (e === c.expr) return; c.expr = e; faceTex(e, t => { if (c.expr !== e || c.gone) return; const m = c.faceMesh.material; m.map = t; m.needsUpdate = true; c.faceMesh.visible = true; }); };
   c.setName = n => { if (n === name) return; name = n; drawShirt(cv.getContext("2d"), shirt, name); st.needsUpdate = true; };
   c.dispose = () => { c.gone = true; if (c.root.parent) c.root.parent.remove(c.root); own.forEach(g => g.dispose()); sk.dispose(); st.dispose(); sm.material.dispose(); c.faceMesh.material.dispose(); };

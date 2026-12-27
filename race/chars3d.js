@@ -48,8 +48,8 @@ class Rig {
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const sx = x0 + (x1 - x0) * i / N, sy = y0 + (y1 - y0) * j / N, X = sx - 80, Y = 148 - sy, z = surf(X, Y); ok.push(z != null); pos.push(X, Y, z == null ? 0 : (flip ? -z : z)); uv.push(i / N, 1 - j / N); }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1; if (ok[a] && ok[b] && ok[c] && ok[d]) idx.push(a, c, b, b, c, d); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    const P = this.parts[name]; g.translate(-P.p[0], -P.p[1], -P.p[2]); g.scale(U, U, U);
-    const cv = document.createElement("canvas"); cv.width = cv.height = 512; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    const P = this.parts[name]; g.translate(-P.p[0], -P.p[1], -P.p[2]); g.scale(U, U, U); const dc = { svg, x0, y0, w: x1 - x0, h: y1 - y0 }; (this.dc || (this.dc = [])).push(dc);
+    const cv = document.createElement("canvas"); cv.width = cv.height = 512; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; dc.cv = cv; dc.t = t;
     this.wait.push(new Promise((res, rej) => { const im = new Image(); im.onload = () => { cv.getContext("2d").drawImage(im, 0, 0, 512, 512); t.needsUpdate = true; res(); }; im.onerror = () => rej(new Error("decal " + this.name)); im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" preserveAspectRatio="none" viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}">${svg}</svg>`); }));
     const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.renderOrder = 2; P.g.add(m); return this;
   }
@@ -81,7 +81,7 @@ class Rig {
     if (this.hold && !MORE[mode]) { const h = { idle: [0, 0], run: [s * 0.1 - 0.2, 0], jump: [-0.5, -0.25], dive: [-1.75, -0.1], fall: [0.1, -0.5] }[mode]; R(this.hold, h[0], 0, h[1]); }   // 大きい物を持つ手は、あまりふらない
   }
 }
-// 障害物レースの動き: 手をのばす・よじ登る・はしご・ぶら下がる・すわってすべる / em1〜em8 = エモート
+// 障害物レースの動き: 手をのばす・よじ登る・はしご・ぶら下がる・すわってすべる（エモートの動きは ../ykg-emote.js）
 const legs = (R, a) => { R("legL", a); R("legR", a); }, arms = (R, x, z = 0) => { R("armL", x, 0, -z); R("armR", x, 0, z); };
 const MORE = {
   grab(R, B, t) { const w = Math.sin(t * 16) * 0.07; B.rotation.x = 0.14; arms(R, -1.62 + w, -0.12); R("head", -0.1); },
@@ -102,14 +102,6 @@ const MORE = {
   surf(R, B, t) { const s = Math.sin(t * 5); B.position.y = -0.1; B.rotation.set(0.1, 1.1, s * 0.14); R("legL", -0.3, 0, -0.5); R("legR", -0.3, 0, 0.5); R("armL", -0.5, 0, -1.6 + s * 0.35); R("armR", -0.5, 0, 1.6 + s * 0.35); R("head", 0, -0.9); R("tail", 0.6, s * 0.5); },
   ride(R, B, t) { const s = Math.abs(Math.sin(t * 9)); B.position.set(0, -0.2 + s * 0.09, 0); B.rotation.set(-0.12, 0, Math.sin(t * 4.5) * 0.08); R("legL", -1.15, 0, -0.75); R("legR", -1.15, 0, 0.75); R("armL", -1.1 - s * 0.2, 0, 0.1); R("armR", -2.5 + Math.sin(t * 13) * 0.35, 0, 0.45); R("tail", 0.8 - s * 0.5); R("earL", 0.3 + s * 0.3); R("earR", 0.3 + s * 0.3); },
   held(R, B, t) { const s = Math.sin(t * 22); B.rotation.set(-1.35, 0, 0); B.position.y = 0.25; arms(R, -1.6 + s * 0.6, 0.6); R("legL", s * 0.8); R("legR", -s * 0.8); R("head", 0.3); },
-  em1(R, B, t) { const h = Math.abs(Math.sin(t * 7)); B.position.y = h * 0.28; B.scale.set(1 + (0.5 - h) * 0.12, 1 - (0.5 - h) * 0.16, 1 + (0.5 - h) * 0.12); arms(R, -0.3, 2.6 + Math.sin(t * 14) * 0.2); R("legL", -0.3 * h); R("legR", 0.3 * h); R("tail", 0.4); },
-  em2(R, B, t) { const b = Math.sin(t * 7.5), q = Math.abs(b); B.position.set(b * 0.12, q * 0.07, 0); B.rotation.set(0, b * 0.5, -b * 0.16); R("armL", -1.2 - b * 0.9, 0, -0.9 + b * 0.8); R("armR", -1.2 + b * 0.9, 0, 0.9 + b * 0.8); R("legL", b * 0.5); R("legR", -b * 0.5); R("head", 0, 0, b * 0.22); R("tail", 0.2, b * 0.8); },
-  em3(R, B, t) { const s = Math.sin(t * 11); B.rotation.z = -0.08; R("armR", -0.2, 0, 2.55 + s * 0.4); R("armL", 0, 0, -0.15); R("head", 0, 0, -0.12); R("tail", 0, s * 0.3); },
-  em4(R, B, t) { const k = Math.min(1, t / 0.28) * Math.min(1, Math.max(0, (1.75 - t) / 0.3)); B.rotation.x = 0.95 * k; B.position.z = -0.22 * k; arms(R, 0.35 * k, 0.08); R("head", 0.3 * k); legs(R, -0.85 * k); },
-  em5(R, B, t) { const k = Math.min(1, t / 0.35), b = Math.sin(t * 2.4) * 0.03 * k; B.position.set(0, 0.46 * k, 0.55 * k); B.rotation.set(-1.5 * k, 0, 0); B.scale.set(1 + b, 1 + b * 0.5, 1 + b); arms(R, 0, 0.7 * k); legs(R, 0); },
-  em6(R, B, t) { const s = Math.sin(t * 19); B.position.y = Math.abs(s) * 0.04; B.rotation.set(-0.24 + s * 0.05, 0, 0); arms(R, -0.9, -0.42 + s * 0.05); R("head", -0.28 + s * 0.08); legs(R, 0.2); },
-  em7(R, B, t) { const s = Math.sin(t * 9); B.rotation.set(0.3, 0, s * 0.03); B.position.y = s * 0.012; arms(R, -2.15, -0.5); R("head", 0.38, 0, s * 0.06); R("earL", -0.5); R("earR", -0.5); R("tail", -0.4); },
-  em8(R, B, t) { const k = Math.min(1, t / 0.25), a = t * 11 * k; B.rotation.y = a - Math.round(a / Math.PI / 2) * Math.PI * 2; B.position.y = 0.05 + Math.abs(Math.sin(t * 5)) * 0.08; arms(R, 0, 1.55 * k); R("legL", -0.7 * k); R("tail", 0.8); },
 };
 const surfEll = (cx, cy, cz, rx, ry, rz) => (x, y) => { const q = 1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2; return q < 0.04 ? null : cz + rz * Math.sqrt(q) * 1.008; };
 const surfLathe = (pts, zk) => { const r = radiusAt(pts); return (x, y) => { const R = r(y), q = R * R - x * x; return q < R * R * 0.04 || R < 3 ? null : zk * Math.sqrt(q) * 1.01; }; };
@@ -390,4 +382,10 @@ function robo() { // 14
 }
 
 export const LIST = [[15, penta], [16, panda], [17, piyo], [18, mike], [19, mochi], [20, mogu], [21, meeko], [22, pukari], [23, kumao], [24, bunta], [0, camp], [1, futago], [2, camera], [3, takkyu], [4, wafuku], [5, akagami], [6, takibi], [7, pinkbob], [8, ribbon], [9, edamame], [10, ryu], [11, sweater], [12, knit], [13, murasaki], [14, robo]];
-export async function build(id, faceFn, e = "n") { const f = LIST.find(l => l[0] === id)[1], c = f(o => faceFn(Object.assign({}, o), e)); c.id = id; c.done(); await Promise.all(c.wait); return c; }
+export async function build(id, faceFn, e = "n") {
+  const f = LIST.find(l => l[0] === id)[1], seen = [], c = f(o => { const q = Object.assign({}, o), s = faceFn(Object.assign({}, o), e); seen.push([q, s]); return s; }); c.id = id; c.done(); await Promise.all(c.wait);
+  // 表情を変える（顔が絵のキャラだけ。k = race/face.js の n / h / c …）。絵ははじめて使うときに作って、とっておく
+  let now = e; const im = {}, draw = k => { if (k !== now) return; for (const [d, m] of im[k]) { const g = d.cv.getContext("2d"); g.clearRect(0, 0, 512, 512); g.drawImage(m, 0, 0, 512, 512); d.t.needsUpdate = true; } };
+  c.setFace = k => { if (k === now || !c.dc) return; now = k; if (im[k]) { if (im[k].every(x => x[1].complete)) draw(k); return; } im[k] = []; for (const d of c.dc) { let v = d.svg, hit = false; for (const [q, s] of seen) if (v.includes(s)) { v = v.split(s).join(faceFn(Object.assign({}, q), k)); hit = true; } if (!hit) continue; const m = new Image(); im[k].push([d, m]); m.onload = () => { if (im[k].every(x => x[1].complete)) draw(k); }; m.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" preserveAspectRatio="none" viewBox="${d.x0} ${d.y0} ${d.w} ${d.h}">${v}</svg>`); } };
+  return c;
+}

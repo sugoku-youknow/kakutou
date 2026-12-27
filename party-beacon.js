@@ -45,21 +45,19 @@
       // 2026-12-27: 相手からの合図のうち、道を生き返らせるためのもの（下の 1c）は、ここで受けとる
       const take0 = p._handleMessage;
       if (typeof take0 === "function") p._handleMessage = function (m) { p.__rx = Date.now(); let mine = false; try { mine = reviveTake(p, m); } catch (e) {} if (!mine) return take0.call(p, m); };
-      let wait = 1000;
-      on("disconnected", () => {
-        const again = () => {
-          if (p.destroyed || !p.disconnected) { wait = 1000; return; }
-          try { p.reconnect(); } catch (e) {}
-          wait = Math.min(wait * 2, 8000);
-          setTimeout(again, wait);
-        };
-        setTimeout(again, p.__fast ? 30 : 500); p.__fast = false;
-      });
+      // 2026-12-27: つなぎ直しの予約はいつも 1 つだけ（前は、失敗するたびに予約が増えて、電波がない間に 1 秒に 10 回以上ためしていた）
+      let wait = 1000, loop = 0;
+      const again = () => {
+        if (p.destroyed || !p.disconnected) return;
+        wait = Math.min(wait * 1.5, 3000); clearTimeout(loop); loop = setTimeout(again, wait);
+        try { p.reconnect(); } catch (e) {}
+      };
+      on("disconnected", () => { clearTimeout(loop); loop = setTimeout(again, p.__fast ? 30 : wait > 1000 ? wait : 500); p.__fast = false; });
       // 2026-12-22: 電波の切り替わりなどで、中継への接続が「つながらないまま・エラーも出ないまま」止まることがある。9 秒たっても開かなければ、いったん切ってつなぎ直す（上の disconnected へ）
       let dog = 0;
       const watch = () => { clearTimeout(dog); dog = setTimeout(() => {
         if (p.destroyed || p.open) return;
-        if (p._ykgOpened && sigOk(p)) { p._open = true; return; }   // 2026-12-27: 前の線がまだ残っているうちにつなぎ直すと、中継は受け入れても「開いた」を返さない。使えるので、切らない
+        if (p._ykgOpened && sigOk(p)) { p._open = true; wait = 1000; return; }   // 2026-12-27: 前の線がまだ残っているうちにつなぎ直すと、中継は受け入れても「開いた」を返さない。使えるので、切らない
         if (!p.disconnected && p.id) { try { p.disconnect(); } catch (e) {} }
         watch();
       }, 9000); };

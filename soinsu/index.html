@@ -296,8 +296,8 @@ body #ykgLobby .yl-bottom{border-top:0}body #ykgLobby .yl-main{border-radius:5px
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="../party-beacon.js?v=17"></script>
-<script src="../ykg-sfx.js?v=1"></script>
+<script src="../party-beacon.js?v=18"></script>
+<script src="../ykg-sfx.js?v=2"></script>
 <script src="../ykg-ui.js?v=1"></script>
 <script>window.YkgUI||(window.YkgUI={active:false,icon:k=>({menu:"≡",back:"←",snd:"♪",mute:"×",help:"?"}[k]||""),menuButton(o){const b=document.createElement("button");b.type="button";b.className="yu-mb";b.style.cssText="position:absolute;left:8px;top:8px;width:46px;height:44px;z-index:5;pointer-events:auto;color:#222;background:#fff;border:2px solid #222;border-radius:8px;font:900 24px/1 sans-serif";b.textContent="≡";b.onclick=()=>o.onTap();return b},corner(){const d=document.createElement("div");d.refresh=()=>{};return d},open(o){const x=o.items&&o.items.exit;setTimeout(()=>{const y=confirm("退出しますか？");if(o.onClose)o.onClose(y?"move":"resume");if(y&&x)x()},0)},close(){}})</script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
@@ -925,11 +925,15 @@ function pickFrom(free, n) {
 }
 function hostStart() {
   const list = lobbyPs.slice();
-  const seed = Math.floor(Math.random() * 2 ** 31);
+  let seed = Math.floor(Math.random() * 2 ** 31);
   if (!STAGES[host.stage]) host.stage = "random";
   if (host.team) assignTeams(list);
   STAGE = makeStage(host.stage, seed, list.length);   // 2026-11-09: 選んだステージ
   NAV = buildNav();   // CPU の道さがし用（ホストだけ）
+  if (list.some(p => p.bot)) for (let k = 0; k < 12; k++) {   // 行き来できる開始場所が人数分ないときは、ステージを作り直す
+    const fr = navFree(STAGE.free); if (fr.length >= list.length) { STAGE.free = fr; break; }
+    seed = Math.floor(Math.random() * 2 ** 31); STAGE = makeStage(host.stage, seed, list.length); NAV = buildNav();
+  }
   const sp = pickSpawns(list.length, list);
   const t0 = nowS();
   G = { players: new Map(), over: false, seed, stage: STAGE.kind, team: !!host.team, t0, items: new Map(), nextItem: 1, itemT: t0 - 4, itemSent: 0 };
@@ -1025,7 +1029,7 @@ function checkOver(timeUp) {
     const ps = [...g.players.values()].map(p => ({ id: p.id, name: p.name, kills: p.kills, alive: p.alive, n: prod(p.f), tm: p.tm }))
       .sort((x, y) => (wins.includes(y.id) - wins.includes(x.id)) || (y.alive - x.alive) || (y.kills - x.kills) || (x.n - y.n));
     const sums = g.team ? [0, 1].map(k => g.players.size && [...g.players.values()].filter(p => p.tm === k && p.alive).reduce((x, p) => x + prod(p.f), 0)) : null;
-    broadcast({ t: "over", win: !g.team && wins.length === 1 ? wins[0] : null, wins, timeUp: !!timeUp, ps, team: g.team ? wteam : undefined, sums });
+    broadcast(g.overM = { t: "over", win: !g.team && wins.length === 1 ? wins[0] : null, wins, timeUp: !!timeUp, ps, team: g.team ? wteam : undefined, sums });
   }, timeUp ? 300 : 1500);
 }
 // 2026-12-27: ホストがほかのアプリにいて、ページが止まっていた（iPhone）。もどったら、試合の時計を止まっていた分だけ戻す。
@@ -1180,6 +1184,14 @@ function buildNav() {
     for (const b of cell[i2 * NJ + j2]) if (Math.abs(ny[b] - y) < 0.05) { adj[a].push(jumped ? -b - 1 : b); break; }   // ジャンプがいる線は負の数で
   }
   return { nx, ny, nz, adj, cell, NI, NJ };
+}
+// 開始場所のうち、CPU がたがいに行き来できるものだけ（いちばん大きいまとまり）。行けない所に人が出ると、CPU がずっと来なかった（2026-12-27）
+function navFree(free) {
+  const id = free.map(f => navNode(f[0], f[1], groundAt(f[0], f[1], f[2] || 0)));
+  const R = id.map(s => { const v = new Uint8Array(NAV.nx.length); if (s < 0) return v; const q = [s]; v[s] = 1; for (let h = 0; h < q.length; h++) for (const e of NAV.adj[q[h]]) { const b = e < 0 ? -e - 1 : e; if (!v[b]) { v[b] = 1; q.push(b); } } return v; });
+  let best = [];
+  for (let i = 0; i < free.length; i++) { if (id[i] < 0) continue; const g = free.filter((f, j) => id[j] >= 0 && R[i][id[j]] && R[j][id[i]]); if (g.length > best.length) best = g; }
+  return best;
 }
 // (x, z, 高さ y) にいちばん近い網の点
 function navNode(x, z, y) {
@@ -1416,7 +1428,7 @@ function startHost() {
         if (PARTY && (m.spec || host.playing || lobbyPs.length >= MAX_PLAYERS)) {
           const id = host.nextId++; conn.pid = id; conn.pname = String(m.name || "ゲスト").slice(0, 12); conn.spec = true; conn.wantSpec = !!m.spec;
           host.specs.set(id, conn); conn.send({ t: "welcome", you: id, spec: 1 });
-          if (host.playing && G) conn.send(startMsg()); else hostLobby();
+          if (host.playing && G) { conn.send(startMsg()); if (G.overM) conn.send(G.overM); } else hostLobby();   // 結果が出ているときに来た人にも、結果を見せる
           return;
         }
         if (host.playing) { conn.send({ t: "reject", why: "もう始まっています。終わるまで待ってください" }); setTimeout(() => conn.close(), 500); return; }
@@ -2011,7 +2023,7 @@ function initAudio() {
       noiseBuf = actx.createBuffer(1, Math.floor(actx.sampleRate * 0.2), actx.sampleRate);
       const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    if (actx.state === "suspended") actx.resume();
+    if (actx.state !== "running") { const r = actx.resume(); if (r && r.catch) r.catch(() => {}); }   // iPhone は、電話のあと "interrupted" になる
   } catch (e) {}
 }
 addEventListener("pointerdown", initAudio, true);
@@ -2089,6 +2101,7 @@ function resultHtml() {
   const w = overInfo.ps.find(p => p.id === overInfo.win), iWon = wins.includes(myId), wt = overInfo.team, inIt = overInfo.ps.some(p => p.id === myId);
   let who, res;
   if (wt != null) { who = wt < 0 ? "引き分け" : `<span style="color:${wt ? "#2a62b8" : "#c8322a"}">${TEAM_NAME[wt]}チーム</span>`; res = wt < 0 ? "" : iWon ? "の勝ち！" : "の勝ち"; }
+  else if (wins.length > 1 && !iWon) { who = overInfo.ps.filter(p => wins.includes(p.id)).map(p => esc(p.name)).join("・"); res = "の勝ち"; }   // 同じ 1 位が 2 人以上: 負けた人に「引き分け」と出さない（2026-12-27）
   else if (wins.length > 1 || !w) { who = "引き分け"; res = iWon ? "あなたも勝ち" : ""; }
   else { who = iWon ? "あなた" : esc(w.name); res = iWon ? "の勝ち！" : "の勝ち"; }
   const pic = iWon ? IC("hana", "ink") : IC(inIt ? "sankaku" : "maru", "ink");

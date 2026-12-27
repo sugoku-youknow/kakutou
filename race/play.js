@@ -31,7 +31,10 @@ export class Play {
     let n = 0; while (this.t + DT <= T) { this.step(inp); inp.jump = inp.dive = 0; n++; } this.acc = Math.max(0, Math.min(DT, T - this.t)); return n;
   }
   // 入り直したとき: さっきまで進んでいたチェックポイントから
-  resume(m) { const p = this.me, C = this.C; if (!m || this.over) return; p.coins = m.c; if (C.mode === "live") p.lives = 1; if (C.mode !== "race" || !(m.s > 0)) return; C.coins.forEach((k, i) => { if (k.s < m.s) p.got.add(i); }); let i = 0; while (i + 1 < C.cps.length && C.cps[i + 1].s <= m.s + 0.5) i++; p.cp = i; p.maxS = m.s; if (i > 0) p.gate = null; if (C.cpAt) { const j = C.cpAt(p, this.t); if (j >= 0) p.cp = j; } if (C.spot) { Sim.back(C, p, this.t); p.ev.length = 0; } else Sim.toCp(C, p, p.cp); if (C.back2) { const k = C.back2(m); if (k) { [p.x, p.y, p.z] = k.p; p.yaw = k.a; p.s = m.s; p.gate = null; } } this.mark(); this.moved = true; }
+  resume(m, t = 0) {
+    const p = this.me, C = this.C; if (!m) return;
+    if (this.over && p.fin && C.mode === "race") { p.coins = m.c; p.maxS = Math.max(p.maxS, C.goalS); const g = Sim.pathAt(C, C.goalS + 1.2), fl = Sim.floorAt(C, g.p[0], g.p[2], g.p[1] + 2.5); if (fl) { p.x = g.p[0]; p.z = g.p[2]; p.y = fl.h; p.yaw = g.a; p.vx = p.vy = p.vz = 0; p.st = "run"; p.stT = 0; p.ground = true; p.gate = null; this.moved = true; } return; }   // ゴールしたあとに入り直した人は、ゴールの所から見る（2026-12-27。前はスタートに立っていた）
+    if (this.over) return; p.coins = m.c; if (C.mode === "live" && t > 0) p.lives = 1; if (C.mode !== "race" || !(m.s > 0)) return; C.coins.forEach((k, i) => { if (k.s < m.s) p.got.add(i); }); let i = 0; while (i + 1 < C.cps.length && C.cps[i + 1].s <= m.s + 0.5) i++; p.cp = i; p.maxS = m.s; if (i > 0) p.gate = null; if (C.cpAt) { const j = C.cpAt(p, this.t); if (j >= 0) p.cp = j; } if (C.spot) { Sim.back(C, p, this.t); p.ev.length = 0; } else Sim.toCp(C, p, p.cp); if (C.back2) { const k = C.back2(m); if (k) { [p.x, p.y, p.z] = k.p; p.yaw = k.a; p.s = m.s; p.gate = null; } } this.mark(); this.moved = true; }
   get tile() { return this.C.kind === "floor" && this.me.ground ? this.me.tile : -1; }
   // 使う物を使う（s = 種類と段。"ban2" など）
   use(s) {
@@ -52,7 +55,7 @@ export class Play {
     else if (e.k === "act") { if (this.C.nuts) this.act(e.a, e.by, e.T); }
     else if (e.k === "ban") this.put(e); else if (e.k === "area") this.area(e);
     else if (e.k === "banx") { const b = this.C.ban.find(b => b.id === e.id); this.C.ban = this.C.ban.filter(b => b.id !== e.id); if (b && b.by === p.pid && e.p !== p.pid) this.pay(b.mine === 3 ? 500 : 100); e.b = b; }   // 自分の置いた物にだれかがかかった: お金がもらえる
-    else if (e.k === "fin" || e.k === "out") { this.done.set(e.p, e); if (e.p === p.pid && !this.over) { this.over = true; if (e.k === "out") { p.dead = true; p.st = "out"; p.stT = 9; } } }
+    else if (e.k === "fin" || e.k === "out") { this.done.set(e.p, e); if (e.p === p.pid && !this.over) { this.over = true; if (e.k === "fin") p.fin = e.T; else { p.dead = true; p.st = "out"; p.stT = 9; } } }
     this.fx({ e: "remote", m: e }, p);
   }
 }

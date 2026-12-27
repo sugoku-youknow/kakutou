@@ -7,7 +7,7 @@
 import { P, fwd, rgt, local, floorAt, posOf } from "./sim.js"; import { M3 } from "./gim3.js"; import { M4 } from "./gim4.js";
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, HANG = 1.72, NOG = new Set(["rail", "blk", "fan", "whl", "roller", "crumb"]);
 export const HOLDS = ["lads", "zips", "pipes"], AREA_FLY = 0.62;
-export const EMOTES = ["cheer", "dance", "wave", "bow", "sleep", "laugh", "cry", "spin"], EM_T = [0, 2.4, 4, 2.4, 1.8, 4.5, 2.6, 3, 2.2];
+export const EM_T = [0, 2.6, 3, 2.6, 5.2, 4.9, 4.5, 4.6, 4.32, 3.2, 5.2];   // エモートの長さ（秒）。番号・長さは ../ykg-emote.js の LIST と同じにする
 export const LAD_V = 3.3, REACH = 1.9, HOLD_T = 1.2;
 // ---------- つかんでいる間: 2人のスティックの向きを足した方向へ、同じ速さでいっしょに動く ----------
 // wsh = 自分が進みたい向き（1バイト: 上 5 ビット = 向き 32、下 3 ビット = 強さ 0〜1.4）。通信でもこのまま送り、どちらの画面でも同じ数で足し算する

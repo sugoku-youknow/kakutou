@@ -1,4 +1,4 @@
-// お店の品物とエモートの絵（48×48）。段は下の星の数と、品物の色で見せる
+// お店の品物の絵（48×48。エモートの絵は ../ykg-emote.js）。段は下の星の数と、品物の色で見せる
 const S = 'stroke="#3b3029" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"', w = s => `<svg viewBox="0 0 48 48" aria-hidden="true">${s}</svg>`, g = s => w(`<g ${S}>${s}</g>`);
 const T = [null, "#4c8fe0", "#f0503c", "#ffc928"];   // 段の色
 const A = {
@@ -25,15 +25,3 @@ const A = {
 };
 const memo = {};
 export const icon = s => memo[s] || (memo[s] = A[s.slice(0, -1)] ? g(A[s.slice(0, -1)](+s.slice(-1) || 1)) : "");
-// エモート 1〜8（番号は moves.js の EMOTES と同じ順）
-const face = (e, m, c = "#ffd968") => `<circle cx="24" cy="25" r="17" fill="${c}"/>${e}${m}`;
-export const EMO = [
-  g(`<circle cx="24" cy="15" r="7" fill="#ffd968"/><path d="M24 22v13M24 26L11 13M24 26l13-13M24 35l-7 9M24 35l7 9" fill="none" stroke-width="4"/>`),
-  g(`<path d="M18 36V12l20-5v24" fill="none" stroke-width="4"/><ellipse cx="13" cy="37" rx="6.500" ry="5" fill="#f0503c"/><ellipse cx="33" cy="32" rx="6.500" ry="5" fill="#f0503c"/>`),
-  g(`<path d="M15 42c-4-4-8-11-9-16-1-4 3-4 4-1l3 6-4-15c-1-4 4-5 5-1l3 11-1-15c0-4 5-4 5 0l2 14 2-12c1-4 5-3 5 1l-2 18c4-4 8-5 9-3 1 3-9 9-11 13z" fill="#ffd9b0"/><path d="M38 9c3 2 5 5 5 9M36 3" fill="none"/>`),
-  g(`<circle cx="13" cy="21" r="7" fill="#ffd968"/><path d="M19 23c9-3 15 0 16 8v12M27 24l-6 13M35 31l-6 12" fill="none" stroke-width="4"/>`),
-  w(`<g ${S} fill="none"><path d="M5 26h13L5 42h13" stroke-width="4.600"/><path d="M22 14h10L22 26h10" stroke-width="4"/><path d="M36 5h7l-7 8h7" stroke-width="3.400"/></g>`),
-  g(face('<path d="M13 22c2-4 6-4 8 0M27 22c2-4 6-4 8 0" fill="none"/>', '<path d="M14 28h20c0 13-20 13-20 0z" fill="#f0503c"/>')),
-  g(face('<path d="M14 21c2 3 5 3 7 0M27 21c2 3 5 3 7 0" fill="none"/>', '<path d="M18 36c3-5 9-5 12 0" fill="none"/><path d="M16 25c-4 6-5 10-1 11 4 0 4-5 1-11zM32 25c4 6 5 10 1 11-4 0-4-5-1-11z" fill="#6cc6f2" stroke-width="2"/>')),
-  g(`<path d="M24 25c0-3 5-3 5 1 0 6-11 6-11-1 0-9 17-9 17 1 0 13-24 12-24-2C11 8 33 6 40 16" fill="none" stroke-width="4"/><path d="M41 7v10H31" fill="none" stroke-width="4"/>`),
-];

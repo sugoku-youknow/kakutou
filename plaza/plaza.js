@@ -2,7 +2,7 @@
 // 通信とパーティの管理は ../index.html、投票の判定は vote.js（ホストだけ）。ここは画面・操作・表示。
 import * as THREE from "three";
 import { World } from "./world.js";
-import { Actor, Track, EMOTES } from "./actor.js";
+import { Actor, Track, emo } from "./actor.js";
 import { clamp, wrap, mix, TAU } from "./kit.js";
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -91,19 +91,20 @@ export async function createPlaza(X) {
   for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) touch.addEventListener(n, e => endStick(e.pointerId));
   // 遊んでいる最中のボタンは、触れた時点で反応させる（スティックを押したままだと click が来ないことがある）
   const press = (b, f) => { b.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); f(e); }); b.addEventListener("click", e => { if (!e.detail) f(e); }); };
-  addEventListener("keydown", e => { if (!open || typing() || e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; if (c === "Escape") { if (!pick.hidden) pick.hidden = true; else if (X.sheet && !X.sheet.hidden) X.menu(false); else if (!emos.hidden) closeEmos(); else X.menu(true); return; } if (busy()) return; if (c.startsWith("Arrow") || c === "Space" || c === "Enter") e.preventDefault(); if (IN.tch) { IN.tch = false; restStick(); } if (e.repeat) return; IN.keys.add(c); if (c === "Space" || c === "Enter") { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); doVote(); } if (c === "KeyE") toggleEmos(); if (/^Digit[1-8]$/.test(c)) emote(+c[5]); });
+  addEventListener("keydown", e => { if (!open || typing() || e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; if (c === "Escape") { if (!pick.hidden) pick.hidden = true; else if (X.sheet && !X.sheet.hidden) X.menu(false); else if (!emos.hidden) closeEmos(); else X.menu(true); return; } if (busy()) return; if (c.startsWith("Arrow") || c === "Space" || c === "Enter") e.preventDefault(); if (IN.tch) { IN.tch = false; restStick(); } if (e.repeat) return; IN.keys.add(c); if (c === "Space" || c === "Enter") { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); doVote(); } if (c === "KeyE") toggleEmos(); if (/^Digit\d$/.test(c)) emote(+c[5] || 10); });
   addEventListener("keyup", e => IN.keys.delete(e.code)); addEventListener("blur", dropFingers); addEventListener("pagehide", dropFingers); document.addEventListener("visibilitychange", () => { if (document.hidden) dropFingers(); });
   function stick() { holdFinger(); const K = IN.keys, h = (...a) => a.some(k => K.has(k)) ? 1 : 0; if (IN.id !== null) return [IN.x, IN.y]; let x = h("KeyD", "ArrowRight") - h("KeyA", "ArrowLeft"), y = h("KeyW", "ArrowUp") - h("KeyS", "ArrowDown"); const l = Math.hypot(x, y); return l > 1 ? [x / l, y / l] : [x, y]; }
 
   // ---------- 自分 ----------
   const me = { x: 0, z: 5, vx: 0, vz: 0, yaw: Math.PI, e: 0, n: 0, et: 0, act: null, av: -1, key: "" }; let near = null;
   function spawn() { const id = X.me().id || 0; for (let i = 0; i < 12; i++) { const k = (id + i * 3) % 7, x = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.35, z = 4.7 + (k % 2) * 0.9 + (id % 14 > 6 ? 1.6 : 0); if (world.free(x, z)) { me.x = x; me.z = z; break; } } me.yaw = Math.PI; me.vx = me.vz = 0; me.e = 0; cam.cut = true; }
-  function emote(k) { closeEmos(); if (me.e === k && !EMOTES[k].ms) { me.e = 0; return; } me.e = k; me.n = (me.n + 1) % 100; me.et = 0; if (k === 6 || k === 8 || k === 2) se("select"); }
+  function emote(k) { closeEmos(); const E = emo(k); if (!E) return; if (me.e === k && !E.ms) { me.e = 0; return; } me.e = k; me.n = (me.n + 1) % 100; me.et = 0; window.YkgEmote.play(k); }
   function doVote() { if (!near || D || busy() || X.me().spec) return; const mine = X.me().v; if (mine === near.key) { X.vote(null); se("cancel"); } else { X.vote(near.key); se("coin"); const s = Sfx(); if (s) s.vibrate(25); } }
   press(voteB, doVote);
-  function drawEmos() { const a = Math.max(0, X.me().av); emos.innerHTML = EMOTES.map((e, i) => e ? `<button data-e="${i}" data-nosfx>${e.face ? `<img src="${avSrc(a, e.face)}" alt="">` : e.ic}${e.n}</button>` : "").join(""); }
+  function drawEmos() { const a = Math.max(0, X.me().av); emos.innerHTML = window.YkgEmote ? YkgEmote.LIST.map((e, i) => e ? `<button data-e="${i}" data-nosfx aria-label="${e.n}">${i < 3 ? `<img src="${avSrc(a, e.face)}" alt="">` : e.ic}</button>` : "").join("") : ""; }
   function closeEmos() { emos.hidden = true; emoB.classList.remove("on"); }
-  function toggleEmos() { if (!emos.hidden) return closeEmos(); drawEmos(); emos.hidden = false; emoB.classList.add("on"); }
+  if (window.YkgEmote) YkgEmote.sound(); else emoB.hidden = true;
+  function toggleEmos() { if (!emos.hidden) return closeEmos(); if (!window.YkgEmote) return; drawEmos(); emos.hidden = false; emoB.classList.add("on"); }
   press(emoB, () => { if (!busy()) toggleEmos(); }); emos.addEventListener("pointerdown", e => { const b = e.target.closest("button"); if (b) { e.preventDefault(); emote(+b.dataset.e); } });
   menuB.onclick = () => { letGo(); closeEmos(); X.menu(true); };
   hostB.onclick = () => { letGo(); closeEmos(); pick.innerHTML = `<div><h2>このゲームで遊ぶ</h2><button class="x" aria-label="とじる">${IC.x}</button><div class="g">${X.games.map(g => `<button data-k="${esc(g.key)}">${icOf(g.key)}<span>${(g.label || esc(g.name)).replace("陣取り", "<wbr>陣取り")}</span></button>`).join("")}</div></div>`; pick.hidden = false; };
@@ -113,7 +114,7 @@ export async function createPlaza(X) {
   const others = new Map(), chips = new Map(); let voted = new Set(), sig = "", names = null;
   const label = isMe => { const d = document.createElement("div"); d.className = "lab" + (isMe ? " me" : ""); d.innerHTML = '<div class="bub" hidden></div><b></b>'; labs.appendChild(d); return { d, b: d.lastChild, bub: d.firstChild, k: "", bk: "" }; }, myLab = label(true);
   const setLab = (l, m) => { const k = m.name + (m.v ? 1 : 0) + (m.away ? 1 : 0); if (k === l.k) return; l.k = k; l.b.textContent = m.name; l.d.classList.toggle("voted", !!m.v); l.d.classList.toggle("away", !!m.away); };
-  const setBub = (l, e, n, av) => { const k = e ? e + "_" + n : ""; if (k === l.bk) return; l.bk = k; l.bub.hidden = !e; if (!e) return; const E = EMOTES[e]; if (!E) { l.bub.hidden = true; return; } l.bub.innerHTML = E.face ? `<img src="${avSrc(av, E.face)}" alt="">` : E.ic; l.bub.style.animation = "none"; void l.bub.offsetWidth; l.bub.style.animation = ""; };
+  const setBub = (l, e, n, av) => { const k = e ? e + "_" + n : ""; if (k === l.bk) return; l.bk = k; l.bub.hidden = !e; if (!e) return; const E = emo(e); if (!E) { l.bub.hidden = true; return; } l.bub.innerHTML = e < 3 ? `<img src="${avSrc(av, E.face)}" alt="">` : E.ic; l.bub.style.animation = "none"; void l.bub.offsetWidth; l.bub.style.animation = ""; };
   const dress = async (o, av) => { if (o.av === av) return; o.av = av; const seq = o.seq = (o.seq || 0) + 1; let a; try { a = await Actor.make(av, scene); } catch (e) { return; } if (o.seq !== seq || o.gone) { a.dispose(); return; } if (o.act) o.act.dispose(); o.act = a; };
   function sync() {
     const m = X.me(), list = X.members(), s = JSON.stringify([m, list]); if (s === sig) return; sig = s; root.classList.toggle("host", !!m.host); hostB.hidden = !m.host; dress(me, m.av); setLab(myLab, m); if (!emos.hidden) drawEmos();
@@ -159,7 +160,7 @@ export async function createPlaza(X) {
   function step(dt) {
     T += dt; let [ix, iy] = busy() || typing() ? [0, 0] : stick(); const a = clamp(me.x / 14, -1, 1) * 0.5, s = Math.sin(a), c = Math.cos(a), [tx, tz] = world.steer(me, (ix * c + iy * s) * SPEED, (ix * s - iy * c) * SPEED), k = Math.min(1, dt * 13); me.vx += (tx - me.vx) * k; me.vz += (tz - me.vz) * k; const ox = me.x, oz = me.z; me.x += me.vx * dt; me.z += me.vz * dt; world.fit(me);
     const mv = Math.hypot(ix, iy); if (mv > 0.05) { me.yaw += wrap(Math.atan2(tx, tz) - me.yaw) * Math.min(1, dt * 13); if (mv > 0.25) me.e = 0; } const sp = mv > 0.05 ? Math.min(Math.hypot(me.vx, me.vz), Math.max(1.2, Math.hypot(me.x - ox, me.z - oz) / Math.max(dt, 1e-3))) : Math.hypot(me.vx, me.vz); me.sp = sp;
-    if (me.e) { me.et += dt * 1000; const E = EMOTES[me.e]; if (E.ms && me.et > E.ms) me.e = 0; } if (me.act) me.act.update(me.x, me.z, me.yaw, sp, me.e, me.n, dt);
+    if (me.e) { me.et += dt * 1000; const E = emo(me.e); if (!E || (E.ms && me.et > E.ms)) me.e = 0; } if (me.act) me.act.update(me.x, me.z, me.yaw, sp, me.e, me.n, dt);
     const q = world.near(me.x, me.z); if (q !== near) { near = q; if (q && !D) se("pick"); } drawVote();
     const now = performance.now(); for (const o of others.values()) { const r = o.tr.sample(now, dt); if (o.act) { o.act.g.visible = !!r; if (r) o.act.update(r.x, r.z, r.yaw, r.sp, r.e, r.n, dt); } o.r = r; }
     // 自分の位置を送る（動いているあいだは 1 秒に 15 回、止まっているときは 1 秒に 1 回）
@@ -177,7 +178,7 @@ export async function createPlaza(X) {
   const api = {
     get isOpen() { return open; }, sync, draw, vs, go, note: notes, letGo,
     // みんなの位置 [[id, T, x, z, yaw, e, n], …]
-    pos(l) { const now = performance.now(), mine = X.me().id; for (const r of l) { if (!Array.isArray(r) || r[0] === mine) continue; const o = others.get(r[0]); if (o && r.slice(1).every(Number.isFinite)) o.tr.add({ T: r[1], x: clamp(r[2] / 100, -30, 30), z: clamp(r[3] / 100, -30, 30), yaw: r[4] / 100, e: EMOTES[r[5]] ? r[5] : 0, n: r[6] }, now); } },
+    pos(l) { const now = performance.now(), mine = X.me().id; for (const r of l) { if (!Array.isArray(r) || r[0] === mine) continue; const o = others.get(r[0]); if (o && r.slice(1).every(Number.isFinite)) o.tr.add({ T: r[1], x: clamp(r[2] / 100, -30, 30), z: clamp(r[3] / 100, -30, 30), yaw: r[4] / 100, e: emo(r[5]) ? r[5] : 0, n: r[6] }, now); } },
     async open() { if (open) return; open = true; fingers.clear(); sig = ""; names = null; D = null; world.spot(null); big.hidden = pick.hidden = true; cm.count = 0; fov(); lw = scrW(); lh = scrH(); resize(); sync(); spawn(); for (let i = 0; i < 60 && !me.act; i++) await new Promise(r => setTimeout(r, 50)); if (!open) return; renderer.shadowMap.needsUpdate = true; last = performance.now(); camera3(0.016); renderer.render(scene, camera); cover.hidden = true; root.classList.add("ready"); raf = requestAnimationFrame(frame); },
     close() { open = false; cancelAnimationFrame(raf); fingers.clear(); letGo(); closeEmos(); D = null; pick.hidden = big.hidden = true; root.classList.remove("ready"); for (const o of others.values()) { o.gone = true; if (o.act) o.act.dispose(); o.lab.d.remove(); } others.clear(); for (const c of chips.values()) c.d.remove(); chips.clear(); document.documentElement.classList.remove("pz-rot", "pz-rotm"); },
   };
