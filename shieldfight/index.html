@@ -762,7 +762,10 @@ const BZ_HEAL = 2;   // バーサーカーのパッシブ: 通常攻撃を相手
 // 2026-12-28 第4弾: 攻撃だけの連打は短く、ジャンプとスキルを混ぜるほど長く続くようにした。
 //   通常攻撃だけを続けると CMB_RUN 発目が締めになる（空中から始めたときは 3 発目）。ジャンプするかスキルを当てると（t.cmR が 0 に戻り）、また続けられる
 //   上限 CMB_CAP: 通常攻撃の数で、攻撃だけ 4 / ジャンプかスキルのどちらかを混ぜる 7 / 両方を混ぜる 9。t.cmQ = 混ぜた種類（1 ジャンプ・2 スキル）/ t.cmF = 締めを受けた
-const CMB_RUN = 4, CMB_CAP = [4, 7, 9];
+// 2026-12-28 第5弾: スワッパーのゾーンの中に 2 人ともいる間は、攻撃だけでも CMB_ROOM 発目まで続く（上限も CMB_ROOM_CAP に延びる）
+//   テレポーターは、吹っ飛ばしたあと TP_CHASE_F フレーム（相手が飛んでいる間はずっと）、スキルを短く押すと、相手のすぐ横へ飛んで追撃できる（1 回の吹っ飛ばしの流れで 1 回。関数 tpChase）
+const CMB_RUN = 4, CMB_CAP = [4, 7, 9], CMB_ROOM = 8, CMB_ROOM_CAP = [8, 10, 12];
+const TP_CHASE_F = 50, TP_CHASE_S = 46, TP_CHASE_CD = 1.5, TP_CHASE_TAP = 20;   // 追撃できる長さ / 追いついた相手がひるむ長さ / 追撃のあとのクールタイム（秒）/ これより長く押すと、ふつうのテレポート
 const CMB_MASH = 24, CMB_JA = 16;
 const CMB_MAX = 5, CMB_ON = 7, CMB_STEP = 80, CMB_BUF = 16;                 // 何発目で吹っ飛ばすか / 2・3 発目が当たるまで / 踏み込みの長さの上限（px）
 const CMB_VX = 2, CMB_VY = 2.5, CMB_S = 38;                   // 1・2 発目: 横・上の速さ / ひるむ長さ
@@ -777,13 +780,15 @@ const CN_CMB_D = 170, CMB_KEEP = 15;                                          //
 const comboN = t => (t.cmb | 0) - (t.cmS | 0);                // いま続けて受けている通常攻撃の数（cmb: 全部の当たり / cmS: スキルの当たり）
 const cmbHeld = t => t.s > 0 || t.fz > 0 || t.hd > 0 || t.yk > 0 || t.mb > 0;   // 動けない間
 const cmbLen = p => chOf(p).id === "nao" ? 4 : 3;             // 地上の連打の長さ（最後の 1 発で打ち上げる）
+const inRoom = (p, t) => { if (chOf(p).id !== "swapper" || p.isClone) return false; const z = zoneOf(p); return !!z && inZone(z, p) && inZone(z, t); };   // スワッパー: 自分のゾーンの中に 2 人ともいる
 const cmbCap = (p, t) => {                                    // 上限: 混ぜた種類の数で決まる。スキルをコンボに使えないキャラは、ジャンプだけで両方混ぜたことになる
   const id = chOf(p).id, q = (t.cmQ | 0) | ((t.cmU | 0) > (t.cmV | 0) ? 2 : 0), k = q === 3 || (q && !CMB_WHEN[id]) ? 2 : q ? 1 : 0;
+  if (inRoom(p, t)) return CMB_ROOM_CAP[k];
   return CMB_CAP[k] + (id === "nao" || (k && (id === "normal" || (id === "monado" && p.mnA === 1))) ? 1 : 0);   // なお・ノーマルと、モナドの翔は 1 発多い
 };
 // 次に当たる通常攻撃が、締めになるか（kind: 1 地上 / 2 空中）
 function cmbLast(p, t, kind) {
-  const sk = (t.cmU | 0) > (t.cmV | 0), run = !t.cmQ && !sk && kind === 2 ? CMB_RUN - 1 : CMB_RUN + (cmbLen(p) - 3);
+  const sk = (t.cmU | 0) > (t.cmV | 0), run = inRoom(p, t) ? CMB_ROOM : !t.cmQ && !sk && kind === 2 ? CMB_RUN - 1 : CMB_RUN + (cmbLen(p) - 3);
   return !!t.cmF || (sk ? 0 : t.cmR | 0) + 1 >= run || comboN(t) + 1 >= cmbCap(p, t);
 }
 const cmbDone = (p, t) => !!t.cmF || comboN(t) >= cmbCap(p, t);   // 締めまで終わった
@@ -1054,6 +1059,13 @@ const cigLeft = p => Math.max(0, 1 - (p.cw | 0) / CIG_WD);   // 口のタバコ�
 const KO_MARGIN = 500, KO_BOTTOM = 300, KO_TOP = 600;   // KO_TOP: 2026-11-21 から上にも撃墜ライン（足場の面から 600px = 体の 10 倍。体の全部がこれより上に出ると撃墜）
 const KO_L = CENTER_X - PW * WIDE_SCALE / 2 - KO_MARGIN, KO_R = CENTER_X + PW * WIDE_SCALE / 2 + KO_MARGIN, KO_B = PY + KO_BOTTOM;   // メインの端から 500px（2026-11-21 からステージの広さに合わせる）
 const KO_T = PY - KO_TOP;
+// 2026-12-28: 左右と上の撃墜ラインは、吹っ飛ばされて越えたときだけ撃墜。自分のジャンプ（などの自分の動き）で越えたときは撃墜されない。下に落ちたら、今までどおり撃墜
+//   p.lnc = 吹っ飛ばされている。硬直が解けて、残った勢いだけではもう越えないところまで弱まったら 0 に戻る
+function koNow(p) {
+  if (p.s > 0) p.lnc = 1;
+  else if (p.lnc) { const x = p.x + pwOf(p) / 2 + p.vx * 7.3, top = p.y + phOf(p) - (p.vy < 0 ? p.vy * p.vy / 1.2 : 0); if (x > KO_L && x < KO_R && top > KO_T) p.lnc = 0; }
+  return outOfBounds(p) && (p.y > KO_B || !!p.lnc);
+}
 const outOfBounds = p => { const x = p.x + pwOf(p) / 2; return x < KO_L || x > KO_R || p.y > KO_B || p.y + phOf(p) < KO_T; };
 
 // ---------- キャラクター ----------
@@ -1068,7 +1080,7 @@ const CHARS = [
   { id: "archer", name: "アーチャー", A: 2, D: 1, S: 4, tag: "遠くから矢を放つ",
     skill: { name: "弓矢", cd: 0.1, hold: true, maxCharge: 36, openShield: true, text: "押している間ためて、離すと矢を放つ。矢は山なりに落ちながら飛び、長くためるほど遠く・強い。当たった相手は少し浮く（矢→矢→攻撃とつなげられる）。矢は5本まで（1秒に1本回復）。地面に刺さった矢は拾える" } },
   { id: "teleporter", name: "テレポーター", A: 2, D: 1, S: 5, tag: "瞬間移動で間合いを支配する",
-    skill: { name: "テレポート", cd: 2, cdText: "0.7〜2.5秒（遠いほど長い）", hold: true, maxCharge: 60, text: "スキルボタンを押したまま指をスライドして離すと、その方向（どの角度でも）へ瞬間移動する。指を動かした長さで距離が決まり、遠いほどクールタイムが長い（0.7〜2.5秒）。押している間も歩ける。地面にめりこむ場所へ飛んだときは、地面の上に出る。スライドしなければ、押していた長さで向いている方へ飛ぶ（キーボードはためている間の方向キー）" } },
+    skill: { name: "テレポート", cd: 2, cdText: "0.7〜2.5秒（遠いほど長い）", hold: true, maxCharge: 60, text: "スキルボタンを押したまま指をスライドして離すと、その方向（どの角度でも）へ瞬間移動する。指を動かした長さで距離が決まり、遠いほどクールタイムが長い（0.7〜2.5秒）。押している間も歩ける。地面にめりこむ場所へ飛んだときは、地面の上に出る。敵を吹っ飛ばした直後に、スライドせずに短く押すと、相手のすぐ横へ飛んで追撃できる。スライドしなければ、押していた長さで向いている方へ飛ぶ（キーボードはためている間の方向キー）" } },
   { id: "berserker", name: "バーサーカー", A: 4, D: 2, S: 3, tag: "盾なし。スキルで攻撃と速さが上がる", noShield: true,
     skill: { name: "狂化", cd: 14, text: "6秒間、攻撃とスピードが上がるが、防御が下がる" },
     auto: "通常攻撃を相手の体に当てるたびに、自分の%が3減る" },
@@ -1591,7 +1603,7 @@ function foeSide(p) {                         // いちばん近い（生きて�
   }
   return best ? Math.sign(ecx(best) - ecx(p)) : 0;
 }
-function cmbClear(p) { p.cmb = p.cmR = p.cmQ = p.cmV = p.cmF = p.cmS = p.cmU = p.cmK = p.cmL = p.cq = p.cnx = p.cmg = p.ykC = p.grUp = p.vbC = p.rwA = 0; p.cmO = -1; p.cmT = null; }
+function cmbClear(p) { p.cmb = p.cmR = p.cmQ = p.cmV = p.cmF = p.cmS = p.cmU = p.cmK = p.cmL = p.cq = p.cnx = p.cmg = p.ykC = p.grUp = p.vbC = p.rwA = p.cmC = p.tpN = p.lnc = 0; p.cmO = -1; p.cmT = p.tpT = null; }
 function useSkill(p) {                       // 押した瞬間に発動するスキル
   const id = chOf(p).id;
   if (id === "samurai") {
@@ -1663,15 +1675,56 @@ const tpDist = c => TP_MIN + (TP_MAX - TP_MIN) * c;   // テレポートで動�
 // テレポートの行き先が足場にめりこんでいたら、その足場の上に乗せる（2026-11-22）。足場の見た目の厚み（メイン 52px・崖下のばね 40px・上の台 UP_H）に
 // 体が重なっていたら上に乗る（それより下は、ふつうに空中。ステージの下から上へ抜けて戻ることはできない）。いくつも重なっていたら、いちばん上の足場
 // また、メインの足場の上面より上から、上面の下へ飛んだとき（床を突き抜けるとき）も、メインの上に乗る。feet0: 飛ぶ前の足もとの高さ
-function tpLand(p, feet0) {
+function tpLand(p, feet0, air) {   // air: 空中の相手を追うとき。メインの足場だけを見る（すり抜けられる台に乗ってしまうと、相手に届かない）
   const w = pwOf(p), h = phOf(p);
   let best = null;
   for (const pl of platforms()) {
-    if (p.x + w <= pl.x || p.x >= pl.x + pl.w) continue;
+    if ((air && !pl.main) || p.x + w <= pl.x || p.x >= pl.x + pl.w) continue;
     const bottom = pl.main && feet0 <= pl.y + 1 ? Infinity : pl.y + (pl.main ? 52 : pl.pad ? 40 : UP_H);
     if (p.y + h > pl.y + 0.5 && p.y < bottom && (!best || pl.y < best.y)) best = pl;
   }
   if (best) { p.y = best.y - h; p.vy = 0; }
+}
+// ---- テレポーターの追撃（2026-12-28）----
+// 吹っ飛ばした相手を覚えておく（同じ流れで、もう追撃していたら覚えない）。テレポートの待ち時間もなくなる
+function tpMark(p, t) {
+  if (t.cmC) { p.tpT = null; p.tpN = 0; return; }
+  p.tpT = t; p.tpN = Math.max(TP_CHASE_F, t.s + 2); p.tpDj = t.dj | 0; p.kc = 0;
+  if (p.cpu) p.tpGo = Math.random() < ((AI_LEVELS[p.cpuLv] || AI_LEVELS[1]).cskill || 0) ? 1 : 0;
+}
+// 飛んでいる間に撃墜ラインを越える（もう撃墜が決まっている）か
+function tpSure(t) {
+  const pls = platforms(), w = pwOf(t), h = phOf(t);
+  let x = t.x, y = t.y, vx = t.vx, vy = t.vy;
+  for (let f = 0; f < t.s; f++) {
+    vx *= 0.985; vy = Math.min(18, vy + 0.6);
+    const pb = y + h; x += vx; y += vy;
+    if (vy >= 0 && pls.some(q => pb <= q.y + 0.01 && y + h >= q.y && x + w > q.x && x < q.x + q.w)) return false;
+    if (x + w / 2 < KO_L || x + w / 2 > KO_R || y > KO_B || y + h < KO_T) return true;
+  }
+  return false;
+}
+// いま追撃できる相手（なければ null）。撃墜が決まっている相手は、止めずにそのまま飛ばす
+function tpChaseT(p) {
+  const t = p.tpT;
+  return p.tpN > 0 && t && t.al && !t.cmC && !untouchable(t) && !(t.hd > 0) && !tpSure(t) ? t : null;
+}
+// 相手のすぐ横へ飛ぶ。まだ飛んでいる相手は止まってひるむので、続けて攻撃が当たる。スティックを倒していれば、その方向へ飛ばせる側に出る
+function tpChase(p, t) {
+  const x0 = ecx(p), y0 = ecy(p), feet0 = p.y + phOf(p), side = (pwOf(p) + pwOf(t)) / 2, m = mainPlat();
+  let sg = Math.sign(p.tpAx || 0) || Math.sign(ecx(t) - x0) || p.f;
+  if (t.cm0 < CMB_SAFE && m && !overStage(t)) sg = Math.sign(m.x + m.w / 2 - ecx(t)) || sg;   // 低い % の相手が崖の外にいる: 外側に出て、ステージの方へ打ち返す（コンボだけで撃墜しない）
+  const live = t.s > 0 || (!t.ground && t.a === 0 && t.ks === 0 && (t.dj | 0) === (p.tpDj | 0));   // まだ飛んでいる（硬直が解けても、跳んだり攻撃したりする前なら間に合う）
+  p.tpT = null; p.tpN = 0; t.cmC = 1;
+  if (live) {
+    t.cmF = 0; t.cmU = t.cmV = Math.max(1, t.cmU | 0); t.cmQ = (t.cmQ | 0) | 2; t.cmR = CMB_RUN - 2;   // このあと 2 発（跳べばもっと）つながる
+    t.vx = sg * 1.5; t.vy = -5; t.s = Math.max(t.s, TP_CHASE_S); t.ground = false; cmbStay(t); comboFeed(p, t, 9);
+  }
+  p.f = sg; p.x = Math.max(KO_L + 40, Math.min(KO_R - 40 - PLW, ecx(t) - sg * (side + 8) - pwOf(p) / 2));
+  p.y = Math.max(KO_T + 40, Math.min(KO_B - 80 - PLH, t.y + phOf(t) - phOf(p) - 6));
+  p.vx = t.vx; p.vy = Math.min(t.vy, 0); p.ground = false; p.dj = 0; p.cd = 0; p.sl = 0; p.tpAx = p.tpAy = 0; p.tpM = 0;
+  tpLand(p, feet0, 1); emit("tp", x0, y0, ecx(p), ecy(p));
+  p.kc = p.km = Math.round(TP_CHASE_CD * 60 * cdMul());
 }
 function fireHold(p) {                       // ためて離すスキル
   const sk = chOf(p).skill, id = chOf(p).id, ks = p.ks;
@@ -1692,6 +1745,7 @@ function fireHold(p) {                       // ためて離すスキル
     game.wd.push({ own: p.own, x, y: feet + 60 - wh, w: ww, h: wh, d: p.f, t: 0 });
     emit("sk", ecx(p), ecy(p), p.ch);
   } else if (id === "teleporter") {
+    if (!p.tpM && ks <= TP_CHASE_TAP) { const t = tpChaseT(p); if (t) { tpChase(p, t); return; } }   // 吹っ飛ばした直後に短く押した: 追撃（スライドしたときは、ふつうのテレポート）
     const x0 = ecx(p), y0 = ecy(p), feet0 = p.y + phOf(p);
     if (p.tpM) c = p.tpM / MAG_N;                                 // スライドした長さで距離（とクールタイム）が決まる（ためた長さは使わない）
     const ax = p.tpAx || 0, ay = Math.abs(p.tpAy || 0) < 0.01 ? 0 : p.tpAy;   // 向き（スキルボタンをスライドした方向。2026-11-22 から 32 方向。スライドしなければ向いている方）
@@ -2580,7 +2634,8 @@ function physics(p, inp, neutral) {
 
   if (!cmbHeld(p)) p.cmL = 0;
   if (p.cq > 0) p.cq--;
-  if (cmbHeld(p)) p.cmK = CMB_KEEP; else if (p.cmb && --p.cmK <= 0) p.cmb = p.cmS = p.cmU = p.cmR = p.cmQ = p.cmV = p.cmF = 0;
+  if (p.tpN > 0) p.tpN--;
+  if (cmbHeld(p)) p.cmK = CMB_KEEP; else if (p.cmb && --p.cmK <= 0) p.cmb = p.cmS = p.cmU = p.cmR = p.cmQ = p.cmV = p.cmF = p.cmC = 0;
   if (!p.cmb) p.cm0 = p.dm || 0;                 // コンボが始まる前の %   // 動けるようになって少したつと、コンボは終わり
   if (p.a === 0) { p.gb = 0; p.ahit = 0; p.ach = 0; p.cx = 0; p.chn = 0; p.cmg = 0; }   // ach: ため攻撃のため（攻撃が終わった・止められたら消える）
   if (p.gt > 0 && --p.gt === 0) { p.x += PLW / 2; p.y += PLH; }     // 巨大化が終わる（足もとの中心を保つ）
@@ -2705,6 +2760,11 @@ function physics(p, inp, neutral) {
   const cT = p.cq > 0 && !neutral && !p.isClone && p.s <= 0 && p.fz <= 0 ? comboTgt(p) : null;   // いまコンボしている相手（ひるんでいる間だけ）
   const ez = cT && !p.cpu ? 1 : 0, ezm = ez && p.msh > 0;   // 適当に押してもつながる手助け（人だけ）
   if (ez) { cmbEasy(p, cT, chd.id, krise, arise); kpress = p.bk > 0; apress = (a && !p.jqh) || p.ba > 0; upress = u || p.bu > 0; } else p.jq = 0;
+  if (p.tpN > 0 && !cT && kpress && p.s <= 0 && p.fz <= 0 && tpChaseT(p)) {   // テレポーターの追撃: 連打で残っている攻撃より先に、すぐ飛ぶ（当てたあとの隙も消す）
+    const k = ATKS[p.ak] || ATKS[0];
+    p.ba = 0; apress = false;
+    if (p.a > 0 && (p.a < k.on || p.a > k.off || p.hit.includes(p.tpT))) { p.a = 0; p.ak = 0; p.cd = 0; p.sl = 0; p.ahit = 0; p.chn = 0; p.cmg = 0; }
+  }
   let noAtk = 0;                                 // 1 = 攻撃を待つ / 2 = コンボ用のスキルを出した。コンボ中にスキルを押した: 連打で押していた攻撃より、スキルを先に出す
   if (p.a > 0 && p.s <= 0 && p.fz <= 0 && ((p.cx && p.a > (ATKS[p.ak] || ATKS[0]).off) || (cT && p.cmg === 1 && p.a < (ATKS[p.ak] || ATKS[0]).on && p.bk > 0))) {   // 連打しすぎて次の攻撃が始まっていても、当たる前ならスキルに変えられる
     const wu = !p.cx || p.a < (ATKS[p.ak] || ATKS[0]).on, kp = kpress && sk && chd.id !== "monado" && (p.kc === 0 || chd.id === "spider");
@@ -2966,7 +3026,7 @@ function comboSet(att, t, o, k) {
     if (M > CMB_KO_M) return false;
     t.vx = o.dir * Math.max(1.5, Math.min(3, M * 0.2)); t.vy = -Math.max(CMB_UP0, Math.min(CMB_UP1, M * 0.9));
     t.s = CMB_UP_S; t.fz = 0; t.dz = 0; t.rk = 0; t.bnd = 0;   // 花などで動けない相手も、打ち上げると外れる
-  } else { t.vx = o.dir * CMB_AIR_VX; t.vy = -CMB_AIR_VY; t.s = CMB_AIR_S; att.vy = Math.min(att.vy, -4); att.vx *= 0.4; }   // 空中: 相手も自分も少し浮く
+  } else { t.vx = o.dir * CMB_AIR_VX; t.vy = inRoom(att, t) ? -4.6 : -CMB_AIR_VY; t.s = CMB_AIR_S; att.vy = Math.min(att.vy, -4); att.vx *= 0.4; }   // 空中: 相手も自分も少し浮く
   cmbStay(t);
   const w = CMB_WHEN[chOf(att).id]; if (k !== 1 && w && w[1] && (t.cmU | 0) < w[2]) att.ba = 0;   // 空中でスキルにつなぐキャラ: 当たる前に連打した分で、次の 1 発（締め）が勝手に出ないようにする
   comboFeed(att, t, k === 1 ? (att.chn | 0) + 1 : 9);
@@ -3018,7 +3078,8 @@ function comboTgt(p) {
 function cmbEasy(p, t, id, krise, arise) {
   const w = CMB_WHEN[id], U = t.cmU | 0;
   // スキル: コンボの中で使えないもの・もう使ったもの・待ち時間中なら、攻撃として扱う（騎士の構えなどで、コンボが切れないように）
-  if (p.bk > 0 || krise) {
+  if (id === "teleporter" && p.bk > 0 && p.a > 0 && p.a <= (ATKS[p.ak] || ATKS[0]).off && cmbLast(p, t, cmbKind(p.ak, p.ground))) p.bk = INPUT_BUF;   // テレポーター: 締めが当たる少し前に押したスキルは、追撃のために覚えておく
+  else if (p.bk > 0 || krise) {
     const wait = id === "spider" ? p.wk[p.ground ? 1 : 2] > 0 : id === "gunman" ? p.kc > 0 && !canOf(p) : id === "hadou" ? p.kc > 0 && !p.hw : p.kc > 0;
     if (id === "monado") { if (krise && U > 0) p.ba = CMB_BUF; }
     else if (!w || U >= (id === "villager" ? 2 : w[2]) || wait) { p.bk = 0; p.ba = CMB_BUF; }
@@ -3032,7 +3093,7 @@ function cmbEasy(p, t, id, krise, arise) {
   } else if (p.jq === -99) { if (arise) p.jq = 0; }   // まだ出ていない
   else if ((p.jq | 0) < 0) { if (arise) { p.jq = 0; p.ba = 0; p.jqh = 1; } else p.jq++; }
   // 攻撃: 届くまで、押したことを覚えておく（打ち上げたあとは、ジャンプかスキルを押すまで続かない）
-  if (p.ba > 0 && (!p.ground || p.cnx < 9)) p.ba = Math.max(p.ba, 3);
+  if (p.ba > 0 && (!p.ground || p.cnx < 9 || inRoom(p, t))) p.ba = Math.max(p.ba, 3);
 }
 // コンボの次の攻撃を、いま出してよいか（届かないときは、押したボタンを覚えたまま待つ）
 function cmbReady(p, t, zone) {
@@ -3157,7 +3218,7 @@ function comboSkill(p, t, id) {
     t.cmU = U + 1; t.vy = Math.min(t.vy, -4); t.s = Math.max(t.s, 46); comboFeed(p, t);
     p.f = sg; p.x = Math.max(KO_L + 40, Math.min(KO_R - 40 - PLW, ecx(t) - sg * (side + 8) - pwOf(p) / 2)); p.y = t.y + phOf(t) - phOf(p) - 6;
     p.vx = t.vx; p.vy = t.vy; p.ground = false; p.dj = 0; p.cd = 0; p.tpAx = p.tpAy = 0; p.tpM = 0;
-    tpLand(p, feet0); emit("tp", x0, y0, ecx(p), ecy(p));
+    tpLand(p, feet0, 1); emit("tp", x0, y0, ecx(p), ecy(p));
     p.kc = p.km = Math.round((TP_CD0 + 0.3) * 60 * cdMul());
   } else if (id === "berserker") {
     use(); p.bz = BZ_FRAMES; if (dx < 200) link(p, t, "berserker", sg);
@@ -3719,6 +3780,7 @@ function strike(att, t, o) {
     let cb = o.cmb && !(t.mb > 0) ? comboHit(att, t, o) : 0;   // 連打コンボ（拘束魔法で止まっている相手には、今までどおり吹っ飛びをためる）
     knock(att, t, o.frac, o.dir, o.cap, o.dmf ? DMG_BASE * atkMul(effA(att)) * defMul(effD(t)) * o.dmf * dzMul(t) : undefined, o.ang);
     if (cb && !comboSet(att, t, o, cb)) cb = 0;
+    if (!cb && t.s > 0 && !(t.mb > 0) && chOf(att).id === "teleporter" && game.p[att.own] === att) tpMark(att, t);   // テレポーター: 吹っ飛ばした相手を追撃できる
     if (o.stg && !t.cmF && t.s > 0 && Math.abs(t.vx) <= CMB_KO_M) { t.vx = o.dir * 2; t.vy = -3; t.s = 50; comboFeed(att, t, 1); }   // キャンプの飛ばした傘: よろけて、連打につながる
     if (bd && !cmbDone(att, t)) comboFeed(att, t, 1);
     if (o.pop && !t.mb && t.s > 0 && t.cmb <= CMB_MAX) { t.vx = o.dir * ARROW_POP_VX; t.vy = -ARROW_POP_VY; t.s = ARROW_POP_S; }   // アーチャーの矢: 少しだけ浮かせる（吹っ飛ばさない）
@@ -4715,6 +4777,10 @@ function aiInput(c, owner, B) {                                // 毎フレー�
   }
   if (c.aiAH > 0) { c.aiAH--; if (c.a > 0) inp |= KEY.a; }   // 侍・騎士のため攻撃: 決めた長さだけ攻撃ボタンを押し続ける（考えない間も）
   if (c.cmT) inp = aiCombo(c, inp);
+  else if (c.tpN > 0 && c.tpGo) {                        // テレポーター: 吹っ飛ばした相手を追撃する（崖から遠い相手は追わない）
+    const t = tpChaseT(c), m = pls.find(q => q.main);
+    if (t && m && Math.abs(ecx(t) - m.x - m.w / 2) < m.w / 2 + 200 && t.y + phOf(t) < m.y + 40 && c.s <= 0 && c.fz <= 0) return c.ks > 0 || c.kp ? 0 : KEY.k;
+  }
   if ((inp & (KEY.l | KEY.r)) && c.ground && !c.aiDrop && !c.gr) {   // 足場の端から落ちない（つかみ中の左右は、投げる向きなので消さない）
     const pl = platformUnder(c), x = ecx(c);
     if (pl) {
@@ -4821,7 +4887,7 @@ function hostTick() {
     resolveHits(ents());
     for (const i of slots) {
       const p = game.p[i];
-      if (p.al && outOfBounds(p)) {
+      if (p.al && koNow(p)) {
         if (training) { if (p.cpu) trainKO++; respawn(p); p.lv = Math.max(0, p.lv); }   // トレーニング: 誰でもすぐ上から復活する（残機は減らない）
         else if (p.lv > 0) respawn(p); else { p.al = false; if (!p.cpu) becomeYurei(p); }   // 人は幽霊になって、足場の上を歩いて爆弾で邪魔できる
       }
@@ -6578,7 +6644,7 @@ const CMB_GUIDE = {
   bomber: ["A2 K J A2 J A4", "爆弾を相手の足もとに放る。爆風で相手が真上に浮く"],
   samurai: ["A2 K A1 J A2 J A4", "ツバメ返しで剣を奪うと、相手がよろける。そのまま打ち上げて、跳んで続ける。地上で締めると居合になる"],
   archer: ["A2 K K J A2 J A4", "矢は2本続けて当てられる。相手が浮いたら跳んで追う"],
-  teleporter: ["A3 K A2 J A4", "浮いた相手のすぐ横へ飛ぶ（スライドしなくてよい）。飛んだらすぐ攻撃できる"],
+  teleporter: ["A3 K A2 J A4 K A2", "浮いた相手のすぐ横へ飛ぶ（スライドしなくてよい）。最後に吹っ飛ばしたら、もう一度スキルで追いついて追撃できる"],
   berserker: ["A2 K A2 J A2 J A3", "狂化した瞬間に近くの相手がよろけて、連打を1発目からやり直せる"],
   knight: ["K A3 J A2 J A4", "カウンターが決まると、近くの相手はよろける。そのまま連打につながる。コンボ中にスキルを押すと、攻撃になる"],
   ghost: ["A2 K A2 J A2 J A3", "相手をすり抜けて背後に出る。そのまま背中から連打できる"],
@@ -6586,7 +6652,7 @@ const CMB_GUIDE = {
   copern: ["A2 K A1 J A2 J A4", "分身が相手の向こう側に出て、2人ではさんで攻撃する"],
   okure: ["A3 J A1 K A1 J A4", "空中から落とした花がすぐに咲いて、相手を地面に止める。下りて、もう一度打ち上げる"],
   clock: ["A3 J A1 K A1 J A4", "地上にいたところまで、相手もいっしょに巻き戻す（スキルは押すだけでよい）"],
-  swapper: ["A2 K A3 J A4", "円がすぐに広がる。円の中の攻撃は、相手の背後へ回り込む"],
+  swapper: ["A2 K A8", "円がすぐに広がる。円の中の攻撃は、相手の背後へ回り込む。円の中にいる間は、攻撃だけでも長く続く"],
   wrestler: ["A2 K J A2 J A4", "よろけた相手をつかんで、真上へ投げる。跳んで追う"],
   tengu: ["A3 K J A2 J A4", "風の中では、浮いた相手がゆっくり落ちる"],
   boomer: ["A1 K A2 J A2 J A4", "投げた盾はすぐに戻ってきて、相手の背中に当たって浮かせる"],
@@ -7695,14 +7761,12 @@ addEventListener("online", () => { if (uiKey === "title") { uiKey = ""; renderUI
 addEventListener("offline", () => { if (uiKey === "title") { uiKey = ""; renderUI(); } });
 // アップデートのお知らせ（2026-11-21 から）: この版をまだ見ていない人にだけ、開いたときに 1 回出す（localStorage の shieldfight-upnote に見た版を覚える）。
 // 次にお知らせを出すときは UPNOTE_VER を変えて、UPNOTE の中身を書きかえる
-const UPNOTE_VER = "2026-12-28c";   // 混ぜるほど長く続くコンボ
+const UPNOTE_VER = "2026-12-29";   // テレポーターの追撃・撃墜ライン・ルームの中のコンボ
 const UPNOTE = [
-  ["コンボが変わりました", [
-    "コンボ: 攻撃、ジャンプ、スキルを混ぜるほど、コンボが長く続きます",
-    "連打: 攻撃だけの連打は、3発ほどで止まります",
-    "つなぎやすさ: 適当に押しても、コンボがつながりやすくなりました",
-    "威力: 攻撃の威力を全体的に下げました",
-    "キャラ紹介: キャラ紹介のコンボを新しくしました",
+  ["変わったところ", [
+    "テレポーター: 吹っ飛ばした直後にスキルを押すと、追いかけて追撃できます",
+    "スワッパー: ルームの中では、攻撃だけでもコンボが長く続きます",
+    "撃墜ライン: 自分のジャンプで越えたときは、撃墜されなくなりました",
   ]],
 ];
 function showUpnote() {
