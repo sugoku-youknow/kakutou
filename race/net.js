@@ -6,10 +6,10 @@ function lossy(conn, onBin, onMsg) { try { const pc = conn && conn.peerConnectio
 const bin = (ch, conn, b) => { if (open(ch)) { if (ch.bufferedAmount < 6000) ch.send(b); } else if (conn && conn.open) conn.send({ t: "b", d: Array.from(new Uint8Array(b)) }); };
 export class Net {
   // party = { role, code, name, spec } / onPos(L) = 位置が届いた / away() = 続けられないとき（ゲーム一覧へ）
-  constructor({ party, av, onS, onE, onPos, onNote, away, rounds }) {
+  constructor({ party, av, onS, onE, onPos, onNote, away, rounds, picks }) {
     Object.assign(this, { party, av, onPos, onNote: onNote || (() => {}), away }); this.host = party.role === "host"; this.id = "race-party-" + party.code; this.conns = new Map(); this.relay = new Relay(); this.tries = 0; this.dead = false;
     this.cl = new Client({ now, onS, onE, send: m => this.up(m) }); const ids = window.ykgId || {}; this.hello = { t: "hello", name: party.name, av, spec: !!party.spec, tab: ids.tab, dev: ids.dev };
-    if (this.host) { this.M = new Match({ now, rounds, alone: () => !!(window.ykgNet && window.ykgNet.cut), send: (pid, m) => this.down(pid, m) }); const pid = this.M.join({ ...this.hello, spec: false }); this.cl.pid = pid; this.pid = pid; this.M.welcome(pid); this.tm = setInterval(() => { this.M.tick(); this.spread(); }, 33); this.listen(); } else this.seek();
+    if (this.host) { this.M = new Match({ now, rounds, picks, alone: () => !!(window.ykgNet && window.ykgNet.cut), send: (pid, m) => this.down(pid, m) }); const pid = this.M.join({ ...this.hello, spec: false }); this.cl.pid = pid; this.pid = pid; this.M.welcome(pid); this.tm = setInterval(() => { this.M.tick(); this.spread(); }, 33); this.listen(); } else this.seek();
   }
   // ---------- ホスト ----------
   listen() {

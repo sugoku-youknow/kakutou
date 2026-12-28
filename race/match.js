@@ -29,15 +29,17 @@ export const STAGES = {
 // two = 2〜3人のときは、2回落ちるまで続けられる（1回で終わると短すぎるため）。0 にすると、いつでも1回で終わり
 export const livesOf = (k, n) => STAGES[k].two && n < 4 ? 2 : 1;
 export const ptsOf = r => [10, 7, 5, 3, 2][r - 1] || 1;
-export const MAXP = 8, ROUNDS = [3, 5, 7, 10];
+export const MAXP = 8, ROUNDS = [1, 3, 5, 7, 10];
+// ホストが選んだステージ（出る順）。知らない名前と、同じ物の2つめは捨てる
+const okPicks = L => [...new Set((Array.isArray(L) ? L : []).filter(k => Object.hasOwn(STAGES, k)))].slice(0, ROUNDS[ROUNDS.length - 1]);
 const LEAD = 6500, LOADMAX = 9000, GRACE = 500, RESULT = 8300, SHOP = 60000, RESTOCK = 10000, SILENT = 5000;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, FRESH = () => ({ pts: 0, coins: 0, items: [], g: {}, sh: 0, key: 0, rd: false, last: 0 }), CMAX = 60000, BOMB_K = new Set(["stk", "slp", "smk"]);
 
 export class Match {
   // alone() = ホストの電波が切れていて、だれの知らせも届かない間 true
-  constructor({ send, now, rnd = Math.random, rounds = 5, alone = () => false }) {
+  constructor({ send, now, rnd = Math.random, rounds = 5, picks = [], alone = () => false }) {
     this.alone = alone; this.cutT = this.calm = 0; this.send = send; this.now = now; this.rnd = rnd; this.next = 0; this.ids = new Map(); this.rec = new Map(); this.log = []; this.dirty = false; this.endAt = 0;
-    this.S = { sc: "lobby", v: 0, rounds: ROUNDS.includes(rounds) ? rounds : 5, r: 0, order: [], P: [], R: null, rank: null, until: 0, shop: null };
+    this.S = { sc: "lobby", v: 0, rounds: ROUNDS.includes(rounds) ? rounds : 5, picks: okPicks(picks), r: 0, order: [], P: [], R: null, rank: null, until: 0, shop: null };
   }
   // ---------- 出入り ----------
   p(pid) { return this.S.P.find(p => p.pid === pid); }
@@ -65,8 +67,10 @@ export class Match {
   relay(e, except) { this.log.push(e); for (const p of this.S.P) if (p.on && p.pid !== except) this.send(p.pid, { t: "e", r: this.S.r, e }); }
   // ---------- 進める ----------
   setRounds(n) { if (this.S.sc === "lobby" && ROUNDS.includes(n)) { this.S.rounds = n; this.dirty = true; this.flush(); } }
+  // 選んだステージは、はじめのラウンドから順に出る。ラウンド数より多い分は使わない（ラウンドをふやすと、また使う）。足りない分はおまかせ
+  setPicks(L) { if (this.S.sc === "lobby") { this.S.picks = okPicks(L); this.dirty = true; this.flush(); } }
   start(order) {
-    if (this.S.sc !== "lobby" || this.active().filter(p => p.on).length < 2) return false; const K = Object.keys(STAGES), o = []; let bag = [];
+    if (this.S.sc !== "lobby" || this.active().filter(p => p.on).length < 2) return false; const K = Object.keys(STAGES), o = this.S.picks.slice(0, this.S.rounds); let bag = K.filter(k => !o.includes(k));
     while (o.length < this.S.rounds) { if (!bag.length) bag = [...K]; const run = o.length > 2 && o.slice(-3).every(k => STAGES[k].kind === "race"), c0 = bag.filter(k => k !== o[o.length - 1]), c1 = c0.filter(k => STAGES[k].kind !== "race"), c = run && c1.length ? c1 : c0, k = (c.length ? c : K.filter(k => k !== o[o.length - 1]))[Math.floor(this.rnd() * (c.length || K.length - 1))]; o.push(k); bag = bag.filter(x => x !== k); }   // 全部のステージが出るまで同じものは出さない。レースが3回続いたら、次はちがう遊び
     this.S.order = order || o; for (const p of this.S.P) Object.assign(p, FRESH()); this.S.shop = null; this.S.r = 0; this.begin(); return true;
   }
