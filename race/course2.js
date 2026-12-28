@@ -2,7 +2,7 @@
 // 決まり: 全部ゴールまで走るレース。コースごとに、そこにしか出ないしかけを4つ以上持たせて、区間ごとに遊びを変える（同じ遊びを続けない）。文字の注意は出さない。コインは 1 = 100・5 = 500・10 = 1000・50 = 5000
 import { P, rng, fwd, rgt, posOf, local, boxFloor, finish, pathAt, progress } from "./sim.js";
 import { base, track, shuffle, box } from "./course.js";
-import { FAKE } from "./gim.js";
+import { FAKE } from "./gim.js"; import { ballRun } from "./gim5.js";
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, FLAT = { dy: 0, len: 1, f: [0, 1], r: [1, 0] };
 export const LOW = () => [{ a: 0, h: 0.5 }, { a: Math.PI, h: 0.5 }], MIX = () => [{ a: 0, h: 0.5 }, { a: Math.PI, h: 0.5 }, { a: Math.PI / 2, h: 1.34, high: 1 }];
 // ---------- 道具（course.js の track に足す） ----------
@@ -47,6 +47,12 @@ export function kit(kind, name, seed, o = {}) {
     bump(q, v, u, { r = 1, side = 0, T: per = 4.4, ph = 0, h = 1.25, look, pow } = {}) { const p = posOf(q, v, u), g = rgt(q.a); C.bumps.push({ x: p[0], y: p[1], z: p[2], r, h, look, pow, a: q.a, mv: side ? { d: [g[0] * side, g[1] * side], T: per, ph } : null }); },
     // フリッパー: 道のわきから、パタンと道をはらう
     flip(q, v, k, per = 3.4, ph = rnd(), R = q.w * 0.45) { const th = t => { const e = t / per + ph, m = e - Math.floor(e); return m < 0.4 ? 0.42 : m < 0.5 ? 0.42 - 0.2 * Math.sin((m - 0.4) / 0.1 * Math.PI / 2) : m < 0.59 ? 0.22 + 2.1 * (m - 0.5) / 0.09 : m < 0.66 ? 2.32 : 2.32 - 1.9 * sm((m - 0.66) / 0.34); }; C.spins.push({ p: posOf(q, v, k * (q.w / 2 - 0.4)), arms: [{ a: 0, h: 0.5 }], R, pole: 0.45, h: 1.1, flip: 1, cap: 9, w: 0, ph: 0, ang: t => q.a + k * th(t), wt: t => k * (th(t + 0.004) - th(t - 0.004)) / 0.008 }); },
+    // ピンボールのフリッパー: ふだんは内がわへ下がって止まり、パチンと はね上げて、前へ飛ばす。k = 1 右 / -1 左
+    flap(q, v, u, k, { R = 9, T: per = 2.6, ph = rnd(), dn = 1.95, up = 0.95 } = {}) { const el = t => { const e = t / per + ph; return (e - Math.floor(e)) * per - per + 0.95; }, th = t => { const s = el(t); return s < 0 ? dn : s < 0.24 ? dn + 0.13 * sm(s / 0.24) : s < 0.33 ? dn + 0.13 + (up - dn - 0.13) * (s - 0.24) / 0.09 : s < 0.45 ? up : up + (dn - up) * sm((s - 0.45) / 0.5); }; C.spins.push({ p: posOf(q, v, u), arms: [{ a: 0, h: 0.5 }], R, pole: 0.5, h: 1.1, flip: 1, big: 1, cap: 9.5, w: 0, ph: 0, ang: t => q.a + k * th(t), wt: t => k * (th(t + 0.004) - th(t - 0.004)) / 0.008, soft: t => { const s = el(t); return s < 0.23 || s > 0.35; } }); },
+    // はじく三角: P = かどの並び [v,u]、hot = はじく辺
+    kick(q, P, hot, o = {}) { let A = 0; P.forEach((a, i) => { const b = P[(i + 1) % P.length]; A += a[0] * b[1] - b[0] * a[1]; }); const V = P.map(a => a[0]), U = P.map(a => a[1]); (C.kicks = C.kicks || []).push({ q, P, hot, h: 1.25, cw: A > 0 ? 1 : -1, box: [Math.min(...V) - 0.5, Math.max(...V) + 0.5, Math.min(...U) - 0.5, Math.max(...U) + 0.5], ...o }); },
+    // 倒れる的: a = 向きのずれ
+    drop(q, v, u, w, a = 0) { const p = posOf(q, v, u, 1.6), k = q.a + a, b = { x: p[0] - fwd(k)[0] * 0.2, y: p[1], z: p[2] - fwd(k)[1] * 0.2, a: k, len: 0.4, dy: 0, w: w - 0.16, th: 2.6, kind: "wall", look: "drop" }; C.blocks.push(b); (C.drops = C.drops || []).push({ i: T.sig(), b }); },
     beam(q, v, { lo = 0.45, hi = 3, T: per = 3.4, ph = rnd() } = {}) { const a = posOf(q, v, -q.w / 2), b = posOf(q, v, q.w / 2); C.beams.push({ a: [a[0], a[2]], b: [b[0], b[2]], y: a[1], lo, hi, T: per, ph, f: fwd(q.a) }); },
     // 見回るUFOの光: 横に A、前後に B
     lamp(q, v, u, { A = 4, B = 0, T: per = 6, ph = PH(), r = 2.3 } = {}) { C.lamps.push({ q, v, u, A, B, T: per, ph, r }); },
@@ -136,7 +142,7 @@ function wind(seed) {
   { const q = T.road(27, 6, 9); T.cp(q, 1.4); T.gust(q, 5, 14, -1, { ph: rnd() }); T.gust(q, 17, 26, 1, { ph: rnd() }); T.coin(q, 9, 3.4); T.coin(q, 15.5, 0); T.coin(q, 21, -3.4); C.twis.push({ q, v: 13.5, u: 0, A: 2.8, B: 8.5, T: 9, ph: rng(seed + 503)() * TAU, r: 1.7, h: 7 }); }
   // コイン: 羽根のまん中（通り道）と、外がわの輪（回り道）
   N.filter(q => q.k === "fan").forEach((q, i) => { T.top(q.x, q.y + 0.75, q.z); if (i % 2) { const r = rgt(q.a); T.top(q.x + r[0] * (q.R - 1.2), q.y + 1, q.z + r[1] * (q.R - 1.2), i === 3 ? 5 : 2); } });
-  C.sunk = p => p.y < pathAt(C, p.s).p[1] - (p.ground ? 99 : p.sf ? 12 : 7);   // かごに乗っている間は、下を回っても落ちたことにしない
+  C.sunk = p => p.y < p.gy - (p.ground ? 99 : p.sf ? 12 : 7);   // かごに乗っている間は、下を回っても落ちたことにしない
   const Z = T.road(16, 0, 14); plat(Z); return T.end(Z, 4.5);
 }
 
@@ -159,8 +165,8 @@ function press(seed) {
   { const p = PH(); for (let i = 0; i < 3; i++) { T.go(2, 1.5); const r = T.road(4.8, 0, 5, { kind: "mv", th: 0.8, mv: { d: [0, 1.5, 0], T: 4.6, ph: p + i * 2.1 } }); if (i === 1) T.coin(r, 2.4, 0); } T.go(2, 1.2); T.sq(90, 14); }
   // 4階: 3列のプレスの波 → 横に動くすき間の壁
   { const G = T.road(32, 0, 9.6, { belt: -1.5 }), p2 = rnd(); T.cp(G, 1.2); [6, 13.5, 21, 28].forEach((v, i) => [-1, 0, 1].forEach(k => T.press(G, v, k * 3.15, 3.05, { len: 3.4, T: 3.2, ph: p2 + ((k + 1 + i * 2) % 3) / 3 }))); T.coin(G, 13.5, -3.1); T.coin(G, 21, 3.1); T.coin(G, 28, 0); T.button(G, 2.6, -2.6, [[G, 9.8, -1], [G, 17.3, 1]]); T.button(G, 2.6, 2.6, [[G, 9.8, 1], [G, 24.6, -1]]); const q = T.road(26, 0, 9.6), z = { A: 1.6, T: 3 }; T.cp(q, 1.2); T.flow(q, 2, 22, 3.6, [gate(4.8, 0.6, 2.7, { zig: z }), half(4.8, 1), gate(4.8, -1, 2.7, { zig: z })]); T.gem(q, 13, 0); }
-  // 荷おろしのすべり台: くいをよけて、いっきに1階へ
-  { const L = T.bend(64, -18.5, 9.4, 92, 9, { kind: "sld", sld: 1, rail: true }); [[1, -2], [2, 2.4], [3, -0.4], [4, -2.8], [5, 1.6], [6, -1.4], [7, 2.6]].forEach(([i, u]) => T.wall(L[i], 3.4, u, 1.1, 1.3, 1.5, 3)); [[1, 2], [3, -3], [3, 3], [5, -2.4], [7, -1.4]].forEach(([i, u]) => T.coin(L[i], 4, u)); T.coin(L[6], 5, 2.6, true); }
+  // 荷おろしのすべり台: くいをよけて、いっきに1階へ。建物の外がわへ曲げて、ゴールを下の階から遠ざける（内がわだと、2階や3階からゴール前へ飛び下りられた）
+  { const L = T.bend(64, -18.5, 9.4, -92, 9, { kind: "sld", sld: 1, rail: true }); [[1, -2], [2, 2.4], [3, -0.4], [4, -2.8], [5, 1.6], [6, -1.4], [7, 2.6]].forEach(([i, u]) => T.wall(L[i], 3.4, u, 1.1, 1.3, 1.5, 3)); [[1, 2], [3, -3], [3, 3], [5, -2.4], [7, -1.4]].forEach(([i, u]) => T.coin(L[i], 4, u)); T.coin(L[6], 5, 2.6, true); }
   return T.end(T.road(22, 0, 14), 11);
 }
 
@@ -231,7 +237,8 @@ function seesaw(seed) {
 // ========== 15 きのこジャンプ ==========
 // 大木のまわりを、きのこではねて、らせんに登る。てっぺんからは、長い葉っぱのすべり台
 function kinoko(seed) {
-  const T = kit("kinoko", "きのこジャンプ", seed), { C, c, PH } = T, fix = rng(77), mush = T.mush;   // fix = 並びは毎回同じ
+  const T = kit("kinoko", "きのこジャンプ", seed), { C, c, PH } = T, fix = rng(77), mush = T.mush; C.sunk = p => p.y < Math.max(p.gy - P.DROP, (p.gh ?? -99) - 10.5);   // 高い所から、はるか下の道へ飛びおりる近道はできない
+    // fix = 並びは毎回同じ
   const gold = (q, big) => C.coins.push({ p: [q.x, q.y + (big ? 3.4 : 2.6), q.z], v: big === true ? 5 : big || 1 }), go = (len, dy) => { C.path.push([c.x, c.y, c.z]); T.go(len, dy); C.path.push([c.x, c.y, c.z]); }, M = 12.2, HI = 17.2;
   T.first();
   // 1. 大きなきのこの原っぱ: どこを通ってもいい
@@ -279,28 +286,42 @@ function logs(seed) {
 }
 
 // ========== 17 ピンボール坂 ==========
-// 1枚の巨大なピンボール台を登る。はじく柱の森・すべる柱・玉の川・フリッパー。土管は、先へ進める緑と、もどされる赤
+// 1枚の巨大なピンボール台を、下のフリッパーから、いちばん上のレーンまで登る。台の物は、本物のように かたよらせて置く。鉄の玉は、台の物に当たってはね返る
 function pinball(seed) {
-  const T = kit("pinball", "ピンボール坂", seed), { C, rnd, PH, c } = T, W = 36; C.boards = []; C.wide = 8;
+  const T = kit("pinball", "ピンボール坂", seed), { C, rnd, c } = T, W = 36; C.boards = []; C.wide = 8;
   // かべは、見えている手すりより高くまで効く（高くはじかれても、外へ落ちない）
-  const tall = q => { for (const s of [-1, 1]) { const p = posOf(q, 0, s * (q.w / 2 + 0.1), 5); C.blocks.push({ x: p[0], y: p[1], z: p[2], a: q.a, len: q.len, dy: q.dy, w: 0.7, th: 6, kind: "wall", side: 1 }); } }, board = (len, dy, w, col, o) => { const q = T.road(len, dy, w, o); C.boards.push({ q, col }); tall(q); return q; };
-  // 玉: 左右のかべではね返りながら転がる
-  const balls = (Q, v0, v1, every, sp, r = 0.95, W = Q.w, u = 0) => { const a = posOf(Q, v0, u), q = { x: a[0], y: a[1], z: a[2], a: Q.a, len: v1 - v0, dy: Q.dy * (v1 - v0) / Q.len, w: W, f: fwd(Q.a), r: rgt(Q.a) }, n = Math.ceil(q.len / sp / every), ph = rnd(); for (let i = 0; i < n; i++) C.rolls.push({ q, r, sp, T: every * n, ph: ph + i / n, look: "steel", zig: { A: W / 2 - r - 0.4, k: 0.5 + rnd() * 0.45, us: Array.from({ length: 7 }, () => rnd() * 4) } }); };
-  const rail = (Q, v, u, len) => { const p = posOf(Q, v, u, 1.2); C.blocks.push({ x: p[0], y: p[1], z: p[2], a: Q.a, len, dy: Q.dy * len / Q.len, w: 0.6, th: 2.4, kind: "wall", lane: 1 }); };
-  const spring = (w, n, up) => { const q = T.road(7, 0, w); T.cp(q, 1.4); for (let i = 0; i < n; i++) T.pad(q, 5.6, (i - (n - 1) / 2) * (w - 2.6) / (n - 1), 15.4, 1.62); T.go(3.6, up); return q; };
+  const tall = q => { for (const s of [-1, 1]) { const p = posOf(q, 0, s * (q.w / 2 + 0.1), 5); C.blocks.push({ x: p[0], y: p[1], z: p[2], a: q.a, len: q.len, dy: q.dy, w: 0.7, th: 6, kind: "wall", side: 1 }); } }, spring = (w, n, up) => { const q = T.road(7, 0, w); T.cp(q, 1.4); for (let i = 0; i < n; i++) T.pad(q, 5.6, (i - (n - 1) / 2) * (w - 2.6) / (n - 1), 15.4, 1.62); T.go(3.6, up); return q; };
   T.first(22); spring(22, 7, 1.4);   // ばねで、台の上へ打ち出される
-  const Q = board(132, 20, W, 0), M = 0; T.cp(Q, 2); for (const v of [34, 62, 88, 112]) T.cp(Q, v); void M;
-  // 1. はじく柱の森
-  for (let i = 0; i < 5; i++) for (let j = 0, m = i % 2 ? 6 : 7; j < m; j++) T.bump(Q, 8 + i * 5.2, (j - (m - 1) / 2) * 5.2, { r: 1.05 }); for (const [v, u] of [[13, 0], [18, -13], [18, 13], [23, 5]]) T.coin(Q, v, u);
-  // 2. レーン: 左 = すべる柱 / まん中 = 玉 / 右 = 前へ流れる細いベルト。はしに土管
-  { const v0 = 38, L = 24; for (const u of [-9, 3, 9]) rail(Q, v0, u, L); const p = PH(); [4, 9, 14, 19].forEach((v, i) => { T.bump(Q, v0 + v, -13.4, { r: 0.95, side: 2.6, T: 3 - i * 0.1, ph: p + i * 1.7 }); }); balls(Q, v0, v0 + L, 1.7, 6.4, 0.9, 11, -3); T.bump(Q, v0 + 9, -5, { r: 0.8 }); T.bump(Q, v0 + 16, -0.6, { r: 0.8 }); T.coin(Q, v0 + 8, -13.4); T.coin(Q, v0 + 17, -13.4); T.coin(Q, v0 + 6, -3); T.coin(Q, v0 + 13, -3); T.coin(Q, v0 + 20, -3);
-    [5, 11, 17].forEach((v, i) => T.bump(Q, v0 + v, 6 + (i % 2 ? 1.7 : -1.7), { r: 0.75, h: 1.2 })); T.gem(Q, v0 + 21, 6); T.pipe(Q, v0 + 11, 13.5, Q, v0 + 38, 14); for (const [v, u] of [[4, 11.4], [8, 15.6], [8, 11.6]]) T.bump(Q, v0 + v, u, { r: 0.8 }); T.coin(Q, v0 + 20, 13.5, true); T.pipe(Q, v0 + 19, 11.4, Q, 4, 13, { back: 1 }); }
-  // 3. 玉の川と、フリッパーの門
-  { balls(Q, 66, 90, 1.5, 6.6); balls(Q, 66, 90, 1.7, 5.8); for (const [v, u] of [[70, -11], [70, 11], [74, 0], [80, -7], [80, 7]]) T.bump(Q, v, u, { r: 1.3 }); T.coin(Q, 72, 5); T.coin(Q, 77, -3); T.coin(Q, 83, 12); T.pipe(Q, 84, 0, Q, 101, -14); T.pipe(Q, 78, -14.5, Q, 40, 13, { back: 1 }); const f = rnd(); for (const [i, u] of [[0, -11.8], [1, 11.8]]) { const B = { ...Q, w: 11.5, x: Q.x + rgt(Q.a)[0] * u, z: Q.z + rgt(Q.a)[1] * u }; T.flip(B, 93, -1, 3.5, f + i * 0.5, 5.2); T.flip(B, 93, 1, 3.5, f + i * 0.5 + 0.25, 5.2); } T.flip({ ...Q, w: 11.5 }, 96, 1, 3.3, f + 0.7, 9); }
-  // 4. すべる柱の列 → ジャックポット
-  { const p = PH(); for (let i = 0; i < 4; i++) for (const k of [-2, -1, 0, 1, 2]) T.bump(Q, 104 + i * 5.2, k * 7, { r: 1.05, side: 2.9 * (i % 2 ? 1 : -1), T: 3.6 - i * 0.1, ph: p + i * 0.9 }); T.coin(Q, 106.6, 3); T.coin(Q, 111.8, -3); T.coin(Q, 117, 9); T.bump(Q, 126, 0, { r: 2, pow: 10 }); T.coin(Q, 122.6, 0, true); T.coin(Q, 128, 12); T.coin(Q, 128, -12); }
-  // 5. 台の外へ: 大ばね → 昇降機か、はしごで、いちばん上へ
-  { spring(20, 7, 2); const q = T.road(12, 0, 20); T.cp(q, 1.6); const h = 6.5, ph = rnd(); T.branch(-6, () => T.elev(h, { len: 5, w: 6, T: 6.4, ph })); T.branch(6, () => T.elev(h, { len: 5, w: 6, T: 6.4, ph: ph + 0.5 })); T.elev(h, { len: 5, w: 5, T: 6.4, ph: ph + 0.25 }); const g = T.road(20, 0, 18, { th: h }); T.cp(g, 1.4); for (const [v, u] of [[7, -5], [7, 5], [7, 0], [13, -2.6], [13, 2.6], [13, 7.4], [13, -7.4]]) T.bump(g, v, u); T.coin(g, 10, 0); T.coin(g, 16, 5); }
+  const Q = T.road(132, 20, W); Q.f = fwd(Q.a); Q.r = rgt(Q.a); C.boards.push({ q: Q, col: 0 }); tall(Q); for (const v of [2, 29, 62, 94, 115]) T.cp(Q, v); C.guides = []; C.ramps = [];
+  const B = { W: W / 2, seg: [], cir: [] }, wallAt = (a, b, h, th, w, o) => { const p = posOf(Q, a[0], a[1], h), dv = b[0] - a[0], du = b[1] - a[1]; const q = { x: p[0], y: p[1], z: p[2], a: Q.a + Math.atan2(-du, dv), len: Math.hypot(dv, du), dy: Q.dy * dv / Q.len, w, th, kind: "wall", ...o }; C.blocks.push(q); return q; };
+  // 曲がるレール: 点の並び。[v, u] と、まん中の曲げる点 ["c", v, u]
+  const guide = (L, k = 0) => { const P = [L[0]]; for (let i = 1; i < L.length; i++) { if (L[i][0] !== "c") { P.push(L[i]); continue; } const A = P[P.length - 1], M = L[i], E = L[++i]; for (let j = 1; j <= 7; j++) { const e = j / 7, f = 1 - e; P.push([A[0] * f * f + M[1] * 2 * e * f + E[0] * e * e, A[1] * f * f + M[2] * 2 * e * f + E[1] * e * e]); } } for (let i = 1; i < P.length; i++) { wallAt(P[i - 1], P[i], 1.2, 2.4, 0.6, { look: "guide" }); B.seg.push([...P[i - 1], ...P[i], 0]); } C.guides.push({ q: Q, P, k }); };
+  const pop = (v, u, r, o = {}) => { B.cir.push([v, u, r, o.pow ? 9.5 : 8, C.bumps.length]); T.bump(Q, v, u, { r, h: r > 1.4 ? 1.7 : 1.25, look: r > 1.4 ? "pop" : "post", ...o }); };
+  const kick = (P, hot, o) => { P.forEach((a, i) => { const b = P[(i + 1) % P.length]; B.seg.push([...a, ...b, hot.includes(i) ? 9 : 0, 0.05, hot.includes(i) ? 1000 + C.kicks.length : 0]); }); T.kick(Q, P, hot, o); };
+  const bank = L => { for (const [v, u, w, a] of L) { const k = Math.cos(a), s = Math.sin(a), A = [v - s * w / 2, u - k * w / 2], E = [v + s * w / 2, u + k * w / 2]; T.drop(Q, v, u, w, a); B.seg.push([Math.round(A[0] * 1e3) / 1e3, Math.round(A[1] * 1e3) / 1e3, Math.round(E[0] * 1e3) / 1e3, Math.round(E[1] * 1e3) / 1e3, 0]); } };
+  const lane = (v, u, len, w, sp) => { const p = posOf(Q, v, u, 0.05); C.pieces.push({ x: p[0], y: p[1], z: p[2], a: Q.a, len, dy: Q.dy * len / Q.len, w, th: 0.3, kind: "slope", side: 1, own: 1, belt: sp }); (C.lanes = C.lanes || []).push({ q: Q, v, u, len, w }); };
+  C.kicks = []; C.drops = []; const ph = rnd();
+  // 1. 台の下: 大きなフリッパーと、スリングショット。外がわは細い通り道
+  T.flap(Q, 10, 13, 1, { R: 9.2, T: 2.7, ph }); T.flap(Q, 10, -13, -1, { R: 9.2, T: 2.7, ph: ph + 0.37 }); for (const k of [-1, 1]) { guide([[10.6, k * 13.9], [16, k * 14.4], [26.5, k * 14.4]]); kick([[15.4, k * 11.8], [16.6, k * 5.4], [26, k * 11.8]], [1]); B.seg.push([10, k * 13, 7.6, k * 5.4, 0]); T.coin(Q, 14, k * 16.3); T.coin(Q, 21, k * 16.3); T.coin(Q, 20, k * 13.1); }
+  pop(20.4, 0.6, 0.9); T.coin(Q, 13, 0); T.coin(Q, 24, -3.2);
+  // 2. ポップバンパーの三角 / 左 = オービット（ぐるっと回るレーン）/ 右 = 的のうしろの土管
+  pop(35.4, 3.2, 2.2); pop(41.8, -3.4, 2.3); pop(44.2, 5.2, 1.9); pop(32.2, -5.9, 0.7); pop(49.6, 0.4, 0.8); T.coin(Q, 40.2, 2); T.coin(Q, 45.8, 0.6);
+  guide([[30.5, -10.4], [42.5, -10.4], ["c", 50.5, -10.4], [53.4, -5]], 1); guide([[42, -17.9], ["c", 58.6, -17.9], [60, -5.6]], 1); lane(29.5, -14.2, 13, 4.4, 4.2); T.coin(Q, 34, -14.2); T.coin(Q, 39, -14.2); T.coin(Q, 48, -13.6); T.coin(Q, 54.6, -10); T.coin(Q, 57, -5.4, true);
+  bank([[34.8, 11.6, 2.5, -0.1], [35.2, 14.2, 2.5, -0.1], [35.6, 16.7, 2.3, -0.1]]); guide([[34, 9.8], [45, 9.8], ["c", 51.6, 9.8], [52.4, 17.8]], 2); T.pipe(Q, 46, 14, Q, 65, 14.6); T.coin(Q, 41, 14, true); T.coin(Q, 38.6, 12.4); T.coin(Q, 38.6, 15.6);
+  kick([[52.6, 3.6], [59.2, 2.4], [58.4, 8.6]], [0, 2]);
+  // 3. 上の台: 小さいフリッパー → バンパーの巣 / 右 = 上へのぼるレール坂
+  T.flap(Q, 69, -14.4, -1, { R: 8, T: 2.4, ph: ph + 0.2 }); T.flap(Q, 72.4, 12.6, 1, { R: 7, T: 2.9, ph: ph + 0.6 }); B.seg.push([69, -14.4, 66.6, -7, 0], [72.4, 12.6, 70, 6, 0]); guide([[69.6, -15], [77.5, -15.6]]); T.coin(Q, 70, 0); T.coin(Q, 74, -4);
+  pop(80.4, -9.6, 2.4); pop(83.4, -1.6, 1.7); pop(88.2, -13.2, 1.5); pop(90, -6.6, 2.3); pop(80.6, 5.2, 0.8); pop(89.4, 5.4, 1.7); T.coin(Q, 85.6, -6); T.coin(Q, 86, 2.6); T.coin(Q, 91, -16.2, true);
+  { const s = { ...c }, P = C.path, k = Q.dy / Q.len, R = (len, up, o) => T.road(len, k * len + up, 4, { rail: true, side: 0, ...o }); C.path = []; [c.x, c.y, c.z] = posOf(Q, 77, 11.6); c.a = Q.a; C.ramps.push({ q: Q, v: 77, u: 11.6 }); const a = R(14, 4.2); T.coin(a, 5, 0); T.coin(a, 10, 0); T.bend(8, k * 8, 4, 24, 4, { rail: true }); const b = R(7, 0.3); T.coin(b, 3, 0); T.bend(8, k * 8, 4, -24, 4, { rail: true }); const e = R(5, 0.3); T.gem(e, 2.6, 0); C.path = P; Object.assign(c, s); B.seg.push([77, 9.6, 86.5, 9.6, 0], [77, 13.6, 86.5, 13.6, 0], [77, 9.6, 77, 13.6, 0]); }
+  // 4. まん中をふさぐ的の列。横は、バンパーのすき間
+  bank([[98.6, -7, 3.2, 0.12], [99.2, -3.6, 3.2, 0.06], [99.4, -0.1, 3.2, 0], [99.2, 3.4, 3.2, -0.06]]); pop(98, -9.8, 0.7); pop(98.6, 6, 0.7); pop(97, -13.6, 1.6); pop(100.4, 12.4, 1.5); T.coin(Q, 102.4, -1.8, true); T.coin(Q, 102, 9.4); T.pipe(Q, 103.6, -14.8, Q, 66, -4, { back: 1 });
+  kick([[105.2, 0.4], [112, -4.4], [111.4, 4.8]], [0, 2]);
+  // 5. 台のいちばん上: 丸い天井、ならんだレーン、ジャックポット
+  for (const [u, d] of [[-8.6, 1.2], [-3.3, 0.5], [3.1, -0.5], [8.6, -1.2]]) guide([[118.4, u], [123.6, u + d]], 3); for (const [v, u] of [[121, -13], [121, -5.6], [121, 0], [121, 5.6], [121, 13]]) T.coin(Q, v, u); for (const k of [-1, 1]) guide([[117, k * 17.9], ["c", 130.6, k * 17.9], [131.8, k * 10.2]], 3); pop(127.6, 0.4, 2, { pow: 10 }); T.coin(Q, 129, 6.6); T.coin(Q, 129, -6.6);
+  // 鉄の玉: 上の穴から出て、当たった物ではね返りながら、下まで落ちる
+  { const N = 3; for (let i = 0; i < N; i++) { let R = null; for (let j = 0; j < 16 || (!R && j < 60); j++) { const u = [-1, 1, i ? -1 : 1][i] * (14 + Math.floor(rnd() * 27)) / 4, g = ballRun(B, 125.6, u, -4 - Math.floor(rnd() * 8) / 4, (Math.floor(rnd() * 33) - 16) / 4); if (g && g.dur > 17 && g.dur < 42 && (!R || g.hits.length > R.hits.length)) R = g; } if (!R) continue; const n = Math.max(1, Math.round(R.dur / 6.6)), p = rnd(); for (let j = 0; j < n; j++) C.rolls.push({ q: Q, r: 0.9, T: R.dur + 0.4, ph: p + j / n, look: "steel", pb: R }); } }
+  // 6. 台の外へ: 大ばね → 昇降機か、はしごで、いちばん上へ
+  { spring(20, 7, 2); const q = T.road(12, 0, 20); T.cp(q, 1.6); const h = 6.5, ph = rnd(); T.branch(-6, () => T.elev(h, { len: 5, w: 6, T: 6.4, ph })); T.branch(6, () => T.elev(h, { len: 5, w: 6, T: 6.4, ph: ph + 0.5 })); T.elev(h, { len: 5, w: 5, T: 6.4, ph: ph + 0.25 }); const g = T.road(20, 0, 18, { th: h }); T.cp(g, 1.4); for (const [v, u, r] of [[6.4, -4.6, 1.5], [9.6, 3.4, 1.9], [14.4, -2.2, 1.7], [13, 7.2, 0.8], [11, -7.6, 0.8]]) T.bump(g, v, u, { r, h: r > 1.4 ? 1.7 : 1.25, look: r > 1.4 ? "pop" : "post" }); T.coin(g, 10.6, -1); T.coin(g, 16, 4); }
   return T.end(T.road(16, 0, 16), 4.5);
 }
 
@@ -409,20 +430,28 @@ function ice(seed) {
   const w = i => ((i % LN) + LN) % LN, U = tot / LN; for (let k = 0; k < LN; k++) A.push(Math.atan2(X[w(k + 1)] - X[w(k - 1)], Z[w(k + 1)] - Z[w(k - 1)])); const da = (a, b) => { let d = a - b; return d - Math.round(d / TAU) * TAU; }; for (let k = 0; k < LN; k++) { let v = 0; for (let j = -4; j <= 4; j++) v += da(A[w(k + j + 1)], A[w(k + j - 1)]) / 2; B.push(clamp(v / 9 / U * 4.2, -0.26, 0.26)); }   // B = 曲がり角の内がわへのかたむき
   const S = C.S = tot, lerp = (T, s, ang) => { s = (((s / U) % LN) + LN) % LN; const i = Math.floor(s) % LN, j = (i + 1) % LN, t = s - Math.floor(s); return ang ? T[i] + da(T[j], T[i]) * t : T[i] + (T[j] - T[i]) * t; }; C.aAt = s => lerp(A, s, 1); C.yAt = s => lerp(Y, s); C.bAt = s => lerp(B, s);
   C.at = (s, u = 0, h = 0) => { const r = rgt(C.aAt(s)); return [lerp(X, s) + r[0] * u, C.yAt(s) + C.bAt(s) * u + h, lerp(Z, s) + r[1] * u]; };
-  let ck = 0; C.near = (x, z) => { let b = 1e9, k = 0; const d = i => (X[i] - x) ** 2 + (Z[i] - z) ** 2; for (let j = -8; j <= 8; j++) { const i = w(ck + j), v = d(i); if (v < b) { b = v; k = i; } } if (b > 40 || k === w(ck - 8) || k === w(ck + 8)) { b = 1e9; for (let i = 0; i < LN; i++) { const v = d(i); if (v < b) { b = v; k = i; } } } ck = k; const f = fwd(A[k]), s = k * U + (x - X[k]) * f[0] + (z - Z[k]) * f[1], a = C.aAt(s), r = rgt(a); return { s: ((s % S) + S) % S, u: (x - lerp(X, s)) * r[0] + (z - lerp(Z, s)) * r[1], a }; };
+  let ck = 0; C.near = (x, z) => { let b = 1e9, k = 0; const d = i => (X[i] - x) ** 2 + (Z[i] - z) ** 2; for (let j = -8; j <= 8; j++) { const i = w(ck + j), v = d(i); if (v < b) { b = v; k = i; } } if (b > 130 || k === w(ck - 8) || k === w(ck + 8)) { b = 1e9; for (let i = 0; i < LN; i++) { const v = d(i); if (v < b) { b = v; k = i; } } } ck = k; const f = fwd(A[k]), s = k * U + (x - X[k]) * f[0] + (z - Z[k]) * f[1], a = C.aAt(s), r = rgt(a); return { s: ((s % S) + S) % S, u: (x - lerp(X, s)) * r[0] + (z - lerp(Z, s)) * r[1], a }; };
   const at = f => Math.round(f * S), IN = (s, L) => L.some(([a, b]) => s >= a && s < b); C.gaps = [[at(0.352), at(0.352) + 5.4], [at(0.735), at(0.735) + 5]]; C.openS = [[at(0.215), at(0.3), 1], [at(0.56), at(0.66), 1], [at(0.86), at(0.93), -1]];   // 割れ目 / 手すりのない区間
   C.boost = [[16, 0], [at(0.335), 0], [at(0.45), 2.4], [at(0.45), -2.4], [at(0.715), 0], [at(0.82), 0]].map(([s, u]) => ({ s, u, w: 1.7, l: 1.5 }));
   C.railAt = (s, k) => !IN(s, C.gaps) && !C.openS.some(([a, b, e]) => s >= a && s < b && (e === k || e === 0)); C.gapAt = s => IN(s, C.gaps);
   C.fl = (x, z, y, m) => { const q = C.near(x, z); if (Math.abs(q.u) > HW + m || C.gapAt(q.s)) return null; const h = C.yAt(q.s) + C.bAt(q.s) * q.u; if (h > y) return null; const f = fwd(q.a), r = rgt(q.a), kf = (C.yAt(q.s + 0.6) - C.yAt(q.s - 0.6)) / 1.2, kb = C.bAt(q.s), gx = f[0] * kf + r[0] * kb, gz = f[1] * kf + r[1] * kb, l = Math.hypot(gx, gz); return { h, q: l > 0.004 ? { dy: l, len: 1, f: [gx / l, gz / l], r: [-gz / l, gx / l], ice: 1 } : { ...FLAT, ice: 1 }, s: q.s, u: q.u }; };
+  // 横道: 手すりのない区間の外に、氷の板が並ぶ。カーリングの石は来ないが、板のあいだはすき間。まん中の広い板に、雪玉の大砲（道をねらう）
+  { const fl0 = C.fl; C.fl = (x, z, y, m) => fl0(x, z, y, m) || (C.pieces.length ? boxFloor(C, x, z, y, m) : null); C.btns = []; C.cans = []; C.bolds = []; const sig = () => { const i = C.nsig || 0; C.nsig = i + 1; return i; }, can = (at, i, P, o) => C.cans.push({ x: at[0], y: at[1], z: at[2], i, P, T: 6, ph: rnd(), r: 2.3, sw: 2.6, look: "snow", ...o }), btn = (p, a) => { const i = sig(); C.btns.push({ x: p[0], y: p[1], z: p[2], a, r: 1, i, cd: 3.6 }); return i; };
+    // 板を並べる線: 外がわは道にそって、内がわ（最後の曲がり角）は、まっすぐ切る近道
+    C.openS.forEach(([a, b, e], n) => { const N = 120, at = k => { if (n < 2) return C.at(a + 3.4 + (b - a - 6.4) * k, e * 8.4); const A = C.at(a + 1, e * 7.4), Q = C.at(b - 1.5, e * 7.6); return A.map((v, i) => v + (Q[i] - v) * k); }, P = Array.from({ length: N + 1 }, (_, i) => at(i / N)), L = [], M = n === 1 ? 3 : n ? 1 : 2; let l = null;
+      P.forEach((c, i) => { const big = L.length === M, g = big || L.length && L[L.length - 1].big ? 7.4 : 6.2; if (l && Math.hypot(c[0] - l[0], c[2] - l[2]) < g) return; l = c; const p = P[Math.min(N, i + 3)], o = P[Math.max(0, i - 3)], an = Math.atan2(p[0] - o[0], p[2] - o[2]), f = fwd(an), r = rgt(an), len = big ? 6 : 4.5, w = big ? 5.4 : 3.5, u = big ? e * 0.95 : 0, q = { x: c[0] - f[0] * len / 2 + r[0] * u, y: c[1], z: c[2] - f[1] * len / 2 + r[1] * u, a: an, len, dy: 0, w, th: 1, kind: "ice", big }; C.pieces.push(q); L.push(q); if (!big) C.coins.push({ p: [c[0], c[1] + 0.75, c[2]], v: 1, s: 0 }); });
+      const B = L.find(q => q.big), sb = C.near(B.x, B.z).s; can(posOf(B, 4.4, e * 1.6), btn(posOf(B, 2, -e * 0.9), B.a), [7, 13, 19, 25].map((d, i) => C.at(sb + d, i % 2 ? 1.8 : -1.8)), { sw: 1.4 }); }); }
   // つらら: 3列のうち1列だけ空いている
-  { const row = (f, i) => { const s = f * S, p = C.at(s), q = { x: p[0], y: p[1], z: p[2], a: C.aAt(s), len: 1, dy: 0, w: HW * 2 }, ph = rnd(); [-1, 0, 1].forEach(k => { if ((k + 1 + i) % 3) { const b = posOf(q, -1.25, k * 3.1); C.blocks.push({ x: b[0], y: b[1], z: b[2], a: q.a, len: 2.5, w: 2.5, dy: 0, th: 2, kind: "press", pr: 1 }); C.press.push({ b: C.blocks[C.blocks.length - 1], by: b[1] + C.bAt(s) * k * 3.1, T: 3.3, ph: ph + (k + 1) * 0.31, hi: 3.8, ici: 1 }); } }); C.marks.push({ q, v: 0, u: 0, w: HW * 2 - 1.6, len: 2.3 }); }; [0.055, 0.085, 0.115, 0.505, 0.535].forEach(row); }
+  { const row = (f, i) => { const s = f * S, p = C.at(s), q = { x: p[0], y: p[1], z: p[2], a: C.aAt(s), len: 1, dy: 0, w: HW * 2 }, ph = rnd(); [-1, 0, 1].forEach(k => { if ((k + 1 + i) % 3) { const b = posOf(q, -1.25, k * 3.1); C.blocks.push({ x: b[0], y: b[1], z: b[2], a: q.a, len: 2.5, w: 2.5, dy: 0, th: 2, kind: "press", pr: 1 }); C.press.push({ b: C.blocks[C.blocks.length - 1], by: b[1] + C.bAt(s) * k * 3.1, T: 3.3, ph: ph + (k + 1) * 0.31, hi: 3.8, ici: 1, s, u: k * 3.1 }); } }); C.marks.push({ q, v: 0, u: 0, w: HW * 2 - 1.6, len: 2.3 }); }; [0.055, 0.085, 0.115, 0.505, 0.535].forEach(row); }
   // 雪だるま: 道を横にすべる
   { const sn = (f, u, side, T0 = 4) => { const p = C.at(f * S, u), r = rgt(C.aAt(f * S)); C.bumps.push({ x: p[0], y: p[1] - 0.1, z: p[2], r: 0.95, h: 1.7, look: "snow", a: C.aAt(f * S), mv: side ? { d: [r[0] * side, r[1] * side], T: T0, ph: PH() } : null }); }; sn(0.165, 0, 3); sn(0.19, 0, -3, 3.6); sn(0.39, 2.2, 0); sn(0.42, -2.2, 0); sn(0.69, 0, 2.8); sn(0.785, 2.4, 0); sn(0.8, -2.4, 0); }
-  // カーリングの石: 逆まわりに、すべってくる
-  C.curl = []; { const add = (f0, f1, n) => { const L = (f1 - f0) * S, sp = 5.5, ph = rnd(); for (let i = 0; i < n; i++) C.curl.push({ s1: f1 * S, L, sp, T: L / sp, ph: ph + i / n, A: 3.1, w: PH(), k: 0.16 }); }; add(0.57, 0.69, 3); add(0.84, 0.985, 4); }
+  // カーリングの石: 逆まわりに、すべってくる。出てくる所は、スタートの広場より手前（スタートを待っている人には当たらない）
+  C.curl = []; { const add = (f0, f1, n) => { const L = (f1 - f0) * S, sp = 5.5, ph = rnd(); for (let i = 0; i < n; i++) C.curl.push({ s1: f1 * S, L, sp, T: L / sp, ph: ph + i / n, A: 3.1, w: PH(), k: 0.16 }); }; add(0.57, 0.69, 3); add(0.8, 0.942, 4); }
   C.curlAt = (c, t) => { t = Math.min(t, C.tEnd); const e = t / c.T + c.ph, d = (e - Math.floor(e)) * c.L, s = c.s1 - d, u = Math.sin(d * c.k + c.w) * c.A, k = clamp(Math.min(d, c.L - d) / 1.2, 0, 1); return { s, u, k, p: C.at(s, u, 0.45), a: C.aAt(s), d }; };
   C.mov = (t, out) => C.curl.forEach((c, i) => { const q = C.curlAt(c, t); if (q.k < 0.7) return; const f = fwd(q.a), v = [-f[0] * c.sp, 0, -f[1] * c.sp]; out.push({ k: "curl", i, r: 0.75, a: q.p, b: [q.p[0] + 0.02, q.p[1], q.p[2]], va: v, vb: v, big: 1 }); });
   // 手すり: 当たると、はね返る
+  // がけつかまり: 手すりのない横のふちと、割れ目のふち
+  C.brink = (p, up, D) => { const q = C.near(p.x, p.z), f = fwd(q.a), r = rgt(q.a), pt = C.at, g = C.gaps.find(([a, b]) => q.s >= a && q.s < b); if (g) { if (Math.abs(q.u) > HW + 0.1) return null; const k = q.s - g[0] < g[1] - q.s ? -1 : 1, s = k < 0 ? g[0] : g[1], d = Math.abs(q.s - s), e = pt(s, clamp(q.u, -HW, HW)); return d <= D && up(e[1]) ? { e, n: [f[0] * k, f[1] * k], to: pt(s + k * 0.7, clamp(q.u, 0.7 - HW, HW - 0.7)) } : null; } const k = Math.sign(q.u), d = Math.abs(q.u) - HW; if (d < -0.1 || d > D || C.railAt(q.s, k)) return null; const e = pt(q.s, k * HW); return up(e[1]) ? { e, n: [-r[0] * k, -r[1] * k], to: pt(q.s, k * (HW - 0.7)) } : null; };
   C.touch = p => { const q = C.near(p.x, p.z), e = HW - 0.35 - P.R; if (Math.abs(q.u) < e || Math.abs(q.u) > HW + 1.2 || !C.railAt(q.s, Math.sign(q.u))) return; const y = C.yAt(q.s) + C.bAt(q.s) * q.u; if (p.y > y + 1.1 || p.y < y - 1) return; const r = rgt(q.a), k = Math.sign(q.u), d = Math.abs(q.u) - e, v = (p.vx * r[0] + p.vz * r[1]) * k; p.x -= r[0] * k * d; p.z -= r[1] * k * d; if (v > 0) { p.vx -= r[0] * k * v * 1.35; p.vz -= r[1] * k * v * 1.35; if (v > 4) p.ev.push({ e: "boing", i: -1 }); } };
   C.post = (p, t, dt, fl) => { p.bst = Math.max(0, p.bst - dt); if (p.ground && fl && t > 0 && p.bst <= 0 && p.st !== "tumble") for (const b of C.boost) if (Math.abs(fl.s - b.s) < b.l && Math.abs(fl.u - b.u) < b.w) { const f = fwd(C.aAt(fl.s)); p.vx = f[0] * 14; p.vz = f[1] * 14; p.bst = 0.6; p.ev.push({ e: "boost" }); break; } return false; };
   // 道のり: 2周ぶんをつないだ長さ

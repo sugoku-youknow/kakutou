@@ -7,7 +7,7 @@ const TAU = Math.PI * 2, SIDE = [-1, 1];
 const bank = (C, q, y1, look, { w = 1.2, y0 = q.y - 1, e = 0 } = {}) => { for (const k of SIDE) { const p = posOf(q, -e, k * (q.w / 2 + w / 2)); C.blocks.push({ x: p[0], y: y1, z: p[2], a: q.a, len: q.len + e * 2, dy: 0, w, th: y1 - y0, kind: "wall", look, nog: 1 }); } };
 const pool = (C, q, hi, flow = 0) => { const f = fwd(q.a); C.pools.push({ x: q.x, z: q.z, a: q.a, len: q.len, w: q.w, bot: q.y, hi, fx: f[0] * flow, fz: f[1] * flow }); return C.pools.length - 1; };
 // 川の中に落ちても失敗にしない。それ以外は、道より 6m 下で落ちたことにする
-const sink = C => { C.sunk = p => { for (const q of C.pools) { const dx = p.x - q.x, dz = p.z - q.z, v = dx * q.f[0] + dz * q.f[1], u = dx * q.r[0] + dz * q.r[1]; if (v > -1 && v < q.len + 1 && Math.abs(u) < q.w / 2 + 0.6 && p.y > q.bot - 1.5) return false; } return p.y < pathAt(C, p.s).p[1] - 6; }; };
+const sink = C => { C.sunk = p => { for (const q of C.pools) { const dx = p.x - q.x, dz = p.z - q.z, v = dx * q.f[0] + dz * q.f[1], u = dx * q.r[0] + dz * q.r[1]; if (v > -1 && v < q.len + 1 && Math.abs(u) < q.w / 2 + 0.6 && p.y > q.bot - 1.5) return false; } return p.y < p.gy - 6; }; };
 
 // ========== つるわたりジャングル ==========
 // カバの背中の川 → つるで谷をこえる → 暴れサイの谷 → 木の上の村（ハエトリ草） → つり橋とサル → 長いつる3本で、ゴールの広場へ
@@ -73,7 +73,7 @@ function owl(seed) {
   const P0 = (s, v, u, y = 0) => { const f = fwd(s.a), r = rgt(s.a); return [s.x + f[0] * v + r[0] * u, s.y + y, s.z + f[1] * v + r[1] * u]; };
   // ふり向く時刻: 予告 0.95 秒 → 見る 1.5〜2.2 秒 → むこうを向く。ときどき、首だけ回してやめる（見せかけ）
   const watch = (s, len, w, k, sig, away) => { const r = rng(seed * 13 + k * 101 + 7), L = []; for (let t = 1.5 + r() * 2; t < 420;) { const fake = L.length && !L[L.length - 1].f && r() < 0.24, a = t + 0.95, b = fake ? a : a + 1.5 + r() * 0.7, e = [t, a, b]; if (fake) e.f = 1; L.push(e); t = b + 0.4 + away * (0.75 + r() * 0.6) * (fake ? 0.5 : 1); } const p = P0(s, len + 6.5, k % 2 ? w / 2 - 1 : 1 - w / 2, 3.4); C.owls.push({ x: p[0], y: p[1], z: p[2], q: { x: s.x, z: s.z, a: s.a, len, w, y: s.y }, sig, L }); C.trees.push({ x: p[0], y: s.y, z: p[2], a: s.a, h: 3.4 }); };
-  const bush = (s, v, u, mv) => { const p = P0(s, v, u); C.hides.push({ x: p[0], y: p[1], z: p[2], r: 1.45, mv }); };
+  const bush = (s, v, u, mv) => { const p = P0(s, v, u); C.hides.push({ x: p[0], y: p[1], z: p[2], r: 1.9, mv }); };
   const stump = (q, v, u, r = 1, h = 1.25) => { const p = posOf(q, v, u); C.poles.push({ x: p[0], y: p[1], z: p[2], r, h, k: "shroom" }); };
   T.first(15);
   // 野原1

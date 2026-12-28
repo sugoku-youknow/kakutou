@@ -6,7 +6,7 @@
 //   C.drive・C.drag = すべり台の動き。C.drift = 床のかたむきで流される速さ。C.blocks = 見えない所も含む壁、C.poles = 柱
 //   C.spot(p,t) = 落ちたあとにもどる場所（まだなら null）。C.save(p,t) = 復活バルーンの行き先。C.outAt(t) = 落ちた時刻のまとめ方
 // しかけはぜんぶ「時計 t と seed」だけで決める（足しこみをしない）。人が変えるもの（開いた扉・割れた風船）は play.js のできごとで伝える
-import { P, HAMMER, rng, fwd, rgt, finish, progress, posOf, boxFloor } from "./sim.js";
+import { routes } from "./routes.js"; import { P, HAMMER, rng, fwd, rgt, finish, progress, posOf, boxFloor } from "./sim.js";
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, FLAT = { dy: 0, len: 1, f: [0, 1], r: [1, 0] };
 export const base = (kind, name, mode, seed, limit, o = {}) => Object.assign({ kind, name, mode, seed, limit, discs: [], pads: [], rolls: [], punch: [], pieces: [], hammers: [], spins: [], coins: [], cps: [], path: [], marks: [], blocks: [], poles: [], pos: posOf }, o);
 export const shuffle = (a, rnd) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -35,14 +35,14 @@ export function track(C) {
     // 坂を転がる玉: every 秒に1個
     rolls(q, { sp = 7.4, r = 1.0, every = 1.7, lanes = 3, rnd }) { const n = Math.ceil(q.len / sp / every), W2 = q.w / 2 - r - 0.35, ph = rnd(); for (let i = 0; i < n; i++) C.rolls.push({ q, r, sp, T: every * n, ph: ph + i / n, us: Array.from({ length: 7 }, () => (Math.floor(rnd() * lanes) / (lanes - 1) * 2 - 1) * W2) }); },
     pad(q, v, u, vy, r = 1.2) { const p = posOf(q, v, u); C.pads.push({ x: p[0], y: p[1], z: p[2], r, vy }); },
-    cp(q, v, u = 0) { C.cps.push({ p: posOf(q, v, u), a: q.a, w: Math.min(q.w - 2, 7) }); },
+    cp(q, v, u = 0) { (C.plz = C.plz || [])[C.cps.length] = q; C.cps.push({ p: posOf(q, v, u), a: q.a, w: Math.min(q.w - 2, 7) }); },
     coin(q, v, u, big, h) { C.coins.push({ p: posOf(q, v, u, h ?? (big ? 1.0 : 0.7)), v: big === true ? 5 : big || 1 }); },
     spin(q, v, o) { C.spins.push({ p: posOf(q, v, o.u || 0), w: o.w, ph: o.ph, arms: o.arms, R: o.R, pole: 0.45, h: 2 }); },
-    end(Z, v) { C.path.push([c.x, c.y, c.z]); C.goal = { q: Z, v }; line(C); C.goalS = C.total - (Z.len - v); C.cps.forEach(k => k.s = progress(C, ...k.p).s); C.startS = C.cps[0].s; return finish(C); } };
+    end(Z, v) { C.path.push([c.x, c.y, c.z]); C.goal = { q: Z, v }; line(C); routes(T, C); C.goalS = C.total - (Z.len - v); C.cps.forEach(k => k.s = progress(C, ...k.p).s); C.startS = C.cps[0].s; return finish(C); } };
   return T;
 }
 // 真上へ 1.6m より高く登る所（はしご・昇降機）は、高さを道のりに数える
-function line(C) { C.cum = [0]; for (let i = 1; i < C.path.length; i++) { const a = C.path[i - 1], b = C.path[i], l = Math.hypot(b[0] - a[0], b[2] - a[2]), h = Math.abs(b[1] - a[1]); C.cum.push(C.cum[i - 1] + (l < 0.02 && h > 1.6 ? h : l)); } C.total = C.cum[C.cum.length - 1]; }
+export function line(C) { C.cum = [0]; for (let i = 1; i < C.path.length; i++) { const a = C.path[i - 1], b = C.path[i], l = Math.hypot(b[0] - a[0], b[2] - a[2]), h = Math.abs(b[1] - a[1]); C.cum.push(C.cum[i - 1] + (l < 0.02 && h > 1.6 ? h : l)); } C.total = C.cum[C.cum.length - 1]; }
 // 広場型のステージの共通: まん中が原点、道のりは使わない
 export function arena(C, R) { C.arena = true; C.R = R; C.path = [[0, 0, -R], [0, 0, R]]; line(C); C.goalS = 1e9; C.goal = C.start = null; C.startS = 0; return C; }
 export const ring = (n, r) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU + Math.PI, x = Math.sin(a) * r, z = Math.cos(a) * r; return { p: [x, 0, z], a: Math.atan2(-x, -z) }; });

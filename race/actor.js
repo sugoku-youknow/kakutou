@@ -2,10 +2,13 @@
 import * as THREE from "three";
 import { build } from "./chars3d.js";
 import { face } from "./face.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { P, floorAt, surf, wetAt } from "./sim.js";
 const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion(), _v = new THREE.Vector3();
 const blobTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), r = g.createRadialGradient(32, 32, 8, 32, 32, 31); r.addColorStop(0, "rgba(40,30,50,.62)"); r.addColorStop(0.7, "rgba(40,30,50,.4)"); r.addColorStop(1, "rgba(40,30,50,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-const POSE = { fly: "fly", twist: "spin", held: "held", wall: "wall", arc: "arc", rail: "rail", vine: "hang", wave: "surf", ride: "ride", spat: "fall", glide: "glide" };   // v=14 の乗り物のポーズ（chars3d.js）
+const iceG = { b: null }; function iceBlock() { if (!iceG.b) { iceG.b = new RoundedBoxGeometry(1.34, 1.62, 1.26, 3, 0.2).translate(0, 0.8, 0); iceG.e = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.2, 1.46, 1.12).translate(0, 0.8, 0)); const s = [], q = (x, y, w, h) => { for (const f of [-1, 1]) { const Z = f * 0.638; s.push(x, y, Z, x + w, y + h, Z, x + w - 0.13, y + h, Z, x, y, Z, x + w - 0.13, y + h, Z, x - 0.13, y, Z); } }; q(-0.3, 0.7, 0.42, 0.62); q(0.02, 0.5, 0.2, 0.3); iceG.s = new THREE.BufferGeometry(); iceG.s.setAttribute("position", new THREE.Float32BufferAttribute(s, 3)); }
+  const g = new THREE.Group(), a = new THREE.Mesh(iceG.b, new THREE.MeshLambertMaterial({ color: 0x9fe0ff, emissive: 0x2a6f9c, transparent: true, opacity: 0.5, depthWrite: false })), b = new THREE.Mesh(iceG.b, new THREE.MeshBasicMaterial({ color: 0xe8faff, transparent: true, opacity: 0.45, side: THREE.BackSide, depthWrite: false })), c = new THREE.Mesh(iceG.s, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })); b.scale.setScalar(1.045); b.position.y = -0.03; a.renderOrder = 4; b.renderOrder = 3; c.renderOrder = 5; g.add(b, a, c); return g; }
+const POSE = { fly: "fly", twist: "spin", held: "held", wall: "wall", arc: "arc", rail: "rail", vine: "hang", wave: "surf", ride: "ride", spat: "fall", glide: "glide", edge: "edge", frz: "frz" };   // v=14 の乗り物のポーズ（chars3d.js）
 export class Actor {
   // light = ほかの人（8人いっしょでも重くならないように: 本物の影なし・遠くはふち取りなし・遠くは動きを間引く）
   constructor(rig, scene, light) {
@@ -28,7 +31,7 @@ export class Actor {
     }
     const fv = p.sf && p.ground ? surf(p) : null, sp = fv ? Math.hypot(p.vx - fv[0], p.vz - fv[1]) : Math.hypot(p.vx, p.vz); let m = "idle"; const flat = !!p.flat && (p.st === "tumble" || p.st === "out"); if (!!C.ride !== !!this.tube) this.ride(C.ride); if (this.tube) this.tube.visible = p.st !== "out";
     const em = p.st === "run" && p.ground && p.em & 15; this.warpY = 0; if (flat) m = "flat"; else if (p.st === "climb") m = "climb"; else if (p.st === "lad") m = "lad"; else if (p.st === "zip") m = "hang"; else if (p.st === "warp") { m = "jump"; } else if (POSE[p.st]) m = POSE[p.st]; else if (C.pools && C.pools.length && !p.ground && p.st === "run" && wetAt(C, x, y, z)) m = "swim"; else if (em) m = "em" + em; else if (p.sld && p.st === "run" && p.ground) m = "seat"; else if (p.held && p.st === "run" && p.ground && !C.ride) m = "tug"; else if ((p.grab || p.gt) && p.st === "run" && p.ground && !C.ride) m = sp > 0.6 ? "grun" : "grab"; else if (p.st === "dive" || p.st === "slide") m = "dive"; else if (p.st === "tumble" || p.st === "out") m = "fall"; else if (p.st === "up") m = "idle"; else if (!p.ground) m = "jump"; else if (p.cheer) m = "jump"; else if (sp > 0.6 && !C.ride) m = "run";
-    if (m !== this.mode && /^(em|climb|flat)/.test(m)) this.t = 0; if (em && p.em !== this.pem) this.t = 0; this.pem = p.em; this.set(m); this.t += m === "run" || m === "grun" ? dt * (0.25 + sp / P.RUN * 0.95) : m === "lad" ? dt * Math.min(1.6, Math.abs(p.vy) / 2.6) : dt; this.bl = Math.min(1, this.bl + dt / (this.len || 0.12));
+    if (m !== this.mode && /^(em|climb|flat|edge|frz)/.test(m)) this.t = 0; if (em && p.em !== this.pem) this.t = 0; this.pem = p.em; this.set(m); this.t += m === "run" || m === "grun" ? dt * (0.25 + sp / P.RUN * 0.95) : m === "lad" ? dt * Math.min(1.6, Math.abs(p.vy) / 2.6) : dt; this.bl = Math.min(1, this.bl + dt / (this.len || 0.12));
     const ek = em && m === "em" + em ? em : 0, YE = window.YkgEmote; this.rig.pose(ek ? "idle" : m, this.t, true); if (ek && YE) YE.pose(this.rig, ek, this.t); if (this.rig.setFace) this.rig.setFace(ek && YE && YE.LIST[ek] ? YE.LIST[ek].face : "n"); if (p.nut && /^(run|idle|jump|grun|grab|tug)$/.test(m)) for (const [n, s] of [["armL", 1], ["armR", -1]]) { const a = this.rig.parts[n]; if (a) a.g.rotation.set(-2.85, 0, s * 0.12); }   // ヤシの実を頭の上に持つ
     if (this.bl < 1) { const k = this.bl * this.bl * (3 - 2 * this.bl); this.nodes.forEach((n, i) => { const s = this.snap[i]; _q.copy(n.quaternion); n.quaternion.copy(s.q).slerp(_q, k); _v.copy(n.position); n.position.lerpVectors(s.p, _v, k); _v.copy(n.scale); n.scale.lerpVectors(s.s, _v, k); }); }
     // ふっとび中は後ろへ回る。地面についたら、近い方の向きにもどす
@@ -43,7 +46,13 @@ export class Actor {
     const lie = p.ground && p.slope && (m === "dive" || m === "fall" || m === "seat" || m === "flat") ? 1 : 0; this.lie = (this.lie || 0) + (lie - (this.lie || 0)) * Math.min(1, dt * 12);
     if (p.slope && lie) { const s = p.slope; this.nrm = (this.nrm || new THREE.Vector3()).set(-s.f[0] * s.dy / s.len, 1, -s.f[1] * s.dy / s.len).normalize(); }
     if (this.nrm && this.lie > 0.01) { _q.setFromUnitVectors(UP, this.nrm); this.tilt.quaternion.identity().slerp(_q, this.lie); this.g.quaternion.setFromAxisAngle(UP, yaw); this.tilt.quaternion.premultiply(_q.copy(this.g.quaternion).invert()).multiply(this.g.quaternion); } else this.tilt.quaternion.identity();
-    this.g.rotation.set(0, yaw, 0); this.shade(C, p, x, y, z);
+    this.g.rotation.set(0, yaw, 0); this.shade(C, p, x, y, z); this.frost(p, x, y, z, dt);
+  }
+  // 氷づけ: 体を包む氷のかたまり。ふわっと凍って、割れる前にふるえ、くだけ散る
+  frost(p, x, y, z, dt) {
+    const on = p.st === "frz"; if (!on && !this.ice) return; if (on && !this.ice) { this.ice = iceBlock(); this.ice.scale.setScalar(0.3); this.g.add(this.ice); this.ft = 0; }
+    if (on) { this.ft += dt; const k = Math.min(1, this.ft / 0.14), e = 1 + (1 - k) * -0.7 + Math.sin(k * Math.PI) * 0.18, w = this.ft > 1.05 ? 0.035 : this.shv > 0 ? 0.06 : 0; this.shv = Math.max(0, (this.shv || 0) - dt); this.ice.scale.setScalar(e); this.ice.position.x = this.spin.position.x = w * Math.sin(this.ft * 90); return; }
+    this.spin.position.x = 0; this.g.remove(this.ice); this.ice.traverse(o => { if (o.material) o.material.dispose(); }); this.ice = null; if (Actor.shatter && this.g.visible) Actor.shatter(x, y, z);
   }
   // 雪玉すべり台: うきわに乗る
   // 浮き輪: 8つの色分けを1つの形にまとめる（部品の数が多いと重い）

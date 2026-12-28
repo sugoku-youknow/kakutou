@@ -1,8 +1,8 @@
 // ハンマー坂の見た目: ふくらんだおもちゃの坂、ピコピコハンマー、しましまの回る棒、空と雲
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { HAMMER, hammerAngle, spinAngle, rgt, fwd, pathAt, setParts } from "./sim.js";
-import { Parts } from "./parts.js"; import { Parts3 } from "./parts3.js"; import { Parts4 } from "./parts4.js";
+import { HAMMER, hammerAngle, spinAngle, rgt, fwd, pathAt, trail, setParts } from "./sim.js";
+import { Parts } from "./parts.js"; import { Parts3 } from "./parts3.js"; import { Parts4 } from "./parts4.js"; import "./parts5.js";
 export const INK = 0x3b3029, CREAM = 0xfff6e2, RED = 0xf0503c, YEL = 0xffcf33, BLUE = 0x3f9fe0, TAU = Math.PI * 2;
 export const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 // 形をまとめて1つにする（色は頂点に持たせる）
@@ -50,7 +50,7 @@ export class Stage {
       if (C.start && q === C.start.q) for (let u = -hw, j = 0; u < hw - 0.05; u += 0.9, j++) quad(q, [[u, C.startLine - 0.2], [Math.min(hw, u + 0.9), C.startLine - 0.2], [Math.min(hw, u + 0.9), C.startLine + 0.3], [u, C.startLine + 0.3]], j % 2 ? RED : 0xffffff, 0.03);
     }
     // ハンマーが通る所の床のしるし（ここにいると危ない）
-    for (const m of C.marks) { const q = m.q, w = m.w / 2 - 0.12, n = Math.max(2, Math.round(m.w / 0.75)), L = m.len / 2; for (let i = 0; i < n; i++) { const a = m.u - w + 2 * w * i / n, b = m.u - w + 2 * w * (i + 1) / n; quad(q, [[a, m.v - L], [b, m.v - L], [b, m.v + L], [a, m.v + L]], i % 2 ? 0xfff1d6 : 0xff8f7a, 0.03); } }
+    if (C.kind !== "ice") for (const m of C.marks) { const q = m.q, w = m.w / 2 - 0.12, n = Math.max(2, Math.round(m.w / 0.75)), L = m.len / 2; for (let i = 0; i < n; i++) { const a = m.u - w + 2 * w * i / n, b = m.u - w + 2 * w * (i + 1) / n; quad(q, [[a, m.v - L], [b, m.v - L], [b, m.v + L], [a, m.v + L]], i % 2 ? 0xfff1d6 : 0xff8f7a, 0.03); } }
     // 門: 横ふりは道の両わきに柱、縦ふり3連は1つの大きな門
     const doneAlong = new Set(), gate = new Bag();
     for (const h of C.hammers) {
@@ -96,7 +96,7 @@ export class Stage {
   makeFlags() { const pole = new Bag(); this.flags = this.C.cps.map((k, i) => { if (!i) return null; const r = rgt(k.a), u = k.w / 2 + 0.55, fl = []; for (const s of [-1, 1]) { const x = k.p[0] + r[0] * u * s, y = k.p[1], z = k.p[2] + r[1] * u * s; pole.add(cyl(0.07, 0.07, 2.6, 8), CREAM, M4(x, y + 1.3, z)).add(sph(0.14, 10, 8), YEL, M4(x, y + 2.65, z)); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 0, -0.85, 0, 1.15, -0.42, 0], 3)); g.computeVertexNormals(); const f = new THREE.Mesh(g, seeThrough(new THREE.MeshLambertMaterial({ color: 0xcfd6dc, side: THREE.DoubleSide }), 1)); f.position.set(x, y + 2.5, z); f.rotation.y = k.a + (s > 0 ? 0 : Math.PI); this.g.add(f); fl.push(f); } return { fl, on: false, t: 0 }; }); if (pole.n) { const p = new THREE.Mesh(pole.geo(), seeThrough(mat({ side: THREE.DoubleSide }), 1)); p.castShadow = true; this.g.add(p); } }
   makeClouds() {
     const R = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); }, C = this.C, n = Math.min(110, Math.max(46, Math.round(C.total / 7))), per = 5, m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 7), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x8fa6b8, emissiveIntensity: 0.55 }), n * per), M = new THREE.Matrix4(); m.frustumCulled = false; let c = 0;
-    const PP = []; if (C.mode === "race") for (let s = 0; s <= C.total; s += 6) PP.push(pathAt(C, s).p);   // 道のそばに雲を置かない（カメラをふさぐ）
+    const PP = C.mode === "race" ? trail(C, 6) : [];   // 道のそばに雲を置かない（カメラをふさぐ）
     for (let i = 0; i < n; i++) { const g = pathAt(C, R(i, 1) * C.total), r = rgt(g.a), low = i % 3, d = low ? (R(i, 2) - 0.5) * 110 : (R(i, 2) < 0.5 ? -1 : 1) * (42 + R(i, 3) * 50), y = (C.skyDrop && low ? -C.skyDrop : 0) + (low ? g.p[1] - 15 - R(i, 4) * 12 : g.p[1] - 4 + R(i, 4) * 24), s = low ? 3 + R(i, 5) * 3.4 : 2.4 + R(i, 5) * 2.6, x = g.p[0] + r[0] * d, z = g.p[2] + r[1] * d, no = C.noCloud || C.clear && Math.hypot(x, z) < C.clear || PP.some(p => Math.hypot(p[0] - x, p[2] - z) < 13 + s * 3.2 && y > p[1] - 5 - s && y < p[1] + 24); for (let k = 0; k < per; k++) { const e = no ? 1e-5 : s * (k ? 0.5 + R(i, k + 9) * 0.35 : 1); M.makeScale(e * 1.2, e * 0.72, e); M.setPosition(x + (k ? (k - 2.5) * s * 0.72 : 0), y - (k ? s * 0.2 : 0), z + (R(i, k + 20) - 0.5) * s); m.setMatrixAt(c++, M); } }
     this.g.add(m); this.cloud = m;
   }

@@ -48,6 +48,37 @@ export function ledge(C, p) {
   }
   return b;
 }
+// ---------- がけつかまり: 落ちかけたとき、手のとどく所にふちがあれば、ひとりでにつかまって、よじ登る ----------
+// 下が奈落（3m より深い）の所だけ。ふちから 0.35m 落ちてから効く（わざと下りる・跳びおりるときは、スティックが外を向いているのでつかまらない）
+// ころんでいる・つかまれている・にせものの床から落ちたときは、つかまれない。登るつかむボタン（ledge）のほうが、早くて遠くまでとどく
+export const BRINK = { LO: 0.35, HI: 1.7, D: 1.05, H: 1.46, OUT: 0.42, GO: 0.2, WAIT: 0.75, T: 0.5 };
+// ふちの今の場所 { e ふちの点, n 内がわの向き, T 立つ所 }
+function rim(k) {
+  if (k.dq) { const q = k.dq, s = Math.sin(k.A), c = Math.cos(k.A), r = q.R - 0.6; return { e: [q.x + s * q.R, q.y, q.z + c * q.R], n: [-s, -c], T: [q.x + s * r, q.y, q.z + c * r] }; }
+  if (k.q) return { e: posOf(k.q, k.ev, k.eu), n: [k.q.f[0] * k.nv + k.q.r[0] * k.nu, k.q.f[1] * k.nv + k.q.r[1] * k.nu], T: posOf(k.q, k.v, k.u) }; return { e: k.e, n: k.n, T: k.to };
+}
+function brink(C, p) {
+  let b = null, bd = BRINK.D; const up = h => h - p.y >= BRINK.LO && h - p.y <= BRINK.HI;
+  for (const q of C.pieces) {
+    if (q.off || q.rc || q.nog || q.run || q.w < 0.7 || NOG.has(q.kind) || (p.x - q.x) ** 2 + (p.z - q.z) ** 2 > q.rr + 3) continue; const [v, u] = local(q, p.x, p.z), hw = q.w / 2, dv = Math.max(-v, v - q.len), du = Math.abs(u) - hw, d = Math.max(dv, du); if (d > bd || d < -0.1 || Math.min(dv, du) > 0.05) continue;
+    const cv = clamp(v, 0, q.len), h = q.y + q.dy * cv / q.len; if (!up(h)) continue; const nv = dv > du ? (v < q.len / 2 ? 1 : -1) : 0, nu = nv ? 0 : u > 0 ? -1 : 1, m = Math.min(0.5, q.len / 2), tv = clamp(v, m, q.len - m), tu = clamp(u, Math.min(0, 0.55 - hw), Math.max(0, hw - 0.55)), T = posOf(q, tv, tu), fl = floorAt(C, T[0], T[2], T[1] + 0.9, 0); if (!fl || Math.abs(fl.h - T[1]) > 0.3) continue;
+    b = { q, v: tv, u: tu, ev: nv ? (nv > 0 ? 0 : q.len) : cv, eu: nu ? -nu * hw : clamp(u, -hw, hw), nv, nu }; bd = d;
+  }
+  for (const q of C.discs) { if (q.off || q.nog || q.mush || q.fanhub || q.R < 0.9 || !up(q.y)) continue; const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz) - q.R; if (d > bd || d < -0.1) continue; b = { dq: q, A: Math.atan2(dx, dz) }; bd = d; }
+  return b || (C.brink ? C.brink(p, up, BRINK.D) : null);
+}
+export function catchEdge(C, p, mx, mz, ml, t) {
+  if (p.ground || p.vy >= 0 || p.wcd > 0 || p.fin || p.held || p.tw || p.wat !== null || t <= 0 || C.ride || (p.sf0 && p.sf0.nolg && !p.sf0.kind)) return false; const b = brink(C, p); if (!b) return false; const { e, n } = rim(b), dot = ml > 0.3 ? (mx * n[0] + mz * n[1]) / Math.min(1, ml) : 0; if (dot < -0.4) return false;
+  if (p.st === "dive") { const F = fwd(p.yaw); if (F[0] * n[0] + F[1] * n[1] < 0.3) return false; } const fl = floorAt(C, p.x, p.z, p.y + 0.3); if (fl && p.y - fl.h < 3) return false;
+  return begin(p, "edge", { k: "edge", ...b, n: [...n], from: [p.x - e[0] + n[0] * BRINK.OUT, p.y - e[1] + BRINK.H, p.z - e[2] + n[1] * BRINK.OUT], o: 0 });
+}
+// つかまっている間に、しかけが当たったら、はらい落とされる
+function swat(p, mv, n) { if (!mv || p.safe > 0) return false; for (const m of mv) { if (m.soft) continue; const c = [0, 1, 2].map(i => [p.x, p.y + 0.7, p.z][i] - m.a[i]), d = [0, 1, 2].map(i => m.b[i] - m.a[i]), l = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], e = l > 1e-6 ? clamp((c[0] * d[0] + c[1] * d[1] + c[2] * d[2]) / l, 0, 1) : 0; if ((c[0] - d[0] * e) ** 2 + (c[1] - d[1] * e) ** 2 + (c[2] - d[2] * e) ** 2 > (m.r + 0.42) ** 2) continue; if (guard(p)) return false; endMove(p); p.st = "tumble"; p.vx = -n[0] * 5; p.vz = -n[1] * 5; p.vy = 3; p.wcd = 0.5; p.hits++; p.ev.push({ e: "hit", k: m.k, i: m.i, v: 6 }); return true; } return false; }
+function hang(C, p, k, inp, mx, mz, t, dt, mv) {
+  if ((k.q && k.q.off) || (k.dq && k.dq.off)) { endMove(p); p.wcd = 0.4; return false; } if (k.dq && k.dq.dw && t < C.tEnd) k.A += k.dq.dw * dt; const { e, n } = rim(k), a = 1 - sm(p.stT / 0.14); k.n = n; p.x = e[0] - n[0] * BRINK.OUT + k.from[0] * a; p.z = e[2] - n[1] * BRINK.OUT + k.from[2] * a; p.y = e[1] - BRINK.H + k.from[1] * a; p.vx = p.vy = p.vz = 0; let d = Math.atan2(n[0], n[1]) - p.yaw; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; p.yaw += clamp(d, -16 * dt, 16 * dt);
+  if (swat(p, mv, n)) return false; const w = mx * n[0] + mz * n[1]; k.o = w < -0.5 ? k.o + dt : 0; if (k.o > 0.25) { endMove(p); p.vx = -n[0] * 2.4; p.vz = -n[1] * 2.4; p.wcd = 0.8; p.ev.push({ e: "letgo" }); return false; }
+  if (inp.jump) k.j = 1; if (p.stT > BRINK.WAIT || (p.stT > BRINK.GO && (k.j || w > 0.3))) { const { T } = rim(k); p.mvk = { ...k, k: "climb", from: [p.x - T[0], p.y - T[1], p.z - T[2]], T: BRINK.T / p.gclb }; p.st = "climb"; p.stT = 0; p.ev.push({ e: "hold", k: "climb" }); } return true;
+}
 // 新しい動きを始める（走っている・跳んでいるとき）
 export function tryMove(C, p, inp, mx, mz, ml, t) {
   if (p.fin || p.wcd > 0) return false;
@@ -59,7 +90,7 @@ export function tryMove(C, p, inp, mx, mz, ml, t) {
 }
 // 途中の動き。true = まだ続いている
 export function moveStep(C, p, inp, t, dt, mv) {
-  const k = p.mvk; p.stT += dt; for (const n of ["safe", "dash", "stk", "slk", "gcd", "him"]) p[n] = Math.max(0, p[n] - dt); p.held = 0; let mx = inp.x || 0, mz = inp.z || 0; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; } if (inp.jump) p.jt = t; const F = M3[k.k] || M4[k.k]; if (F) return F(C, p, inp, t, dt, mx, mz, Math.min(1, ml));   // v=14 の乗り物は gim3.js
+  const k = p.mvk; p.stT += dt; for (const n of ["safe", "dash", "stk", "slk", "gcd", "him"]) p[n] = Math.max(0, p[n] - dt); p.held = 0; let mx = inp.x || 0, mz = inp.z || 0; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; } if (inp.jump) p.jt = t; if (k.k === "edge") return hang(C, p, k, inp, mx, mz, t, dt, mv); const F = M3[k.k] || M4[k.k]; if (F) return F(C, p, inp, t, dt, mx, mz, Math.min(1, ml));   // v=14 の乗り物は gim3.js
   if (k.k === "lad") {
     const L = k.L, up = mx * L.f[0] + mz * L.f[1], s = mx * L.r[0] + mz * L.r[1], v = LAD_V * p.gclb * (p.dash > 0 ? 1.3 : 1); k.u = clamp(k.u + s * 2 * dt, 0.3 - L.w / 2, L.w / 2 - 0.3); const y = p.y + (Math.abs(up) > 0.15 ? up * v * dt : 0); p.vy = (y - p.y) / dt; p.y = y; p.x = L.x - L.f[0] * 0.42 + L.r[0] * k.u; p.z = L.z - L.f[1] * 0.42 + L.r[1] * k.u; p.yaw = L.a; k.rg += Math.abs(p.vy) * dt; if (k.rg > 0.62) { k.rg = 0; p.ev.push({ e: "rung" }); }
     if (mv && p.safe <= 0) for (const m of mv) { if (m.soft) continue; const c = [0, 1, 2].map(i => [p.x, p.y + 0.7, p.z][i] - m.a[i]), d = [0, 1, 2].map(i => m.b[i] - m.a[i]), l = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], e = l > 1e-6 ? clamp((c[0] * d[0] + c[1] * d[1] + c[2] * d[2]) / l, 0, 1) : 0; if ((c[0] - d[0] * e) ** 2 + (c[1] - d[1] * e) ** 2 + (c[2] - d[2] * e) ** 2 > (m.r + 0.42) ** 2) continue; if (guard(p)) break; endMove(p); p.st = "tumble"; p.vx = -L.f[0] * 5; p.vz = -L.f[1] * 5; p.vy = 3; p.wcd = 0.5; p.hits++; p.ev.push({ e: "hit", k: m.k, i: m.i, v: 6 }); return false; }
@@ -73,7 +104,7 @@ export function moveStep(C, p, inp, t, dt, mv) {
   }
   if (k.k === "warp") { const W = k.W, o = W.to, T = W.T || 1; if (p.stT < T * 0.45) { const e = sm(p.stT / 0.22); p.x += (W.x - p.x) * e; p.z += (W.z - p.z) * e; p.y = W.y - e * 0.8; } else { p.x = o.x; p.y = o.y - 0.4; p.z = o.z; p.yaw = o.a; } if (p.stT >= T) { const f = fwd(o.a); endMove(p); p.y = o.y + 0.1; p.vx = f[0] * (o.v ?? 5); p.vz = f[1] * (o.v ?? 5); p.vy = o.vy ?? 6; p.wcd = 0.8; p.ev.push({ e: "warp" }); } return true; }
   // よじ登り（動く床でもついていく）
-  const T = k.q ? posOf(k.q, k.v, k.u) : k.to, e = p.stT / k.T, a = 1 - sm(e / 0.62), b = 1 - sm((e - 0.35) / 0.65); if (k.q && k.q.off) { endMove(p); return false; } p.x = T[0] + k.from[0] * b; p.z = T[2] + k.from[2] * b; p.y = T[1] + k.from[1] * a + Math.sin(clamp(e, 0, 1) * Math.PI) * 0.12;
+  if (k.dq && k.dq.dw && t < C.tEnd) k.A += k.dq.dw * dt; const T = k.dq ? rim(k).T : k.q ? posOf(k.q, k.v, k.u) : k.to, e = p.stT / k.T, a = 1 - sm(e / 0.62), b = 1 - sm((e - 0.35) / 0.65); if ((k.q && k.q.off) || (k.dq && k.dq.off)) { endMove(p); return false; } p.x = T[0] + k.from[0] * b; p.z = T[2] + k.from[2] * b; p.y = T[1] + k.from[1] * a + Math.sin(clamp(e, 0, 1) * Math.PI) * 0.12;
   if (e >= 1) { p.x = T[0]; p.y = T[1]; p.z = T[2]; endMove(p); p.ground = true; p.vy = 0; p.slope = k.q && k.q.dy ? k.q : null; p.wcd = 0.05; } return true;
 }
 // つかむ・つかまれる・エモート（1コマに1回）

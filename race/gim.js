@@ -90,12 +90,15 @@ export function seeY(C, x, y, z) { for (const q of C.sees) { if (q.see.T) contin
 const knock = (p, x, z, sp, vy, ev) => { if (guard(p)) return; sp *= p.kbK; p.vx = x * sp; p.vz = z * sp; p.vy = vy; p.ground = false; p.slope = p.sf = null; p.st = "tumble"; p.stT = 0; p.dived = false; p.flat = 0; p.yaw = Math.atan2(-x, -z); p.hits++; p.ev.push(ev); };
 // 上から落ちてきた物につぶされる: その場でぺちゃんこになり、物が上がるまで起きない
 const crush = (p, ev) => { if (guard(p)) return; p.vx = p.vz = 0; if (!p.ground) p.vy = -14; p.st = "tumble"; p.stT = 0; p.dived = false; p.flat = 2; p.hits++; p.ev.push(ev); };
+// つららに当たった: 氷づけになって、そのまま氷の上をくるくるすべる。ジャンプを連打すると、早く割れる（sim.js の step が、時間がたったら割る）
+export const FRZ = 1.7;
+const freeze = (p, b, v, ev) => { if (guard(p)) return; const s = v > b.len * 0.62 ? 1 : -1, k = p.kbK; p.vx = p.vx * 0.55 + b.f[0] * s * 3 * k; p.vz = p.vz * 0.55 + b.f[1] * s * 3 * k; p.vy = 2.6; p.ground = false; p.slope = p.sf = null; p.st = "frz"; p.stT = 0; p.dived = false; p.flat = 0; p.gt = 0; p.grab = false; p.em &= 240; p.safe = FRZ; p.fw = (p.pid + 8) % 2 ? 4.2 : -4.2; p.hits++; p.ev.push(ev); };
 export const underPress = (C, p) => C.press.some(k => { const b = k.b; if (k.by + k.h > p.y + P.H + 0.05 || p.y > b.y || (p.x - b.x) ** 2 + (p.z - b.z) ** 2 > b.rr) return false; const [v, u] = local(b, p.x, p.z); return v > -P.R && v < b.len + P.R && Math.abs(u) < b.w / 2 + P.R; });
 // 壁のあと: 落ちてくる物の下じき・UFOの光・はじく柱
 export function gimTouch(C, p, t) {
   if (C.press.length) for (const k of C.press) {
     const b = k.b; if ((p.x - b.x) ** 2 + (p.z - b.z) ** 2 > b.rr || k.v > -0.5) continue; const [v, u] = local(b, p.x, p.z); if (v < -0.2 || v > b.len + 0.2 || Math.abs(u) > b.w / 2 + 0.2) continue;
-    const H = p.st === "run" || p.st === "up" ? P.H : P.LOW; if (k.by + k.h > p.y + H || p.y > b.y || p.st === "tumble" || p.safe > 0) continue; if (!k.ici) { crush(p, { e: "hit", k: "press", i: C.press.indexOf(k), v: 9 }); break; } const s = v > b.len * 0.62 ? 1 : -1; knock(p, b.f[0] * s, b.f[1] * s, 7.4, 4.4, { e: "hit", k: "press", i: C.press.indexOf(k), v: 9 }); break;
+    const H = p.st === "run" || p.st === "up" ? P.H : P.LOW; if (k.by + k.h > p.y + H || p.y > b.y || p.st === "tumble" || p.safe > 0) continue; if (!k.ici) { crush(p, { e: "hit", k: "press", i: C.press.indexOf(k), v: 9 }); break; } freeze(p, b, v, { e: "hit", k: "ice", i: C.press.indexOf(k), v: 9 }); break;
   }
   if (C.lamps.length && t > 0 && t < C.tEnd && p.st !== "tumble" && p.safe <= 0 && !p.fin) for (let i = 0; i < C.lamps.length; i++) { const k = C.lamps[i], [x, y, z] = lampAt(k, t); if ((p.x - x) ** 2 + (p.z - z) ** 2 > k.r * k.r || p.y < y - 2 || p.y > y + 7) continue; knock(p, -k.q.f[0], -k.q.f[1], 3.4, 7.2, { e: "hit", k: "lamp", i, v: 6 }); break; }   // 吸い上げられて、うしろへ放り出される
   p.bmp = Math.max(0, (p.bmp || 0) - 1 / 120); for (let i = 0; i < C.bumps.length; i++) {

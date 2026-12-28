@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { Bag, mat, M4, chunks, cyl, sph, lathe as lathe0, rod, Stage, v3 } from "./scene.js";
-import { pathAt, rgt } from "./sim.js";
+import { pathAt, trail, rgt } from "./sim.js";
 import { Parts2 } from "./parts2.js";
 const lathe = (p, s) => lathe0(p[0][1] > p[p.length - 1][1] ? [...p].reverse() : p, s);   // いつも下から上へ（面の向きをそろえる）
 const CREAM = 0xfff6e2, RED = 0xf0503c, YEL = 0xffcf33, BLUE = 0x3f9fe0, TAU = Math.PI * 2, D2 = THREE.DoubleSide;
@@ -42,14 +42,14 @@ export class Athletic extends Stage {
     const th = TH[C.kind]; C.pal = th.pal; C.deco = 1; C.noCloud = th.cloud === 0; super(C, scene); this.sky = th.sky; this.p2 = new Parts2(this, th); this.scenery(C, th);
   }
   tramp(i, hi) { this.p2.tramp(i, hi); }
-  boing(i) { this.p2.boing(i); }
+  boing(i, b) { if (b === 2) this.parts4.kb[i] = 1; else this.p2.boing(i); }
   update(t, now, dt, got) { super.update(t, now, dt, got); this.p2.update(this.C, t, now, dt); for (const f of this.an) f(t, now, dt); }
   scenery(C, th) {
     this.an = []; const b = new Bag(), S = { spin: [], gear: [], neon: new Bag() }; this.along(C, b, S); this.build(C, b, S);
   }
   // コースにそって、両わきに置く
   along(C, b, S) {
-    const P = [], wide = C.mz ? 14 : 0; for (let s = 0; s <= C.total; s += 4) P.push(pathAt(C, s).p); const free = (x, y, z, r) => P.every(p => (p[0] - x) ** 2 + (p[2] - z) ** 2 > r * r || Math.abs(p[1] - y) > 26);
+    const P = trail(C, 4), wide = C.mz ? 14 : 0; const free = (x, y, z, r) => P.every(p => (p[0] - x) ** 2 + (p[2] - z) ** 2 > r * r || Math.abs(p[1] - y) > 26);
     const n = Math.min(58, Math.round(C.total / 7)), fn = DECO[C.kind], used = []; let k = 0; for (let i = 0; i < n * 2 && k < n; i++) { const s = (i + R(i, 1) * 0.8) / (n * 2) * C.total, g = pathAt(C, s), r = rgt(g.a), side = i % 2 ? 1 : -1, z = 0.8 + R(i, 2) * 0.6, d = side * (17 + wide + R(i, 3) * 26), x = g.p[0] + r[0] * d, zz = g.p[2] + r[1] * d, y = g.p[1] - 8 + R(i, 4) * 9; if (!free(x, y, zz, 15.5 + wide) || used.some(q => Math.hypot(q[0] - x, q[1] - zz) < 9)) continue; used.push([x, zz]); fn(b, x, y, zz, z, k++, S); }
   }
   build(C, b, S) {

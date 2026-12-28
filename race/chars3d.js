@@ -87,7 +87,12 @@ const MORE = {
   grab(R, B, t) { const w = Math.sin(t * 16) * 0.07; B.rotation.x = 0.14; arms(R, -1.62 + w, -0.12); R("head", -0.1); },
   grun(R, B, t) { const s = Math.sin(t * 13); B.position.y = Math.abs(Math.cos(t * 13)) * 0.05; B.rotation.x = 0.24; R("legL", s); R("legR", -s); arms(R, -1.7, -0.12); R("head", -0.18); },
   tug(R, B, t) { const s = Math.sin(t * 15), k = Math.sin(t * 7.5); B.position.y = Math.abs(s) * 0.05; B.rotation.set(0.3, k * 0.14, k * 0.1); R("armL", -1.5 + s * 0.75, 0, -0.75); R("armR", -1.5 - s * 0.75, 0, 0.75); R("legL", s * 0.75 - 0.1); R("legR", -s * 0.75 - 0.1); R("head", -0.22, k * 0.3, 0); R("tail", 0.6, s * 0.5); R("earL", 0.3 + s * 0.15); R("earR", 0.3 - s * 0.15); },   // つかまれて、もがく
-  climb(R, B, t) { const k = Math.min(1, t / 0.4); B.rotation.x = 0.15 + k * 0.35; arms(R, -2.9 + k * 2.3, 0.1); R("legL", -1.2 * k); R("legR", 0.5 - k * 0.3); },
+  // よじ登り: 両手でぐっと引き上げる → ひざをふちにかける → 立ち上がる
+  climb(R, B, t) { const s = v => { v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); }, e = t / 0.44, a = s(e / 0.42), b = s((e - 0.3) / 0.35), c = s((e - 0.66) / 0.34); B.rotation.x = 0.1 + a * 0.5 + b * 0.25 - c * 0.8; B.rotation.z = Math.sin(Math.min(1, e) * Math.PI) * 0.16; arms(R, -2.95 + a * 1.75 + b * 0.55 + c * 0.6, 0.12 + b * 0.22 - c * 0.2); R("legL", 0.35 * (1 - b) - 1.75 * b * (1 - c)); R("legR", 0.35 + 0.55 * b - 0.9 * c); },
+  // ふちにぶら下がる: 両手でつかまり、足をばたばた
+  edge(R, B, t) { const w = Math.exp(-t * 5), k = Math.sin(t * 11); B.rotation.x = -0.12 + w * 0.5 + k * 0.03; B.rotation.z = k * 0.07; R("armL", -3.0 + k * 0.04, 0, -0.16); R("armR", -3.0 - k * 0.04, 0, 0.16); R("legL", 0.15 + k * 0.75); R("legR", 0.15 - k * 0.75); },
+  // 氷づけ: びっくりした形のまま、かちこち
+  frz(R, B, t) { const j = Math.sin(t * 60) * 0.012; B.rotation.x = -0.1 + j; B.rotation.z = 0.08; R("armL", -2.2, 0, 0.75); R("armR", -1.5, 0, -0.95); R("legL", -0.55, 0, 0.12); R("legR", 0.5, 0, -0.1); },
   lad(R, B, t) { const s = Math.sin(t * 5.2); B.position.set(0, Math.abs(s) * 0.04, 0.06); B.rotation.set(0.06, 0, s * 0.05); R("armL", -2.35 - s * 0.5, 0, -0.1); R("armR", -2.35 + s * 0.5, 0, 0.1); R("legL", -0.55 + s * 0.6); R("legR", -0.55 - s * 0.6); R("head", -0.25); },
   hang(R, B, t) { const s = Math.sin(t * 5) * 0.12; B.rotation.set(-0.22, 0, s); arms(R, -3.0, 0.02); R("legL", 0.5 + s); R("legR", 0.25 - s); R("tail", 0.6, s); R("earL", 0.4); R("earR", 0.4); },
   flat(R, B, t) { const s = Math.sin(t * 26) * Math.max(0, 0.25 - t) * 1.2; arms(R, 0, 1.5 + s); R("legL", 0, 0, -0.5 - s); R("legR", 0, 0, 0.5 + s); R("tail", 0, 0.9); R("earL", 0, 0, 0.3); R("earR", 0, 0, -0.3); },   // ぺちゃんこ（厚みは actor.js がなくす）
