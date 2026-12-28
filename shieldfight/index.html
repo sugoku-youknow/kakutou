@@ -202,6 +202,17 @@
   .tb.skill[data-state="cool"]{--f1:rgba(138,127,156,.6);--f2:rgba(101,91,120,.66)}.tb.skill[data-state="cool"] .st{fill:#b8b2c4}
   .tb.skill[data-state="ready"]::before{border-color:#15171c;box-shadow:inset 0 0 0 calc(var(--b)*.035) #ffcc2e,calc(var(--b)*.02) calc(var(--b)*.045) 0 rgba(21,23,28,.45)}
   .tb.skill[data-state="charge"]{--f1:rgba(255,210,63,.8);--f2:rgba(240,162,28,.84)}.tb.skill[data-state="charge"] .st{fill:#fff}
+  /* 格闘家: 指をすべらせる向きの矢印（上・下・左右）。すべらせた向きは黄色く大きくなる */
+  .tb.skill .fd{display:none;position:absolute;z-index:2;width:calc(var(--b)*.34);height:calc(var(--b)*.26);background:#15171c;clip-path:polygon(50% 0,100% 100%,0 100%)}
+  .tb.skill.ft .fd{display:block}
+  .tb.skill .fd::after{content:"";position:absolute;inset:22% 19% 12%;background:#ff9a7d;clip-path:inherit}
+  .tb.skill .fd.u{left:33%;top:-21%;--r:0deg}.tb.skill .fd.d{left:33%;bottom:-21%;--r:180deg}.tb.skill .fd.l{left:-25%;top:37%;--r:-90deg}.tb.skill .fd.r{right:-25%;top:37%;--r:90deg}
+  .tb.skill .fd{transform:rotate(var(--r))}
+  .tb.skill[data-state="ready"] .fd{animation:fdNudge 1.1s ease-in-out infinite}
+  @keyframes fdNudge{0%,55%,100%{transform:rotate(var(--r))}28%{transform:rotate(var(--r)) translateY(-22%)}}
+  .tb.skill[data-state="cool"] .fd{opacity:.45}
+  .tb.skill[data-fd="u"] .fd.u,.tb.skill[data-fd="d"] .fd.d,.tb.skill[data-fd="l"] .fd.l,.tb.skill[data-fd="r"] .fd.r{animation:none;opacity:1;transform:rotate(var(--r)) scale(1.5)}
+  .tb.skill[data-fd="u"] .fd.u::after,.tb.skill[data-fd="d"] .fd.d::after,.tb.skill[data-fd="l"] .fd.l::after,.tb.skill[data-fd="r"] .fd.r::after{background:#ffcc2e}
   .tb.skill i.book::before,.tb.skill i.bolt::before{content:"";display:inline-block;width:.8em;height:.8em;margin-right:2px;vertical-align:-.06em;background:#ffcc2e;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
   .tb.skill i.book{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 4h7a3 3 0 0 1 2.300 1v15.500A4 4 0 0 0 8.500 19H2zM22 4h-7a3 3 0 0 0-2.300 1v15.500A4 4 0 0 1 15.500 19H22z'/%3E%3C/svg%3E")}
   .tb.skill i.bolt{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M14 1 4 14h6l-2 9L20 9h-7z'/%3E%3C/svg%3E")}
@@ -539,7 +550,7 @@
     </div>
     <div id="rbtns">
       <span class="tb atk" data-k="a"><svg viewBox="0 0 48 48"><path class="sw" d="M5 21C9 9 21 3 33 6 22 8 13 14 10 25z"/><g transform="rotate(45 25 25)"><path d="M25-3l5 7v24H20V4z"/><path class="sh" d="M25-3l5 7v24h-5z"/><path d="M14 28h22v5H14z"/><path d="M22 33h6v9h-6z"/></g></svg></span>
-      <span class="tb skill" data-k="k" data-state="none"><svg viewBox="0 0 48 48"><path class="st" d="M24 3l5 13 13-6-6 13 11 5-13 4 4 13-11-8-9 9-1-13-13-1 10-8-7-12 13 4z"/><path class="no" d="M9 39L39 9"/></svg><b></b><i></i></span>
+      <span class="tb skill" data-k="k" data-state="none"><svg viewBox="0 0 48 48"><path class="st" d="M24 3l5 13 13-6-6 13 11 5-13 4 4 13-11-8-9 9-1-13-13-1 10-8-7-12 13 4z"/><path class="no" d="M9 39L39 9"/></svg><b></b><i></i><em class="fd u"></em><em class="fd d"></em><em class="fd l"></em><em class="fd r"></em></span>
       <span class="tb jump" data-k="u"><svg viewBox="0 0 48 48"><path d="M24 4l17 18h-9v11H16V22H7z"/><path class="ln" d="M11 41h7M23 41h14"/></svg></span>
     </div>
   </div>
@@ -5723,7 +5734,15 @@ const myTeleporter = () => { const me = game.p[myId]; return !!me && chOf(me).id
 const myMonado = () => isMonado(game.p[myId]);
 const myFighter = () => { const me = game.p[myId]; return !!me && me.al && chOf(me).id === "fighter"; };
 const FT_TAP_MS = 130;   // 格闘家: 指をすべらせるのを待つ長さ。すべらせるか、離すか、これだけたったら技が出る
-function ftFire(id, bits) { if (!slide || slide.id !== id || slide.sent) return; slide.sent = 1; aimBits = bits; touchDown.set(id, "k"); recalcKeys(); }
+function ftFire(id, bits) { if (!slide || slide.id !== id || slide.sent) return; slide.sent = 1; aimBits = bits; touchDown.set(id, "k"); recalcKeys(); ftMark(bits); }
+// すべらせた向きの矢印を、少しの間だけ光らせる
+let ftMarkT = 0;
+function ftMark(bits) {
+  const ai = (bits >> AIM_SHIFT) & 63; if (!ai) return;
+  const th = (ai - 1) * 2 * Math.PI / AIM_N, x = Math.cos(th), y = Math.sin(th);
+  skBtn.dataset.fd = Math.abs(y) > Math.abs(x) ? (y < 0 ? "u" : "d") : x < 0 ? "l" : "r";
+  clearTimeout(ftMarkT); ftMarkT = setTimeout(() => { delete skBtn.dataset.fd; }, 350);
+}
 const touchDown = new Map();                 // 画面のボタン: 指（pointerId）ごとに、押しているボタン（古い順）
 const fingerIds = new Set();                 // そのうち、指（touch）のもの。マウスとペンは入れない
 const tbEls = [...document.querySelectorAll("#touch .tb")]; let tbOn = "";
@@ -7601,6 +7620,7 @@ function updateSkillUI() {
     }
   }
   if (state !== "none" && me && me.al && me.s > 0 && me.cmL) { state = "cool"; ratio = 1; sec = ""; bg = ""; }   // コンボを受けている間は使えない
+  skBtn.classList.toggle("ft", state !== "none" && !!me && me.al && chOf(me).id === "fighter");
   const key = [state, label, sec, Math.round(ratio * 50), bg].join("|");
   if (key === lastSk) return;
   lastSk = key;
