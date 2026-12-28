@@ -141,10 +141,12 @@ function snow(seed) {
   };
   // じゃまもの: 木・岩・丸太。どの列にも、3.4m 以上のすき間がある（長い丸太だけは跳ぶ）
   C.obs = []; const put = (k, s, u, r, h, w) => { const p = C.at(s, u); C.obs.push({ k, s, u, r, h, w: w || 0, x: p[0], y: p[1], z: p[2], a: lerp(A, s) }); }; let n = 0, last = "";
+  // 乗る大砲（gim5.js）: 広い所のふち。すべりながら さわると乗れる
+  C.guns = [[66, 1, 4], [404, -1, 9]].map(([s, e, to]) => { put("gun", s, e * 4.1, 1.05, 1.9); const p = C.at(s, e * 4.1); return { x: p[0], y: p[1], z: p[2], s, to, lu: to === 9 ? 3.6 : 0, look: "snow" }; });   // 旗9 のすぐ先は、まん中に大きな穴。右よりに着く
   // 雪だるま: 道を横切って行ったり来たり
   C.men = [[322, 2.8], [444, 3.2], [582, 3.2], [672, 3.4], [720, 3.4]].map(([s, A]) => { const o = { k: "man", s, u: 0, r: 0.85, h: 2.2, w: 0, A, W: 1.05 + rnd() * 0.35, ph: rnd() * TAU, y: C.at(s)[1], a: lerp(A_, s) }; C.obs.push(o); return o; });
   C.manAt = (o, t) => C.at(o.s, o.A * Math.sin(o.W * Math.min(t, C.tEnd) + o.ph));
-  const busy = s => C.cracks.some(c => s > c - 13 && s < c + 13) || C.men.some(o => Math.abs(o.s - s) < 7) || C.boosts.some(q => s > q.s - 8 && s < q.s + 12);
+  const busy = s => C.cracks.some(c => s > c - 13 && s < c + 13) || C.men.some(o => Math.abs(o.s - s) < 7) || C.boosts.some(q => s > q.s - 8 && s < q.s + 12) || C.guns.some(q => Math.abs(q.s - s) < 9);
   for (let s = 42; s < S1 - 22; s += 9.5 + rnd() * 3) { if (busy(s)) continue; const fk = C.forks.find(q => s > q.s0 - 3 && s < q.s1 + 3); if (fk) { const k = rnd() < 0.5 ? -1 : 1; if (C.hole(s) > 1) put(rnd() < 0.5 ? "tree" : "rock", s, k * (4.2 + rnd() * 2.4), rnd() < 0.5 ? 0.5 : 0.8, 3); continue; } if (zone(s)) { const q = C.ramps.find(q => s > q.s - 13 && s < q.s + 30); if (s > q.s + 6 && s < q.s + 24 && rnd() < 0.7) put(rnd() < 0.5 ? "tree" : "rock", s, -Math.sign(q.u) * (0.6 + rnd() * 3.6), rnd() < 0.5 ? 0.5 : 0.85, 3); continue; }
     n++; let t = n % 7 === 4 ? "long" : ["tree", "two", "rock", "log"][Math.floor(rnd() * 4)]; if (t === last && t !== "tree") t = "tree"; last = t; const g = rnd() < 0.5 ? -1 : 1;
     if (t === "tree") put("tree", s, (rnd() - 0.5) * 7, 0.5, 3); else if (t === "two") { const u = -3.6 + rnd() * 2.6; put("tree", s, u, 0.5, 3); put("tree", s + 1.5, u + 4.6 + rnd() * 1.2, 0.5, 3); } else if (t === "rock") { put("rock", s, g * (0.4 + rnd() * 1.2), 0.95, 1.0); if (rnd() < 0.5) put("tree", s + 1, -g * 4.4, 0.5, 3); } else if (t === "log") put("log", s, g * (HW - 3), 0.36, 0.7, 6); else put("log", s, 0, 0.36, 0.7, HW * 2); }

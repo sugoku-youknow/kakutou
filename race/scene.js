@@ -5,6 +5,13 @@ import { HAMMER, hammerAngle, spinAngle, rgt, fwd, pathAt, trail, setParts } fro
 import { Parts } from "./parts.js"; import { Parts3 } from "./parts3.js"; import { Parts4 } from "./parts4.js"; import "./parts5.js";
 export const INK = 0x3b3029, CREAM = 0xfff6e2, RED = 0xf0503c, YEL = 0xffcf33, BLUE = 0x3f9fe0, TAU = Math.PI * 2;
 export const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+// 同じ高さで重なっている床は、色がちらつく。小さい方の絵だけを 2.5cm ずつ下げる（ぶつかる所は変えない）
+function layers(C) {
+  const L = C.pieces.filter(q => !q.mv && !q.blink && !q.own && q.kind !== "rail" && q.len > 0).map(q => ({ q, S: q.len * q.w, R: Math.hypot(q.len, q.w / 2), n: 0 })).sort((a, b) => b.S - a.S), out = new Map();
+  const at = (q, x, z) => { const dx = x - q.x, dz = z - q.z, v = dx * Math.sin(q.a) + dz * Math.cos(q.a), u = dz * Math.sin(q.a) - dx * Math.cos(q.a); return v > 0.05 && v < q.len - 0.05 && Math.abs(u) < q.w / 2 - 0.05 ? q.y + (q.dy || 0) * v / q.len : null; };
+  L.forEach((b, i) => { const q = b.q, f = fwd(q.a), r = rgt(q.a); for (let j = 0; j < i; j++) { const a = L[j]; if (a.n < b.n || Math.hypot(a.q.x - q.x, a.q.z - q.z) > a.R + b.R || Math.abs(a.q.y - q.y) > 0.1 + Math.abs(a.q.dy || 0) + Math.abs(q.dy || 0)) continue; let m = 0; for (let v = 0.15; v < q.len && m < 3; v += 0.4) for (let u = -q.w / 2 + 0.15; u < q.w / 2; u += 0.4) { const h = at(a.q, q.x + f[0] * v + r[0] * u, q.z + f[1] * v + r[1] * u); if (h !== null && Math.abs(h - q.y - (q.dy || 0) * v / q.len) < 0.02) m++; } if (m > 2) b.n = a.n + 1; } if (b.n) out.set(q, b.n * 0.025); });
+  return out;
+}
 // 形をまとめて1つにする（色は頂点に持たせる）
 export class Bag {
   constructor() { this.l = []; this.n = 0; }
@@ -34,7 +41,7 @@ export const labelTex = label => { const c = document.createElement("canvas"); c
 export class Stage {
   constructor(C, scene, o = {}) {
     this.C = C; this.g = new THREE.Group(); scene.add(this.g); this.scene = scene; const bag = new Bag(), flat = new Bag(); this.bag = bag;
-    const put = (g, q) => g.applyMatrix4(M4(q.x, q.y, q.z, 0, q.a, 0)), shear = (g, q) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + q.dy * p.getZ(i) / q.len); return g; };
+    const low = layers(C), put = (g, q) => g.applyMatrix4(M4(q.x, q.y - (low.get(q) || 0), q.z, 0, q.a, 0)), shear = (g, q) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + q.dy * p.getZ(i) / q.len); return g; };
     // 床の上の平らな絵（u は右が正。x = -u）
     const quad = (q, pts, c, h = 0.02) => { const g = new THREE.BufferGeometry(), P = []; for (let i = 1; i < pts.length - 1; i++) for (const k of [0, i, i + 1]) P.push(-pts[k][0], h, pts[k][1]); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); shear(g, q); g.computeVertexNormals(); const n = g.attributes.normal; if (n.getY(0) < 0) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 9) for (let j = 0; j < 3; j++) { const t = a[i + 3 + j]; a[i + 3 + j] = a[i + 6 + j]; a[i + 6 + j] = t; } g.computeVertexNormals(); } flat.add(put(g, q), c); };
     const TOP = { flat: 0x8fdcc4, slope: 0xb9a8f2, stone: 0xffb27d, sld: 0xffa3c4 }, SIDE = { flat: 0x3fa58e, slope: 0x7f6bd0, stone: 0xe07a4a, sld: 0xd9608a }, ALT = { flat: 0xa5e6d2, slope: 0xcabdf8, stone: 0xffc79f, sld: 0xffc3d8 }; if (C.tint) [TOP.flat, SIDE.flat, ALT.flat] = C.tint; if (C.pal) for (const k in C.pal) [TOP[k], SIDE[k], ALT[k]] = C.pal[k]; const RA = C.pal && C.pal.rail || [CREAM, BLUE];

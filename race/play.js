@@ -17,7 +17,7 @@ export class Play {
       else if (e.e === "door" || e.e === "step") { if (this.C.open[e.i] <= e.t) continue; this.C.open[e.i] = e.t; o && !this.stop && o({ t: "tile", i: e.i, T: e.t }); }
       else if (e.e === "crumb") { if (this.C.frozen) continue; Sim.stepCrumb(this.C, e.i, e.t); o && !this.stop && o({ t: "tile", i: 5000 + e.i, T: e.t }); }   // くずれる石は、扉と番号がまざらないように 5000 から
       else if (e.e === "sig") { if (this.C.frozen || this.stop) continue; Sim.signal(this.C, e.i, e.t); o && o({ t: "tile", i: 10000 + e.i, T: e.t }); }   // 合図（ボタン・色の入れかえ・すず など）は 10000 から
-      else if (e.e === "slip") { this.C.ban = this.C.ban.filter(b => b.id !== e.id); o && o({ t: "banx", id: e.id, T: this.t }); } else if (e.e === "shield") o && !this.stop && o({ t: "sh", n: e.n }); else if (e.e === "bal" && !this.stop) o && o({ t: "use", s: "bal1", T: this.t });
+      else if (e.e === "slip") { this.C.ban = this.C.ban.filter(b => b.id !== e.id); o && o({ t: "banx", id: e.id, T: this.t }); } else if (e.e === "shield") o && !this.stop && o({ t: "sh", n: e.n }); else if (e.e === "bal" && !this.stop) o && o({ t: "use", s: "bal1", T: this.t }); else if (e.e === "gun") o && o({ t: "use", s: "pow1", T: this.t });
       else if (e.e === "act") { if (this.C.frozen || this.stop) continue; this.act(e.a, p.pid, e.t); o && o({ t: "act", a: e.a.map(v => Math.round(v * 100) / 100), T: e.t }); }   // 投げたヤシの実
       this.fx(e, p);
     }
@@ -38,7 +38,7 @@ export class Play {
   get tile() { return this.C.kind === "floor" && this.me.ground ? this.me.tile : -1; }
   // 使う物を使う（s = 種類と段。"ban2" など）
   use(s) {
-    const p = this.me, C = this.C, T = this.t, k = kindOf(s), lv = lvOf(s); if (this.over || this.stop || T < 0 || p.st === "out" || p.st === "bal" || p.st === "warp" || k === "bal") return false; const f = Sim.fwd(p.yaw), r = Sim.rgt(p.yaw), m = { t: "use", s, T };
+    const p = this.me, C = this.C, T = this.t, k = kindOf(s), lv = lvOf(s); if (this.over || this.stop || T < 0 || p.st === "out" || p.st === "bal" || p.st === "warp" || p.st === "gun" || p.st === "shot" || k === "bal" || k === "pow") return false; const f = Sim.fwd(p.yaw), r = Sim.rgt(p.yaw), m = { t: "use", s, T };
     if (k === "ban" || k === "mine") {   // 後ろに置く。何枚もあるときは、横とななめ後ろにちらす
       const L = [], ids = k === "ban" ? NBAN[lv] : 1; for (let i = 0; i < ids; i++) { const d = 0.9 + (i % 2) * 1.0 + (i > 2 ? 0.6 : 0), u = ids === 1 ? 0 : (i - (ids - 1) / 2) * (ids > 3 ? 0.95 : 1.25), x = p.x - f[0] * d + r[0] * u, z = p.z - f[1] * d + r[1] * u, fl = Sim.floorAt(C, x, z, p.y + 0.6, 0) || (i ? null : Sim.floorAt(C, p.x, p.z, p.y + 0.6)); if (fl) L.push({ id: p.pid + "-" + ++this.nid, x, y: fl.h, z, a: p.yaw, tile: fl.k ?? -1 }); } if (!L.length) return false; m.L = L; this.put({ L, by: p.pid, T, mine: k === "mine" ? lv : 0 });
     } else if (BOMB.r[lv] && (k === "stk" || k === "slp" || k === "smk")) {   // 前へ投げる: 床のある所のうち、いちばん遠く（7m まで）

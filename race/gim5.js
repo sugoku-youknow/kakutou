@@ -3,14 +3,14 @@
 //   C.kicks = はじく三角（スリングショット）{ q 台, P:[[v,u]…] かどの並び, hot:[はじく辺の番号], h, pow }
 //   C.drops = 倒れる的 { i 合図, b 板（C.blocks の中）}: さわると 0.3 秒後に倒れ、しばらくして また立つ
 //   C.rolls の b.pb = ピンボールの玉の道（ballRun で作る。台の物に当たって はね返る）
-import { P, fwd, rgt, posOf } from "./sim.js";
+import { P, fwd, rgt, posOf } from "./sim.js"; import { begin, endMove } from "./moves.js";
 import { lastSig, polyAt } from "./gim3.js";
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mod1 = v => v - Math.floor(v), sm = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
-export const LISTS5 = ["kicks", "drops", "cans", "bolds"], DROP = { DELAY: 0.3, DN: 0.14, UP: 7, H: 1.75 };
+export const LISTS5 = ["kicks", "drops", "guns", "bolds"], DROP = { DELAY: 0.3, DN: 0.14, UP: 7, H: 1.75 };
 
 export function gim5Init(C) {
-  for (const k of LISTS5) C[k] = C[k] || []; for (const d of C.drops) d.by = d.b.y; C.hats = C.pieces.filter(q => q.hat); for (const b of [...C.bolds, ...C.cans]) { b.cum = [0]; for (let j = 1; j < b.P.length; j++) b.cum.push(b.cum[j - 1] + Math.hypot(...[0, 1, 2].map(k => b.P[j][k] - b.P[j - 1][k]))); b.len = b.cum[b.cum.length - 1]; }
-  if (C.drops.length || C.hats.length) C.dyn = true; C.g5 = C.hats.length > 0 || LISTS5.some(k => C[k].length); C.g5t = C.kicks.length > 0 || C.drops.length > 0;
+  for (const k of LISTS5) C[k] = C[k] || []; for (const d of C.drops) d.by = d.b.y; C.hats = C.pieces.filter(q => q.hat); for (const b of C.bolds) { b.cum = [0]; for (let j = 1; j < b.P.length; j++) b.cum.push(b.cum[j - 1] + Math.hypot(...[0, 1, 2].map(k => b.P[j][k] - b.P[j - 1][k]))); b.len = b.cum[b.cum.length - 1]; }
+  if (C.drops.length || C.hats.length) C.dyn = true; C.g5 = C.hats.length > 0 || LISTS5.some(k => C[k].length); C.g5t = C.kicks.length > 0 || C.drops.length > 0; C.guns.forEach((k, i) => { k.i = i; gunSet(C, k); });
 }
 // 的: 0 = 立っている、1 = 倒れている。warn = もうすぐ立つ
 export function dropAt(C, d, t) { const e = t - lastSig(C, d.i, t) - DROP.DELAY; return { k: e < 0 || e > DROP.UP + 0.3 ? 0 : e < DROP.DN ? e / DROP.DN : e < DROP.UP ? 1 : 1 - (e - DROP.UP) / 0.3, hit: e > -DROP.DELAY && e < 0, warn: e > DROP.UP - 0.8 && e < DROP.UP }; }
@@ -49,19 +49,37 @@ export function ballRun(B, v, u, vv, vu, r = 0.9, end = 2.6) {
 }
 export function pbAt(b, t) { const { V, U, D, dur } = b.pb, e = mod1(t / b.T + b.ph) * b.T, j = Math.min(V.length - 2, Math.floor(e / STEP)), f = Math.min(1, e / STEP - j), v = V[j] + (V[j + 1] - V[j]) * f, u = U[j] + (U[j + 1] - U[j]) * f, k = Math.max(0, Math.min(1, e / 0.4, (dur - e) / 0.35)), q = b.q, sv = (V[j + 1] - V[j]) / STEP, su = (U[j + 1] - U[j]) / STEP; return { on: k > 0.02, k, d: D[j] + (D[j + 1] - D[j]) * f, u, vu: su, h: Math.atan2(su, -sv), e, p: posOf(q, v, u, b.r * k), v: [q.f[0] * sv + q.r[0] * su, q.dy / q.len * sv, q.f[1] * sv + q.r[1] * su] }; }
 
-// ---------- 大砲・開く床・岩ころがし（合図 = 敵の道にあるボタン） ----------
-//   C.cans = 大砲 { x,y,z 台, i 合図, P ねらいが行き来する線, sw 横ゆれ, T, ph, r ばくはつの広さ, look }。押した時のねらいに決まり、FU 秒後に発射、FL 秒とんで落ちる。落ちる所には、押した時から赤い輪
+// ---------- 開く床・岩ころがし（合図 = 敵の道にあるボタン） ----------
 //   床の q.hat = 開く床 { i, d おくれ }: ふるえてから開き、しばらくして もどる
 //   C.bolds = 岩ころがし { i, P 道すじ, sp, r, look }: ふるえてから、道すじを転がる
-export const CAN = { FU: 0.4, FL: 1.0, BL: 0.34 }, HATCH = { W: 0.55, BACK: 2.7 }, BOLD = { W: 0.7 };
-export function canAim(k, t) { const a = TAU * (t / k.T + k.ph), g = polyAt(k, k.len * (0.5 - 0.5 * Math.cos(a))), u = k.sw ? Math.sin(a * 2.4) * k.sw : 0; return { p: [g.p[0] - g.f[1] * u, g.p[1], g.p[2] + g.f[0] * u], f: g.f, k: g.k }; }
-// on = 押されてから爆発が終わるまで、p = 落ちる所（または今のねらい）、f = 飛んでいる割合 0〜1、b = 爆発の進み 0〜1
-export function canAt(C, k, t) { const l = lastSig(C, k.i, t), e = t - l, on = e < CAN.FU + CAN.FL + CAN.BL, g = canAim(k, on ? l : t); return { on, e, p: g.p, g, f: on && e > CAN.FU ? Math.min(1, (e - CAN.FU) / CAN.FL) : 0, b: on && e > CAN.FU + CAN.FL ? (e - CAN.FU - CAN.FL) / CAN.BL : 0 }; }
-export const ballOf = (k, p, f) => { const h = 3.4 + Math.hypot(p[0] - k.x, p[2] - k.z) * 0.13; return [k.x + (p[0] - k.x) * f, k.y + 1.5 + (p[1] - k.y - 1.5) * f + 4 * h * f * (1 - f), k.z + (p[2] - k.z) * f]; };
+export const HATCH = { W: 0.55, BACK: 2.7 }, BOLD = { W: 0.7 };
 export function hatAt(C, q, t) { const e = t - lastSig(C, q.hat.i, t) - q.hat.d; return { k: e < HATCH.W ? 0 : e < HATCH.W + 0.18 ? (e - HATCH.W) / 0.18 : e < HATCH.BACK ? 1 : Math.max(0, 1 - (e - HATCH.BACK) / 0.3), warn: e > 0 && e < HATCH.W }; }
 export function boldAt(C, b, t) { const e = t - lastSig(C, b.i, t) - BOLD.W, d = e * b.sp; return e < 0 ? { wait: 1, warn: e > -BOLD.W, d: 0 } : d > b.len ? { wait: 1, warn: false, d: 0, back: Math.min(1, (d - b.len) / b.sp / 0.8) } : { on: 1, d, k: Math.min(1, (b.len - d) / 1.2) }; }
-const Z3 = [0, 0, 0];
 export function gim5Mov(C, t, out) {
-  C.cans.forEach((k, i) => { const s = canAt(C, k, t); if (!s.f) return; if (s.b > 0) { out.push({ k: "can", i, a: s.p, b: s.p, va: Z3, vb: Z3, r: k.r * Math.min(1, 0.45 + s.b * 2.2), hot: 1, big: 1 }); return; } if (s.f < 0.12) return; const p = ballOf(k, s.p, s.f), q = ballOf(k, s.p, Math.min(1, s.f + 0.01)), v = [0, 1, 2].map(i => (q[i] - p[i]) / (0.01 * CAN.FL)); out.push({ k: "can", i, a: p, b: p, va: v, vb: v, r: 0.7, big: 1 }); });
   C.bolds.forEach((b, i) => { const s = boldAt(C, b, t); if (!s.on) return; const g = polyAt(b, s.d), p = [g.p[0], g.p[1] + b.r * s.k, g.p[2]], v = [g.f[0] * b.sp, 0, g.f[1] * b.sp]; out.push({ k: "bold", i, a: p, b: p, va: v, vb: v, r: b.r * s.k, big: 1 }); });
+}
+
+// ---------- 乗る大砲（2026-12-28）: 火薬（お店の品物 pow1）を持っている人が さわると乗りこみ、ずっと先の旗まで飛ぶ ----------
+//   C.guns = { x,y,z 台, to 着く旗の番号（周回コースは、周ごとの番号をならべる）, h 山なりの高さ（なければ自動）, look }
+//   乗っている間の状態: gun = 筒の中（HOP 秒で とび乗り、FU 秒 導火線）、shot = 飛んでいる。道のり p.s は、飛んだ割合で進める（下の道に近づいても、とばない）
+export const GUN = { HOP: 0.38, FU: 0.95, R: 1.75, LEN: 1.62, PIV: 1.22 };
+function gunSet(C, k) { k.to = [].concat(k.to); const c = C.cps[k.to[0]], cr = rgt(c.a), L = k.L = { x: c.p[0] + cr[0] * (k.lu || 0), y: c.p[1], z: c.p[2] + cr[1] * (k.lu || 0), a: c.a }, dx = L.x - k.x, dz = L.z - k.z, d = Math.hypot(dx, dz), y0 = k.y + GUN.PIV; k.a = Math.atan2(dx, dz); k.d = d; k.T = clamp(1 + d / 42, 1.7, 3.3); k.H = k.h ?? clamp(6 + d * 0.13, 9, 20); k.el = clamp(Math.atan2((L.y - y0 + 4 * k.H) / k.T, d / k.T), 0.6, 1.25); const f = fwd(k.a), m = GUN.LEN * Math.cos(k.el); k.M = [k.x + f[0] * m, y0 + GUN.LEN * Math.sin(k.el), k.z + f[1] * m]; k.S = [k.x + f[0] * m * 0.72, y0 + GUN.LEN * Math.sin(k.el) - 0.98, k.z + f[1] * m * 0.72]; }
+// 飛ぶ道の、割合 e の所（足もと）
+export function gunPath(k, e) { const a = k.S, b = k.L; return [a[0] + (b.x - a[0]) * e, a[1] + (b.y - a[1]) * e + 4 * k.H * e * (1 - e), a[2] + (b.z - a[2]) * e]; }
+export const gunTo = (C, p, k) => k.to.find(j => C.cps[j] && C.cps[j].s > p.s + 15) ?? -1;
+export function gunTouch(C, p, t) {
+  if (t <= 0 || t >= C.tEnd || p.fin || p.wcd > 0 || !(p.st === "run" || p.st === "dive" || p.st === "slide" || p.st === "up")) return false;
+  for (const k of C.guns) { if ((p.x - k.x) ** 2 + (p.z - k.z) ** 2 > GUN.R * GUN.R || p.y < k.y - 0.6 || p.y > k.y + 2.6) continue; const j = gunTo(C, p, k); if (j < 0) continue;
+    if (!(p.pow > 0)) { if (t > p.gnt) { p.gnt = t + 1.4; p.ev.push({ e: "nogun", i: k.i }); } return false; }
+    p.pow--; begin(p, "gun", { k: "gun", G: k, j, f0: [p.x, p.y, p.z], s0: p.s, s1: C.cps[j].s }); p.flat = 0; p.ev.push({ e: "gun", i: k.i }); return true; }
+  return false;
+}
+export function gunStep(C, p, t, dt) {
+  const k = p.mvk, G = k.G, S = G.S; p.safe = Math.max(p.safe, 0.3); p.yaw += clamp((d => d - Math.round(d / TAU) * TAU)(G.a - p.yaw), -14 * dt, 14 * dt);
+  if (p.st === "gun") {
+    const e = Math.min(1, p.stT / GUN.HOP), w = sm(e); p.x = k.f0[0] + (S[0] - k.f0[0]) * w; p.z = k.f0[2] + (S[2] - k.f0[2]) * w; p.y = k.f0[1] + (S[1] - k.f0[1]) * w + 4 * 1.3 * e * (1 - e); p.vx = p.vy = p.vz = 0; p.s = k.s0;
+    if (p.stT >= GUN.HOP + GUN.FU) { p.st = "shot"; p.stT = 0; p.yaw = G.a; p.ev.push({ e: "shot", i: G.i }); } return true;
+  }
+  const e = Math.min(1, p.stT / G.T), q = gunPath(G, e), L = G.L; p.vx = (L.x - S[0]) / G.T; p.vz = (L.z - S[2]) / G.T; p.vy = (L.y - S[1] + 4 * G.H * (1 - 2 * e)) / G.T; const r = rgt(L.a), u = ((p.slot % 4) - 1.5) * 0.5; p.x = q[0] + r[0] * u * e; p.y = q[1]; p.z = q[2] + r[1] * u * e; p.s = k.s0 + (k.s1 - k.s0) * e; if (e < 1) return true;   // 着く所は、番号ごとに少し横へずらす
+  const f = fwd(L.a), v = C.drive ? 9 : 3; endMove(p); p.x = L.x + r[0] * u; p.z = L.z + r[1] * u; p.y = L.y + 0.05; p.vx = f[0] * v; p.vz = f[1] * v; p.vy = -3; p.yaw = L.a; p.safe = 1.2; p.wcd = 0.5; p.s = k.s1; p.rt = 0; p.gy = p.gh = L.y; p.ev.push({ e: "gland", i: G.i }); return true;
 }

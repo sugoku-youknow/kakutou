@@ -125,7 +125,7 @@ export class Match {
       const done = st.kind === "race" ? left === 0 || (fin > 0 && left <= 1 && !solo) : t > 0 && left <= (solo ? 0 : 1);
       if (!done) this.endAt = 0; else if (!this.endAt) this.endAt = now + GRACE;   // 決まる直前のゴールが、おくれて届くのを少し待つ
       if (now >= this.calm && ((this.endAt && now >= this.endAt) || t >= st.limit + GRACE / 1000)) this.close();
-    } else if (S.sc === "result" && now >= S.until) { if (S.r + 1 >= S.order.length) this.final(); else { S.sc = "shop"; S.until = now + SHOP; S.shop = stock(this.rnd, on.length); for (const p of S.P) { p.rd = false; p.buys = []; p.candy = 0; } this.dirty = true; } }
+    } else if (S.sc === "result" && now >= S.until) { if (S.r + 1 >= S.order.length) this.final(); else { S.sc = "shop"; S.until = now + SHOP; S.shop = stock(this.rnd, on.length, S.order.slice(S.r + 1).some(k => STAGES[k].kind === "race")); for (const p of S.P) { p.rd = false; p.buys = []; p.candy = 0; } this.dirty = true; } }
     else if (S.sc === "shop") { let k = 0; ROOMS.forEach((m, r) => { const L = S.shop.L.slice(k, k + m); for (const q of L) if (!q.n && q.at && now >= q.at && S.until - now > 6000) { const o = put(this.rnd, r, on.length, new Set(L.map(e => e.s)), S.shop.fest); for (const p of S.P) p.buys = (p.buys || []).filter(b => S.shop.L[b.i] !== q); delete q.off; Object.assign(q, o, { at: 0, nw: 1 }); this.dirty = true; } k += m + (r < 3 ? 1 : 0); });   // 売り切れた台には、少しして新しい品物がならぶ
       if (on.length && on.every(p => p.rd)) { if (S.until > now + 900) { S.until = now + 900; this.dirty = true; } } if (now >= S.until) { S.r++; this.begin(); } }
     this.flush();

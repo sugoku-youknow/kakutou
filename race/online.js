@@ -63,8 +63,8 @@ export async function online(X) {
   // 自分が使ったアイテム: ホストの返事を待たずに消す
   const mine = () => { const p = me(); if (!p) return []; const u = (N.used || []).map(e => e.k); return p.items.filter(k => { const i = u.indexOf(k); if (i < 0) return true; u.splice(i, 1); return false; }); };
   function items() { const p = me(), shop = net.cl.S.sc === "shop", on = (N.inR || shop) && p && !p.spec && net.cl.S.sc !== "result"; if (p && N.used) N.used = N.used.filter(u => cnt(u.k) >= u.n); const L = on ? mine() : []; for (const i of [0, 1, 2]) { const b = $("it" + i), k = L[i]; b.hidden = !k; if (k && b.dataset.k !== k) { b.dataset.k = k; b.innerHTML = icon(k) + (X.touchUI() ? "" : `<b>${i + 1}</b>`); b.setAttribute("aria-label", info(k).n); } } }
-  function use(i) { const k = mine()[i]; if (!k || !G.ctl || G.paused || net.cl.S.sc === "shop") return; if (k === "bal1") { toast("落ちたときに、自動で助けてくれるよ"); return; } if (G.pl.use(k)) spend(k); }
-  const cnt = k => (me()?.items || []).filter(x => x === k).length; function spend(k) { N.used.push({ k, n: cnt(k) - N.used.filter(u => u.k === k).length }); items(); }
+  function use(i) { const k = mine()[i]; if (!k || !G.ctl || G.paused || net.cl.S.sc === "shop") return; if (k === "bal1") { toast("落ちたときに、自動で助けてくれるよ"); return; } if (k === "pow1") { X.powHint($("it" + i)); return; } if (G.pl.use(k)) spend(k); }   // 火薬は、大砲にさわると自動で使う
+  const cnt = k => (me()?.items || []).filter(x => x === k).length; function spend(k) { N.used.push({ k, n: cnt(k) - N.used.filter(u => u.k === k).length }); items(); } N.spend = spend;
   for (const i of [0, 1, 2]) $("it" + i).addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); X.audio(); use(i); });
   N.key = c => { const i = ["Digit1", "Digit2", "Digit3"].indexOf(c); if ((c === "KeyF" || c === "Enter") && N.buy()) return true; if (i >= 0) { use(i); return true; } if (c === "KeyQ") { use(0); return true; } if (N.watch !== null && !G.ctl && (c === "ArrowLeft" || c === "ArrowRight" || c === "Space")) { turn(c === "ArrowLeft" ? -1 : 1); return true; } return false; };
   let tt = 0; function toast(s) { $("tst").textContent = s; show("tst", true); clearTimeout(tt); tt = setTimeout(() => show("tst", false), 2200); }
@@ -93,7 +93,7 @@ export async function online(X) {
     if (S.sc === "round") { G.ctl = !pl.over && !pl.stop && T > -3.2 && T < G.C.limit; if (T > -3.2) { if (!$("stg").hidden) { show("stg", false); cam.cut = true; } X.clock(T, dt); } }
     // 押し合う相手
     pl.others.length = 0; for (const [pid, tr] of net.cl.tr) { const o = tr.sample(T, dt), q = N.others.get(pid); if (o && T - tr.last > 2.5) o.hide = true; if (q) q.o = o; if (o && !o.hide && o.st !== "out" && o.st !== "bal") pl.others.push(o); }
-    const c = G.ctl && !G.paused, inp = { x: 0, z: 0, ...(c ? (G.auto && S.sc !== "shop" ? G.auto(pl) : X.readInput()) : {}) }; if (!c) IN.jump = IN.dive = 0; else { inp.jump = inp.jump || IN.jump; inp.dive = inp.dive || IN.dive; } const n = pl.to(T, inp); if (n) IN.jump = IN.dive = 0;
+    pl.me.pow = N.inR && !pl.watch ? mine().filter(k => k === "pow1").length : 0; const c = G.ctl && !G.paused, inp = { x: 0, z: 0, ...(c ? (G.auto && S.sc !== "shop" ? G.auto(pl) : X.readInput()) : {}) }; if (!c) IN.jump = IN.dive = 0; else { inp.jump = inp.jump || IN.jump; inp.dive = inp.dive || IN.dive; } const n = pl.to(T, inp); if (n) IN.jump = IN.dive = 0;
     // 自分の位置を送る（1 秒 30 回。動きが変わった瞬間はすぐ）
     const t = performance.now(), key = pl.me.st + pl.me.ground; if (!pl.watch && (t - N.sent > 31 || (key !== N.sst && t - N.sent > 15))) { N.sent = t; N.sst = key; const m = packMe(pl.me, pl.t, { hide: pl.me.dead && pl.me.stT > 1.3 }); if (net.host) net.keep(m); else net.sendPos(m); }
     if (S.sc === "round" && T > 0) { hud(S, T); if (pl.over && !N.overAt) N.overAt = t;   // ゴールしたあとに入り直した人も

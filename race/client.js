@@ -1,7 +1,7 @@
 // 参加者がわ: 試合の状態 S・合わせた時計・ほかの人の位置（画面も通信も使わない。ホスト自身もこれを使う）
 import { DT, fwd, floorAt } from "./sim.js"; import { TIE } from "./moves.js";
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2;
-export const ST = ["run", "dive", "slide", "up", "tumble", "out", "bal", "climb", "lad", "zip", "warp", "fly", "twist", "held", "wall", "arc", "rail", "vine", "wave", "ride", "spat", "glide", "edge", "frz"];   // climb = ふちをよじ登る、lad = はしご、zip = ロープを滑る、warp = 土管の中、edge = ふちにぶら下がる、frz = 氷づけ
+export const ST = ["run", "dive", "slide", "up", "tumble", "out", "bal", "climb", "lad", "zip", "warp", "fly", "twist", "held", "wall", "arc", "rail", "vine", "wave", "ride", "spat", "glide", "edge", "frz", "gun", "shot"];   // climb = ふちをよじ登る、lad = はしご、zip = ロープを滑る、warp = 土管の中、edge = ふちにぶら下がる、frz = 氷づけ
 // ---------- 位置のまとめ（1人 24 バイト）。場所は 2cm きざみで ±655m、進んだ距離は 1310m まで、お金は 10 きざみで 65万まで ----------
 export const REC = 24;
 const FL = ["ground", "dash", "slow", "cheer", "hide", "mag", "dj", "bal", "sld", "grab", "held", "shd", "flat", "leaf", "nut", "lk"];   // はい・いいえの印。lk = つかんで・つかまれて、つながっている（その間は em の 1 バイトに、進みたい向き wsh を入れる）
@@ -19,7 +19,7 @@ export class Relay {
 }
 
 // ---------- ほかの人の動き: 少し前の時刻を、なめらかにつないで出す ----------
-const HELD = new Set(["out", "bal", "warp", "fly", "twist", "held", "vine", "wave", "ride", "spat", "glide", "edge"]);   // 場所が道のりで決まっていない（速さで先を読まない）
+const HELD = new Set(["out", "bal", "warp", "fly", "twist", "held", "vine", "wave", "ride", "spat", "glide", "edge", "gun", "shot"]);   // 場所が道のりで決まっていない（速さで先を読まない）
 export class Track {
   constructor() { this.b = []; this.last = -99; this.late = 0.06; this.dev = 0.02; this.gap = 0.035; this.d = 0.12; this.stAt = -9; this.lt = -99; this.k = { x: 0, y: 0, z: 0 }; this.o = { x: 0, y: -99, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, st: "run", ground: true, s: 0, c: 0 }; }
   // 位置が届いた: 時刻の順に入れる（あとから届いた分も、間に入れて使う）
@@ -32,7 +32,7 @@ export class Track {
   at(t) {   // 時刻 t の場所（書きこみ先は this.o）
     const o = this.o, b = this.b, p = b[0], q = b[1]; let r = p;
     if (!q || t <= p.T) { const e = HELD.has(p.st) ? 0 : clamp(t - p.T, 0, 0.14); Object.assign(o, p); o.x += p.vx * e; o.z += p.vz * e; if (!p.ground) o.y += p.vy * e - (p.st === "run" || p.st === "dive" || p.st === "tumble" ? 11.5 * e * e : 0); return; }
-    const h = q.T - p.T, k = clamp((t - p.T) / h, 0, 1), e = clamp(t - q.T, 0, 0.14); if ((q.x - p.x) ** 2 + (q.y - p.y) ** 2 + (q.z - p.z) ** 2 > Math.max(9, (h * 16) ** 2)) { Object.assign(o, k < 0.5 ? p : q); return; }
+    const h = q.T - p.T, k = clamp((t - p.T) / h, 0, 1), e = clamp(t - q.T, 0, 0.14); if ((q.x - p.x) ** 2 + (q.y - p.y) ** 2 + (q.z - p.z) ** 2 > (q.st === "shot" || p.st === "shot" ? 9e4 : Math.max(9, (h * 16) ** 2))) { Object.assign(o, k < 0.5 ? p : q); return; }
     const k2 = k * k, k3 = k2 * k, a = 2 * k3 - 3 * k2 + 1, c = -2 * k3 + 3 * k2, m0 = (k3 - 2 * k2 + k) * h, m1 = (k3 - k2) * h, sm = h < 0.3 && !HELD.has(p.st) && !HELD.has(q.st); r = k < 0.5 ? p : q; Object.assign(o, r);
     for (const [n, w] of [["x", "vx"], ["y", "vy"], ["z", "vz"]]) { const g = n === "y" && (p.ground || q.ground); o[n] = sm && !g ? p[n] * a + q[n] * c + p[w] * m0 + q[w] * m1 : p[n] + (q[n] - p[n]) * k; o[w] = p[w] + (q[w] - p[w]) * k; if (e > 0 && sm && !(n === "y" && q.ground)) o[n] += q[w] * e; }
     let da = q.yaw - p.yaw; da -= Math.round(da / TAU) * TAU; o.yaw = p.yaw + da * k;

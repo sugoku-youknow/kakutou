@@ -2,7 +2,7 @@
 // - しかけの位置は「レースの時計 t」だけで決まる（足しこみをしない）。オンラインでは時計と seed を合わせるだけでそろう
 // - 当たり判定の大きさと速さは、どのキャラも同じ
 // 単位は m と秒。y が上。向き a のとき、前 = (sin a, cos a)、右 = (-cos a, sin a)
-import { BUILD } from "./course.js"; import { BUILD2 } from "./course2.js"; import { BUILD4C } from "./course4.js"; import { gimInit, gimParts, gimMov, gimTouch, underPress, windAt, tubeFloor, FRZ, SLIDE, BOUNCE, EARLY, LATE, CRUMB } from "./gim.js"; import { shopCourse } from "./shop.js"; import { tryMove, catchEdge, moveStep, holdTick, areaTick, mineTick, guard, HOLDS, tie, TIE } from "./moves.js"; import { BUILD3 } from "./course3.js"; import { gim3Init, gim3Parts, gim3Mov, gim3Pre, gim3Post, gloveAt, goldAt, fly, water, swimY, tubGo } from "./gim3.js"; import { gim5Init, gim5Parts, gim5Touch, gim5Mov, pbAt } from "./gim5.js";   // たがいに読みこむが、使うのは make() の中だけなので問題ない
+import { BUILD } from "./course.js"; import { BUILD2 } from "./course2.js"; import { BUILD4C } from "./course4.js"; import { gimInit, gimParts, gimMov, gimTouch, underPress, windAt, tubeFloor, FRZ, SLIDE, BOUNCE, EARLY, LATE, CRUMB } from "./gim.js"; import { shopCourse } from "./shop.js"; import { tryMove, catchEdge, moveStep, holdTick, areaTick, mineTick, guard, HOLDS, tie, TIE } from "./moves.js"; import { BUILD3 } from "./course3.js"; import { gim3Init, gim3Parts, gim3Mov, gim3Pre, gim3Post, gloveAt, goldAt, fly, water, swimY, tubGo } from "./gim3.js"; import { gunTouch, gim5Init, gim5Parts, gim5Touch, gim5Mov, pbAt } from "./gim5.js";   // たがいに読みこむが、使うのは make() の中だけなので問題ない
 export { seeTick, seeY, stepCrumb, runAt, lampAt, tubeVoid } from "./gim.js"; export { guard, endMove, EM_T, AREA_FLY, areaK } from "./moves.js"; export { wear, nearShelf, atExit } from "./shop.js"; export { SWAP, signal, goldAt, swapAt, golemAt, twisAt, polyAt, arcAt, arcD, lastSig, nearRail, carAt, poolAt, sluiceAt, waveAt, polyD, wetAt } from "./gim3.js";
 export { vineAt, vineG, hipAt, rhinoAt, rhinoU, monkAt, nutAt, toastAt, popAt, hotAt, hsAt, sodaAt, bubAt, bubN, owlAt, hideAt } from "./gim4.js";
 export const DT = 1 / 120;
@@ -132,7 +132,7 @@ function closest(p1, q1, p2, q2) {
 // ---------- 人 ----------
 export function newPlayer(C, slot = 0) {
   const p = { slot, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, st: "run", stT: 0, ground: true, slope: null, coy: 0, jb: 0, db: 0, dived: false, safe: 0, cp: 0, s: 0, maxS: 0, got: new Set(), coins: 0, hits: 0, falls: 0, fin: 0, dist: 0, ev: [], tumbleK: 1, dead: false, lv: 0, tile: -1, dash: 0, mag: false, dj: false, air2: false, bal: false, lg: null, others: null, pid: -1, lives: 1, door: -1, ci: -1, bn: 0, gvy: 0, on: -1, sf: null, bst: 0, ice: 0, bmp: 0, jt: -9, bt: -9, bv: 0, sld: 0, risk: 0,
-    grab: false, gt: 0, gr: 0, gcd: 0, held: 0, hT: 0, him: 0, hb: false, hj: 0, tw: null, wsh: 0, cx: 0, cz: 0, gs: false, jf: -9, em: 0, emT: 0, mvk: null, flat: 0, wcd: 0, stk: 0, slk: 0, gspd: 1, gclb: 1, coinK: 1, kbK: 1, upK: 1, insK: 0.5, fallK: 1, sh: 0, keys: 0, kt: 0, twc: 0, ru: 0, leaf: false, nut: false, wat: null, wvy: 0, lt: 0, lc: 0, tbc: 0, rt: 0, lfs: false, gb0: false, vl: -1, vt: -9 };   // つかみ・エモート・よじ登り、g… = 身につけている物の効き目
+    grab: false, gt: 0, gr: 0, gcd: 0, held: 0, hT: 0, him: 0, hb: false, hj: 0, tw: null, wsh: 0, cx: 0, cz: 0, gs: false, jf: -9, em: 0, emT: 0, mvk: null, flat: 0, wcd: 0, stk: 0, slk: 0, gspd: 1, gclb: 1, coinK: 1, kbK: 1, upK: 1, insK: 0.5, fallK: 1, sh: 0, keys: 0, pow: 0, gnt: -9, kt: 0, twc: 0, ru: 0, leaf: false, nut: false, wat: null, wvy: 0, lt: 0, lc: 0, tbc: 0, rt: 0, lfs: false, gb0: false, vl: -1, vt: -9 };   // つかみ・エモート・よじ登り、g… = 身につけている物の効き目
   if (C.starts) place(p, C.starts[slot % C.starts.length]); else toCp(C, p, 0); return p;
 }
 const place = (p, k) => { [p.x, p.y, p.z] = k.p; p.yaw = k.a; };
@@ -164,7 +164,7 @@ export function step(C, p, inp, t, dt = DT, mv) {
   let fast = (p.dash > 0 ? P.DASH : 1) * p.gspd * (p.grab && !p.tw ? 0.94 : 1) * (p.stk > 0 ? 0.42 : 1) * (p.ru > 0 ? 1 + 0.5 * p.ru : 1) * (p.wat !== null ? 0.84 : 1) * (p.lfs ? 0.33 : 1);
   let mx = inp.x || 0, mz = inp.z || 0, ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; } const wy = p.tw && !p.gt && ml > 0.1 ? Math.atan2(mx, mz) : null;
   if (p.tw) { const v = tie(p, mx * fast, mz * fast, t); mx = v.x; mz = v.z; ml = v.l; fast = v.f; if (inp.dive && !p.gt) inp = { ...inp, dive: 0 }; } else p.wsh = p.cx = p.cz = 0;   // つかんでいる・つかまれている間は、2人の向きの足し算で動く
-  if (p.st === "run" && tryMove(C, p, inp, mx, mz, ml, t)) return p; if (!p.ground && C.mode === "race" && (p.st === "run" || p.st === "dive") && catchEdge(C, p, mx, mz, ml, t)) return p; if (C.g3 && gim3Pre(C, p, inp, mx, mz, ml, t, dt)) return p;
+  if (C.guns && C.guns.length && gunTouch(C, p, t)) return p; if (p.st === "run" && tryMove(C, p, inp, mx, mz, ml, t)) return p; if (!p.ground && C.mode === "race" && (p.st === "run" || p.st === "dive") && catchEdge(C, p, mx, mz, ml, t)) return p; if (C.g3 && gim3Pre(C, p, inp, mx, mz, ml, t, dt)) return p;
   const free = p.st === "run", lying = p.st === "dive" || p.st === "slide" || p.st === "tumble";
   if (C.pre && C.pre(p, inp, t, dt)) return p; if (inp.jump) p.jt = t; const wd0 = C.winds.length ? windAt(C, p, t) : null, wd = C.pools.length || C.sluice.length ? water(C, p, t, wd0) : wd0;
   // 横の動き（C.drive = すべり台のような、自分で決める動き。C.drift = 床のかたむきで流される速さ）
@@ -227,6 +227,7 @@ export function step(C, p, inp, t, dt = DT, mv) {
 function coins(C, p, t) { C.coins.forEach((k, i) => { if (!p.got.has(i) && (k.t0 === undefined || (t >= k.t0 && t < k.t1))) { if (k.at) k.p = k.at(t); const dy = k.p[1] - (p.y + 0.6), r = (k.v > 1 ? 1.15 : 0.9) + (p.mag ? P.MAG : 0); if ((k.p[0] - p.x) ** 2 + (k.p[2] - p.z) ** 2 + dy * dy < r * r) { p.got.add(i); const v = Math.round(k.v * 10 * p.coinK) * 10; p.coins += v; p.risk += v; p.ev.push({ e: "coin", i, v }); } } }); }
 function along(C, p, t, fl) {
   // 進んだ距離・チェックポイント・落下・ゴール（C.track = 道のりを自分で出すステージ、C.sunk = 落ちたかどうかを自分で決めるステージ）
+  if (p.mvk && p.mvk.k === "gun") return p;   // 大砲で飛んでいる間の道のりは、gim5.js が決める
   const g = (C.track && C.track(p, fl)) || progress(C, p.x, p.y, p.z, p.rt); p.rt = g.rt || 0; p.s = g.s; if (p.ground || p.mvk || !C.alts) p.maxS = Math.max(p.maxS, g.s);   // 落ちながら、となりの道に近づいただけでは、進んだことにしない
  
   if (p.bal && p.ground && p.st === "run") { const f = floorAt(C, p.x, p.z, p.y + 0.3, -0.7); if (f && f.q.kind !== "rail" && !f.q.nolg) p.lg = [p.x, f.h, p.z]; }

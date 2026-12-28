@@ -4,7 +4,7 @@
 //   C.pipes = 土管 { x,y,z,r 入り口, to:{ x,y,z,a,v 前へ,vy 上へ }, T くぐる秒 }
 //   C.area = 投げた物が広がった所 { id,by,k: stk ねばねば / slp つるつる / smk けむり, lv, T 投げた時刻, fx,fy,fz 投げた所, x,y,z, r, dur }
 // p.mvk = いましている動き（よじ登りなど）。p.gt = つかんでいる相手の番号 + 1、p.held = つかまれている間
-import { P, fwd, rgt, local, floorAt, posOf } from "./sim.js"; import { M3 } from "./gim3.js"; import { M4 } from "./gim4.js";
+import { P, fwd, rgt, local, floorAt, posOf } from "./sim.js"; import { M3 } from "./gim3.js"; import { M4 } from "./gim4.js"; import { gunStep } from "./gim5.js";
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, HANG = 1.72, NOG = new Set(["rail", "blk", "fan", "whl", "roller", "crumb"]);
 export const HOLDS = ["lads", "zips", "pipes"], AREA_FLY = 0.62;
 export const EM_T = [0, 2.6, 3, 2.6, 5.2, 4.9, 4.5, 4.6, 4.32, 3.2, 5.2];   // エモートの長さ（秒）。番号・長さは ../ykg-emote.js の LIST と同じにする
@@ -90,7 +90,7 @@ export function tryMove(C, p, inp, mx, mz, ml, t) {
 }
 // 途中の動き。true = まだ続いている
 export function moveStep(C, p, inp, t, dt, mv) {
-  const k = p.mvk; p.stT += dt; for (const n of ["safe", "dash", "stk", "slk", "gcd", "him"]) p[n] = Math.max(0, p[n] - dt); p.held = 0; let mx = inp.x || 0, mz = inp.z || 0; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; } if (inp.jump) p.jt = t; if (k.k === "edge") return hang(C, p, k, inp, mx, mz, t, dt, mv); const F = M3[k.k] || M4[k.k]; if (F) return F(C, p, inp, t, dt, mx, mz, Math.min(1, ml));   // v=14 の乗り物は gim3.js
+  const k = p.mvk; p.stT += dt; for (const n of ["safe", "dash", "stk", "slk", "gcd", "him"]) p[n] = Math.max(0, p[n] - dt); p.held = 0; let mx = inp.x || 0, mz = inp.z || 0; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; } if (inp.jump) p.jt = t; if (k.k === "edge") return hang(C, p, k, inp, mx, mz, t, dt, mv); if (k.k === "gun") return gunStep(C, p, t, dt); const F = M3[k.k] || M4[k.k]; if (F) return F(C, p, inp, t, dt, mx, mz, Math.min(1, ml));   // v=14 の乗り物は gim3.js
   if (k.k === "lad") {
     const L = k.L, up = mx * L.f[0] + mz * L.f[1], s = mx * L.r[0] + mz * L.r[1], v = LAD_V * p.gclb * (p.dash > 0 ? 1.3 : 1); k.u = clamp(k.u + s * 2 * dt, 0.3 - L.w / 2, L.w / 2 - 0.3); const y = p.y + (Math.abs(up) > 0.15 ? up * v * dt : 0); p.vy = (y - p.y) / dt; p.y = y; p.x = L.x - L.f[0] * 0.42 + L.r[0] * k.u; p.z = L.z - L.f[1] * 0.42 + L.r[1] * k.u; p.yaw = L.a; k.rg += Math.abs(p.vy) * dt; if (k.rg > 0.62) { k.rg = 0; p.ev.push({ e: "rung" }); }
     if (mv && p.safe <= 0) for (const m of mv) { if (m.soft) continue; const c = [0, 1, 2].map(i => [p.x, p.y + 0.7, p.z][i] - m.a[i]), d = [0, 1, 2].map(i => m.b[i] - m.a[i]), l = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], e = l > 1e-6 ? clamp((c[0] * d[0] + c[1] * d[1] + c[2] * d[2]) / l, 0, 1) : 0; if ((c[0] - d[0] * e) ** 2 + (c[1] - d[1] * e) ** 2 + (c[2] - d[2] * e) ** 2 > (m.r + 0.42) ** 2) continue; if (guard(p)) break; endMove(p); p.st = "tumble"; p.vx = -L.f[0] * 5; p.vz = -L.f[1] * 5; p.vy = 3; p.wcd = 0.5; p.hits++; p.ev.push({ e: "hit", k: m.k, i: m.i, v: 6 }); return false; }

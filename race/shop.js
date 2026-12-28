@@ -20,6 +20,7 @@ export const GOODS = {
   smk: { u: 1, c: [200, 1000, 2000], n: ["けむりボム", "もくもくボム", "くさいボム"], d: ["前に投げる。けむりで見えなくする", "前に投げる。大きなけむりで見えなくする", "前に投げる。けむりの中の人は足も遅くなる"] },
   ban: { u: 1, c: [50, 250, 400], n: ["バナナの皮", "バナナの皮 3枚", "金のバナナの皮 5枚"], d: ["後ろに置く。踏んだ人は転ぶ", "後ろに 3枚ならべて置く", "後ろに 5枚ならべて置く"] },
   mine: { u: 1, c: [100, 600, 1500], n: ["びっくり箱", "大びっくり箱", "黄金のびっくり箱"], d: ["後ろに置く。踏んだ人を飛ばす", "後ろに置く。踏んだ人を強く飛ばす", "踏んだ人を強く飛ばして、500 もらえる"] },
+  pow: { u: 1, c: [1500], n: ["火薬"], d: ["レースの大砲に乗れる。ずっと先まで、ひとっ飛び！（1回分）"] },
   cnf: { u: 1, c: [5], n: ["紙ふぶき"], d: ["にぎやかになる" ] },
   bal: { u: 1, c: [3000], n: ["復活バルーン"], d: ["落ちたとき、自動で助けてくれる"] },
   key: { k: 1, c: [1000, 3000, 4000], n: ["銀のカギ", "金のカギ", "星のカギ"], d: ["この先の「高級店」に入れる", "この先の「伝説の店」に入れる", "この先の「宇宙の店」に入れる"] },
@@ -35,14 +36,15 @@ export function wear(p, g = {}, sh = 0, keys = 0) { const v = (k, L) => L[g[k] |
 
 // ---------- 品ぞろえ（お店に来るたびに変わる） ----------
 const three = (...L) => i => L.map(k => k + i), G3 = ["spd", "clb", "soft", "kb", "up", "ins", "shd", "dash", "stk", "slp", "smk", "ban", "mine"];
-const POOL = [[...three(...G3)(1), "cnf1"], [...three(...G3)(2), "coin1", "bag1"], [...three(...G3)(3), "coin2"], ["dj1", "bal1", "mag1", "spd3", "coin2", "shd3"]];
+const POOL = [[...three(...G3)(1), "cnf1", "pow1"], [...three(...G3)(2), "coin1", "bag1", "pow1"], [...three(...G3)(3), "coin2", "pow1"], ["dj1", "bal1", "mag1", "spd3", "coin2", "shd3"]];
 export const SALE = [83, 80, 75, 67, 60, 50, 44, 38, 33, 20], ROOMS = [10, 8, 6, 4];
 const up = (v, c) => c < 20 ? Math.max(1, Math.round(v)) : c < 200 ? Math.ceil(v / 10) * 10 : Math.ceil(v / 50) * 50;
 // 値段の具合: h = -1 セール / 0 定価 / 1 ちょい高 / 2 割高
 function price(rnd, s, fest) { const c = info(s).c, r = rnd(); if (r < (fest ? 0.62 : 0.24)) { const off = SALE[Math.floor(rnd() * SALE.length * (fest ? 0.8 : 1))]; return { c: up(c * (1 - off / 100), c), h: -1, off }; } if (r > 0.93) return { c: up(c * 2, c), h: 2 }; if (r > 0.82) return { c: up(c * (1.1 + rnd() * 0.4), c), h: 1 }; return { c, h: 0 }; }
 const many = (rnd, s, n) => { const i = info(s); return i.key ? 9 : i.u ? 1 + Math.floor(rnd() * Math.max(2, n * 0.8)) : 1 + Math.floor(rnd() * Math.max(1.5, n / 2)); };
 export function put(rnd, room, n, used, fest) { const L = POOL[room].filter(k => !used.has(k)), s = L[Math.floor(rnd() * L.length)] || POOL[room][0]; return { s, ...price(rnd, s, fest), n: many(rnd, s, n) }; }
-export function stock(rnd, n) { const fest = rnd() < 0.3, L = []; ROOMS.forEach((m, r) => { const used = new Set(); for (let i = 0; i < m; i++) { const o = put(rnd, r, n, used, fest); used.add(o.s); L.push(o); } if (r < 3) { const s = "key" + (r + 1), o = price(rnd, s, 0); L.push({ s, ...(o.h > 0 && r === 0 ? { c: 1000, h: 0 } : o), n: 9 }); } }); return { fest, L }; }
+// race = このあとに、大砲のある坂のぼりが残っているか（なければ、火薬は並べない）
+export function stock(rnd, n, race = true) { const fest = rnd() < 0.3, L = []; ROOMS.forEach((m, r) => { const used = new Set(race ? [] : ["pow1"]); for (let i = 0; i < m; i++) { const o = put(rnd, r, n, used, fest); used.add(o.s); L.push(o); } if (!r && !used.has("pow1")) L[Math.floor(rnd() * m)] = { s: "pow1", ...price(rnd, "pow1", fest), n: many(rnd, "pow1", n) }; if (r < 3) { const s = "key" + (r + 1), o = price(rnd, s, 0); L.push({ s, ...(o.h > 0 && r === 0 ? { c: 1000, h: 0 } : o), n: 9 }); } }); return { fest, L }; }
 
 // ---------- 歩けるお店 ----------
 // 町の市場 → 高級店 → 伝説の店 → 宇宙の店。奥へ行くほど高い所にある。C.shelf[i] = { x,y,z,a,room } は、品ぞろえ L[i] を置く台
