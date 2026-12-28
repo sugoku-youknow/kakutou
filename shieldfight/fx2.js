@@ -138,7 +138,7 @@
   const punch = (x, y, a) => { if (a > zoomA) { zoomA = a; zx = x; zy = y; } };
 
   // ---------- 出来事 ----------
-  const SKILL_COL = { bomber: "#ff9a3c", samurai: "#ff6a5a", archer: "#8be36a", teleporter: "#5ff4ff", berserker: "#ff4a2a", knight: "#ffd84a", ghost: "#d6c8ff", giant: "#ffb84a", copern: "#ff7ad9", okure: "#ff9cc8", nao: "#8ef0b4", clock: "#ffe08a", swapper: "#67e8f9", wrestler: "#ffb347", tengu: "#bff0ff", boomer: "#ffb03a", monado: "#7dd3fc", spider: "#f1f5ff", xbow: "#ffcf6a", wizard: "#b9a2ff", yaku: "#ff9fd0", yani: "#d6dde8", vamp: "#ff4a60", hadou: "#7dd8ff", gambler: "#7af0a8", cf: "#ff9a3a", camp: "#c8f08a", killua: "#9be8ff", villager: "#a6e86a", kobito: "#ff8a6a", gunman: "#ffd27a" };
+  const SKILL_COL = { bomber: "#ff9a3c", samurai: "#ff6a5a", archer: "#8be36a", teleporter: "#5ff4ff", berserker: "#ff4a2a", knight: "#ffd84a", ghost: "#d6c8ff", giant: "#ffb84a", copern: "#ff7ad9", okure: "#ff9cc8", nao: "#8ef0b4", clock: "#ffe08a", swapper: "#67e8f9", wrestler: "#ffb347", tengu: "#bff0ff", boomer: "#ffb03a", monado: "#7dd3fc", spider: "#f1f5ff", xbow: "#ffcf6a", wizard: "#b9a2ff", yaku: "#ff9fd0", yani: "#d6dde8", vamp: "#ff4a60", hadou: "#7dd8ff", gambler: "#7af0a8", cf: "#ff9a3a", camp: "#c8f08a", killua: "#9be8ff", villager: "#a6e86a", kobito: "#ff8a6a", gunman: "#ffd27a", fighter: "#ffb27a", mitsuba: "#c9a6ff" };
   function hit(x, y, d, f) {                        // 当たった: 相手の % がたまっているほど、色と大きさが派手になる
     const p = near(x, y), dm = p ? p.dm | 0 : 0, lv = dm >= 120 ? 2 : dm >= 60 ? 1 : 0, w = clamp((f || 1) * (0.8 + dm / 170), 0.25, 2.4), dir = d > 0 ? -0.35 : Math.PI + 0.35;
     const C = [["#ffe14a", "#fff7c2", "#ffb52e"], ["#ffa32e", "#ffe9a8", "#ff6a2a"], ["#ff4a3a", "#ffd0a0", "#ffef6a"]][lv];

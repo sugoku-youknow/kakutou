@@ -1,8 +1,8 @@
 // シールドファイト: 試合の状態 → 3D キャラの姿（2026-12-23）。試合の計算・当たり判定・通信には何もしない（読むだけ）
 // 使い方（index.html から）: SF3D.frame(dt, now) を 1 フレームに 1 回 → SF3D.get(p) があれば SF3D.blit(cx, p)。読み込めない端末では window.SF3D が無く、前の 2D の絵のまま
-import { topOf, Anim, initGL, warm, renderAll, renderTo, boneCopy, lost } from "./rig3d.js?v=3";
-import { build, has } from "./fighters3d.js?v=3";
-import * as Rig from "./rig3d.js?v=3";
+import { topOf, Anim, initGL, warm, renderAll, renderTo, boneCopy, lost } from "./rig3d.js?v=4";
+import { build, has } from "./fighters3d.js?v=4";
+import * as Rig from "./rig3d.js?v=4";
 import { makeProps } from "./props3d.js?v=1";
 
 const waiting = [], recs = new Map(), IDMAP = i => (CHARS[i] || CHARS[0]).id, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -35,11 +35,11 @@ function stateOf(r, p, i, chd, now) {
   const clone = p.isClone, id = chd.id, ak = ATKS[p.ak] || ATKS[0], s = r.s || (r.s = {}), al = p.al, host = role !== "client";
   s.vx = r.vx; s.vy = r.vy; s.f = p.f; s.ground = host && p.ground !== undefined ? !!p.ground : r.gnd;
   s.stun = p.s | 0; s.hurt = p.s > 0 || p.hf > 0 || p.st > 0 || p.dz > 0 || p.dr > 0 || (p.hd > 0); s.shout = 0;
-  const gs = al ? grabState(p) : 0, atkOn = p.a > 0 || p.ach > 0, other = (chd.atk | 0) === 5;   // 5: スパッタリー（剣を持たず、両手の銃）
+  const gs = al ? grabState(p) : 0, atkOn = p.a > 0 || p.ach > 0, other = (chd.atk | 0) === 5, fist = !!chd.fist && !clone;   // 5: スパッタリー（剣を持たず、両手の銃）
   s.guns = other;
-  s.sword = al && !other && !(p.nsw > 0) && !(p.a > 0 && p.ak === 4) && !gs; s.shield = !chd.noShield && (host ? shieldUp(p) : !!p.sg) && al; s.push = p.bf > 0 ? -Math.min(4, p.bf * 0.5) : 0;
+  s.sword = al && !other && !fist && !(p.nsw > 0) && !(p.a > 0 && p.ak === 4) && !gs; s.shield = !chd.noShield && (host ? shieldUp(p) : !!p.sg) && al; s.push = p.bf > 0 ? -Math.min(4, p.bf * 0.5) : 0;
   s.dash = p.sp > 0 && s.ground; s.back = s.dash && r.vx * p.f < -1; s.guard = p.cn > 0; s.kneel = p.dz > 0; s.held = p.hd > 0; s.grab = gs; s.shake = p.fz > 0 || p.mb > 0 || p.vbT > 0;
-  s.atk = null; s.swing = null; s.tool = null; s.hold = null; s.cast = 0;
+  s.pose = null; s.wide = 0; s.atk = null; s.swing = null; s.tool = null; s.hold = null; s.cast = 0;
   if (al && atkOn) {
     const a = Math.max(1, p.a | 0);
     if (p.ak === 4) s.tool = [6, 33];
@@ -49,6 +49,10 @@ function stateOf(r, p, i, chd, now) {
       T.ext = swordTip(a, ak); T.h = 30 - (ak.lowY || 0); T.wind = a < ak.on || p.ach > 0; T.act = act; T.back = !!ak.back; T.charge = p.ach > 0; T.k = T.wind ? Math.min(1, a / ak.on * 1.5) : act ? 1 : clamp(1 - (a - ak.off) / Math.max(1, ak.total - ak.off), 0, 1);
       s.atk = T; s.shout = act; if (p.ach > 0) { T.ext = 0; T.k = 1; }
     }
+  }
+  if (fist && al && !gs && s.stun <= 0 && !s.kneel && !s.held) {
+    if (atkOn) { if (!(r.fa > 0) || p.a < r.fa) r.fn = (r.fn | 0) + 1; r.fa = p.a; s.pose = fistPose(Math.max(1, p.a), ak, r.fn, s.ground); s.wide = 1; s.shield = false; s.shout = p.a >= ak.on && p.a <= ak.off; }
+    else { r.fa = 0; if (s.ground && Math.abs(s.vx) < 0.5 && !s.dash && !s.guard) s.pose = FIST_IDLE; }
   }
   if (al && !atkOn) {
     if (p.ks > 0) s.hold = id === "archer" ? "bow" : id === "tengu" || id === "teleporter" ? "one" : "gen";
@@ -60,8 +64,25 @@ function stateOf(r, p, i, chd, now) {
   s.prop = PROPS[id] ? (sk, B, t) => PROPS[id](sk, B, t, p, r) : null;
   return s;
 }
+// 格闘家の姿勢（角度の意味は rig3d の CH）。n: 何発目か（パンチと蹴りを交互に）
+const FIST_IDLE = { aRx: -0.95, eR: -1.75, aRz: 0.12, lRx: -0.32, lLx: 0.26, kR: 0.4, kL: 0.32, hy: -1.4, ty: 0.3 };
+const FIST_YAW = 1.5;   // 蹴る足が横へ伸びて見えるように、体を横へ向ける
+const FIST = {
+  punch: [{ ty: 0.95, aRx: -0.3, eR: -2.1, aRz: -0.3, aLx: -1.2, eL: -1.4, ox: -3, hy: -1.6, lRx: 0.2, lLx: -0.4, kR: 0.5, kL: 0.4 }, { ty: -0.75, aRx: -1.62, eR: 0, aRz: 0.32, aLx: 0.5, eL: -1.9, ox: 13, tx: 0.26, hx: -0.1, hy: -2.4, lRx: -0.95, kR: 0.7, lLx: 0.85, kL: 0.1 }],
+  kick: [{ lRx: -1.1, kR: 1.9, tx: -0.1, ox: -2, aRx: -0.8, eR: -1.7, aLx: -0.8, eL: -1.7, hy: -1 }, { lRx: -1.68, kR: 0, lLx: 0.22, kL: 0.2, tx: -0.42, hx: 0.3, ox: 11, aRx: 0.5, eR: -1.3, aLx: -0.6, eL: -1.7, ty: -0.35 }],
+  air: [{ lRx: -1.2, kR: 2, lLx: -0.3, kL: 1.4, aRx: -0.9, eR: -1.6, aLx: -0.9, eL: -1.6 }, { lRx: -1.5, kR: 0, lLx: 0.3, kL: 1.9, tx: -0.3, ox: 9, aRx: 0.7, eR: -0.6, aLx: 0.6, eL: -0.6 }],
+  back: [{ lLx: -0.8, kL: 1.8, tx: 0.2 }, { lLx: 1.5, kL: 0, lRx: -0.5, kR: 1.5, tx: 0.85, hx: -0.5, ox: -9, aRx: -0.9, eR: -1.2, aLx: -0.9, eL: -1.2 }],
+  ft1: [{ lRx: -1.2, kR: 2.1, lLx: 0.2, kL: 0.9, hy: -3, tx: 0.2, ox: -4, aRx: -0.6, eR: -1.9, aLx: -0.6, eL: -1.9 }, { lRx: -1.62, kR: 0, lLx: -0.7, kL: 2.2, tx: -0.55, hx: 0.42, ox: 9, oy: 7, aRx: 0.9, eR: -0.3, aLx: 0.8, eL: -0.5, ty: -0.4 }],
+  ft2: [{ hy: -5, kR: 1.2, kL: 1.2, lRx: -0.9, lLx: -0.6, tx: 0.45, aRx: 0.6, aLx: 0.6 }, { lRx: -2.5, kR: 0, lLx: 0.35, kL: 0.3, tx: -0.42, hx: -0.1, roll: -0.25, ox: 5, aRx: 0.9, eR: -0.4, aLx: 0.7, eL: -0.6, sy: 1.05 }],
+  ft3: [{ lRx: -2.75, kR: 0, lLx: 0.15, kL: 0.2, tx: -0.35, ox: 2, aRx: -0.5, eR: -1.5, aLx: -0.5, eL: -1.5 }, { lRx: -1.05, kR: 0, lLx: 0.5, kL: 0.9, tx: 0.42, hx: 0.05, ox: 10, aRx: 0.9, eR: -0.5, aLx: 0.9, eL: -0.5 }],
+};
+function fistPose(a, ak, n, ground) {
+  const q = FIST[ak.ft ? "ft" + ak.ft : ak.back ? "back" : ak.air || !ground ? "air" : n % 2 ? "punch" : "kick"], end = ak.off + (ak.total - ak.off) * 0.45;
+  return a > end ? Object.assign({ pk: 0.25 }, FIST_IDLE) : Object.assign({ pk: a < ak.on - 2 ? 0.45 : 0.75, yaw: FIST_YAW, gl: 0 }, q[a < ak.on - 2 ? 0 : 1]);   // 当たる 2 コマ前から伸ばす
+}
 // 持ち物: 状態で大きさが変わるもの
 const PROPS = {
+  mitsuba(k, B, t, p, r) { const T = r.s && r.s.atk, v = T ? (T.wind ? -0.5 * T.k : T.act ? 1.5 : 1.5 * T.k) : p.ws > 0 ? -0.6 : 0; r.tw = (r.tw || 0) + (v - (r.tw || 0)) * 0.4; if (Math.abs(r.tw) > 0.01) k.rot("x1", r.tw * 0.75, r.tw * 0.35, 0); },   // しっぽの刀も、攻撃に合わせて振る
   yani(k, B, t, p) { const play = game.ph !== "lobby" && !p.isClone && !p.menu, wd = play && withdrawn(p), left = play ? cigLeft(p) : 1; k.s[B.prop].setScalar(wd ? 0.001 : 1); if (!wd) k.s[B.prop].z = 0.3 + 0.7 * left; k.s[B.x3].setScalar(wd ? 0.001 : 1); },
   wizard(k, B, t, p, r) { const on = p.menu ? 1 : (p.bd === undefined ? BOOK_MAX : p.bd) > 0 ? 1 : 0; r.book = (r.book === undefined ? on : r.book + (on - r.book) * 0.2); k.s[B.prop].setScalar(Math.max(0.001, r.book)); },
   gobg(k, B, t, p) { k.t[B.x1].y = p.gk > GOB_THROW_CD - 14 ? 4 : 0; k.t[B.x2].y = p.gq > GOB_THROW_CD - 14 ? 4 : 0; },   // 槍を投げた子が、ぴょんと跳ねる
@@ -81,6 +102,7 @@ function boxOf(s, p) {                             // 描く範囲（足もと�
   let l = 44, r = 48, u = 88, d = 12;
   if (s.stun > 0 || s.kneel) { l = r = 66; u = 100; d = 30; }
   else if (s.atk) { const e = 26 + Math.max(16, s.atk.ext); if (s.atk.back) { l = Math.max(48, e); } else r = Math.max(48, e); l = Math.max(l, 50); }
+  else if (s.wide) { l = 62; r = 78; u = 104; d = 18; }
   else if (s.swing != null) { r = 78; u = 96; d = 16; } else if (s.win || s.grab || s.hold) u = 104;
   if (s.em) { l = r = 74; u = 128; d = 16; }
   return { l, r, u, d };
@@ -148,7 +170,7 @@ function portraitBones(id) {
   const s = { vx: 0, vy: 0, f: 1, ground: true, sword: false, guns: id === "splat", shield: false, stun: 0, prop: PROPS[id] ? (k, B, t) => PROPS[id](k, B, t, p, r) : null, pose: Object.assign({ yaw: 0.42, ty: 0, hyw: 0.3 }, PORTRAIT[id] || PORTRAIT.def) };
   for (let i = 0; i < 40; i++) A.step(F, s, 1); return posed[id] = boneCopy(F);
 }
-const PORTRAIT = { def: { aRx: -0.25, eR: -0.9, aRz: -0.35, aLx: 0.1, aLz: 0.3, eL: -0.3 }, hadou: { aLx: -1.0, eL: -1.0, aRx: 0.1, aRz: -0.35 }, wizard: { aLx: -0.7, eL: -0.9 }, wrestler: { aRx: -0.5, eR: -1.9, aRz: -0.75, aLx: -0.5, eL: -1.9, aLz: 0.75 }, berserker: { aRx: -0.4, eR: -1.6, aRz: -0.7, aLx: -0.4, eL: -1.6, aLz: 0.7 }, splat: { aRx: -1.1, eR: -0.7, aRz: 0.1, aLx: -0.9, eL: -1.1, aLz: -0.1 }, ghost: { aRx: -1.2, aLx: -1.2, eR: -0.3, eL: -0.3 }, nao: { aRx: -2.6, aRz: -0.5, eR: -0.2 }, camp: { aRx: -2.5, aRz: -0.5, eR: -0.3 } };
+const PORTRAIT = { def: { aRx: -0.25, eR: -0.9, aRz: -0.35, aLx: 0.1, aLz: 0.3, eL: -0.3 }, hadou: { aLx: -1.0, eL: -1.0, aRx: 0.1, aRz: -0.35 }, wizard: { aLx: -0.7, eL: -0.9 }, wrestler: { aRx: -0.5, eR: -1.9, aRz: -0.75, aLx: -0.5, eL: -1.9, aLz: 0.75 }, berserker: { aRx: -0.4, eR: -1.6, aRz: -0.7, aLx: -0.4, eL: -1.6, aLz: 0.7 }, splat: { aRx: -1.1, eR: -0.7, aRz: 0.1, aLx: -0.9, eL: -1.1, aLz: -0.1 }, ghost: { aRx: -1.2, aLx: -1.2, eR: -0.3, eL: -0.3 }, fighter: { aRx: -0.9, eR: -1.9, aRz: 0.05, aLx: -0.7, eL: -1.9, aLz: 0.1 }, mitsuba: { aLx: -0.5, eL: -0.6, aLz: 0.5 }, nao: { aRx: -2.6, aRz: -0.5, eR: -0.2 }, camp: { aRx: -2.5, aRz: -0.5, eR: -0.3 } };
 // 3D では描けないキャラか（形を作るのに失敗した・3D がずっと止まっている）。このときだけ、前の 2D の絵を使う
 S.failed = idx => { const id = IDMAP(idx); return S.off || !has(id) || bad.has(id); };
 // cv いっぱいに、体 h 個分の高さで描く。まだ描けないときは空のままにして、描けるようになったら描く（o.keep: 画面に出していない絵も待つ / o.done・o.fail: 描けた・描けなかったとき）
@@ -159,7 +181,7 @@ S.portrait = (cv, idx, col, o) => {
   paint(cv, id, col, o); return true;
 };
 // ---------- 1 体を大きく見せる（キャラ説明） ----------
-function actor(id, over) { const p = { menu: 1, bd: 9, hw: 0, cw: 0 }, r = {}, chd = CHARS.find(c => c.id === id) || CHARS[0], guns = (chd.atk | 0) === 5; return { A: new Anim(), chd, r, s: Object.assign({ vx: 0, vy: 0, f: 1, ground: true, sword: !guns, guns, shield: !chd.noShield, stun: 0, prop: PROPS[id] ? (k, B, t) => PROPS[id](k, B, t, p, r) : null }, over) }; }
+function actor(id, over) { const p = { menu: 1, bd: 9, hw: 0, cw: 0 }, r = {}, chd = CHARS.find(c => c.id === id) || CHARS[0], guns = (chd.atk | 0) === 5; return { A: new Anim(), chd, r, s: Object.assign({ vx: 0, vy: 0, f: 1, ground: true, sword: !guns && !chd.fist, guns, shield: !chd.noShield, stun: 0, prop: PROPS[id] ? (k, B, t) => PROPS[id](k, B, t, p, r) : null }, over) }; }
 function paintActor(cv, id, col, a, b, line) { const c = cv.getContext("2d"), W = cv.width, H = cv.height, s = Math.min(W / (b.l + b.r), H / (b.u + b.d)), w = (b.l + b.r) * s, h = (b.u + b.d) * s; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.translate((W - w) / 2, H - h); renderTo(c, built[id], built[id].skel.out, { main: col, glow: id === "wizard" ? "#9a4a2f" : "#38bdf8", line: line || 1 }, b, w, h); c.setTransform(1, 0, 0, 1, 0, 0); }
 // 好きな姿勢の 1 枚（over: rig3d の Anim.step に渡す状態。n: 姿勢が決まるまで進める回数）
 S.still = (cv, idx, col, b, over, n = 40, line) => { const id = IDMAP(idx), F = built[id] || buildNow(id); if (!F) return false; const a = actor(id, over); a.A.blink = 999; for (let i = 0; i < n; i++) a.A.step(F, a.s, 1); paintActor(cv, id, col, a, b, line); return true; };
@@ -167,8 +189,8 @@ S.still = (cv, idx, col, b, over, n = 40, line) => { const id = IDMAP(idx), F = 
 let show = null; S.show = (cv, idx, col, b) => { const id = IDMAP(idx); if (S.failed(idx)) return false; show = Object.assign(actor(id), { cv, id, col, b, t: 0, acc: 0 }); return true; }; S.showHit = () => { if (show) show.t = 170; };
 function showTick(dt) {
   const w = show; if (!w.cv.isConnected) { show = null; return; } w.acc += dt; if (w.acc < 1.6) return; const F = built[w.id] || buildNow(w.id); if (!F) return;
-  const ak = ATKS[w.chd.atk | 0] || ATKS[0], st = Math.min(4, w.acc); w.acc = 0; w.t += st; const a = Math.floor(w.t - 170); w.s.atk = null; w.s.shout = 0;
-  if (a > ak.total) w.t = 0; else if (a > 0) { const act = a >= ak.on && a <= ak.off, T = w.T || (w.T = {}); T.ext = swordTip(a, ak); T.h = 30 - (ak.lowY || 0); T.wind = a < ak.on; T.act = act; T.back = false; T.charge = false; T.k = T.wind ? Math.min(1, a / ak.on * 1.5) : act ? 1 : clamp(1 - (a - ak.off) / Math.max(1, ak.total - ak.off), 0, 1); w.s.atk = T; w.s.shout = act; }
+  const ak = ATKS[w.chd.atk | 0] || ATKS[0], st = Math.min(4, w.acc); w.acc = 0; w.t += st; const a = Math.floor(w.t - 170); w.s.atk = null; w.s.shout = 0; w.s.pose = w.chd.fist ? FIST_IDLE : null; if (a === 1 || (a > 0 && !(w.fa > 0))) w.fn = (w.fn | 0) + 1; w.fa = a;
+  if (a > ak.total) w.t = 0; else if (a > 0) { const act = a >= ak.on && a <= ak.off, T = w.T || (w.T = {}); T.ext = swordTip(a, ak); T.h = 30 - (ak.lowY || 0); T.wind = a < ak.on; T.act = act; T.back = false; T.charge = false; T.k = T.wind ? Math.min(1, a / ak.on * 1.5) : act ? 1 : clamp(1 - (a - ak.off) / Math.max(1, ak.total - ak.off), 0, 1); w.s.atk = T; w.s.shout = act; if (w.chd.fist) { w.s.pose = fistPose(a, ak, w.fn, true); w.s.atk = null; } }
   w.A.step(F, w.s, st); paintActor(w.cv, w.id, w.col, w, w.b);
 }
 const fitBox = (F, b, W, H) => { const u = clamp(topOf(F) + 2, 62, 84), v = u + b.d, h = v * W / H / 2; return { l: h, r: h, u, d: b.d }; };   // 頭のてっぺん（帽子）に合わせて、顔をできるだけ大きく

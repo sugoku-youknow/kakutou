@@ -17,8 +17,8 @@
 <title>シールドファイト</title>
 <!-- 3D の部品は、順番待ちにせず、最初からいっしょに読み込む（2026-12-28。rig3d などの ?v= を変えたら、ここもそろえる） -->
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
-<link rel="modulepreload" href="rig3d.js?v=3">
-<link rel="modulepreload" href="fighters3d.js?v=3">
+<link rel="modulepreload" href="rig3d.js?v=4">
+<link rel="modulepreload" href="fighters3d.js?v=4">
 <link rel="modulepreload" href="props3d.js?v=1">
 <style>
   html,body{margin:0;height:100%;background:#23262e;color:#e5e7eb;font-family:system-ui,"Yu Gothic",sans-serif;overflow:hidden}
@@ -551,9 +551,9 @@
 <script src="../party-beacon.js?v=18"></script>
 <script src="../ykg-ui.js?v=1"></script>
 <script src="../ykg-emote.js?v=1"></script>
-<script src="fx2.js?v=3"></script>
+<script src="fx2.js?v=4"></script>
 <script src="stages.js?v=1"></script>
-<script type="module" src="look3d.js?v=3" onerror="sf3dFailed()"></script>
+<script type="module" src="look3d.js?v=4" onerror="sf3dFailed()"></script>
 <script>window.YkgUI||(window.YkgUI={active:false,icon:k=>({menu:"≡",back:"←",snd:"♪",mute:"×",help:"?"}[k]||""),menuButton(o){const b=document.createElement("button");b.type="button";b.className="yu-mb";b.style.cssText="position:absolute;left:8px;top:8px;width:46px;height:44px;z-index:5;pointer-events:auto;color:#222;background:#fff;border:2px solid #222;border-radius:8px;font:900 24px/1 sans-serif";b.textContent="≡";b.onclick=()=>o.onTap();return b},corner(){const d=document.createElement("div");d.refresh=()=>{};return d},open(o){const x=o.items&&o.items.exit;setTimeout(()=>{const y=confirm("退出しますか？");if(o.onClose)o.onClose(y?"move":"resume");if(y&&x)x()},0)},close(){}})</script>
 <script>
 "use strict";
@@ -749,6 +749,13 @@ const KN_FULL = 60, KN_TIP = 0.55, KN_TIP_MUL = 1.35;
 const TSUBAME_AK = ATKS.length;
 ATKS.push({ total: 42, on: 14, off: 22, reach: 58, frac: 0.7, ang: 45, disarm: true });
 const DISARM_F = 180;
+// 格闘家のスキル（2026-12-29）: ft 1 = 横の突進蹴り / 2 = 上の昇り蹴り / 3 = 下のかかと落とし。lift・dive: 当たり始めるころの、自分の上がる・下りる速さ
+const FT_AK = ATKS.length, FT_N = 3;
+ATKS.push({ total: 44, on: 17, off: 27, reach: 40, dash: 13, dashFrom: 15, dashTo: 25, frac: 0.9, stop: true, ang: 35, ft: 1 });
+ATKS.push({ total: 46, on: 16, off: 26, reach: 36, frac: 0.85, ang: 78, lowY: -12, lift: 12.5, ft: 2 });
+ATKS.push({ total: 46, on: 19, off: 27, reach: 40, frac: 0.95, ang: 50, lowY: 4, dive: 9, ft: 3 });
+// ミツバのスキル「三日月とばし」: 縦 SL_H×2 の斬撃が前へ飛ぶ。最初に当たった人か盾で消える
+const SL_V = 11, SL_RANGE = 540, SL_H = 27, SL_W = 12, SL_FRAC = 0.8;
 const BZ_HEAL = 2;   // バーサーカーのパッシブ: 通常攻撃を相手の体に当てるたびに、自分の % がこれだけ減る（2026-11-22）
 // 連打コンボ（2026-12-28）: 通常攻撃（剣・槍・インク。地上と空中）が敵の体に当たると、敵は遠くへ飛ばずにひるみ、当たり判定が終わったところから、次の攻撃・ジャンプ・スキルへ続けられる（p.cx）。
 //   地上: 1・2 発目 = その場でひるむ / 3 発目 = 真上へ打ち上げる → ジャンプして空中攻撃。敵が続けて受けた数（t.cmb）が CMB_MAX 発目の通常攻撃は、ふつうに吹っ飛ばして終わる（無限に続かない）
@@ -780,12 +787,13 @@ const cmbKind = (ak, ground) => ak === 0 || ak === 2 ? 1 : ak === 5 ? (ground ? 
 const CN_CMB_D = 170, CMB_KEEP = 15;                                          // 動けるようになってから、受けた数を覚えておく長さ（切れる瞬間に当て直して、上限を超えて続けられないように）
 const comboN = t => (t.cmb | 0) - (t.cmS | 0);                // いま続けて受けている通常攻撃の数（cmb: 全部の当たり / cmS: スキルの当たり）
 const cmbHeld = t => t.s > 0 || t.fz > 0 || t.hd > 0 || t.yk > 0 || t.mb > 0;   // 動けない間
-const cmbLen = p => chOf(p).id === "nao" ? 4 : 3;             // 地上の連打の長さ（最後の 1 発で打ち上げる）
+const cmbLen = p => { const id = chOf(p).id; return id === "mitsuba" ? 5 : id === "nao" ? 4 : 3; };   // ミツバは 5 発（1 発は MT_LIGHT 倍に軽い）
+const MT_LIGHT = 0.7;             // 地上の連打の長さ（最後の 1 発で打ち上げる）
 const inRoom = (p, t) => { if (chOf(p).id !== "swapper" || p.isClone) return false; const z = zoneOf(p); return !!z && inZone(z, p) && inZone(z, t); };   // スワッパー: 自分のゾーンの中に 2 人ともいる
 const cmbCap = (p, t) => {                                    // 上限: 混ぜた種類の数で決まる。スキルをコンボに使えないキャラは、ジャンプだけで両方混ぜたことになる
   const id = chOf(p).id, q = (t.cmQ | 0) | ((t.cmU | 0) > (t.cmV | 0) ? 2 : 0), k = q === 3 || (q && !CMB_WHEN[id]) ? 2 : q ? 1 : 0;
   if (inRoom(p, t)) return CMB_ROOM_CAP[k];
-  return CMB_CAP[k] + (id === "nao" || (k && (id === "normal" || (id === "monado" && p.mnA === 1))) ? 1 : 0);   // なお・ノーマルと、モナドの翔は 1 発多い
+  return CMB_CAP[k] + (id === "mitsuba" ? 2 : id === "nao" || (k && (id === "normal" || (id === "monado" && p.mnA === 1))) ? 1 : 0);   // なお・ノーマルと、モナドの翔は 1 発多い
 };
 // 次に当たる通常攻撃が、締めになるか（kind: 1 地上 / 2 空中）
 function cmbLast(p, t, kind) {
@@ -1174,6 +1182,15 @@ const CHARS = [
   { id: "gunman", name: "ガンマン", A: 2, D: 2, S: 3, tag: "カンを投げて、撃って飛ばし、当てて爆発させる",
     skill: { name: "カン投げ", cd: 3, cdText: "3秒（カンがなくなってから）",
       text: "押すと自分のすぐ前にカンを放り投げる。カンがある間にもう一度押すと、銃で撃ってカンを斜め上へ飛ばす（クールタイムなし。飛ぶ向きはカンを投げたときに向いていた方）。自分の通常攻撃でカンを叩くと、叩いた向きへまっすぐ飛ぶ（撃った回数に数える）。撃って飛ばしたカンが相手に当たると爆発する。8回撃つか、投げてから6秒たっても爆発する（爆発は盾が効かない）。銃の弾は人には当たらない" } },
+  // 36・37 体目。2026-12-29
+  { id: "fighter", name: "格闘家", A: 2, D: 2, S: 4, tag: "3つの蹴りを使い分けて、コンボをつなぐ", fist: true,
+    skill: { name: "蹴り技", cd: 2, cdText: "2秒（コンボ中はなし）",
+      text: "押した向きで技が変わる。横: 前へ突き進む突進蹴り。上: 跳び上がりながら蹴る昇り蹴り。下: かかと落とし（空中の相手を地面へたたきつける）。スマホはスキルボタンを押してその向きへ指をすべらせる。キーボードは方向キーを押しながらスキル。向きを入れないと突進蹴り。コンボ中は待ち時間なしで、3つの技を1回ずつ使える（使った技の向きを押すと、残っている技が出る）" },
+    auto: "素手: 剣を持たずに、パンチと蹴りで戦う。ツバメ返しで武器を奪われない" },
+  { id: "mitsuba", name: "ミツバ", A: 1, D: 2, S: 5, tag: "両手としっぽの3本の刀で、手数で押す",
+    skill: { name: "三日月とばし", cd: 3,
+      text: "3本の刀を同時に振って、三日月の形の斬撃を前へまっすぐ飛ばす。縦に大きいので、跳んでいる相手にも当たりやすい。盾で防がれる" },
+    auto: "三刀流: 攻撃だけの連打が5発まで続く（ほかのキャラは3発ほど）。そのかわり1発は軽い" },
 ];
 const chOf = p => CHARS[p.ch] || CHARS[0];
 // もとの性能（リバーシは今の形態の値。分身は分身の性能）
@@ -1605,6 +1622,34 @@ function foeSide(p) {                         // いちばん近い（生きて�
   return best ? Math.sign(ecx(best) - ecx(p)) : 0;
 }
 function cmbClear(p) { p.cmb = p.cmR = p.cmQ = p.cmV = p.cmF = p.cmS = p.cmU = p.cmK = p.cmL = p.cq = p.cnx = p.cmg = p.ykC = p.grUp = p.vbC = p.rwA = p.cmC = p.tpN = p.lnc = 0; p.cmO = -1; p.cmT = p.tpT = null; }
+// ミツバ: 斬撃を飛ばす
+function flySlash(p, y) {
+  const x = ecx(p) + p.f * 22 * szOf(p); if (y === undefined) y = ecy(p);
+  game.pj.push({ k: 11, x, y, vx: p.f * SL_V, vy: 0, own: p.own, t: 0, d: 0 }); emit("slf", x, y, p.f);
+}
+// 格闘家: 押した向き（スライド、なければ方向キー）を覚える。ftK: 0 なし / 1 横 / 2 上 / 3 下
+function ftAim(p, inp, u, d, dir) {
+  const ai = (inp >> AIM_SHIFT) & 63;
+  if (ai) { const th = (ai - 1) * 2 * Math.PI / AIM_N, x = Math.cos(th), y = Math.sin(th); p.ftK = Math.abs(y) > Math.abs(x) ? (y < 0 ? 2 : 3) : 1; p.ftX = p.ftK === 1 ? Math.sign(x) : 0; }
+  else { p.ftK = u ? 2 : d ? 3 : dir ? 1 : 0; p.ftX = dir; }
+}
+const ftBits = (k, f) => (((k === 2 ? 24 : k === 3 ? 8 : f > 0 ? 0 : 16) + 1) << AIM_SHIFT) | (1 << MAG_SHIFT);   // CPU 用: その技の向きへスライドした入力
+const ftUsed = t => (t.cmU | 0) > 0 ? t.cmW | 0 : 0;   // この相手へのコンボで、もう使った技（2 進の印）
+// コンボ中に出す技: 押した向きの技。使っていたら（向きを入れていなければ）残っている技
+function ftPick(p, t) {
+  const u = ftUsed(t), w = p.ftK | 0;
+  if (w && !(u & 1 << w)) return w;
+  return (p.ground ? [1, 2, 3] : [3, 2, 1]).find(k => !(u & 1 << k)) || 0;
+}
+// 格闘家の蹴りが体に当たったあと。u0: 当たる前に、コンボで当てていたスキルの数
+function ftHit(p, t, k, u0) {
+  const fl = floorOf(t);
+  if ((t.cmU | 0) > u0) {
+    t.cmW = (u0 > 0 ? t.cmW | 0 : 0) | 1 << k;
+    if (k === 2) { p.vy = -11; p.ground = false; }
+    if (k === 3 && fl && t.y + phOf(t) < fl.y - 4) cmbCarry(p, t, t.x, fl.y - phOf(t), 5, LK.ft3.s);   // 足場の上なら、地面へたたきつける（崖の外では落とさずに浮かせる）
+  } else if (k === 3 && fl && t.s > 0 && t.y + phOf(t) < fl.y - 30 && Math.abs(t.vx) < CMB_KO_M) { t.vy = 12; t.vx *= 0.5; }
+}
 function useSkill(p) {                       // 押した瞬間に発動するスキル
   const id = chOf(p).id;
   if (id === "samurai") {
@@ -1648,6 +1693,11 @@ function useSkill(p) {                       // 押した瞬間に発動する�
     p.gr = 1; p.grT = null; p.grH = 0; p.grD = 0; p.f0 = p.f; p.s = 0;
   } else if (id === "cf") {                    // ムーンサルト: 当たっても外れても、クールタイムは同じ
     p.ws = SK_WIND; p.wsK = 1;
+  } else if (id === "fighter") {               // 蹴り技: 押した向きで 3 つ。左右を入れていれば、その向きへ
+    if (p.ftX) p.f = p.ftX;
+    p.a = 1; p.ak = FT_AK + (p.ftK || 1) - 1; p.hit = []; p.s = 0; p.ftK = 0;
+  } else if (id === "mitsuba") {               // 三日月とばし: 構えてから飛ばす
+    p.ws = SK_WIND; p.wsK = 4;
   } else if (id === "camp") {                  // ウルトラショット: 傘は閉じる。少し後ろへ下がる
     p.um = 0; p.vx -= p.f * 3;
     game.pj.push({ k: 9, x: ecx(p) + p.f * 30, y: p.y + 26, vx: p.f * US_V, vy: 0, own: p.own, t: 0, d: 0 });
@@ -2745,8 +2795,12 @@ function physics(p, inp, neutral) {
     else { const vy = (d ? 1 : 0) - (u ? 1 : 0), n = Math.hypot(dir, vy) || 1; p.tpAx = dir / n; p.tpAy = vy / n; p.tpM = 0; }
   }   // 離したフレームは、直前の向きのまま（指を離すとスライドも消えるため）
   if (tpAim) p.bu = 0;
+  const ftOn = chd.id === "fighter" && !p.isClone && !neutral;
+  if (ftOn && (krise || (kin && p.bk > 0))) ftAim(p, inp, u, d, dir);
   const mnAim = chd.id === "monado" && !p.isClone && !neutral && !!kin;   // モナドアーツ: スキルを押している間（漢字を選んでいる）
-  if (!u) p.mnUp = 0;                              // キーボードで↑（ジャンプ）を押して漢字を選んだら、離すまで跳ばない
+  const ftUp = ftOn && krise && u && !((inp >> AIM_SHIFT) & 63) && (p.kc === 0 || (p.cq > 0 && p.s <= 0 && p.fz <= 0 && comboCan(p, comboTgt(p), "fighter")));   // 格闘家: ↑ を押しながらスキルを押した瞬間 = 昇り蹴り。↑ を離すまで跳ばない（技が出ないときや、スキルを押したままのときは、ふつうに跳べる）
+  if (ftUp) p.bu = 0;
+  if (!u) p.mnUp = 0; else if (ftUp) p.mnUp = 1;                              // キーボードで↑（ジャンプ）を押して漢字を選んだら、離すまで跳ばない
   if (chd.id === "monado" && !p.isClone && !predicting) {
     const lk = p.s > 0 && p.cmL;                   // コンボ中: 選んでいた漢字は取り消し（離しても発動しない）
     if (lk) { p.mnH = 0; p.mnB = -1; p.mnS = -1; }
@@ -2768,7 +2822,7 @@ function physics(p, inp, neutral) {
   }
   let noAtk = 0;                                 // 1 = 攻撃を待つ / 2 = コンボ用のスキルを出した。コンボ中にスキルを押した: 連打で押していた攻撃より、スキルを先に出す
   if (p.a > 0 && p.s <= 0 && p.fz <= 0 && ((p.cx && p.a > (ATKS[p.ak] || ATKS[0]).off) || (cT && p.cmg === 1 && p.a < (ATKS[p.ak] || ATKS[0]).on && p.bk > 0))) {   // 連打しすぎて次の攻撃が始まっていても、当たる前ならスキルに変えられる
-    const wu = !p.cx || p.a < (ATKS[p.ak] || ATKS[0]).on, kp = kpress && sk && chd.id !== "monado" && (p.kc === 0 || chd.id === "spider");
+    const wu = !p.cx || p.a < (ATKS[p.ak] || ATKS[0]).on, kp = kpress && sk && chd.id !== "monado" && (p.kc === 0 || chd.id === "spider" || (ftOn && comboCan(p, cT, "fighter")));
     if (wu ? kp && comboCan(p, cT, chd.id) : upress || kp || (apress && (!cT || cmbReady(p, cT)))) { p.a = 0; p.ak = 0; p.cd = 0; p.sl = 0; p.cx = 0; p.ahit = 0; p.chn = 0; p.cmg = 0; }
   }
   if (cT && kpress && sk && !predicting && p.a === 0 && p.gr === 0 && p.vbT === 0 && p.wb === 0 && p.srT === 0 && p.ws === 0 && p.cn === 0 && p.rw === 0 && p.mc === 0) {
@@ -2796,7 +2850,7 @@ function physics(p, inp, neutral) {
     p.vx *= p.ground ? 0.8 : 0.985; p.ks = 0;
   } else if (p.ws > 0) {                         // スキルの構え（CF のムーンサルト・ヤニ猫の臭い息）: 終わったら出す
     p.vx *= p.ground ? 0.7 : 0.97;
-    if (--p.ws === 0) { if (p.wsK === 1) cfMoonsault(p); else if (p.wsK === 2) badBreath(p); else if (p.wsK === 3) pluckDwarf(p); }
+    if (--p.ws === 0) { if (p.wsK === 1) cfMoonsault(p); else if (p.wsK === 2) badBreath(p); else if (p.wsK === 3) pluckDwarf(p); else if (p.wsK === 4) flySlash(p); }
   } else if (p.gr > 0) {                         // つかみ（ダッシュしてつかむ・持ち上げている）
     grabStep(p, inp);
   } else if (p.vbT > 0) {                        // 吸血鬼: 噛みついている間は動けない
@@ -2908,7 +2962,10 @@ function physics(p, inp, neutral) {
       p.vx = p.f * ak.dash;
       if (ak.stop) p.vx = dashStop(p, p.vx);
       if (ak.hover && !p.ground) p.vy = Math.min(p.vy, 1);
+      if (ak.ft && !p.ground) p.vy = Math.min(p.vy, 0.5);
     } else if (ak.stop && p.a > ak.dashTo && p.vx * p.f > 0) p.vx = dashStop(p, p.vx);   // 踏み込みのあとの惰性でも、敵の体にめりこまない（向きが逆・0 のときはそのまま）
+    if (ak.lift && p.a === ak.on - 1 && p.cmg !== 2) { p.vy = -ak.lift; p.ground = false; }   // 昇り蹴り
+    if (ak.dive && p.a === ak.on && p.cmg !== 2 && !p.ground) p.vy = Math.max(p.vy, ak.dive);   // かかと落とし
     if (p.a > ak.total) { p.a = 0; p.ak = 0; p.cd = ak.cd !== undefined ? ak.cd : ATK_COOLDOWN; p.wa = 0; p.sl = p.ahit ? 0 : ak.total + 2 * (ak.total - ak.off); }   // 当てたときは盾がすぐ戻る   // sl: 盾が戻るまで（2026-11-21: 押してから盾が戻るまでを、その前の 2 倍に。通常攻撃は 45 → 90 フレーム）   // スパッタリーは攻撃後の待ちも半分
   }
   if (p.cd > 0) p.cd--;
@@ -3016,7 +3073,7 @@ function comboHit(att, t, o) {
   if (cmbLast(att, t, o.cmb)) { t.cmF = 1; o.frac = att.msA ? CMB_MSW : 1; o.ang = 45; o.dmf = CMB_END_DM * up; return 0; }
   t.cmR = (t.cmR | 0) + 1;
   const L = cmbLen(att), n = Math.min(L - 1, att.chn | 0), last = n >= L - 1;
-  o.dmf = (o.cmb === 2 ? CMB_AIR_DM : CMB_DM[last ? 2 : Math.min(1, n)]) * up * (o.umb ? 0.5 : 1) * (comboN(t) >= 5 ? CMB_LATE_DM : 1);
+  o.dmf = (chOf(att).id === "mitsuba" ? MT_LIGHT : 1) * (o.cmb === 2 ? CMB_AIR_DM : CMB_DM[last ? 2 : Math.min(1, n)]) * up * (o.umb ? 0.5 : 1) * (comboN(t) >= 5 ? CMB_LATE_DM : 1);
   return o.cmb === 2 ? 3 : last ? 2 : 1;
 }
 // 当てたあと: knock で決まった飛び方を、ひるみ・打ち上げに置きかえる（返り値 false = 強い 3 発目なので、ふつうの吹っ飛ばしのまま）
@@ -3081,7 +3138,7 @@ function cmbEasy(p, t, id, krise, arise) {
   // スキル: コンボの中で使えないもの・もう使ったもの・待ち時間中なら、攻撃として扱う（騎士の構えなどで、コンボが切れないように）
   if (id === "teleporter" && p.bk > 0 && p.a > 0 && p.a <= (ATKS[p.ak] || ATKS[0]).off && cmbLast(p, t, cmbKind(p.ak, p.ground))) p.bk = INPUT_BUF;   // テレポーター: 締めが当たる少し前に押したスキルは、追撃のために覚えておく
   else if (p.bk > 0 || krise) {
-    const wait = id === "spider" ? p.wk[p.ground ? 1 : 2] > 0 : id === "gunman" ? p.kc > 0 && !canOf(p) : id === "hadou" ? p.kc > 0 && !p.hw : p.kc > 0;
+    const wait = id === "spider" ? p.wk[p.ground ? 1 : 2] > 0 : id === "gunman" ? p.kc > 0 && !canOf(p) : id === "hadou" ? p.kc > 0 && !p.hw : id === "fighter" ? false : p.kc > 0;
     if (id === "monado") { if (krise && U > 0) p.ba = CMB_BUF; }
     else if (!w || U >= (id === "villager" ? 2 : w[2]) || wait) { p.bk = 0; p.ba = CMB_BUF; }
   }
@@ -3131,6 +3188,8 @@ const LK = {   // fr: % が高くてもつながる（相手を運ぶ・止め�
   cf: { vx: 0, vy: 13.5, s: 62, dm: 8, fr: 1 }, splat: { vx: 8, vy: 2, s: 24, dm: 3, n: 2, fr: 1 }, splat2: { vx: 1, vy: 12, s: 58, dm: 6, n: 2 },
   camp: { vx: 1, vy: 11, s: 58, dm: 6 }, killua: { vx: 0, vy: 0, s: 46, dm: 3, nx: 2, fr: 1 }, villager: { vx: 0, vy: 11, s: 62, dm: 8, n: 2 }, axe: { vx: 1.5, vy: 4, s: 50, dm: 8, n: 2 },
   kobito: { vx: 0.6, vy: 4, s: 46, dm: 1, n: 3, fr: 1 }, gunman: { vx: 1, vy: 11, s: 56, dm: 8 },
+  ft1: { vx: 8, vy: 4, s: 46, dm: 4, n: 3, nx: 1, fr: 1 }, ft2: { vx: 1, vy: 12.5, s: 56, dm: 4, n: 3, nx: 9, fr: 1 }, ft3: { vx: 0.5, vy: 7, s: 46, dm: 5, n: 3, nx: 1, fr: 1 },   // 格闘家の 3 つの蹴り（3 つで 1 回ずつ）
+  mitsuba: { vx: 3, vy: 5, s: 50, dm: 5, nx: 3, fr: 1 },
 };
 const linkOk = (own, t, n) => !!t.cmL && t.cmb > 0 && t.cmO === own && cmbHeld(t) && (t.cmU | 0) < n && !untouchable(t);
 const kbOf = (p, t, frac) => KNOCK_BASE * atkMul(effA(p)) * defMul(effD(t)) * frac * dmgMul(t) * windKb(t) * mnMul(p, "kd") * mnMul(t, "kt");   // 飛ばす強さ（knock と同じ式）
@@ -3192,6 +3251,12 @@ function comboSkill(p, t, id) {
     if (U > 0 || (!p.hw && p.kc > 0)) return false;
     p.f = sg; p.hw = Math.max(HW_MIN, p.hw); fireHadou(p);
     const b = game.pj[game.pj.length - 1]; b.y += Math.max(-80, Math.min(80, ecy(t) - b.y));
+    return true;
+  }
+  if (id === "fighter") {                      // 押した向きの蹴り。待ち時間なしで、3 つを 1 回ずつ
+    const k = U < FT_N && dx < 260 && dy < 190 ? ftPick(p, t) : 0;
+    if (!k) return false;
+    use(); swing(FT_AK + k - 1, 7); p.ftK = 0;
     return true;
   }
   if (p.kc > 0) return false;
@@ -3290,6 +3355,9 @@ function comboSkill(p, t, id) {
   } else if (id === "camp") {
     if (U > 0) return false;
     p.f = sg; useSkill(p); const b = game.pj[game.pj.length - 1]; b.y += Math.max(-80, Math.min(80, ecy(t) - b.y));
+  } else if (id === "mitsuba") {               // 構えなしで、相手の高さへ斬撃を飛ばす
+    if (U > 0 || dx > 420) return false;
+    use(); flySlash(p, ecy(p) + Math.max(-90, Math.min(90, ecy(t) - ecy(p))));
   } else if (id === "killua") {                // 空中: 相手の真上からカミナリを落として、地面にたたきつける
     const fl = floorOf(t);
     if (p.ground || !fl || p.kz < KL_NK_COST || !linkTo(p, t, "killua", t.x, fl.y - phOf(t), 5)) return false;
@@ -3322,9 +3390,10 @@ function comboSkill(p, t, id) {
 // いまスキルを押したら、コンボ用のスキルが出そうか（連打で始まった次の攻撃を、当たる前にやめてスキルに変えるとき）
 function comboCan(p, t, id) {
   const w = CMB_WHEN[id];
-  if (!w || (t.cmU | 0) >= w[2]) return false;
+  if (!w || !t || (t.cmU | 0) >= w[2]) return false;
   if (id === "spider") return p.wk[p.ground ? 1 : 2] === 0;
   if (id === "gunman") return !!canOf(p);
+  if (id === "fighter") return true;
   if (id === "killua") return !p.ground && p.kc === 0 && p.kz >= KL_NK_COST;
   if (id === "hadou") return p.hw > 0 || p.kc === 0;
   if (id === "wizard") return p.bd > 0;
@@ -3335,7 +3404,7 @@ function comboCan(p, t, id) {
 // CPU がスキルでつなぐとき: [通常攻撃を何発当てたあとか, 空中にいるときだけか, 1 コンボに何回まで]
 const CMB_WHEN = { bomber: [2, 0, 1], samurai: [2, 0, 1], archer: [2, 0, 2], teleporter: [3, 0, 1], berserker: [2, 0, 1], ghost: [2, 0, 1], giant: [2, 0, 1], copern: [2, 0, 1], okure: [4, 1, 1], clock: [4, 1, 1],
   swapper: [2, 0, 1], wrestler: [2, 0, 1], tengu: [3, 0, 1], boomer: [1, 0, 1], lancer: [3, 0, 1], spider: [4, 1, 2], xbow: [1, 0, 1], gobg: [2, 0, 1], wizard: [2, 0, 1], yaku: [2, 0, 1], yani: [2, 0, 1], vamp: [3, 0, 1],
-  hadou: [2, 0, 1], gambler: [3, 0, 1], cf: [2, 0, 1], splat: [2, 0, 1], camp: [1, 0, 1], killua: [4, 1, 1], villager: [2, 0, 1], kobito: [2, 0, 3], gunman: [3, 0, 1] };
+  hadou: [2, 0, 1], gambler: [3, 0, 1], cf: [2, 0, 1], splat: [2, 0, 1], camp: [1, 0, 1], killua: [4, 1, 1], villager: [2, 0, 1], kobito: [2, 0, 3], gunman: [3, 0, 1], fighter: [2, 0, 3], mitsuba: [3, 0, 1] };
 const linkTo = (p, t, key, x, y, n) => link(p, t, key) && (cmbCarry(p, t, x, y, n, LK[key].s), true);
 // 相手の真下の足場（なければ null）
 const floorOf = t => { let b = null; for (const q of platforms()) if (ecx(t) > q.x + 4 && ecx(t) < q.x + q.w - 4 && q.y >= t.y + phOf(t) - 6 && (!b || q.y < b.y)) b = q; return b; };
@@ -3838,10 +3907,12 @@ function hitsOf(p, list) {
       else {
         const o = atkOpts(p, ak, hf, t, hf > 0 ? p.x + PLW * sz : p.x, reach), cn0 = t.cn > 0;
         if (!p.isClone) o.cmb = cmbKind(p.ak, p.ground);
-        o.lk = p.isClone ? "copern" : ak.disarm ? "samurai" : p.ak === 3 ? "lancer" : p.ak === AXE_AK ? "axe" : undefined;
+        o.lk = p.isClone ? "copern" : ak.disarm ? "samurai" : p.ak === 3 ? "lancer" : p.ak === AXE_AK ? "axe" : ak.ft ? "ft" + ak.ft : undefined;
+        const u0 = t.cmU | 0;
         strike(p, t, o);
+        if (ak.ft && t.al && t.s > 0 && (t.s !== hs0 || t.dm !== hd0)) ftHit(p, t, ak.ft, u0);
         if (o.tip) emit("tip", ecx(t), ecy(t), hf);                   // 騎士: 先端で当てた
-        if (ak.disarm && !cn0 && t.al) {                              // ツバメ返し: 盾で受けられても、剣を奪う（騎士のカウンターには返される）
+        if (ak.disarm && !cn0 && t.al && !(chOf(t).fist && !t.isClone)) {                              // ツバメ返し: 盾で受けられても、剣を奪う（騎士のカウンターには返される）
           t.nsw = DISARM_F; if (t.a > 0 && t.ak !== IAI_AK) { t.a = 0; t.ach = 0; }
           emit("dsa", ecx(t), t.y + 20, hf);
         }
@@ -4038,6 +4109,18 @@ function updateProjectiles(list) {
       if (best) { if (o) strike(o, best, { dir, frac: hwFrac(b.pw), recoil: false, lk: "hadou", lkd: 5 + 6 * b.pw }); gone = true; }
       else if (hitObjs(b.own, b.x - r, b.y - r, b.x + r, b.y + r, null, false, CB_PAD)) gone = true;
       if (gone || b.d >= HW_RANGE || b.x < KO_L - 60 || b.x > KO_R + 60) { game.pj.splice(i, 1); emit("hwx", b.x, b.y, Math.round(b.pw * 10) / 10); }
+    } else if (b.k === 11) {                                 // ミツバの斬撃: 真横へ飛び、最初に当たった人（盾なら盾）で消える
+      const o = game.p[b.own], dir = Math.sign(b.vx) || 1, x0 = b.x;
+      b.x += b.vx; b.d += Math.abs(b.vx);
+      const xa = Math.min(x0, b.x) - SL_W, xb = Math.max(x0, b.x) + SL_W;
+      let gone = false, best = null, bd = 1e9;
+      for (const e of list) {
+        if (ally(e.own, b.own) || !e.al || untouchable(e) || hbR(e) < xa || hbL(e) > xb || e.y > b.y + SL_H || e.y + phOf(e) < b.y - SL_H) continue;
+        const d = dir * (ecx(e) - b.x); if (d < bd) { bd = d; best = e; }
+      }
+      if (best) { if (o) strike(o, best, { dir, frac: SL_FRAC, recoil: false, lk: "mitsuba" }); gone = true; }
+      else if (hitObjs(b.own, xa, b.y - SL_H, xb, b.y + SL_H, null, false, CB_PAD)) gone = true;
+      if (gone || b.d >= SL_RANGE || b.x < KO_L - 60 || b.x > KO_R + 60) { game.pj.splice(i, 1); emit("slx", b.x, b.y, dir, gone ? 1 : 0); }
     } else if (b.k === 5) {                                  // 魔法使いの魔法: 真横へ飛ぶ。射程を過ぎたら消える。究極魔法は人を貫通する
       const M = MAGIC[b.lv - 1] || MAGIC[0], o = game.p[b.own], dir = Math.sign(b.vx) || 1;
       const ox = b.x;
@@ -4402,6 +4485,11 @@ function aiSkill(c, t, X, B) {                         // スキルを使うな�
       if (!g) return c.kz >= KL_NK_COST && t.y + phOf(t) > c.y + phOf(c) - 10 && Math.abs(ecx(t) - ecx(c)) < KL_NK_W / 2 + 10 ? KEY.k : 0;
       if (!c.kr) return c.kz >= 60 && gap < 320 ? KEY.k : 0;
       return gap > 480 || c.kz < 10 ? KEY.k : 0;
+    case "fighter":                                                                                                     // 上にいる敵へ昇り蹴り / 空中で下の敵へかかと落とし / 前の敵へ突進蹴り
+      if (dyFeet < -40 && dyFeet > -150 && gap < 50) return KEY.k | ftBits(2, sgn);
+      if (!g && dyFeet > 0 && dyFeet < 90 && gap < 30) return KEY.k | ftBits(3, sgn);
+      return g && face && sameLevel && aiRoom(c, 170) && gap > 50 && gap < 150 && t.a === 0 ? KEY.k | ftBits(1, sgn) : 0;
+    case "mitsuba": return face && Math.abs(dyFeet) < 40 && gap > 60 && gap < SL_RANGE - 60 ? KEY.k : 0;                    // 前の敵へ斬撃を飛ばす
     case "yaku": return g && sameLevel && t.ground && gap > 40 && gap < 220 ? KEY.k : 0;                                       // 敵が来る道の足もとに注射器を落とす
     case "yani": { const hy = c.y + 22 * szOf(c); return face && hy + 20 >= t.y && hy - 20 <= t.y + phOf(t) && gap <= BREATH_W - 30 && t.s === 0 ? KEY.k : 0; }   // 息の雲が届く距離の敵へ                                                         // 地上の敵が近いとき、手下を呼ぶ
     case "lancer": return g && face && aiRoom(c, 170) && sameLevel && shieldUp(t) && tFaces && gap >= 80 && gap <= 200 ? KEY.k : 0;              // 盾で待つ敵へ、突進して盾を割る
@@ -4741,7 +4829,7 @@ function aiCombo(c, inp) {
   if (c.gr > 0 || c.vbT > 0 || c.wb > 0 || c.srT > 0 || c.rw > 0 || c.mc > 0) return 0;
   const dx = ecx(t) - ecx(c), sg = Math.sign(dx) || c.f, sd = (pwOf(c) + pwOf(t)) / 2, to = sg > 0 ? KEY.r : KEY.l;
   const ready = c.a === 0 || (c.cx && c.a > (ATKS[c.ak] || ATKS[0]).off), W = CMB_WHEN[id];
-  if (c.cmSk && W && ready && !c.kp && (c.kc === 0 || id === "spider") && (t.cmU | 0) < (W[2] || 1) && comboN(t) >= W[0] && (!W[1] || !c.ground)) { c.cmSk--; return KEY.k; }   // スキルでつなぐ
+  if (c.cmSk && W && ready && !c.kp && (c.kc === 0 || id === "spider" || id === "fighter") && (t.cmU | 0) < (W[2] || 1) && comboN(t) >= W[0] && (!W[1] || !c.ground)) { c.cmSk--; return id === "fighter" ? KEY.k | ftBits(c.ground ? ((ftUsed(t) & 2) ? 2 : 1) : 3, Math.sign(ecx(t) - ecx(c)) || c.f) : KEY.k; }   // スキルでつなぐ
   const k = Math.abs(dx) > sd * 0.6 ? to : 0;
   if (c.ground && cmbReady(c, t)) return ready && !c.ap ? KEY.a : 0;
   if (c.ground) return ready && ecy(c) - ecy(t) > 30 ? k | KEY.u : k;                     // 打ち上げた: 跳ぶ
@@ -5626,12 +5714,16 @@ const down = new Set();                      // キーボードで押してい�
 let slide = null, aimBits = 0, slideRel = -1;
 const SLIDE_HOLD_MS = 50;
 function releaseSlide(id) {
+  if (slide && slide.ft) ftFire(id, 0);          // 格闘家: すべらせずに離した
   slide = null; slideRel = id;
   setTimeout(() => { if (slideRel !== id) return; slideRel = -1; aimBits = 0; if (touchDown.get(id) === "k") touchDown.delete(id); recalcKeys(); }, SLIDE_HOLD_MS);
 }
 const SLIDE_MIN = 18, SLIDE_FULL = 130;   // スライドとみなす長さ / これ以上動かすといちばん遠く（px）
 const myTeleporter = () => { const me = game.p[myId]; return !!me && chOf(me).id === "teleporter"; };
 const myMonado = () => isMonado(game.p[myId]);
+const myFighter = () => { const me = game.p[myId]; return !!me && me.al && chOf(me).id === "fighter"; };
+const FT_TAP_MS = 130;   // 格闘家: 指をすべらせるのを待つ長さ。すべらせるか、離すか、これだけたったら技が出る
+function ftFire(id, bits) { if (!slide || slide.id !== id || slide.sent) return; slide.sent = 1; aimBits = bits; touchDown.set(id, "k"); recalcKeys(); }
 const touchDown = new Map();                 // 画面のボタン: 指（pointerId）ごとに、押しているボタン（古い順）
 const fingerIds = new Set();                 // そのうち、指（touch）のもの。マウスとペンは入れない
 const tbEls = [...document.querySelectorAll("#touch .tb")]; let tbOn = "";
@@ -5732,6 +5824,7 @@ document.querySelectorAll(".tb").forEach(el => {
   const k = el.dataset.k;
   el.addEventListener("pointerdown", e => { e.preventDefault(); if (editing) { startBtnDrag(e, k); return; } touchDown.delete(e.pointerId); touchDown.set(e.pointerId, k); if (e.pointerType === "touch") fingerIds.add(e.pointerId); else fingerIds.delete(e.pointerId);
     if (k === "k" && slideRel >= 0) { if (touchDown.get(slideRel) === "k") touchDown.delete(slideRel); slideRel = -1; aimBits = 0; }   // 前のスライドの離しを待っている間にまた押した
+    if (k === "k" && myFighter()) { try { el.setPointerCapture(e.pointerId); } catch (er) {} const q = toLocal(e.clientX, e.clientY), id = e.pointerId; slide = { id, x: q.x, y: q.y, ft: 1 }; aimBits = 0; touchDown.delete(id); el.classList.add("on"); setTimeout(() => ftFire(id, 0), FT_TAP_MS); }
     if (k === "k" && (myTeleporter() || myMonado())) { try { el.setPointerCapture(e.pointerId); } catch (er) {} const q = toLocal(e.clientX, e.clientY); slide = { id: e.pointerId, x: q.x, y: q.y }; aimBits = 0; }
     recalcKeys(); });
   // 2026-12-22: ◀ と ▶ は、指をはなさずにとなりへすべらせても切りかわる（間のすきまでは、今の向きのまま）
@@ -5743,9 +5836,11 @@ document.querySelectorAll(".tb").forEach(el => {
   if (k === "k") el.addEventListener("pointermove", e => {
     if (!slide || e.pointerId !== slide.id) return;
     const q = toLocal(e.clientX, e.clientY), dx = q.x - slide.x, dy = q.y - slide.y, m = Math.hypot(dx, dy);
+    if (slide.ft && (m < SLIDE_MIN || slide.sent)) return;
     if (m < SLIDE_MIN) aimBits = 0;
     else { const idx = ((Math.round(Math.atan2(dy, dx) / (2 * Math.PI / AIM_N)) % AIM_N) + AIM_N) % AIM_N, mag = Math.max(1, Math.min(MAG_N, Math.ceil((m - SLIDE_MIN) / (SLIDE_FULL - SLIDE_MIN) * MAG_N)));
       aimBits = ((idx + 1) << AIM_SHIFT) | (mag << MAG_SHIFT); }   // 2026-11-22 から 32 方向・15 段階
+    if (slide.ft) { ftFire(slide.id, aimBits); return; }
     recalcKeys();
   });
   ["pointerup", "pointercancel", "pointerleave"].forEach(ev => el.addEventListener(ev, e => {
@@ -6495,6 +6590,10 @@ const C = {
       eyes(c, "angry", 12, 21); line(c, "#5a3a1a", 2.5, [[24, 19], [29, 18], [34, 19]]);                               // ひげ
       box(c, "#7a5230", 9, -10, 22, 14, 5); c.fillStyle = "#3b2a1a"; c.fillRect(9.5, -1, 21, 3);                        // 帽子
     } },
+  fighter: { std: "#1f9e94", back(c) { circ(c, "#5b3a6e", 18, -8, 8); },
+    draw(c, m) { body(c, m); c.fillStyle = "#3a3350"; c.fillRect(1.5, 44, 37, 14.5); box(c, "#ff7d66", 0, 39, 40, 5, 1); c.fillStyle = "#f6dcc0"; rr(c, 11, 6, 27, 17, 5); c.fill(); c.lineWidth = 1.5; c.strokeStyle = INK; c.stroke(); eyes(c, "angry", 12, 21); mouth(c, "smile", 22, 24); box(c, "#5b3a6e", 1, -3, 37, 10, 5); box(c, "#ff7d66", 30, 28, 11, 10, 4); box(c, "#ff7d66", -3, 28, 9, 10, 4); } },
+  mitsuba: { std: "#7a4fa3", back(c) { line(c, "#e8a04c", 9, [[2, 50], [-14, 44], [-16, 28]]); line(c, "#e5e7eb", 4, [[-16, 26], [-22, -12]]); line(c, "#e5e7eb", 4, [[2, 38], [-18, 56]]); },
+    draw(c, m) { const f = "#e8a04c"; [[4, 0], [27, 0]].forEach(([x]) => { c.fillStyle = f; c.beginPath(); c.moveTo(x, 6); c.lineTo(x + 3, -14); c.lineTo(x + 11, 4); c.closePath(); c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke(); }); body(c, m); box(c, f, 1, 0, 38, 24, 8); c.fillStyle = "#fff1da"; rr(c, 16, 14, 23, 9, 4); c.fill(); eyes(c, "dot", 8, 20); c.fillStyle = INK; c.fillRect(35, 14, 4, 3); [[20, 30], [17, 35], [23, 35]].forEach(([x, y]) => { c.fillStyle = "#57b96a"; c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); }); box(c, "#57b96a", 0, 42, 40, 5, 1); } },
 };
   return {
     std: id => (C[id] || C.normal).std,
@@ -6675,11 +6774,13 @@ const CMB_GUIDE = {
   villager: ["A2 K J A2 J A4", "先に苗木を植えておく。コンボ中に水をやると、木がすぐに育って相手を真上へ飛ばす"],
   kobito: ["A2 K K J A2 J A4", "先に小人を引き抜いておく。小人がすぐに飛んで、相手に張り付いて止める。スキルは3回まで続けられる"],
   gunman: ["A3 K J A2 J A4", "先にカンを投げておく。コンボ中に撃ったカンは、相手へ向かって飛んで爆発する"],
+  fighter: ["A2 K→ A1 K↑ A1 K↓ J A3", "3つの蹴りを1回ずつはさむ。横で押し、上で浮かせ、下で地面へたたきつける。向きを入れなくても、残っている技が出る"],
+  mitsuba: ["A3 K A1 J A2 J A4", "攻撃だけでも5発続く。途中で斬撃を飛ばすと相手が浮くので、追いかけて続ける"],
 };
-const cmbSteps = s => `<div class="cs">${s.split(" ").map(q => q[0] === "J" ? `<i class="j">ジャンプ</i>` : q[0] === "K" ? `<i class="k">スキル</i>` : q === "Ah" ? `<i class="a">攻撃 長押し</i>` : `<i class="a">攻撃${q[1] > 1 ? " ×" + q[1] : ""}</i>`).join("<s></s>")}</div>`;
+const cmbSteps = s => `<div class="cs">${s.split(" ").map(q => q[0] === "J" ? `<i class="j">ジャンプ</i>` : q[0] === "K" ? `<i class="k">スキル${q.slice(1)}</i>` : q === "Ah" ? `<i class="a">攻撃 長押し</i>` : `<i class="a">攻撃${q[1] > 1 ? " ×" + q[1] : ""}</i>`).join("<s></s>")}</div>`;
 function cmbHtml(c) {
   const g = CMB_GUIDE[c.id]; if (!g) return "";
-  return `<div class="cmbg"><b>コンボ</b>${c.skill ? `<div class="cl">攻撃だけだと3発まで。ジャンプとスキルを混ぜるほど長く続く</div>${cmbSteps("A3 J A4")}<div class="cl">3つを混ぜたコンボ</div>` : ""}${cmbSteps(g[0])}<div>${esc(g[1])}</div></div>`;
+  return `<div class="cmbg"><b>コンボ</b>${c.skill ? `<div class="cl">攻撃だけだと${c.id === "mitsuba" ? 5 : 3}発まで。ジャンプとスキルを混ぜるほど長く続く</div>${cmbSteps("A3 J A4")}<div class="cl">3つを混ぜたコンボ</div>` : ""}${cmbSteps(g[0])}<div>${esc(g[1])}</div></div>`;
 }
 function paintSelect() {
   const root = ui.querySelector(".setup"); if (!root) return;
@@ -7487,7 +7588,7 @@ function updateSkillUI() {
       else if (zone) { state = "ready"; label = "入れ替え"; sec = String(Math.ceil(zone.t / 60)); }   // スワッパーの ゾーンがある間（数字は円が消えるまでの秒数）
       else if (me.ks > 0) { state = "charge"; label = "ため中"; }
       else if (id === "archer" && me.am <= 0) { state = "cool"; label = "矢なし"; ratio = 1 - me.amT / ARROW_REGEN; sec = "0"; }   // 矢がないとき: 次の 1 本までを円で出す
-      else if (me.kc > 0) { state = "cool"; ratio = Math.min(1, me.kc / (me.km || skCd(me))); sec = String(Math.ceil(me.kc / 60)); }
+      else if (me.kc > 0 && !(id === "fighter" && me.cq > 0)) { state = "cool"; ratio = Math.min(1, me.kc / (me.km || skCd(me))); sec = String(Math.ceil(me.kc / 60)); }
       else if (id === "boomer" && me.sbk > 0) { state = "cool"; label = "盾なし"; ratio = Math.min(1, me.sbk / SHIELD_BREAK_FRAMES); sec = String(Math.ceil(me.sbk / 60)); }   // 盾が壊れている間は投げられない
       else if (id === "boomer" && me.bt > 0) { state = "cool"; label = "盾なし"; ratio = Math.max(0, 1 - me.bt / BOOM_REGEN); sec = String(Math.max(1, Math.ceil((BOOM_REGEN - me.bt) / 60))); }   // 投げている間（受け止めるか、5 秒で新しい盾）
       else if (id === "bomber" && bombsOf(me).length >= bombMax()) {   // 爆弾が画面に 2 個（ラストスパート中は 4 個）: いちばん古い爆弾が爆発するまで
@@ -7735,12 +7836,11 @@ addEventListener("online", () => { if (uiKey === "title") { uiKey = ""; renderUI
 addEventListener("offline", () => { if (uiKey === "title") { uiKey = ""; renderUI(); } });
 // アップデートのお知らせ（2026-11-21 から）: この版をまだ見ていない人にだけ、開いたときに 1 回出す（localStorage の shieldfight-upnote に見た版を覚える）。
 // 次にお知らせを出すときは UPNOTE_VER を変えて、UPNOTE の中身を書きかえる
-const UPNOTE_VER = "2026-12-29";   // テレポーターの追撃・撃墜ライン・ルームの中のコンボ
+const UPNOTE_VER = "2026-12-29b";   // 格闘家・ミツバ
 const UPNOTE = [
-  ["変わったところ", [
-    "テレポーター: 吹っ飛ばした直後にスキルを押すと、追いかけて追撃できます",
-    "スワッパー: ルームの中では、攻撃だけでもコンボが長く続きます",
-    "撃墜ライン: 自分のジャンプで越えたときは、撃墜されなくなりました",
+  ["新キャラ", [
+    "新キャラ 格闘家: 横・上・下で変わる3つの蹴りで、コンボをつなぎます",
+    "新キャラ ミツバ: 3本の刀で攻撃が5発続き、斬撃を前へ飛ばします",
   ]],
 ];
 function showUpnote() {
@@ -7870,7 +7970,8 @@ function fxEvent(e) {
     else if (id === "yaku") Sfx.pop();
     else if (id === "ghost") { Sfx.ghost(); burst(x, y, 10, { v0: 0.5, v1: 2.5, l0: 18, l1: 30, s0: 4, s1: 7, g: -0.04, colors: ["#e2e8f0", "#f8fafc", "#bae6fd"] }); }
     else if (id === "clock") { Sfx.rewind(); rings.push({ x, y, t: 0, max: 14, c: "#93c5fd", r0: 44, sp: -2.8 }); burst(x, y, 10, { v0: 1, v1: 3, l0: 12, l1: 22, s0: 2, s1: 4, colors: ["#93c5fd", "#ffffff"] }); }   // 縮んでいく輪
-    else if (id === "wrestler") Sfx.swing();
+    else if (id === "wrestler" || id === "fighter") Sfx.swing();
+    else if (id === "mitsuba") Sfx.charge();
     else if (id === "tengu") { Sfx.gust(); burst(x, y, 12, { v0: 2, v1: 6, l0: 14, l1: 26, s0: 6, s1: 11, round: true, colors: ["#e0f2fe", "#ffffff", "#bae6fd"] }); }
     else if (id === "boomer") Sfx.shieldThrow();
     else if (id === "lancer") { Sfx.charge(); burst(x, y, 6, { v0: 1, v1: 3, l0: 10, l1: 18, s0: 2, s1: 4, colors: ["#fdba74", "#ffffff"] }); }
@@ -7882,7 +7983,7 @@ function fxEvent(e) {
     } else if (id === "spider") { Sfx.web(); rings.push({ x, y, t: 0, max: 10, c: "#f8fafc", r0: 6, sp: 3 }); }
     else if (id === "xbow") { Sfx.cbSet(); burst(x, y + 28, 8, { dir: -Math.PI / 2, spread: 2.6, v0: 1, v1: 3, l0: 12, l1: 22, s0: 5, s1: 9, g: 0.04, round: true, colors: ["#a16207", "#d6a35c", "#e2e8f0"] }); }   // 足もとの土ぼこり
   } else if (k === "sc") Sfx.charge();
-  else if (k === "sl") { if (e[3] === 3) Sfx.thrust(); else Sfx.slash(); shake(3); }      // 居合斬りの踏み込み / 突進突きの突進
+  else if (k === "sl") { if (e[3] === 3 || (ATKS[e[3]] || {}).ft) Sfx.thrust(); else Sfx.slash(); shake(3); }      // 居合斬りの踏み込み / 突進突きの突進
   else if (k === "bc") Sfx.shieldCatch();          // 投げた盾を受け止めた
   else if (k === "bp") Sfx.shieldPass();           // 戻ってきた盾をかわした（後ろへ飛んでいく）
   else if (k === "bn") { Sfx.shieldCatch(); rings.push({ x, y, t: 0, max: 12, c: "#e2e8f0", r0: 6, sp: 3 }); }   // 盾がないまま 5 秒たって、新しい盾が出た
@@ -8069,6 +8170,11 @@ function fxEvent(e) {
     burst(x, y, 3, { v0: 0.5, v1: 2, l0: 10, l1: 18, s0: 2, s1: 3, g: 0.1, colors: ["#dc2626", "#7f1d1d"] });
   } else if (k === "vbx") {                        // 吸血の空振り
     Sfx.swing(); burst(x, y, 4, { v0: 0.5, v1: 2, l0: 8, l1: 14, s0: 2, s1: 3, colors: ["#7f1d1d", "#e5e7eb"] });
+  } else if (k === "slf") {                        // ミツバの斬撃を飛ばした
+    Sfx.slash(); shake(3); rings.push({ x, y, t: 0, max: 10, c: "#c9a6ff", r0: 10, sp: 4 });
+    burst(x, y, 10, { dir: d > 0 ? 0 : Math.PI, spread: 1.4, v0: 2, v1: 7, l0: 10, l1: 18, s0: 2, s1: 4, colors: ["#c9a6ff", "#ffffff"] });
+  } else if (k === "slx") {                        // 斬撃が当たった・消えた
+    burst(x, y, f ? 14 : 6, { v0: 1, v1: f ? 6 : 3, l0: 10, l1: 20, s0: 2, s1: 4, colors: ["#c9a6ff", "#ffffff"] });
   } else if (k === "hwf") {                        // 波動弾を撃った（f: ため量）
     Sfx.magicCast(1 + Math.round(f * 3)); shake(2 + 4 * f);
     rings.push({ x, y, t: 0, max: 12, c: "#38bdf8", r0: 8, sp: 3 + 3 * f });
@@ -8481,6 +8587,9 @@ function drawPlayer(p, i, me, now) {
     }
   } else if (p.al && p.a > 0 && p.ak === AXE_AK) {                  // 村人の斧
     drawAxe(cx, p, ATKS[AXE_AK], S3);
+  } else if (p.al && chd.fist && !clone) {                        // 格闘家: 昇り蹴り・かかと落としの足の軌跡
+    const ak = ATKS[p.ak] || ATKS[0], n = p.a - ak.on;
+    if (p.a > 0 && (ak.ft | 0) > 1 && n >= 0 && n <= 6 && window.Fx2 && Fx2.crescent) Fx2.crescent(cx, ecx(p), p.y + (ak.ft === 2 ? 16 : 30), 50, p.f, 1.2, "#ffb27a", 1 - n / 8);
   } else if (p.al && p.ak !== 4 && ![2, 5].includes(chd.atk | 0) && !(p.nsw > 0)) {   // 剣（2026-11-21。全員が持つ）: ふだんは前の手で下向きに持つ。構え → 振り下ろし → 戻り（ツバメ返しで奪われている間は持っていない）
     const ak = ATKS[p.ak] || ATKS[0];
     if (p.ach > 0 || (p.a > 0 && (p.ak === IAI_AK || p.ak === KNB_AK))) { if (S3) cx.globalAlpha = alpha * 0.6; drawAch(cx, p, chd, now); cx.globalAlpha = alpha; }   // ため攻撃の光
@@ -8906,6 +9015,17 @@ function drawUltra(b, now) {
   for (let j = 1; j <= 3; j++) { cx.globalAlpha = 0.6 - j * 0.15; cx.beginPath(); cx.arc(b.x - d * (US_R + j * 9), b.y + j * 2, US_R * (0.55 - j * 0.1), 0, 6.2832); cx.fill(); }
   cx.globalAlpha = 1; cx.beginPath(); cx.ellipse(b.x, b.y, US_R + w, US_R - w, 0, 0, 6.2832); cx.fill();
   cx.fillStyle = "rgba(255,255,255,0.55)"; cx.beginPath(); cx.arc(b.x + d * 6, b.y - 8, 6, 0, 6.2832); cx.fill();
+  cx.restore();
+}
+// ミツバの斬撃: 三日月が 3 枚、少しずつずれて飛ぶ
+function drawSlash(b, now) {
+  const d = Math.sign(b.vx) || 1, k = Math.min(1, b.t / 5);
+  cx.save(); cx.translate(b.x, b.y); cx.scale(d, 1); cx.globalCompositeOperation = "lighter";
+  for (let i = 2; i >= 0; i--) {
+    const h = (SL_H + 5) * (0.6 + 0.4 * k) * (1 - i * 0.13), w = 26 - i * 3, x = -i * 13 - 4 + Math.sin(now / 60 + i) * 1.5;
+    cx.globalAlpha = 0.95 - i * 0.28;
+    for (const [m, c] of [[1.35, "rgba(150,105,240,0.55)"], [1, "#c9a6ff"], [0.55, "#ffffff"]]) { cx.fillStyle = c; cx.beginPath(); cx.moveTo(x - w * 0.7, -h); cx.quadraticCurveTo(x + w * m, 0, x - w * 0.7, h); cx.quadraticCurveTo(x + w * (0.35 - 0.4 * (m - 0.55)), 0, x - w * 0.7, -h); cx.fill(); }
+  }
   cx.restore();
 }
 function drawHadou(b, now) {
@@ -9465,7 +9585,7 @@ function render() {
   for (let i = 0; i < MAX_PLAYERS; i++) { const p = game.p[i]; if (p && p.c) drawWithTrail(p, i, i === myId); }
   for (const m of game.mn) drawMinion(m, now);
   for (const d of game.dw) drawDwarf(d, now);
-  for (const b of game.pj) { if (b.k === 0) drawBomb(b, now); else if (b.k === 2) drawThrownShield(b); else if (b.k === 3) drawYureiBomb(b, now); else if (b.k === 4) drawSpear(b); else if (b.k === 5) drawMagic(b, now); else if (b.k === 6) drawBeam(b, now); else if (b.k === 7) drawHadou(b, now); else if (b.k === 8) drawUmbrella(b.x, b.y, Math.sign(b.pw) || 1, 1, b.t > UMB_LIFE - 40 && Math.floor(now / 80) % 2 === 0, UMB_HP * (1 - (b.dm || 0) / UMB_DMG_MAX)); else if (b.k === 9) drawUltra(b, now); else if (b.k === 10) drawCan(b, now)
+  for (const b of game.pj) { if (b.k === 0) drawBomb(b, now); else if (b.k === 2) drawThrownShield(b); else if (b.k === 3) drawYureiBomb(b, now); else if (b.k === 4) drawSpear(b); else if (b.k === 5) drawMagic(b, now); else if (b.k === 6) drawBeam(b, now); else if (b.k === 7) drawHadou(b, now); else if (b.k === 11) drawSlash(b, now); else if (b.k === 8) drawUmbrella(b.x, b.y, Math.sign(b.pw) || 1, 1, b.t > UMB_LIFE - 40 && Math.floor(now / 80) % 2 === 0, UMB_HP * (1 - (b.dm || 0) / UMB_DMG_MAX)); else if (b.k === 9) drawUltra(b, now); else if (b.k === 10) drawCan(b, now)
 ; else drawArrow(b); }
   drawTags(dt);
   drawFx(); if (window.Fx2) Fx2.front(cx);

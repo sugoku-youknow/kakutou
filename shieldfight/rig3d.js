@@ -231,7 +231,7 @@ export class Anim {
     } else { this.spin = Math.atan2(Math.sin(this.spin), Math.cos(this.spin)) * Math.pow(0.72, dt); }
     if (s.win) { const h = Math.abs(Math.sin(t * 6)); g.ikL = 0; g.sh = 0; g.aLx = -2.7; g.aLz = 0.35 + h * 0.2; g.eL = -0.3; g.oy = h * 5; g.gx = 11; g.gy = 40 + h * 2; g.ga = -0.1; g.kR = g.kL = 0.6 * (1 - h); g.lRx = -0.3; g.lLx = -0.2; g.hx = -0.15; g.yaw = 0.45; }
     if (s.shake) g.ox += Math.sin(t * 95) * 0.9;
-    if (s.pose) Object.assign(g, s.pose);
+    if (s.pose) { Object.assign(g, s.pose); if (s.pose.pk) k = s.pose.pk; }
     const v = this.v, q = this.init ? 1 - Math.pow(1 - k, dt) : 1; this.init = true;
     for (let i = 0; i < CH.length; i++) { const n = CH[i], fast = s.atk && s.atk.act && (n === "gx" || n === "gy" || n === "ga" || n === "gl") ? 1 : q; v[i] += (g[n] - v[i]) * fast; }
     // 布・髪・しっぽのゆれ
