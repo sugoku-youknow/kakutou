@@ -783,6 +783,10 @@ const BZ_HEAL = 2;   // バーサーカーのパッシブ: 通常攻撃を相手
 //   上限 CMB_CAP: 通常攻撃の数で、攻撃だけ 4 / ジャンプかスキルのどちらかを混ぜる 7 / 両方を混ぜる 9。t.cmQ = 混ぜた種類（1 ジャンプ・2 スキル）/ t.cmF = 締めを受けた
 // 2026-12-28 第5弾: スワッパーのゾーンの中に 2 人ともいる間は、攻撃だけでも CMB_ROOM 発目まで続く（上限も CMB_ROOM_CAP に延びる）
 //   テレポーターは、吹っ飛ばしたあと TP_CHASE_F フレーム（相手が飛んでいる間はずっと）、スキルを短く押すと、相手のすぐ横へ飛んで追撃できる（1 回の吹っ飛ばしの流れで 1 回。関数 tpChase）
+// 2026-12-29 第6弾: コンボの終わりに、かならず吹っ飛ぶようにした。
+//   地上の連打で打ち上げたあと（p.cnx = 10）、ジャンプもスキルも使わなければ、落ちてきた相手を地上の攻撃で吹っ飛ばして締める（関数 cmbFall。人は自動で出る）。前は、攻撃が届く高さに落ちる前に相手が動けるようになり、締めが出なかった
+//   締めは、低い % でも CMB_END_M より弱くならない。崖の近くで低い % のときは、勢いを弱めるかわりに、上へ飛ばす（cmbSafe）
+const CMB_END_M = 12, CMB_END_DM1 = 0.5, CMB_END_K1 = 0.85, CMB_END_K0 = 0.65;   // 締めの吹っ飛ばしの強さの下限 / 攻撃だけの連打の締め: たまる %（ノーマルで 5）と、吹っ飛ばす強さの倍率 / CPU が途中でやめるときの締めの倍率
 const CMB_RUN = 4, CMB_CAP = [4, 7, 9], CMB_ROOM = 8, CMB_ROOM_CAP = [8, 10, 12];
 const TP_CHASE_F = 50, TP_CHASE_S = 46, TP_CHASE_CD = 1.5, TP_CHASE_TAP = 20;   // 追撃できる長さ / 追いついた相手がひるむ長さ / 追撃のあとのクールタイム（秒）/ これより長く押すと、ふつうのテレポート
 const CMB_MASH = 24, CMB_JA = 16;
@@ -809,11 +813,13 @@ const cmbCap = (p, t) => {                                    // 上限: 混ぜ�
 // 次に当たる通常攻撃が、締めになるか（kind: 1 地上 / 2 空中）
 function cmbLast(p, t, kind) {
   const sk = (t.cmU | 0) > (t.cmV | 0), run = inRoom(p, t) ? CMB_ROOM : !t.cmQ && !sk && kind === 2 ? CMB_RUN - 1 : CMB_RUN + (cmbLen(p) - 3);
-  return !!t.cmF || (sk ? 0 : t.cmR | 0) + 1 >= run || comboN(t) + 1 >= cmbCap(p, t);
+  return !!t.cmF || (kind === 1 && p.cnx === 10 && t.cmL && t.cmO === p.own && !inRoom(p, t)) || (sk ? 0 : t.cmR | 0) + 1 >= run || comboN(t) + 1 >= cmbCap(p, t);
 }
 const cmbDone = (p, t) => !!t.cmF || comboN(t) >= cmbCap(p, t);   // 締めまで終わった
 // コンボ中に跳んだ（二段ジャンプも）: また攻撃を続けられる。相手のひるみも少し延びる
 function cmbJump(p, t) {
+  if (p.cnx === 10) p.cnx = 9;                   // 跳んだ: 地上の締めは出さない。相手は、また足場に乗れる
+  if (!predicting) t.cmP = 0;
   if (predicting) return;
   if ((t.cmR | 0) > 0 && t.s > 0) { t.s = Math.max(t.s, CMB_JUMP_S); p.cq = Math.max(p.cq, t.s + 2); }
   t.cmR = 0; t.cmQ = (t.cmQ | 0) | 1;
@@ -2694,7 +2700,7 @@ function physics(p, inp, neutral) {
   if (!p.dz) p.rk = 0;
   else if (p.rk && !p.ground && !overStage(p)) { p.fz = 0; p.dz = 0; p.rk = 0; }   // 花で動けないまま殴られて、空中で崖の外（「\＿/」の範囲の外）へ出た: 崖から戻れるよう、すぐ動けるようにする
 
-  if (!cmbHeld(p)) p.cmL = 0;
+  if (!cmbHeld(p)) p.cmL = p.cmP = 0;
   if (p.cq > 0) p.cq--;
   if (p.tpN > 0) p.tpN--;
   if (cmbHeld(p)) p.cmK = CMB_KEEP; else if (p.cmb && --p.cmK <= 0) p.cmb = p.cmS = p.cmU = p.cmR = p.cmQ = p.cmV = p.cmF = p.cmC = 0;
@@ -2766,7 +2772,7 @@ function physics(p, inp, neutral) {
   const bufN = p.cq > 0 ? CMB_BUF : INPUT_BUF;   // コンボ中は、早めに押しても長く覚えておく
   const krise = kin && !p.kp, arise = a && !p.ap;
   if (!a) p.jqh = 0;
-  if (krise || jrise || arise) p.msh = CMB_MASH; else if (p.msh > 0) p.msh--;   // どれかのボタンを連打している間
+  if (krise || jrise || arise) p.msh = Math.max(p.msh | 0, CMB_MASH); else if (p.msh > 0) p.msh--;   // どれかのボタンを連打している間
   p.ahd = a ? Math.min(99, (p.ahd | 0) + 1) : 0;                                        // 攻撃ボタンを押し続けている長さ
   if (krise) p.bk = bufN;
   if (predicting) p.bk = 0;                      // 先読みでは、スキルは出さない（ホストが決める）
@@ -2832,9 +2838,10 @@ function physics(p, inp, neutral) {
     if (p.a > 0 && (p.a < k.on || p.a > k.off || p.hit.includes(p.tpT))) { p.a = 0; p.ak = 0; p.cd = 0; p.sl = 0; p.ahit = 0; p.chn = 0; p.cmg = 0; }
   }
   let noAtk = 0;                                 // 1 = 攻撃を待つ / 2 = コンボ用のスキルを出した。コンボ中にスキルを押した: 連打で押していた攻撃より、スキルを先に出す
-  if (p.a > 0 && p.s <= 0 && p.fz <= 0 && ((p.cx && p.a > (ATKS[p.ak] || ATKS[0]).off) || (cT && p.cmg === 1 && p.a < (ATKS[p.ak] || ATKS[0]).on && p.bk > 0))) {   // 連打しすぎて次の攻撃が始まっていても、当たる前ならスキルに変えられる
+  if (p.a > 0 && p.s <= 0 && p.fz <= 0 && ((p.cx && p.a > (ATKS[p.ak] || ATKS[0]).off) || (cT && p.cmg === 1 && p.a < (ATKS[p.ak] || ATKS[0]).on && (p.bk > 0 || cmbFinJ(p))))) {   // 連打しすぎて次の攻撃が始まっていても、当たる前ならスキルに変えられる
     const wu = !p.cx || p.a < (ATKS[p.ak] || ATKS[0]).on, kp = kpress && sk && chd.id !== "monado" && (p.kc === 0 || chd.id === "spider" || (ftOn && comboCan(p, cT, "fighter")));
-    if (wu ? kp && comboCan(p, cT, chd.id) : upress || kp || (apress && (!cT || cmbReady(p, cT)))) { p.a = 0; p.ak = 0; p.cd = 0; p.sl = 0; p.cx = 0; p.ahit = 0; p.chn = 0; p.cmg = 0; }
+    if (wu && cmbFinJ(p)) { p.ba = 0; apress = a && !p.jqh; }
+    if (wu ? (kp && comboCan(p, cT, chd.id)) || cmbFinJ(p) : upress || kp || (apress && (!cT || cmbReady(p, cT)))) { p.a = 0; p.ak = 0; p.cd = 0; p.sl = 0; p.cx = 0; p.ahit = 0; p.chn = 0; p.cmg = 0; }
   }
   if (cT && kpress && sk && !predicting && p.a === 0 && p.gr === 0 && p.vbT === 0 && p.wb === 0 && p.srT === 0 && p.ws === 0 && p.cn === 0 && p.rw === 0 && p.mc === 0) {
     if (comboSkill(p, cT, chd.id)) { p.bk = 0; p.ba = 0; p.bu = 0; noAtk = 2; }
@@ -2955,7 +2962,7 @@ function physics(p, inp, neutral) {
       if (cT) {                                    // コンボの続き: 出が速く、敵へ寄る
         const k = cmbKind(p.ak, p.ground);
         p.cmg = 1; p.cd = 0; if (p.jq === -99) p.jq = -26;
-        if (chd.id === "samurai" && cT.cmU > 0 && p.ground && cmbLast(p, cT, 1)) { p.ak = IAI_AK; p.a = 1; p.achL = 1; p.achC = 0; p.cmg = 0; emit("sl", ecx(p), ecy(p), p.ak); }   // 侍: ツバメ返しのあとは、居合で締める
+        if (chd.id === "samurai" && cT.cmU > 0 && p.ground && p.cnx !== 10 && cmbLast(p, cT, 1)) { p.ak = IAI_AK; p.a = 1; p.achL = 1; p.achC = 0; p.cmg = 0; emit("sl", ecx(p), ecy(p), p.ak); }   // 侍: ツバメ返しのあとは、居合で締める
         else if (k === 1) { p.a = Math.max(1, ATKS[p.ak].on - CMB_ON); p.chn = Math.min(cmbLen(p) - 1, p.cnx); p.vx = p.f * comboStep(p) * 0.4; }   // 地上（× 0.4: 毎フレーム 0.6 倍に遅くなり、合わせてこの長さ進む）
         else if (k === 2) p.a = Math.max(1, ATKS[p.ak].on - (ez ? Math.max(CMB_ON, Math.min(9, Math.ceil(Math.max(Math.abs(ecx(cT) - ecx(p)) - 40, Math.abs(ecy(cT) - ecy(p))) / 13))) : CMB_ON));
       }
@@ -2993,6 +3000,7 @@ function physics(p, inp, neutral) {
   p.ground = false;
   if (p.vy >= 0) {
     for (const pl of platforms()) {               // 上にある台から調べる。上からは乗れて、下からは通り抜ける
+      if (p.cmP && p.s > 0 && pl.y < p.cmP) continue;   // 連打コンボで打ち上げられている間: 攻撃した人より上の足場には乗らず、落ちてくる（2026-12-29）
       if (prevBottom <= pl.y + 0.01 + (pl.mv ? 4 : 0) && p.y + hh >= pl.y && p.x + ww > pl.x && p.x < pl.x + pl.w) {   // 浮島は上下に動くので、少し余裕を見る
         p.y = pl.y - hh; p.vy = 0; p.ground = true; p.dj = 0; p.nsh = 0; break;
       }
@@ -3067,7 +3075,7 @@ function comboStep(p) {
   const front = p.f > 0 ? p.x + pwOf(p) : p.x;
   let need = 0, bd = 1e9, back = 0;
   for (const e of ents()) {
-    if (e === p || ally(e.own, p.own) || !e.al || (ecx(e) - ecx(p)) * p.f <= 0 || Math.abs(ecy(e) - ecy(p)) > PLH * szOf(p)) continue;
+    if (e === p || ally(e.own, p.own) || !e.al || (ecx(e) - ecx(p)) * p.f <= 0 || (Math.abs(ecy(e) - ecy(p)) > 75 * szOf(p) && !cmbFall(p, e))) continue;
     const g = p.f > 0 ? hbL(e) - front : front - hbR(e);
     if (g < bd) { bd = g; need = g + 6; if (!p.cpu && g < 14 - pwOf(e)) back = Math.max(-60, g + pwOf(e) - 14); else back = 0; }
   }
@@ -3081,7 +3089,9 @@ function comboStep(p) {
 function comboHit(att, t, o) {
   const up = (att.msA ? CMB_MSW : 1) * (att.wa ? ZONE_WARP_MUL : 1) * (att.kr && isKillua(att) ? KL_POW : 1);   // % を決めて渡すと knock の中で掛からない倍率（魔法の剣・回り込み攻撃・カンムル）
   if ((t.cmU | 0) > (t.cmV | 0)) { t.cmV = t.cmU; t.cmR = 0; t.cmQ = (t.cmQ | 0) | 2; }   // スキルを混ぜた: また続けられる
-  if (cmbLast(att, t, o.cmb)) { t.cmF = 1; o.frac = att.msA ? CMB_MSW : 1; o.ang = 45; o.dmf = CMB_END_DM * up; return 0; }
+  if (t.cm0 < CMB_SAFE && t.cmb > 0 && !overStage(t)) { const m = mainPlat(); if (m) o.dir = Math.sign(m.x + m.w / 2 - ecx(t)) || o.dir; }   // 低い % の相手が崖の外にいる: ステージの方へ打つ（コンボだけで落とさない）
+  const stop = att.cpu && t.cmL && t.cmO === att.own && t.cmb > 0 && !cmbLast(att, t, o.cmb) && Math.random() >= (AI_LEVELS[att.cpuLv] || AI_LEVELS[1]).combo;   // CPU: ここでやめる
+  if (stop || cmbLast(att, t, o.cmb)) { const only = stop || (o.cmb === 1 && att.cnx === 10 && !t.cmQ); o.dmf = (only ? CMB_END_DM1 : CMB_END_DM) * up; t.cmF = t.cmN = 1; o.frac = (att.msA ? CMB_MSW : 1) * (stop ? CMB_END_K0 : only ? CMB_END_K1 : 1); o.ang = 45; return 0; }
   t.cmR = (t.cmR | 0) + 1;
   const L = cmbLen(att), n = Math.min(L - 1, att.chn | 0), last = n >= L - 1;
   o.dmf = (chOf(att).id === "mitsuba" ? MT_LIGHT : 1) * (o.cmb === 2 ? CMB_AIR_DM : CMB_DM[last ? 2 : Math.min(1, n)]) * up * (o.umb ? 0.5 : 1) * (comboN(t) >= 5 ? CMB_LATE_DM : 1);
@@ -3093,12 +3103,15 @@ function comboSet(att, t, o, k) {
   if (k === 1) { t.vx = o.dir * CMB_VX; t.vy = -CMB_VY; t.s = CMB_S; }
   else if (k === 2) {
     if (M > CMB_KO_M) return false;
-    t.vx = o.dir * Math.max(1.5, Math.min(3, M * 0.2)); t.vy = -Math.max(CMB_UP0, Math.min(CMB_UP1, M * 0.9));
+    t.vx = o.dir * Math.max(1.5, Math.min(3, M * 0.2)); t.vy = -Math.max(CMB_UP0, Math.min(CMB_UP1, M * 0.9)) * (windMul(t).mv < 1 ? 0.75 : 1);   // 天狗の風の中は、ゆっくり落ちるぶん低く上げる
+   
+    t.cmP = att.ground ? att.y + phOf(att) - 10 : 0;   // 上の足場に乗らずに、落ちてくる
     t.s = CMB_UP_S; t.fz = 0; t.dz = 0; t.rk = 0; t.bnd = 0;   // 花などで動けない相手も、打ち上げると外れる
   } else { t.vx = o.dir * CMB_AIR_VX; t.vy = inRoom(att, t) ? -4.6 : -CMB_AIR_VY; t.s = CMB_AIR_S; att.vy = Math.min(att.vy, -4); att.vx *= 0.4; }   // 空中: 相手も自分も少し浮く
   cmbStay(t);
   const w = CMB_WHEN[chOf(att).id]; if (k !== 1 && w && w[1] && (t.cmU | 0) < w[2]) att.ba = 0;   // 空中でスキルにつなぐキャラ: 当たる前に連打した分で、次の 1 発（締め）が勝手に出ないようにする
-  comboFeed(att, t, k === 1 ? (att.chn | 0) + 1 : 9);
+  comboFeed(att, t, k === 1 ? (att.chn | 0) + 1 : k === 2 ? 10 : 9);
+  if (k === 2 && !att.cpu) att.msh = Math.max(att.msh | 0, 48);   // 締めを当てるまで、相手のそばにいる
   return true;
 }
 // このまま飛ぶと、足場から出てしまうか（flyOut に、着地したあとの滑りと、少しの余裕を足したもの）
@@ -3109,14 +3122,18 @@ function cmbOut(t) {
     if (on && f >= t.s) return !!on.main && (x + w / 2 < on.x + 12 || x + w / 2 > on.x + on.w - 12);
     vx *= f < t.s ? (on ? 0.92 : 0.985) : 0.88; vy = Math.min(18, vy + 0.6);
     const pb = y + h; x += vx; y += vy; on = null;
-    if (vy >= 0) for (const pl of pls) if (pb <= pl.y + 0.01 + (pl.mv ? 4 : 0) && y + h >= pl.y && x + w > pl.x && x < pl.x + pl.w) { y = pl.y - h; vy = 0; on = pl; break; }
+    if (vy >= 0) for (const pl of pls) if (!(t.cmP && f < t.s && pl.y < t.cmP) && pb <= pl.y + 0.01 + (pl.mv ? 4 : 0) && y + h >= pl.y && x + w > pl.x && x < pl.x + pl.w) { y = pl.y - h; vy = 0; on = pl; break; }
     if (x + w / 2 < KO_L || x + w / 2 > KO_R || y > KO_B || y + h < KO_T) return true;
   }
   return !on;
 }
 // CMB_SAFE % より下から始まったコンボでは、撃墜しない: 崖の外まで飛ぶ当たりなら、届かないところまで勢いを弱める
 function cmbSafe(t) {
-  if (!(t.cmb >= 3) || !(t.cm0 < CMB_SAFE) || t.mb > 0 || !overStage(t)) return;
+  if (!(t.cmb >= 3 || t.cmF) || !(t.cm0 < CMB_SAFE) || t.mb > 0 || !overStage(t)) return;
+  const v0 = Math.hypot(t.vx, t.vy), vx0 = t.vx, vy0 = t.vy;
+  for (let i = 0; i < 12 && cmbOut(t); i++) { t.vx *= 0.8; t.vy = Math.min(vy0, -Math.min(17, Math.sqrt(v0 * v0 - t.vx * t.vx))); }   // 2026-12-29: 勢いはそのままで、上へ飛ばす
+  if (!cmbOut(t)) return;
+  t.vx = vx0; t.vy = vy0;
   for (let i = 0; i < 16 && cmbOut(t); i++) { t.vx *= 0.86; t.vy *= 0.9; t.s = Math.max(20, Math.round(t.s * 0.93)); }
   if (cmbOut(t)) t.vx = 0;                       // 崖ぎわで、弱めてもまだ外へ流れる: 真下へ落とす
 }
@@ -3130,7 +3147,7 @@ function comboFeed(p, t, nx) {
   if (p.cpu) {                                                   // CPU: 当てるたびに、続けるか・スキルを使うかを強さで決める
     const B = AI_LEVELS[p.cpuLv] || AI_LEVELS[1];
     if (comboN(t) + (t.cmS | 0) <= 1) p.cmSk = Math.random() < (B.cskill || 0) ? 4 : 0;
-    p.cmT = t; p.cmGo = Math.random() < B.combo ? 1 : 0;
+    p.cmT = t; p.cmGo = (t.cmb | 0) >= 2 || Math.random() < B.combo ? 1 : 0;   // 2 発目からは、当てる前に決める（comboHit。やめるなら、その 1 発が締めになる）
   }
 }
 // いま p がコンボしている（ひるんでいる）相手。参加者の先読みでは、だれのコンボかは分からないので、いちばん近い人
@@ -3163,12 +3180,32 @@ function cmbEasy(p, t, id, krise, arise) {
   else if ((p.jq | 0) < 0) { if (arise) { p.jq = 0; p.ba = 0; p.jqh = 1; } else p.jq++; }
   // 攻撃: 届くまで、押したことを覚えておく（打ち上げたあとは、ジャンプかスキルを押すまで続かない）
   if (p.ba > 0 && (!p.ground || p.cnx < 9 || inRoom(p, t))) p.ba = Math.max(p.ba, 3);
+  if (p.ba > 0 && p.ground && p.cnx === 9 && (t.cmU | 0) > (t.cmV | 0) && p.a === 0) p.ba = Math.max(p.ba, 3);   // スキルを当てたあとに押した攻撃は、落ちてくるまで覚えておく
+  // 打ち上げたあと、ほかのボタンを使っていない: 落ちてくるところに合わせて締める。当たるまで、相手のひるみをのばす
+  if ((p.cnx === 10 || (p.cnx === 9 && p.ba > 0)) && p.ground && p.msh > 0 && !inRoom(p, t) && p.bk === 0 && p.bu === 0 && p.ks === 0 && p.cn === 0) {
+    const A = ATKS[p.ak] || ATKS[0];
+    if (p.cnx === 10 && (p.a === 0 || (p.cx && p.a > A.off)) && cmbReady(p, t)) p.ba = Math.max(p.ba, 3);
+    cmbWait(p, t);
+  }
 }
 // コンボの次の攻撃を、いま出してよいか（届かないときは、押したボタンを覚えたまま待つ）
+const cmbFinJ = p => p.cnx === 10 && p.ground && p.bu > 0;   // 締めを振りかぶっている間に、ジャンプを押した
+// 締めが当たるまで、落ちてくる相手のひるみをのばす
+function cmbWait(p, t) {
+  if (predicting || t.s <= 0 || t.s >= 10 || t.vy <= -7 || t.ground || t.y >= p.y + 20 || !overStage(t) || Math.abs(ecx(t) - ecx(p)) - (pwOf(p) + pwOf(t)) / 2 >= (ATKS[p.ak] || ATKS[0]).reach * szOf(p) + CMB_STEP) return;
+  t.s = 10; p.cq = Math.max(p.cq, 12);
+}
+// 打ち上げた相手が、いま殴り始めれば当たる高さまで落ちてくるか
+function cmbFall(p, t) {
+  if (p.cnx < 9 || !p.ground || t.vy <= 0 || t.y > p.y + phOf(p) || inRoom(p, t)) return false;
+  let y = t.y + phOf(t), v = t.vy;
+  for (let i = 0; i < CMB_ON; i++) { v = Math.min(18, v + 0.6); y += v; }
+  return y >= p.y + 22 * szOf(p);
+}
 function cmbReady(p, t, zone) {
   const dx = Math.abs(ecx(t) - ecx(p)) - (pwOf(p) + pwOf(t)) / 2, dy = Math.abs(ecy(t) - ecy(p)), rc = (ATKS[chOf(p).atk === 2 ? 2 : 0]).reach * szOf(p);
   if (zone && inZone(zone, t) && inZone(zone, p)) return true;                       // スワッパー: 円の中なら、どこからでも回り込む
-  if (p.ground) return (p.cnx < 9 || dy < 40 * szOf(p)) && dx < rc + CMB_STEP && dy < 70 * szOf(p);
+  if (p.ground) return (((p.cnx < 9 || dy < 40 * szOf(p)) && dy < 70 * szOf(p)) || cmbFall(p, t)) && dx < rc + CMB_STEP;
   const far = p.cpu ? 0 : 30;
   return dx < rc + 100 + far && dy < (105 + far) * szOf(p);
 }
@@ -3209,7 +3246,7 @@ function link(p, t, key, dir, over) {
   const L = LK[key];
   if (!L || !p || !p.al || p.isClone || !linkOk(p.own, t, L.n || 1) || (!L.fr && kbOf(p, t, 1) > CMB_KO_M)) return false;
   dir = dir || Math.sign(ecx(t) - ecx(p)) || p.f;
-  grabBroken(t); releaseGrab(t); stopWeb(t); freeBind(t);
+  t.cmP = p.ground ? p.y + phOf(p) - 10 : 0; grabBroken(t);   // 地上から当てたスキルで浮いた相手も、上の足場に乗らずに落ちてくる releaseGrab(t); stopWeb(t); freeBind(t);
   t.a = 0; t.ak = 0; t.cd = 0; t.ks = 0; t.cn = 0; t.mc = 0; t.hd = 0; t.fz = 0; t.dz = 0; t.rk = 0; t.bnd = 0; t.ykC = 0;
   const dm = over !== undefined ? over : L.dm;
   if (dm > 0) addDmg(t, dm * defMul(effD(t)) * mnMul(p, "dd"));
@@ -3219,6 +3256,7 @@ function link(p, t, key, dir, over) {
   cmbStay(t);
   t.cmb++; t.cmS = (t.cmS | 0) + 1; t.cmU = (t.cmU | 0) + 1;
   emit("cb", ecx(t), t.y, t.cmb); emit("h", ecx(t), ecy(t), dir, 0.7);
+  if (p.cnx === 10) p.cnx = 9;
   comboFeed(p, t, L.nx);
   return true;
 }
@@ -3424,7 +3462,7 @@ function breakShield(t) { t.sh = 0; t.sbk = SHIELD_BREAK_FRAMES; t.shi = 0; t.bf
 function knock(att, t, frac, dir, cap, dmgAmt, ang) {   // ang: 吹っ飛ばしの角度（度。通常攻撃だけ。省くと上向き 9 で一定）                 // cap: 強さの上限（ふだんは 1.3。究極魔法だけ上げる）/ dmgAmt: たまる % を決めて渡す（吸血鬼。省くとふつうの計算）
   if (att.wa) { frac *= ZONE_WARP_MUL; att.wa = 0; }               // スワッパーの回り込み攻撃
   const cmI = t.cmL && t.cmO === att.own && t.cmU > 0;            // スキルでつないだコンボの途中
-  t.cmb = (t.cmb | 0) + 1; t.cmL = 0;                             // 続けて受けた数（スキルの当たりも数える）
+  t.cmP = 0; t.cmb = (t.cmb | 0) + 1; t.cmL = 0;                             // 続けて受けた数（スキルの当たりも数える）
   if (t.cmb >= 2) emit("cb", ecx(t), t.y, t.cmb);
   frac = Math.min(cap || 1.3, frac);
   if (att.kr && isKillua(att)) frac *= KL_POW;                   // キルアのカンムル中は、攻撃の威力（吹っ飛ばし・たまる %）が 1.2 倍
@@ -3432,7 +3470,7 @@ function knock(att, t, frac, dir, cap, dmgAmt, ang) {   // ang: 吹っ飛ばし�
   t.vx = (dir === undefined ? att.f : dir) * KNOCK_BASE * atkMul(effA(att)) * defMul(effD(t)) * frac * mul * dmgMul(t) * windKb(t) * mnMul(att, "kd") * mnMul(t, "kt");   // windKb: 天狗の風の場 / mnMul: モナドアーツの吹っ飛ばし・吹っ飛び
   addDmg(t, (dmgAmt !== undefined ? dmgAmt : DMG_BASE * atkMul(effA(att)) * defMul(effD(t)) * frac * mul) * mnMul(att, "dd"));   // 被ダメは addDmg で掛ける
   if (ang !== undefined) {                                       // 角度つき: 横も上も強さに比例する（硬直は今までと同じく、横の強さ × STUN_SPEED）
-    const M = Math.abs(t.vx), r = ang * Math.PI / 180, sg = Math.sign(t.vx) || 1;
+    const M = Math.max(Math.abs(t.vx), t.cmN ? CMB_END_M : 0), r = ang * Math.PI / 180, sg = Math.sign(t.vx) || 1; t.cmN = 0;   // cmN: コンボの締め
     t.vx = sg * M * LAUNCH_K * Math.cos(r); t.vy = -M * LAUNCH_K * Math.sin(r); t.s = Math.max(1, Math.round(M * STUN_SPEED));
   } else { t.vy = -9; t.s = Math.max(1, Math.round(Math.abs(t.vx) * STUN_SPEED)); }   // 攻撃力・防御力・ため量・透過・土下座などで速さが変わると、硬直もそのぶん変わる
   grabBroken(t);
@@ -3911,7 +3949,7 @@ function hitsOf(p, list) {
       else if (!ak.back && !p.isClone && !p.ground && chOf(p).id === "cf" && (!(t.cmL && t.cmO === p.own && cmbHeld(t)) || cmbLast(p, t, 2)) && !(hx0 + (p.f > 0 ? CF_ROOT * sz : reach) < hbL(t) || hx0 + (p.f > 0 ? 0 : reach - CF_ROOT * sz) > hbR(t))) {
         // CF の空中攻撃の根元（体に近い CF_ROOT px）が当たった: クリティカル（2 倍の威力と吹っ飛ばし。盾で受けられたらふつうの盾の削り）
         const s0 = t.s, cb = t.cmL && t.cmO === p.own && cmbHeld(t);   // コンボの締め: 威力を抑える（0% から撃墜しない）
-        if (cb) t.cmF = 1;
+        if (cb) t.cmF = t.cmN = 1;
         strike(p, t, cb ? { dir: p.f, frac: CMB_CRIT, cap: 1.3, dmf: CMB_CRIT, recoil: true, ang: CF_CRIT_ANG } : { dir: p.f, frac: CF_CRIT_KB, cap: CF_CRIT, dmf: CF_CRIT, recoil: true, ang: CF_CRIT_ANG });   // 根元のクリティカルだけ 30°（2026-11-21）
         if (t.s > 0 && t.s !== s0) { game.hs = Math.max(game.hs, Math.round(CF_HS * (8 + 3 * CF_CRIT))); emit("crit", ecx(t), ecy(t), p.f); }
       }
@@ -7856,11 +7894,11 @@ addEventListener("online", () => { if (uiKey === "title") { uiKey = ""; renderUI
 addEventListener("offline", () => { if (uiKey === "title") { uiKey = ""; renderUI(); } });
 // アップデートのお知らせ（2026-11-21 から）: この版をまだ見ていない人にだけ、開いたときに 1 回出す（localStorage の shieldfight-upnote に見た版を覚える）。
 // 次にお知らせを出すときは UPNOTE_VER を変えて、UPNOTE の中身を書きかえる
-const UPNOTE_VER = "2026-12-29b";   // 格闘家・ミツバ
+const UPNOTE_VER = "2026-12-29c";   // コンボの終わりに吹っ飛ぶ
 const UPNOTE = [
-  ["新キャラ", [
-    "新キャラ 格闘家: 横・上・下で変わる3つの蹴りで、コンボをつなぎます",
-    "新キャラ ミツバ: 3本の刀で攻撃が5発続き、斬撃を前へ飛ばします",
+  ["変わったところ", [
+    "コンボ: コンボの最後に、相手がかならず吹っ飛ぶようになりました",
+    "CPU: CPUのコンボも、最後に吹っ飛ばすようになりました",
   ]],
 ];
 function showUpnote() {
