@@ -97,7 +97,7 @@ button.tk:active:not(:disabled),.bt:active:not(:disabled){transform:translateY(2
 #stage{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;pointer-events:none;z-index:10}
 #stage>*{pointer-events:auto}
 #stage>#toast{pointer-events:none}
-#game{--hh:88px;--mh:190px;--bt:38px;--mw:0px;position:absolute;top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);left:env(safe-area-inset-left);right:env(safe-area-inset-right)}
+#game{--hh:88px;--mh:196px;--bt:38px;--mw:0px;position:absolute;top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);left:env(safe-area-inset-left);right:env(safe-area-inset-right)}
 #boardWrap{position:absolute;top:var(--bt);bottom:calc(var(--hh) + var(--mh) + 4px);left:0;right:0;clip-path:inset(-80px -60px -14px -60px)}
 #board,.bLay,.bLay svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#board{touch-action:none}.bLay{pointer-events:none}.bLay[hidden]{display:none}
 /* 2026-12-27: 光る印は、盤とは別の重ね絵（#boardHl・#boardHlT）にまとめて、重ね絵ごと明るさを変える。盤の中の印を 1 つずつ動かすと、
@@ -150,17 +150,21 @@ button.tk:active:not(:disabled),.bt:active:not(:disabled){transform:translateY(2
 #mine .lr{background:var(--yel);color:#4a3500;border-radius:3px;padding:1px 4px}
 #wells{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
 .well{display:flex;flex-direction:column;gap:3px;min-width:0}
-.hole{position:relative;display:block;height:var(--hole,58px);border-radius:6px;background:var(--well);box-shadow:inset 0 3px 0 #b7a98c,inset 2px 0 0 #cdc1a8,inset 0 5px 6px #5a4a2e66,0 1px 0 #ffffff55;overflow:hidden}
+.hole{position:relative;display:block;height:var(--hole,56px);border-radius:6px;background:var(--well);box-shadow:inset 0 3px 0 #b7a98c,inset 2px 0 0 #cdc1a8,inset 0 5px 6px #5a4a2e66,0 1px 0 #ffffff55;overflow:hidden}
 .hole svg{position:absolute;inset:0;width:100%;height:100%}
 .hole em{position:absolute;left:6px;top:5px;font-style:normal;font-size:13px;line-height:1.1;color:#4a3d28}
 .well.w4 em{font-size:11px;left:5px}
 .well:disabled .hole svg{opacity:.38}
 .well.on .hole{background:var(--yel);box-shadow:0 0 0 2px #fff,0 3px 0 2px #b98a0a}
 .well:active:not(:disabled) .hole svg{translate:0 -4px}
-.price{display:flex;justify-content:center;align-items:center;gap:1px;height:20px}
-.price i{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#fff;flex:none}.price i svg{width:16px;height:16px}
-.price i.no{background:none;box-shadow:inset 0 0 0 1.5px #ffffffaa}.price i.no svg{opacity:.4}
-.price.five i{width:16px;height:16px}.price.five i svg{width:13px;height:13px}
+/* つくるのに必要な資源: 小さなカード。足りている = 白い紙に資源の色のふち、足りない = 空の置き場所（くぼみ） */
+.price{--pw:20px;display:flex;justify-content:center;align-items:center;gap:2px;height:28px}
+.price i{position:relative;display:grid;place-items:center;width:var(--pw);height:27px;border-radius:4px;background:#fff;box-shadow:inset 0 0 0 2px var(--c),0 1px 0 #0005,0 2px 2px #0004;flex:none}
+.price i svg{width:calc(var(--pw) + 1px);height:calc(var(--pw) + 1px);overflow:visible}
+.price.few{--pw:22px}
+.price i.no{background:#d3c8b2;box-shadow:inset 0 2px 0 #9a8d73,inset 0 0 0 1px #0002}.price i.no svg{opacity:.7}
+.price i b{position:absolute;left:calc(100% + 1px);bottom:4px;font-size:18px;line-height:1;color:#fff;-webkit-text-stroke:3.5px var(--ink);paint-order:stroke fill}
+.price i.m{margin-right:12px}
 #aline{display:flex;align-items:center;gap:7px}
 #acts{display:contents}
 #me0{order:1}#acts .undo{order:2}#acts .trade{order:3}#dice{order:4}#acts .go{order:5}
@@ -227,7 +231,7 @@ button.tk:active:not(:disabled),.bt:active:not(:disabled){transform:translateY(2
 .fold{position:relative;margin:0 8px;height:118px;display:grid;grid-template-columns:1fr 1fr;border-radius:8px;box-shadow:var(--cut4),0 9px 10px #062a36aa}
 .fold>div{position:relative;padding:6px 10px;font-size:13px;line-height:1.1}
 .fold .l{background:var(--pc);color:var(--pt);border-radius:8px 0 0 8px}
-.fold .r{background:var(--paper2);border-radius:0 8px 8px 0;text-align:right}
+.fold .r{background:var(--qc,var(--paper2));color:var(--qt,inherit);border-radius:0 8px 8px 0;text-align:right}
 .fold .mid{position:absolute;left:50%;top:50%;translate:-50% -50%;padding:0;z-index:2;--w:44px;font-size:14px}
 .pile{position:absolute;left:6px;right:6px;bottom:7px;top:24px;display:flex;align-items:center;justify-content:center;gap:var(--pg,9px)}
 .fold .l .pile{right:26px}.fold .r .pile{left:26px}
@@ -241,15 +245,16 @@ button.tk:active:not(:disabled),.bt:active:not(:disabled){transform:translateY(2
 .rp .ans{position:absolute;right:2px;top:-14px;--w:36px;z-index:2}.rp .ans svg{width:20px;height:20px}.rp .ans.ok{--f:#3f8d4a;--t:#fff;--l:#fff8}.rp .ans.no{--f:var(--red);--t:#fff;--l:#fff8}
 .rp .bt{width:100%;min-height:40px;margin:10px 0 6px;padding:0;font-size:14px}.rp .bt:disabled{visibility:hidden}
 .rp.no .cut,.rp.no .base{opacity:.5}
-/* ほかの人からの交換（自分のボードの上に出る）/ 自分のよびかけ中の小さな札 */
-#offerBox{position:absolute;left:6px;right:6px;bottom:calc(var(--hh) + 6px);height:calc(var(--mh) - 4px);max-width:560px;margin:0 auto;z-index:7;display:flex;flex-direction:column;justify-content:space-between;padding:7px 0 8px;border-radius:9px;background:var(--cloth),var(--sea);box-shadow:0 0 0 2px #ffffff55,0 -6px 18px #062a36aa;animation:slide .25s}
-@keyframes slide{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
-#offerBox .ofh{display:flex;align-items:center;gap:8px;padding:0 10px;height:34px}
-#offerBox .ofh .cut{align-self:flex-end}#offerBox .ofh .cut>*{width:44px;height:44px}
-#offerBox .ofh .base{min-width:96px;justify-content:center;font-size:13px}
-#offerBox .cd{margin-left:auto;padding:4px 9px;border-radius:4px;background:var(--paper);font-size:13px;box-shadow:var(--cut)}
-#offerBox .fold{height:84px;flex:none}#offerBox .pile{top:21px;bottom:4px;--cw:38px}#offerBox .pile.l3{--cw:36px}#offerBox .pile.l4{--cw:30px}
-#offerBox .tbar .ar{height:46px}#offerBox .tk.no{--w:46px;--f:var(--red);--t:#fff;--l:#fff8}
+/* ほかの人からの交換（右から出る。自分のボードと手札は隠さない）/ 自分のよびかけ中の小さな札 */
+#offerBox{position:absolute;right:0;bottom:calc(var(--hh) + var(--mh) + 92px);width:206px;z-index:7;display:flex;flex-direction:column;gap:8px;padding:7px 0 11px;border-radius:9px 0 0 9px;background:var(--cloth),var(--sea);box-shadow:0 0 0 2px #ffffff55,0 6px 18px #062a36cc;animation:slide .28s cubic-bezier(.2,.8,.3,1)}
+@keyframes slide{from{transform:translateX(104%)}to{transform:none}}
+#offerBox .ofh{display:flex;align-items:center;gap:6px;padding:0 7px;height:32px}
+#offerBox .ofh .cut{align-self:flex-end}#offerBox .ofh .cut>*{width:40px;height:40px}
+#offerBox .ofh .base{flex:1;min-width:0;justify-content:center;font-size:13px;padding-left:5px;padding-right:5px}#offerBox .ofh .base b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#offerBox .cd{flex:none;white-space:nowrap;padding:4px 7px;border-radius:4px;background:var(--paper);font-size:13px;box-shadow:var(--cut)}
+#offerBox .fold{height:110px;flex:none;margin:0 6px}#offerBox .fold>div:not(.mid){padding:7px 8px;font-size:13px}#offerBox .fold .mid{--w:27px;top:15px}#offerBox .fold .mid svg{width:17px;height:17px}#offerBox .fold .pile{left:3px;right:3px;top:27px;bottom:3px;--cw:37px;--pg:8px}
+#offerBox .fold .pile.l3,#offerBox .fold .pile.l4{flex-wrap:wrap;align-content:center;--cw:26px;--pg:1px 13px}#offerBox .pile.l3 .n,#offerBox .pile.l4 .n{font-size:18px;right:-7px}
+#offerBox .tbar{gap:8px;padding:0 7px}#offerBox .tbar .ar{height:46px;font-size:17px}#offerBox .tk.no{--w:44px;--f:var(--red);--t:#fff;--l:#fff8}
 #game #offerBox.mine{left:auto;right:8px;top:62px;bottom:auto;width:auto;height:auto;flex-direction:row;align-items:center;gap:6px;padding:5px 9px 7px;background:var(--paper);box-shadow:var(--cut),var(--drop);animation:none;cursor:pointer}
 #offerBox.mine .kc.mini{--cw:23px}#offerBox.mine .kc.mini .n{font-size:13px}#offerBox.mine>svg{width:18px;height:18px}
 #offerBox.mine .rs{display:flex;gap:6px;font-size:13px}#offerBox.mine .rs span{display:flex;align-items:center;gap:2px}#offerBox.mine .rs svg{width:14px;height:14px}
@@ -275,7 +280,7 @@ button.tk:active:not(:disabled),.bt:active:not(:disabled){transform:translateY(2
   .seat .star{width:30px;height:30px;font-size:14px}.seat.l .star{left:-9px;top:-9px}.seat.r .star{right:-9px;top:-9px}
   .seat .bonus{width:30px;height:18px;border-radius:4px;border-width:1.5px;display:flex;align-items:center;justify-content:center;gap:1px;rotate:none}.seat .bonus svg{display:block;width:13px;height:13px}.seat .bonus span{display:none}.seat .bonus em{display:block;font:900 11px/1 "Zen Kaku Gothic New",sans-serif}
   .seat.l .bonus{left:65px;bottom:3px}.seat.r .bonus{right:65px;bottom:3px}.seat.l .bonus.kn,.seat.r .bonus.kn{bottom:24px}.seat.s-tl .bonus{bottom:24px}.seat.s-tl .bonus.kn{bottom:45px}
-  #offerBox .ofh{height:28px}#offerBox .fold{height:70px}#offerBox .pile,#offerBox .pile.l3{top:19px;--cw:32px}#offerBox .tbar .ar{height:42px}#offerBox{padding:5px 0 6px}
+  #offerBox{width:196px;bottom:calc(var(--hh) + var(--mh) + 84px);gap:6px;padding:5px 0 9px}#offerBox .ofh{height:28px}#offerBox .fold{height:104px}#offerBox .fold .pile{top:25px;bottom:1px}#offerBox .tbar .ar{height:42px}
   .seat.cur::before{inset:10px -5px -8px}
   .s-tl{left:70px;top:9px;transform:scale(.86);transform-origin:0 0}.s-tr{right:10px;top:66px}
   .seat .none{left:1px;width:19px;height:27px}.say{--w:26px;top:-6px}.say svg{width:19px;height:19px}.seat.l .say{left:26px}.seat.r .say{right:26px}
@@ -305,8 +310,7 @@ button.tk:active:not(:disabled),.bt:active:not(:disabled){transform:translateY(2
   #tradeBox{left:auto;right:6px;top:6px;bottom:8px;height:auto;width:var(--mw);margin:0}
   .fold{height:clamp(84px,28vh,118px);margin:0 4px}.pile{--cw:clamp(38px,12vh,50px)}.sups{padding:0 6px;--cw:clamp(38px,12.5vh,50px)}
   .pt .cut{height:clamp(34px,11vh,48px)}.pt .cut>*{width:44px;height:44px;margin:0 9px}
-  #offerBox{left:auto;right:6px;top:auto;bottom:6px;height:206px;width:var(--mw);margin:0}
-  #offerBox .pile.l3{--cw:29px;--pg:4px}#offerBox .pile.l4{--cw:22px;--pg:3px}
+  #corner{z-index:7}#offerBox{right:calc(var(--mw) + 4px);top:auto;bottom:calc(var(--hh) + 14px);z-index:6}   /* 自分のボードの左がわから出る */
   #game #offerBox.mine{top:8px;right:calc(var(--mw) + 16px)}
   #game.spec{--hh:0px;--mw:150px}#game.spec #corner{top:auto;height:130px}#game.spec #aline{justify-content:center}
 }
@@ -315,7 +319,7 @@ button.tk:active:not(:disabled),.bt:active:not(:disabled){transform:translateY(2
   #side{left:58px;gap:5px}#side .tk{--w:41px}
   .s-tl{top:70px;transform:none}.s-tr{top:14px}.ck .box{font-size:11px;gap:4px;padding:0 20px 0 6px;min-width:0}.ck .box i{width:19px;height:19px}.ck .q{width:20px;right:1px}.cel i{font-size:13px}.cel i.on{font-size:16px}
 }
-@media (orientation:landscape) and (max-height:350px){.price{height:17px}.price i{width:16px;height:16px}.price i svg{width:13px;height:13px}#wells{--hole:42px;gap:3px 7px}#aline{gap:4px 5px}}
+@media (orientation:landscape) and (max-height:350px){.price{height:22px;--pw:18px}.price i{height:21px}#wells{--hole:42px;gap:3px 7px}#aline{gap:4px 5px}}
 
 /* =====================================================================
    小窓（紙の束・説明書・カードの場）
@@ -499,7 +503,7 @@ button.tk:active:not(:disabled),.bt:active:not(:disabled){transform:translateY(2
 <div id="lobby" class="scr hidden"></div>
 <div id="stage">
 <div id="game" class="hidden">
-  <div id="boardWrap"><div id="boardBase" class="bLay"><svg xmlns="http://www.w3.org/2000/svg"></svg></div><div id="boardHit" class="bLay" hidden><svg xmlns="http://www.w3.org/2000/svg"></svg></div><div id="boardHlT" class="bLay" hidden><svg xmlns="http://www.w3.org/2000/svg"></svg></div><svg id="board" xmlns="http://www.w3.org/2000/svg"></svg><div id="boardHl" class="bLay" hidden><svg xmlns="http://www.w3.org/2000/svg"></svg></div><div id="bigDice"></div></div>
+  <div id="boardWrap"><div id="boardBase" class="bLay"><svg xmlns="http://www.w3.org/2000/svg"></svg></div><div id="boardHit" class="bLay" hidden><svg xmlns="http://www.w3.org/2000/svg"></svg></div><div id="boardHlT" class="bLay" hidden><svg xmlns="http://www.w3.org/2000/svg"></svg></div><svg id="board" xmlns="http://www.w3.org/2000/svg"></svg><div id="boardHl" class="bLay" hidden><svg xmlns="http://www.w3.org/2000/svg"></svg></div><div id="boardNum" class="bLay" hidden><svg xmlns="http://www.w3.org/2000/svg"></svg></div><div id="bigDice"></div></div>
   <div id="pls"></div>
   <div id="side"><button class="tk" data-g="pmode" aria-label="置き場所の確率表示"><svg width="24" height="19" viewBox="0 0 24 19" aria-hidden="true"><path d="M2 18V11H7V18ZM9.500 18V2H14.500V18ZM17 18V7H22V18Z" fill="currentColor"/></svg>確率</button><button class="tk" data-g="log" aria-label="記録"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 1H17V19H3Z" fill="none" stroke="currentColor" stroke-width="2.400"/><path d="M6.500 6H13.500M6.500 10H13.500M6.500 14H11" stroke="currentColor" stroke-width="2"/></svg>ログ</button></div>
   <div id="corner"><div id="mine"></div><div id="wells"></div><div id="aline"><span id="me0"></span><div id="acts"></div><div id="dice" class="hidden"></div></div></div>
@@ -1860,7 +1864,7 @@ function setBoardGeo() {
   zoomReset();
 }
 // ---------------- 盤のズーム（2026-11-12）: 2 本指でひろげる・マウスのホイール。ズーム中は 1 本指で動かせる（2026-11-18: ＋−⤢ ボタンはなくした） ----------------
-// 盤は重ね絵: 海と土地（boardBase）→ サイコロの光（boardHit）→ えらべる土地の光（boardHlT）→ 道・村・タップの当たり判定（board）→ 置ける所の光（boardHl）
+// 盤は重ね絵: 海と土地（boardBase）→ サイコロの光（boardHit）→ えらべる土地の光（boardHlT）→ 道・村・タップの当たり判定（board）→ 置ける所の光（boardHl）→ 確率の数字（boardNum）
 const BSVG = [$("board"), ...document.querySelectorAll(".bLay svg")], bLayNow = {};
 function setLay(id, s) { if (bLayNow[id] === s) return; bLayNow[id] = s; const d = $(id); d.firstElementChild.innerHTML = s; d.hidden = !s; }   // 中身が同じなら描き直さない
 const zoom = { k: 1, cx: 0, cy: 0 };
@@ -1934,7 +1938,7 @@ function renderBoard() {
   $("game").classList.toggle("pick", !!(hl.v.length || hl.e.length || hl.t.length));
   const P = i => { const v = GEO.verts[i]; return [v.x * S, v.y * S]; };
   const poly = h => h.c.map(i => P(i).map(n => n.toFixed(1)).join(",")).join(" ");
-  let s = "", hit = "", g = "", gt = "";   // hit: サイコロの光、g: 置ける所の光、gt: えらべる土地の光（道や村の下）
+  let s = "", hit = "", g = "", gt = "", nm = "";   // hit: サイコロの光、g: 置ける所の光、gt: えらべる土地の光（道や村の下）、nm: 確率の数字（いちばん上。光る印と重ならず、点滅もしない。2026-12-28）
   setLay("boardBase", tilesSvg(GEO, G, { hit: !rolling() && G.rollN ? sum : 0 }));
   for (const i of hl.t) { const h = GEO.hex[i]; gt += `<polygon points="${hexPts(h.x, h.y, .9)}" fill="none" stroke="#16323b" stroke-opacity=".5" stroke-width="8" stroke-linejoin="round"/><polygon points="${hexPts(h.x, h.y, .9)}" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>`; }
   // サイコロが止まった直後の 2.7 秒は、白く光る・輪が広がる演出（描き直しても途中から続くように animation-delay をずらす）
@@ -1947,38 +1951,35 @@ function renderBoard() {
   // タップできる土地は上にもう一度（当たり判定）
   for (const i of hl.t) s += `<polygon points="${poly(GEO.hex[i])}" fill="#ffffff22" data-t="${i}"/>`;
   G.er.forEach((p, e) => { if (p >= 0) s += roadSvg(GEO, e, COLS[p]); });
+  // 確率表示モード: 村を置ける角（となりに村・町がない角）ごとに、まわりの土地が出る確率の合計。高いほど赤く大きい
+  // 村・町を置くときは、置けない角の数字は出さない。道を置くときは、道の印とぶつからないように数字の丸をそろえて小さくする
+  const big = ui.probMode && G.phase !== "over", hv = new Set(hl.v), pm = new Map();
+  const cw = v => GEO.verts[v].h.reduce((a, ti) => a + (ti === G.crow ? 0 : pips(G.tiles[ti].n)), 0);
+  if (big) GEO.verts.forEach((V, v) => { if (!canVil(-1, v, true)) return; const w = cw(v); if (w) pm.set(v, { w }); });
+  { const ws = [...pm.values()].map(o => o.w), lo = Math.min(...ws), hi = Math.max(...ws); for (const o of pm.values()) { o.t = hi > lo ? (o.w - lo) / (hi - lo) : 1; o.r = hl.e.length ? 9 : 9.5 + o.t * 6; } if (hv.size) for (const v of [...pm.keys()]) if (!hv.has(v)) pm.delete(v); }   // 色は、島ぜんたいの中での高い・低いで決める
   // 置ける道
   for (const e of hl.e) {
     const E = GEO.edges[e], [x1, y1] = P(E.a), [x2, y2] = P(E.b), mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-    const ta = G.vb[E.a] ? .32 : .14, tb = G.vb[E.b] ? .32 : .14, ln = (w, c) => `<line x1="${x1 + (x2 - x1) * ta}" y1="${y1 + (y2 - y1) * ta}" x2="${x2 - (x2 - x1) * tb}" y2="${y2 - (y2 - y1) * tb}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+    const gap = v => G.vb[v] ? (big ? .37 : .32) : pm.has(v) ? .32 : .14, ta = gap(E.a), tb = gap(E.b), ln = (w, c) => `<line x1="${x1 + (x2 - x1) * ta}" y1="${y1 + (y2 - y1) * ta}" x2="${x2 - (x2 - x1) * tb}" y2="${y2 - (y2 - y1) * tb}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
     g += ln(12, "#16323b") + ln(8, "#fff");
     s += `<circle cx="${mx}" cy="${my}" r="20" fill="transparent" data-e="${e}"/>`;
   }
   // 村・町
   // 2026-11-13: 確率表示モードのときは、建てた村・町の中にも、その角の確率（まわりの土地が出る確率の合計 %）を出す。数字が読めるよう、そのあいだはコマを大きくする
-  const big = ui.probMode && G.phase !== "over";
   G.vb.map((b, v) => v).filter(v => G.vb[v]).sort(byY(GEO)).forEach(v => {
     const b = G.vb[v], [x, y] = P(v);
     s += `<g transform="translate(${x},${y - 2}) scale(${big ? 1.6 : 1.35})">${b.lv === 2 ? townSvg(COLS[b.p]) : vilSvg(COLS[b.p])}</g>`;
     if (big) {
-      const w = GEO.verts[v].h.reduce((a, ti) => a + (ti === G.crow ? 0 : pips(G.tiles[ti].n)), 0);
-      s += `<text x="${x + (b.lv === 2 ? 2 : 0)}" y="${y + 6}" font-size="11.5" font-weight="900" text-anchor="middle" fill="#fff" stroke="#16323b" stroke-width="3.2" stroke-linejoin="round" paint-order="stroke" pointer-events="none">${Math.round(w / 36 * 100)}</text>`;
+      const w = cw(v);
+      nm += `<text x="${x + (b.lv === 2 ? 2 : 0)}" y="${y + 6}" font-size="11.5" font-weight="900" text-anchor="middle" fill="#fff" stroke="#16323b" stroke-width="3.2" stroke-linejoin="round" paint-order="stroke" pointer-events="none">${Math.round(w / 36 * 100)}</text>`;
     }
   });
-  // 確率表示モード: 村を置ける角（となりに村・町がない角）ごとに、まわりの土地が出る確率の合計。高いほど赤く大きい
-  const pm = new Map();
-  if (big) GEO.verts.forEach((V, v) => { if (!canVil(-1, v, true)) return; const w = V.h.reduce((a, ti) => a + (ti === G.crow ? 0 : pips(G.tiles[ti].n)), 0); if (w) pm.set(v, w); });
-  for (const v of hl.v) { const [x, y] = P(v), b = G.vb[v]; if (b) g += `<path d="${VIL_PATH}" transform="translate(${x},${y - 2}) scale(1.9)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>`; else if (!pm.has(v)) g += `<circle cx="${x}" cy="${y}" r="10" fill="#fff" stroke="#16323b" stroke-width="2.6"/>`; s += `<circle cx="${x}" cy="${y}" r="21" fill="transparent" data-v="${v}"/>`; }
-  if (pm.size) {
-    const ws = [...pm.values()], lo = Math.min(...ws), hi = Math.max(...ws), hv = new Set(hl.v);
-    for (const [v, w] of pm) {
-      const [x, y] = P(v), t = hi > lo ? (w - lo) / (hi - lo) : 1, r = 7 + t * 9;
-      const col = `hsl(${Math.round(52 - t * 52)},${Math.round(85 + t * 5)}%,${Math.round(66 - t * 18)}%)`;   // うすい黄色 → 赤
-      const m = `<g pointer-events="none"><circle cx="${x}" cy="${y}" r="${r.toFixed(1)}" fill="${col}" stroke="${hv.has(v) ? "#fff" : "#16323b"}" stroke-width="${hv.has(v) ? 3 : 1.4}"/>`
-        + `<text x="${x}" y="${y + (r > 11 ? 4 : 3)}" font-size="${r > 11 ? 11 : 8.5}" font-weight="900" text-anchor="middle" fill="${t > 0.45 ? "#fff" : "#16323b"}">${Math.round(w / 36 * 100)}</text></g>`; if (hv.has(v)) g += m; else s += m;
-    }
+  for (const v of hl.v) { const [x, y] = P(v), b = G.vb[v]; if (b) g += `<path d="${VIL_PATH}" transform="translate(${x},${y - 2}) scale(${big ? 2.2 : 1.9})" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>`; else g += `<circle cx="${x}" cy="${y}" r="${pm.has(v) ? (pm.get(v).r + 5).toFixed(1) : 10}" fill="#fff" stroke="#16323b" stroke-width="${pm.has(v) ? 2 : 2.6}"/>`; s += `<circle cx="${x}" cy="${y}" r="21" fill="transparent" data-v="${v}"/>`; }
+  for (const [v, { w, t, r }] of pm) {
+    const [x, y] = P(v), col = `hsl(${Math.round(52 - t * 52)},${Math.round(85 + t * 5)}%,${Math.round(66 - t * 18)}%)`;   // うすい黄色 → 赤
+    nm += `<circle cx="${x}" cy="${y}" r="${r.toFixed(1)}" fill="${col}" stroke="#16323b" stroke-width="1.4"/><text x="${x}" y="${y + (r > 11 ? 4 : 3.6)}" font-size="${r > 11 ? 11.5 : 10}" font-weight="900" text-anchor="middle" fill="${t > 0.45 ? "#fff" : "#16323b"}">${Math.round(w / 36 * 100)}</text>`;
   }
-  $("board").innerHTML = s; setLay("boardHit", hit); setLay("boardHlT", gt); setLay("boardHl", g);
+  $("board").innerHTML = s; setLay("boardHit", hit); setLay("boardHlT", gt); setLay("boardHl", g); setLay("boardNum", nm);
 }
 // ズーム: 指・マウスの動き。動かしたあとのクリックは、置く操作にしない
 const ptrs = new Map(); let pinch0 = null, panFrom = null, dragged = false;
@@ -2213,8 +2214,8 @@ const wellArt = (w, c) => w === "road" ? stick(22, 46, 64, 34, c) + stick(24, 36
   : [6, 4, 2, 0].map(k => `<g transform="translate(${62 - k * .5},${31 + k * .8}) rotate(-7)"><rect x="-15" y="-21" width="30" height="42" rx="3.500" fill="${k ? "#d9dbe8" : "#fff"}" stroke="#0003" stroke-width=".6"/>${k ? "" : `<rect x="-12.500" y="-18.500" width="25" height="37" rx="2" fill="#4f5aa8"/><path d="M-12.500-18.500L12.500 18.500M12.500-18.500L-12.500 18.500" stroke="#fff" stroke-opacity=".3" stroke-width="1.6"/><circle r="7.500" fill="#fff"/><use href="#em-star" transform="scale(.46)"/>`}</g>`).join("");
 function wellsHtml(s, me, can, on) {
   return ["road", "vil", "town", "card"].map(w => {
-    const L = RES.flatMap(r => Array(COST[w][r] || 0).fill(0).map((_, k) => `<i class="${me.hand[r] > k ? "" : "no"}">${riSvg(r, "")}</i>`)), sel = ui.mode === w && !G.free;
-    return `<button class="well w${BN[w].length > 2 ? 4 : 1} ${sel ? "on" : ""}" data-g="b-${w}" ${(on && can[w]) || sel ? "" : "disabled"} aria-label="${BN[w]}"><span class="hole"><svg viewBox="0 0 84 58" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${wellArt(w, COLS[s])}</svg><em>${sel ? "やめる" : BN[w]}</em></span><span class="price ${L.length > 4 ? "five" : ""}">${L.join("")}</span></button>`;
+    const L = RES.filter(r => COST[w][r]).map(r => { const n = COST[w][r]; return `<i class="${me.hand[r] >= n ? "" : "no"} ${n > 1 ? "m" : ""}" style="--c:${TCOL[RT[r]]}">${riSvg(r, "")}${n > 1 ? `<b class="num">${n}</b>` : ""}</i>`; }), sel = ui.mode === w && !G.free;
+    return `<button class="well w${BN[w].length > 2 ? 4 : 1} ${sel ? "on" : ""}" data-g="b-${w}" ${(on && can[w]) || sel ? "" : "disabled"} aria-label="${BN[w]}"><span class="hole"><svg viewBox="0 0 84 58" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${wellArt(w, COLS[s])}</svg><em>${sel ? "やめる" : BN[w]}</em></span><span class="price ${L.length < 4 ? "few" : ""}">${L.join("")}</span></button>`;
   }).join("");
 }
 function render() {
@@ -2279,11 +2280,11 @@ function render() {
     if (wait > 0) { clearTimeout(ui.discT); ui.discT = setTimeout(render, wait + 30); }
     else if (ui.modal !== "disc") { ui.modal = "disc"; ui.dsel = {}; }
   } else if (ui.modal === "disc") ui.modal = null;
-  // 交換のよびかけ（自分のボードの上に、相手のボードが出る）
+  // 交換のよびかけ（右から出る。自分のボードと手札は隠さない。2026-12-28）
   const o = G.offer, ob = $("offerBox"); let oh = "";
   if (o && s >= 0 && s !== o.from && o.resp[s] === null)
-    oh = `<div class="ofh">${standHtml(G.ps, o.from, "h")}<div class="base"><b>${esc(G.ps[o.from].name)}</b></div>${G.ps[o.from].bot ? `<div class="cd">${offerLeft()}</div>` : ""}</div>`
-      + `<div class="fold"><div class="l">もらえる${pileHtml(o.give)}</div><div class="r">わたす${pileHtml(o.get)}</div><div class="mid tk">${IC.swap}</div></div>`
+    oh = `<div class="ofh">${standHtml(G.ps, o.from, "h")}<div class="base"><b>${esc(G.ps[o.from].name)}</b></div>${G.ps[o.from].bot ? `<div class="cd"></div>` : ""}</div>`
+      + `<div class="fold" style="${pv(s)};--qc:${COLS[o.from]};--qt:${PT[o.from]}"><div class="l">わたす${pileHtml(o.get)}</div><div class="r">もらえる${pileHtml(o.give)}</div><div class="mid tk">${IC.swap}</div></div>`
       + `<div class="tbar"><button class="tk no" data-o="no" aria-label="ことわる">${IC.x}</button><button class="ar" data-o="ok"><span>交換する</span></button></div>`;
   else if (o && s >= 0 && s === o.from && !ui.trade) {
     const n = k => o.resp.filter(x => x === k).length;
@@ -2292,6 +2293,7 @@ function render() {
   ob.style.cssText = o ? pv(o.from) : ""; ob.classList.toggle("mine", !!(o && s === o.from)); ob.classList.toggle("hidden", !oh);
   if (o && s === o.from) ob.dataset.o = "open"; else delete ob.dataset.o;
   setH(ob, oh);
+  { const c = ob.querySelector(".cd"); if (c) c.textContent = offerLeft(); }   // 秒数だけ書きかえる（ボタンを作り直すと、押している途中のタップが消えるため）
   // CPU からの提案に返事を待っているあいだは、のこり秒数を 1 秒ごとに書きかえる
   clearTimeout(ui.cdT);
   if (o && s >= 0 && s !== o.from && o.resp[s] === null && G.ps[o.from].bot) ui.cdT = setTimeout(render, 1000);
