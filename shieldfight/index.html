@@ -133,6 +133,13 @@
   .detail .skl{font-size:12px;margin-top:8px;line-height:1.5;color:#d1d5db}
   .detail .skl b{color:#facc15}
   .detail .trait{color:#fca5a5}
+  /* キャラ紹介のコンボの手順: 押すボタンを順に並べる */
+  .cmbg{margin-top:8px;padding-top:7px;border-top:2px dashed #c9ced8}
+  .cmbg .cl{font-size:11px;font-weight:700;color:#5b6270;margin-top:4px}
+  .cmbg .cs{display:flex;flex-wrap:wrap;align-items:center;gap:4px 0;margin:3px 0 5px}
+  .cmbg .cs i{font-style:normal;font-weight:800;font-size:12px;line-height:1;padding:5px 8px;border:2px solid #15171c;border-radius:999px;white-space:nowrap;color:#fff}
+  .cmbg .cs i.a{background:#d63c2f}.cmbg .cs i.j{background:#1f7fd1}.cmbg .cs i.k{background:#ffcc2e;color:#15171c}
+  .cmbg .cs s{width:0;height:0;margin:0 4px;border-left:7px solid #15171c;border-top:5px solid transparent;border-bottom:5px solid transparent}
 
   /* CPU 戦の設定 */
   .cpuset{text-align:left;background:#111827;border:1px solid #374151;border-radius:10px;padding:6px 12px;margin:6px 0}
@@ -745,14 +752,22 @@ const BZ_HEAL = 3;   // バーサーカーのパッシブ: 通常攻撃を相手
 //   地上: 1・2 発目 = その場でひるむ / 3 発目 = 真上へ打ち上げる → ジャンプして空中攻撃。敵が続けて受けた数（t.cmb）が CMB_MAX 発目の通常攻撃は、ふつうに吹っ飛ばして終わる（無限に続かない）
 //   1 発目の出の遅さ（見てよけられる）と盾は今までどおり。当てたあとの 2・3 発目だけ速く（CMB_ON フレームで当たる）、少し踏み込む。空中後ろ攻撃・ため攻撃・スキルの攻撃・分身の攻撃は、今までどおり吹っ飛ばす
 //   コンボでひるんでいる間は、スキルを使えない（t.cmL）。吹っ飛ばされたあとは、今までどおり使える
-const CMB_MAX = 5, CMB_ON = 7, CMB_STEP = 50;                 // 何発目で吹っ飛ばすか / 2・3 発目が当たるまで / 踏み込みの長さの上限（px）
-const CMB_VX = 2, CMB_VY = 2.5, CMB_S = 26;                   // 1・2 発目: 横・上の速さ / ひるむ長さ
-const CMB_UP0 = 12, CMB_UP1 = 15, CMB_UP_S = 34, CMB_KO_M = 24.3;   // 3 発目: 打ち上げの速さ（最小・最大）/ 動けない長さ / 吹っ飛ばしの強さがこれ（ノーマルどうしで約 110%）を超えたら、打ち上げずに、ふつうに吹っ飛ばす（連打だけでも決着がつくように）
-const CMB_AIR_S = 14;                                         // 空中攻撃: ふつうの硬直に足す長さ
+// 2026-12-28 第2弾: つなぎやすくした。相手がひるんでいる間（攻撃した人の p.cq）は、いつ押しても次の攻撃が速く出て、敵のほうへ寄る（地上は comboStep、空中は comboMag）。
+//   押すのが早すぎても CMB_BUF フレーム覚えておく。打ち上げたあとの連打では隙の大きい攻撃を出さず、ジャンプを待つ。跳ぶと、何も押さなくても打ち上げた相手を追いかける
+//   キャラごとのスキルもつながる（下の LK と comboSkill）。スキルの当たりは t.cmS で別に数えて、CMB_MAX には入れない
+const CMB_MAX = 5, CMB_ON = 7, CMB_STEP = 80, CMB_BUF = 16;                 // 何発目で吹っ飛ばすか / 2・3 発目が当たるまで / 踏み込みの長さの上限（px）
+const CMB_VX = 2, CMB_VY = 2.5, CMB_S = 38;                   // 1・2 発目: 横・上の速さ / ひるむ長さ
+const CMB_UP0 = 12, CMB_UP1 = 14, CMB_UP_S = 58, CMB_KO_M = 24.3;   // 3 発目: 打ち上げの速さ（最小・最大）/ 動けない長さ / 吹っ飛ばしの強さがこれ（ノーマルどうしで約 110%）を超えたら、打ち上げずに、ふつうに吹っ飛ばす（連打だけでも決着がつくように）
+const CMB_SAFE = 30;                                             // この % より下から始まったコンボでは、撃墜しない
+const CMB_CRIT = 1.2, CMB_HAM5 = 1.3, CMB_MSW = 1.25;           // コンボの中だけの強さ: CF のクリティカル / 勝負師の 5 / 魔法の剣
+const CMB_AIR_S = 44, CMB_AIR_VX = 1.5, CMB_AIR_VY = 7;       // 空中攻撃: ひるむ長さ / 横・上の速さ（% が高くても同じだけ浮く）
 const CMB_DM = [0.7, 0.4, 0.5], CMB_AIR_DM = 0.5, CMB_END_DM = 0.8;   // たまる %（ノーマルで 7・4・5 / 空中 5 / 最後 8）
 const cmbKind = (ak, ground) => ak === 0 || ak === 2 ? 1 : ak === 5 ? (ground ? 1 : 2) : ak === AIR_AK || ak === LANCE_AIR_AK ? 2 : 0;   // 1 = 地上の連打 / 2 = 空中攻撃 / 0 = コンボにならない攻撃
-const CMB_KEEP = 15;                                          // 動けるようになってから、受けた数を覚えておく長さ（切れる瞬間に当て直して、上限を超えて続けられないように）
-const comboN = t => t.cmb | 0;                                // いま続けて受けている数
+const CN_CMB_D = 170, CMB_KEEP = 15;                                          // 動けるようになってから、受けた数を覚えておく長さ（切れる瞬間に当て直して、上限を超えて続けられないように）
+const comboN = t => (t.cmb | 0) - (t.cmS | 0);                // いま続けて受けている通常攻撃の数（cmb: 全部の当たり / cmS: スキルの当たり）
+const cmbHeld = t => t.s > 0 || t.fz > 0 || t.hd > 0 || t.yk > 0 || t.mb > 0;   // 動けない間
+const cmbLen = p => chOf(p).id === "nao" ? 4 : 3;             // 地上の連打の長さ（最後の 1 発で打ち上げる）
+const cmbMax = p => { const id = chOf(p).id; return CMB_MAX + (id === "normal" || (id === "monado" && p.mnA === 1) ? 1 : 0); };   // 上限: スキルのないノーマルと、モナドの翔は 6 発
 const LAUNCH_K = Math.SQRT2;   // 角度つきの飛ばし: 速さ = 今までの横の強さ × √2（0% の 45° が、今までの「横 9・上 9」とほぼ同じになる）
 // 攻撃のあと盾が戻るまで: 今まで（当たり判定の終わりから攻撃の終わりまで）の 2 倍。攻撃が終わってから、さらに同じ長さだけ盾が出ない（動くことはできる。p.sl）
 const KEY = { l: 1, r: 2, u: 4, d: 8, a: 16, k: 32 };
@@ -1033,7 +1048,7 @@ const CHARS = [
     skill: { name: "狂化", cd: 14, text: "6秒間、攻撃とスピードが上がるが、防御が下がる" },
     auto: "通常攻撃を相手の体に当てるたびに、自分の%が3減る" },
   { id: "knight", name: "騎士", A: 3, D: 4, S: 2, tag: "とても硬い。攻撃を跳ね返す",
-    skill: { name: "カウンター", cd: 4, text: "構えている間に攻撃を受けると、相手を1.2倍の力で吹っ飛ばす。空振りすると隙ができる" },
+    skill: { name: "カウンター", cd: 4, text: "構えている間に攻撃を受けると、相手を1.2倍の力で跳ね返す。近くの相手は、よろけて連打につながる（相手の%が高いときは吹っ飛ぶ）。空振りすると隙ができる" },
     auto: "ため突き: 攻撃ボタンを長押しすると構えてためる（1秒で最大。最大になると自動で突く）。ためるほど強い。剣の先端で当てると威力が上がり、盾も壊しやすい" },
   { id: "ghost", name: "ゴースト", A: 2, D: 2, S: 4, tag: "透明になって攻撃をすり抜ける",
     skill: { name: "透過", cd: 8, text: "4秒間、攻撃を受けなくなる。透明のまま何度でも攻撃できる" } },
@@ -1316,7 +1331,8 @@ function newPlayer() {
            hw: 0, hwr: 0, hwh: [], hmN: 0, hmT: 0,     // … / 勝負師: 出目の吹き出しを出す残り
            um: 0, umR: 0, umHp: UMB_HP, umh: [], aiUm: 0,   // キャンピングシェルター: 傘を開いている長さ（0 = 閉じている）/ 新しい傘が生えるまで / 傘の耐久 / 触れて当てた敵と次に当たれるまで（ホストだけ）/ CPU が攻撃ボタンを押し続ける残り
            sp: 0, spD: 1, spV: 0, spK: 0, dtF: 1, spN: 0, spW: 0, spC: 0, spU: 0, dtD: 0, dtT: 0, pdir: 0, dsC: 0, srT: 0, srHit: [], srCar: [], aiStp: 0,   // スパッタリー: ステップの残り / 向き / 続けて出した回数 / 2 回目を出せる残り / 使えない残り / ジャンプボタンを離すまで地上ジャンプしない / サメライドの残り / 当てた相手・押している相手（ホストだけ）/ CPU のステップの指示
-           vbT: 0, vbTgt: null, vbAmt: 0, wgT: 0, msT: 0, nsh: 0, bsl: 0, tpAx: 0, tpAy: 0, tpM: 0, msw: MSW_MAX, msA: 0, mswT: 0, sl: 0, ws: 0, wsK: 0, mi: 0, bnd: 0, esc: 0, ahit: 0, cmb: 0, cmK: 0, cmL: 0, cx: 0, chn: 0, cmT: null, cmGo: 0,   // cmb: 続けて受けた数 / cmL: コンボ中でスキルが使えない / cx: 当てたので次へ続けられる / chn: 連打の何発目か（0〜2）/ cmT・cmGo: コンボ中の相手・続けるか（CPU）   // … / CF: 宙返りの残り（見た目用）        // 吸血鬼: 噛みついている残り / 噛みついている相手 / まだ移していない % / 羽を広げている残り              // 波動士: ため量 / ためが進んでいるか / ためている玉が当てた相手（ホストだけ）。勝負師: 今のハンマーの出目
+           vbT: 0, vbTgt: null, vbAmt: 0, wgT: 0, msT: 0, nsh: 0, bsl: 0, tpAx: 0, tpAy: 0, tpM: 0, msw: MSW_MAX, msA: 0, mswT: 0, sl: 0, ws: 0, wsK: 0, mi: 0, bnd: 0, esc: 0, ahit: 0, cmb: 0, cmS: 0, cmU: 0, cm0: 0, cmO: -1, cmK: 0, cmL: 0, cx: 0, chn: 0, cq: 0, cnx: 0, cmg: 0, ykC: 0, grUp: 0, vbC: 0, rwA: 0, rwSp: 0, cmT: null, cmGo: 0, cmSk: 0,   // cmS: 受けたスキルの当たり / cmU: 使われたスキルの回数 / cmO: コンボしている人 / cq: 相手がひるんでいる残り（攻撃した側）/ cnx: 次が連打の何発目か / cmg: 相手へ寄っている攻撃か
+             // cmb: 続けて受けた数 / cmL: コンボ中でスキルが使えない / cx: 当てたので次へ続けられる / chn: 連打の何発目か（0〜2）/ cmT・cmGo: コンボ中の相手・続けるか（CPU）   // … / CF: 宙返りの残り（見た目用）        // 吸血鬼: 噛みついている残り / 噛みついている相手 / まだ移していない % / 羽を広げている残り              // 波動士: ため量 / ためが進んでいるか / ためている玉が当てた相手（ホストだけ）。勝負師: 今のハンマーの出目
            ub: 0, nc: 0, dr: 0, st: 0, cw: 0, cs: 0,          // … / cw: ヤニ猫が最後にタバコを拾ってからのフレーム（CIG_WD を超えると禁断症状）
            yb: [], ybs: [0, 0, 0], ybt: 0,              // ヤク猫: 注射器の強化の一覧 [性能の番号, 残り]（ホストだけ）/ 性能ごとの上乗せ / いちばん長い残り（見た目用）                  // 全性能 +1 の残り / スピード −1 の残り（敵のタバコ）/ 画面が揺れる残り（注射器）/ 臭い息で動けない残り（見た目用。動けないのは fz）
            cpu: false, cpuLv: 1,                        // CPU 戦の相手か / 強さ（AI_LEVELS の番号）
@@ -1432,7 +1448,7 @@ function spawn(p, slot, n, battle) {
   p.x = x; p.y = y;
   p.vx = p.vy = 0; p.a = 0; p.ak = 0; p.cd = 0; p.s = 0; p.bf = p.hf = 0; p.ground = true;
   p.f = (p.x + PLW / 2 < PX + PW / 2) ? 1 : -1; p.hit = [];
-  p.sh = 1; p.sbk = 0; p.shi = 0;
+  p.sh = 1; p.sbk = 0; p.shi = 0; cmbClear(p);
   p.kc = 0; p.ks = 0; p.kp = 0; p.gh = 0; p.bz = 0; p.cn = 0; p.cnHit = false; p.fz = 0; p.iv = 0; p.gt = 0; p.dz = 0; p.gb = 0; p.dj = 0;
   p.rwHit = []; p.tl = []; p.rw = 0; p.rwN = 0; p.rwE = null; p.rwPath = null; releaseGrab(p); p.hd = 0; p.km = 0; p.rmSw = 0; p.bk = p.ba = p.bu = p.jg = 0; p.am = ARROW_MAX; p.amT = 0; p.wa = 0; p.nsw = 0; p.ach = 0;
   p.bt = 0; p.fm = 0; p.wk = [0, 0, 0]; p.wkm = [0, 0, 0]; stopWeb(p); p.slw = 0;   // リバーシはラウンドの始めは攻撃形態
@@ -1550,6 +1566,7 @@ function foeSide(p) {                         // いちばん近い（生きて�
   }
   return best ? Math.sign(ecx(best) - ecx(p)) : 0;
 }
+function cmbClear(p) { p.cmb = p.cmS = p.cmU = p.cmK = p.cmL = p.cq = p.cnx = p.cmg = p.ykC = p.grUp = p.vbC = p.rwA = 0; p.cmO = -1; p.cmT = null; }
 function useSkill(p) {                       // 押した瞬間に発動するスキル
   const id = chOf(p).id;
   if (id === "samurai") {
@@ -1730,7 +1747,7 @@ function respawn(p) {                        // 残機で復活: いちばん上
   p.x = (pl ? pl.x + pl.w / 2 : PX + PW / 2) - PLW / 2;
   p.y = (pl ? pl.y : PY) - PLH - 50;
   p.vx = p.vy = 0; p.s = 0; p.a = 0; p.ak = 0; p.cd = 0; p.ks = 0; p.cn = 0; p.fz = 0; p.gh = 0; p.ground = false;
-  p.sh = 1; p.sbk = 0; p.shi = 0; p.iv = RESPAWN_INV; p.dz = 0; p.gt = 0; p.gb = 0; p.dj = 0;
+  p.sh = 1; p.sbk = 0; p.shi = 0; cmbClear(p); p.iv = RESPAWN_INV; p.dz = 0; p.gt = 0; p.gb = 0; p.dj = 0;
   p.rwHit = []; p.tl = []; p.rw = 0; p.rwN = 0; p.rwE = null; p.rwPath = null; releaseGrab(p); p.hd = 0; stopWeb(p); p.slw = 0;
   p.bt = 0; game.pj = game.pj.filter(b => !(b.k === 2 && b.own === p.own));                    // 投げていた盾（何枚あっても）は消えて、手元に戻る
   p.mg = 0; p.mgr = 0; p.bm = 0; p.mc = 0; p.mb = 0; p.mbv = null;                                                    // 魔法使い: ためと詠唱は取り消し（魔法書の耐久はそのまま）
@@ -1749,7 +1766,7 @@ function respawn(p) {                        // 残機で復活: いちばん上
 // 通り道の記録（新しい順）を 1 フレームに RW_SPEED ぶんずつたどる（押している間だけ）。体は記録どおりに動き、足場や重力の影響を受けない。たどった記録は消える
 function rewindStep(p) {
   let e = null;
-  for (let k = 0; k < RW_SPEED && p.tl.length > 1; k++) { e = p.tl.pop(); p.rwN++; rewindPush(p, e[0], e[1]); }   // 通った場所にいた敵を弾く
+  for (let k = 0; k < (p.rwA > 0 ? p.rwSp : RW_SPEED) && p.tl.length > 1; k++) { e = p.tl.pop(); p.rwN++; rewindPush(p, e[0], e[1]); }   // 通った場所にいた敵を弾く
   if (!e) { endRewind(p); return; }
   p.x = e[0]; p.y = e[1]; p.f = e[2]; p.vx = p.vy = 0; p.rwE = e;
 }
@@ -1806,7 +1823,7 @@ function updateZones() {
 function zoneWarp(p, m) {
   let best = null, bd = 1e9;
   for (const e of zoneFoes(p, m)) { const d = Math.abs(ecx(e) - ecx(p)) + Math.abs(ecy(e) - ecy(p)); if (d < bd) { bd = d; best = e; } }
-  if (!best) return false;
+  if (!best || (best.s > 0 && !best.cmL && comboN(best) >= CMB_MAX)) return false;   // コンボの締めで飛んでいる相手は、追いかけない（終わらなくなるため）
   const x0 = ecx(p), y0 = ecy(p);
   p.x = best.f > 0 ? hbL(best) - PLW - 4 : hbR(best) + 4;             // 敵の背中側（ゴブGは、背中のゴブリンのぶん外側）
   p.y = best.y + phOf(best) - PLH;                                      // 足もとをそろえる
@@ -1838,7 +1855,7 @@ function zoneSwap(p, m) {                      // 入れ替え: 自分も円の�
 
 // ---- レスラー: つかみ投げ ----
 function releaseGrab(p) {                     // つかみをやめる（つかんでいた相手を放す）。吸血鬼の噛みつきも同じくやめる。スキルの構えも取り消す
-  p.ws = 0;
+  p.ws = 0; p.grUp = 0; p.vbC = 0;
   if (p.grT) { p.grT.hd = 0; p.grT = null; }
   if (p.vbTgt) { p.vbTgt.hd = 0; p.vbTgt = null; } p.vbT = 0;
   p.gr = 0; p.grH = 0;
@@ -1922,6 +1939,10 @@ function grabStep(p, inp) {                   // 前へダッシュしながら�
 }
 function throwGrab(p, t) {
   const dir = p.grD || -(p.f0 || p.f);
+  if (p.grUp) {                                              // コンボ中につかんだ: 真上へ投げる
+    p.grUp = 0;
+    if (link(p, t, "wrestler", dir)) { p.grT = null; p.gr = 0; p.grH = 0; p.cd = 0; t.x = ecx(p) + dir * 14 - pwOf(t) / 2; emit("th", ecx(p), ecy(p), dir); return; }
+  }
   p.grT = null; p.gr = 0; p.grH = 0; t.hd = 0;
   t.x = dir > 0 ? p.x + pwOf(p) + 2 : p.x - pwOf(t) - 2;    // 投げる側へ出してから飛ばす
   t.y = p.y + phOf(p) - phOf(t) - 6;
@@ -1948,10 +1969,12 @@ function fireMagic(p) {
 // 拘束魔法が当たった: 盾に関係なく、その場で MAGIC_BIND だけ止める（騎士の構えには返される）
 function bindMagic(o, e, dir) {
   if (e.cn > 0 && o.al) { counterHit(e, o); return; }
-  if (!e.ground) { emit("mbx", ecx(e), ecy(e)); return; }   // 空中の相手には効かない（2026-11-21）
+  const lk = linkOk(o.own, e, 1);                          // コンボの途中: 浮いていても、低い % でも、しっかり止まる
+  if (!e.ground && !lk) { emit("mbx", ecx(e), ecy(e)); return; }   // 空中の相手には効かない（2026-11-21）
   grabBroken(e); releaseGrab(e); stopWeb(e);
   e.a = 0; e.ak = 0; e.cd = 0; e.ks = 0; e.cn = 0; e.s = 0; e.fz = 0; e.dz = 0; e.mc = 0; e.vx = e.vy = 0;
   e.mb = bindLen(e, MAGIC_BIND); e.mbo = o.own; e.mbv = null;
+  if (lk) { e.mb = Math.max(e.mb, 72); e.cmb++; e.cmS = (e.cmS | 0) + 1; e.cmU = (e.cmU | 0) + 1; emit("cb", ecx(e), e.y, e.cmb); comboFeed(o, e, 1); }
   emit("mbn", ecx(e), ecy(e), dir);
 }
 // 魔法が人に当たった
@@ -1965,7 +1988,7 @@ function magicHit(b, o, e, dir) {
     knock(o, e, M.frac, dir, M.frac); impact("h", o, e, M.frac, dir);   // 究極魔法は、ふつうの上限（1.3）を超えて飛ばす
     return;
   }
-  strike(o, e, { dir, frac: M.frac, recoil: false, breaker: !!M.breaker });   // 弱魔法は盾を 1 段階削る / 強魔法は盾を一撃で壊す
+  strike(o, e, { dir, frac: M.frac, recoil: false, breaker: !!M.breaker, lk: b.lv === 1 ? "wiz1" : "wiz2" });   // 弱魔法は盾を 1 段階削る / 強魔法は盾を一撃で壊す
 }
 
 // ---- 吸血鬼: 吸血 ----
@@ -1983,7 +2006,10 @@ function biteStep(p) {
   const t = p.vbTgt;
   if (!t || !t.al || t.hd <= 0) { endBite(p); return; }
   p.vx = 0;
-  t.x = p.f > 0 ? p.x + pwOf(p) - 6 : p.x - pwOf(t) + 6; t.y = p.y + phOf(p) - phOf(t); t.vx = t.vy = 0; t.f = -p.f;
+  if (p.vbC) {                                             // コンボ中: 浮いた相手のところへ羽で飛んで、空中で噛みつく（相手はその場で止まる）
+    const wx = p.f > 0 ? t.x + 6 - pwOf(p) : t.x + pwOf(t) - 6, wy = t.y + phOf(t) - phOf(p);
+    p.x += (wx - p.x) * 0.4; p.y += (wy - p.y) * 0.4; p.vy = -0.6; p.ground = false; t.vx = t.vy = 0; t.f = -p.f;
+  } else { t.x = p.f > 0 ? p.x + pwOf(p) - 6 : p.x - pwOf(t) + 6; t.y = p.y + phOf(p) - phOf(t); t.vx = t.vy = 0; t.f = -p.f; }
   p.vbT--;
   const ticks = Math.ceil(VAMP_BITE / VAMP_TICK), left = Math.ceil(p.vbT / VAMP_TICK);
   if (p.vbT % VAMP_TICK === 0 && p.vbAmt > 0) {
@@ -1995,8 +2021,8 @@ function biteStep(p) {
 }
 function endBite(p) {
   const t = p.vbTgt;
-  if (t) { if (p.vbAmt > 0) { t.dm = Math.min(DMG_MAX, (t.dm || 0) + p.vbAmt); p.dm = Math.max(0, (p.dm || 0) - p.vbAmt); } t.hd = 0; if (!(t.s > 0)) t.vx = p.f * 2; }   // ほかの人に殴られて飛んでいるときは、その勢いのまま（2026-12-27）
-  p.vbT = 0; p.vbTgt = null; p.vbAmt = 0;
+  if (t) { if (p.vbAmt > 0) { t.dm = Math.min(DMG_MAX, (t.dm || 0) + p.vbAmt); p.dm = Math.max(0, (p.dm || 0) - p.vbAmt); } const lk = p.vbC && t.hd > 0 && link(p, t, "vamp", p.f); t.hd = 0; if (!lk && !(t.s > 0)) t.vx = p.f * 2; if (lk) { p.vy = -4; p.dj = 0; } }   // ほかの人に殴られて飛んでいるときは、その勢いのまま（2026-12-27）
+  p.vbT = 0; p.vbTgt = null; p.vbAmt = 0; p.vbC = 0;
 }
 // ---- 波動士: 波動弾 ----
 const hwPos = p => { const sz = szOf(p), c = hwC(p.hw), r = hwRad(c, p) * sz; return { x: ecx(p), y: p.y, r, c }; };   // 頭のてっぺんが玉の中心（2026-10-18 に、名前と % の表示より上から下げた）   // ためている玉の位置（体の後ろ）と大きさ
@@ -2020,7 +2046,7 @@ function updateHadouOrbs(list) {
       const nx = Math.max(hbL(e), Math.min(o.x, hbR(e))), ny = Math.max(e.y, Math.min(o.y, e.y + phOf(e)));
       if (Math.hypot(o.x - nx, o.y - ny) > o.r) continue;
       if (last) last[1] = HW_HIT_GAP; else p.hwh.push([e, HW_HIT_GAP]);
-      strike(p, e, { dir: p.f, frac: hwHoldFrac(o.c), recoil: false });
+      strike(p, e, { dir: p.f, frac: hwHoldFrac(o.c), recoil: false, pas: 1, tch: 1 });
     }
   }
 }
@@ -2037,6 +2063,7 @@ function cfMoonsault(p) {
   }
   p.msT = CF_FLIP; p.a = 0; p.vx *= 0.3; p.vy = Math.min(p.vy, -6); p.ground = false;
   if (!t) { emit("cfm", front + p.f * 16, p.y + 20 * sz, p.f, 0); return; }
+  if (link(p, t, "cf", p.f)) { t.nsh = 1; emit("cfm", ecx(t), t.y + phOf(t), p.f, 1); return; }   // コンボの途中: 追いつける高さに蹴り上げる
   grabBroken(t); releaseGrab(t); stopWeb(t); freeBind(t);
   t.a = 0; t.ak = 0; t.cd = 0; t.ks = 0; t.cn = 0; t.mc = 0; t.fz = 0; t.dz = 0; t.hd = 0;
   t.vx = 0; t.vy = -jumpVel(CF_LIFT); t.s = 0; t.nsh = 1; t.ground = false; t.hf = 12;   // 動けるが、着地するまで盾なし
@@ -2056,7 +2083,7 @@ function umbrellaStep(p) {
     if (e === p || ally(e.own, p.own) || !e.al || untouchable(e) || p.umh.some(h => h[0] === e)) continue;
     if (hbR(e) < b.x0 - 4 || hbL(e) > b.x1 + 4 || e.y > b.y1 || e.y + phOf(e) < b.y0) continue;
     p.umh.push([e, UMB_TICK]);
-    strike(p, e, { dir: p.f, frac: UMB_FRAC, recoil: false });
+    strike(p, e, { dir: p.f, frac: UMB_FRAC, recoil: false, cmb: comboN(e) === 0 ? 1 : 0, umb: 1 });   // 1 回目は、連打の 1 発目になる
     if (p.s > 0) { p.um = 0; return; }                         // 騎士のカウンターで返された
   }
   hitObjs(p.own, b.x0, b.y0, b.x1, b.y1, null, true);
@@ -2092,11 +2119,11 @@ function sharkStep(p) {
     if (hbR(e) < x0 || hbL(e) > x1 || e.y > y1 || e.y + phOf(e) < y0) continue;
     p.srHit.push(e);
     const s0 = e.s;
-    strike(p, e, { dir: p.f, frac: SR_HIT, recoil: false });
+    strike(p, e, { dir: p.f, frac: SR_HIT, recoil: false, lk: "splat" });
     if (p.s > 0) { p.srT = 0; return; }                         // 騎士のカウンターで返された
     if (e.s > 0 && e.s !== s0) p.srCar.push(e);                 // 盾なしで当たった: 最後の爆発までサメが押していく
   }
-  for (const e of p.srCar) if (e.al && e.s > 0 && !untouchable(e)) { e.vx = p.f * SR_V; e.s = Math.max(e.s, 3); }
+  for (const e of p.srCar) if (e.al && e.s > 0 && !untouchable(e)) { e.vx = p.f * SR_V; e.s = Math.max(e.s, 3); if (e.cmb >= 3) cmbStay(e); }
   hitObjs(p.own, x0, y0, x1, y1, p.srHit);
   if (end) sharkBlast(p, p.x + p.vx);
 }
@@ -2105,7 +2132,7 @@ function sharkBlast(p, px) {
   const x = px + pwOf(p) / 2 + p.f * 26 * szOf(p), y = p.y + phOf(p) - 14;
   p.srT = 0; p.vx = 0;
   emit("srx", x, y, SR_BLAST, p.own);
-  explode({ x, y, own: p.own }, ents(), SR_BLAST, SR_KNOCK, SR_LIFT);
+  explode({ x, y, own: p.own, lk: "splat2" }, ents(), SR_BLAST, SR_KNOCK, SR_LIFT);
 }
 
 // ---- 勝負師: ハンマー ----
@@ -2114,6 +2141,8 @@ function hammerHit(p, t) {
   const n = p.hmN | 0, dir = p.f;
   if (n <= 1) return;
   if (t.cn > 0 && p.al) { counterHit(t, p); return; }
+  if (n !== 5 && link(p, t, n === 4 ? "ham4" : "ham", dir)) { if (n === 4) emit("hm4", ecx(t), ecy(t), dir); return; }
+  if (n === 5 && linkOk(p.own, t, 1)) { knock(p, t, CMB_HAM5, dir, CMB_HAM5); impact("h", p, t, CMB_HAM5, dir); return; }   // コンボの締め: 威力を抑える（0% から撃墜しない）
   if (n <= 3) { strike(p, t, { dir, frac: 1, recoil: true }); return; }
   if (shieldUp(t)) { breakShield(t); impact("k", p, t, 0, dir); }
   if (n === 4) {
@@ -2170,7 +2199,7 @@ function webMode(p) {
   if (x >= m.x && x <= m.x + m.w) return 2;
   return h <= WEB_DIVE / Math.SQRT2 && x >= m.x - out && x <= m.x + m.w + out ? 2 : 0;
 }
-function stopWeb(p) { p.wb = 0; p.wbm = 0; p.wl = null; p.wlt = 0; p.wlT = null; p.yk = 0; }   // 糸の動きをやめる（殴られた・つかまれた等）
+function stopWeb(p) { p.wbC = 0; p.wb = 0; p.wbm = 0; p.wl = null; p.wlt = 0; p.wlT = null; p.yk = 0; p.ykC = 0; }   // 糸の動きをやめる（殴られた・つかまれた等）
 function webSkill(p) {
   const mode = webMode(p);
   if (p.wk[mode] > 0 || p.wb > 0) return false;
@@ -2235,7 +2264,7 @@ function webStep(p) {
   p.x += (p.wbx - p.x) / n; p.y += (p.wby - p.y) / n; p.vx = p.vy = 0;
   if (p.wb > 0) return;
   p.x = p.wbx; p.y = p.wby; p.ground = true; p.dj = 0; p.wl = null;
-  if (p.wbm === 2) { webStomp(p); p.fz = WEB_LAG; }               // 急降下: 着地で足もとの敵を軽く吹っ飛ばし、少し隙ができる
+  if (p.wbC) { p.wbC = 0; emit("st", ecx(p), p.y + phOf(p)); } else if (p.wbm === 2) { webStomp(p); p.fz = WEB_LAG; }               // 急降下: 着地で足もとの敵を軽く吹っ飛ばし、少し隙ができる
   p.wbm = 0;
 }
 function webStomp(p) {                       // 盾は効かない（真上から降ってくるため）
@@ -2292,7 +2321,7 @@ function yureiBlast(b, list) {               // 爆風の中の人を、盾を�
     const yk = defMul(effD(e)) * YUREI_KNOCK * dzMul(e) * (1 - 0.4 * dist / YUREI_BLAST);
     e.vx = dir * KNOCK_BASE * yk * dmgMul(e); addDmg(e, DMG_BASE * yk);
     grabBroken(e); const bv = freeBind(e); if (bv) e.vx += bv.vx;
-    e.cmb = comboN(e) + 1; e.cmL = 0;
+    e.cmb = (e.cmb | 0) + 1; e.cmL = 0;
     e.vy = -YUREI_LIFT; e.s = Math.max(1, Math.round(Math.abs(e.vx) * STUN_SPEED));
     const fz0 = e.fz, dz0 = e.dz;
     e.a = 0; e.ak = 0; e.cd = 0; e.ks = 0; e.cn = 0; e.fz = 0; e.dz = 0; e.mc = 0; e.ground = false; e.hf = 12; releaseGrab(e); e.hd = 0; stopWeb(e);
@@ -2308,6 +2337,7 @@ function yureiBlast(b, list) {               // 爆風の中の人を、盾を�
 function yankStep(p) {
   const n = p.yk--;
   p.x += (p.ykx - p.x) / n; p.y += (p.yky - p.y) / n; p.vx = p.vy = 0; p.ground = false;
+  if (p.yk === 0 && p.ykC > 0) { p.s = p.ykC; p.ykC = 0; p.vy = -2; return; }   // コンボで運ばれた: ひるむ
   if (p.yk === 0) { p.fz = bindLen(p, WEB_ROOT); p.slw = p.fz; p.bnd = 1; }      // 引き寄せ終わったら、1 秒動けない（盾も外れる。slw は糸が絡んだ見た目）
 }
 
@@ -2338,7 +2368,7 @@ function umbMultiHit(o, e, side) {
   if (e.cn > 0 || (shieldUp(e) && e.f === -side)) return;
   grabBroken(e); releaseGrab(e); stopWeb(e);
   e.a = 0; e.ak = 0; e.cd = 0; e.ks = 0; e.mc = 0;
-  addDmg(e, UMB_MULTI_DMG);
+  addDmg(e, UMB_MULTI_DMG * (e.cmL && e.cmO === o.own ? 0.5 : 1));   // コンボの途中は半分
   e.s = Math.max(e.s, UMB_MULTI_GAP + 2); e.vx = 0; e.hf = 6;
   emit("h", ecx(e), ecy(e), side, 0.2);
 }
@@ -2389,6 +2419,7 @@ function autoStrike(own, t, o, onCounter) {
   if (untouchable(t)) return;
   if (t.cn > 0) { t.cn = 0; t.cnHit = true; emit("cn", ecx(t), ecy(t), -o.dir); if (onCounter) onCounter(); return; }
   const ow = game.p[own];
+  o.pas = 1;
   strike({ al: false, ch: ow ? ow.ch : 0, f: o.dir, own, gb: 0, wa: 0, bz: 0, gt: 0, slw: 0, fm: 0 }, t, o);
 }
 // クロスボウ: 持ち主の足もとに置く。空中なら真下へ落ちて、足場に乗ったら撃ち始める
@@ -2469,7 +2500,7 @@ function updateMinions(list) {
             const d = Math.abs(ecx(e) - mcx);
             if (d < bd) { bd = d; t = e; }
           }
-          if (t) { m.done = true; autoStrike(m.own, t, { dir: m.f, frac: MN_FRAC, recoil: false }, () => killMinion(m, false)); }
+          if (t) { m.done = true; autoStrike(m.own, t, { dir: m.f, frac: MN_FRAC, recoil: false, lk: "gobg" }, () => killMinion(m, false)); }
         }
         if (game.mn.indexOf(m) >= 0) hitObjs(m.own, x0, y0, x1, y1, m.hit, true);     // 手下の斬りは、クロスボウだけ削る（敵の手下は壊さない。カウンターで消えた手下は削らない）
       }
@@ -2522,9 +2553,11 @@ function physics(p, inp, neutral) {
   if (!p.dz) p.rk = 0;
   else if (p.rk && !p.ground && !overStage(p)) { p.fz = 0; p.dz = 0; p.rk = 0; }   // 花で動けないまま殴られて、空中で崖の外（「\＿/」の範囲の外）へ出た: 崖から戻れるよう、すぐ動けるようにする
 
-  if (p.s <= 0) p.cmL = 0;
-  if (p.s > 0 || p.fz > 0) p.cmK = CMB_KEEP; else if (p.cmb && --p.cmK <= 0) p.cmb = 0;   // 動けるようになって少したつと、コンボは終わり
-  if (p.a === 0) { p.gb = 0; p.ahit = 0; p.ach = 0; p.cx = 0; p.chn = 0; }   // ach: ため攻撃のため（攻撃が終わった・止められたら消える）
+  if (!cmbHeld(p)) p.cmL = 0;
+  if (p.cq > 0) p.cq--;
+  if (cmbHeld(p)) p.cmK = CMB_KEEP; else if (p.cmb && --p.cmK <= 0) p.cmb = p.cmS = p.cmU = 0;
+  if (!p.cmb) p.cm0 = p.dm || 0;                 // コンボが始まる前の %   // 動けるようになって少したつと、コンボは終わり
+  if (p.a === 0) { p.gb = 0; p.ahit = 0; p.ach = 0; p.cx = 0; p.chn = 0; p.cmg = 0; }   // ach: ため攻撃のため（攻撃が終わった・止められたら消える）
   if (p.gt > 0 && --p.gt === 0) { p.x += PLW / 2; p.y += PLH; }     // 巨大化が終わる（足もとの中心を保つ）
   if (p.cn > 0 && --p.cn === 0 && !p.cnHit) p.fz = CN_WHIFF;       // 構えが空振りに終わると隙ができる
   if (p.slw > 0) p.slw--;
@@ -2588,10 +2621,11 @@ function physics(p, inp, neutral) {
   const kin = (neutral || p.isClone) ? 0 : (inp & KEY.k);
   // 先行入力: ボタンを押した瞬間を INPUT_BUF フレームだけ覚えておき、攻撃の戻りや着地の直前に押しても、動けるようになった瞬間に出す
   const jrise = u && !p.jp;                      // ジャンプボタンを押した瞬間
-  if (kin && !p.kp) p.bk = INPUT_BUF;
+  const bufN = p.cq > 0 ? CMB_BUF : INPUT_BUF;   // コンボ中は、早めに押しても長く覚えておく
+  if (kin && !p.kp) p.bk = bufN;
   if (predicting) p.bk = 0;                      // 先読みでは、スキルは出さない（ホストが決める）
-  if (a && !p.ap) p.ba = INPUT_BUF;
-  if (jrise) p.bu = INPUT_BUF;
+  if (a && !p.ap) p.ba = bufN;
+  if (jrise) p.bu = bufN;
   p.kp = kin ? 1 : 0; p.ap = a ? 1 : 0; p.jp = u ? 1 : 0;
   const dashDir = dir && dir !== p.pdir ? dir : 0;   // ダッシュの出だし: 左右を押した瞬間（反対からの切り替えも）
   let dtap = 0;                                    // 2 回押し: 同じ向きを DTAP_F フレーム以内にもう一度押した
@@ -2638,11 +2672,22 @@ function physics(p, inp, neutral) {
   if (p.ba > 0) p.ba--;
   if (p.bu > 0) p.bu--;
   if (p.jg > 0) p.jg--;
+  // 連打コンボ: 当てたあと（p.cx）は、当たり判定が終わったところから、次の攻撃・ジャンプ・スキルへ続けられる
+  const cT = p.cq > 0 && !neutral && !p.isClone && p.s <= 0 && p.fz <= 0 ? comboTgt(p) : null;   // いまコンボしている相手（ひるんでいる間だけ）
+  let noAtk = 0;                                 // 1 = 攻撃を待つ / 2 = コンボ用のスキルを出した。コンボ中にスキルを押した: 連打で押していた攻撃より、スキルを先に出す
+  if (p.a > 0 && p.s <= 0 && p.fz <= 0 && ((p.cx && p.a > (ATKS[p.ak] || ATKS[0]).off) || (cT && p.cmg === 1 && p.a < (ATKS[p.ak] || ATKS[0]).on && p.bk > 0))) {   // 連打しすぎて次の攻撃が始まっていても、当たる前ならスキルに変えられる
+    const wu = !p.cx || p.a < (ATKS[p.ak] || ATKS[0]).on, kp = kpress && sk && chd.id !== "monado" && (p.kc === 0 || chd.id === "spider");
+    if (wu ? kp && comboCan(p, cT, chd.id) : upress || kp || (apress && (!cT || cmbReady(p, cT)))) { p.a = 0; p.ak = 0; p.cd = 0; p.sl = 0; p.cx = 0; p.ahit = 0; p.chn = 0; p.cmg = 0; }
+  }
+  if (cT && kpress && sk && !predicting && p.a === 0 && p.gr === 0 && p.vbT === 0 && p.wb === 0 && p.srT === 0 && p.ws === 0 && p.cn === 0 && p.rw === 0 && p.mc === 0) {
+    if (comboSkill(p, cT, chd.id)) { p.bk = 0; p.ba = 0; p.bu = 0; noAtk = 2; }
+    else if (p.kc === 0 && chd.id !== "monado") { p.ba = 0; noAtk = 1; }
+  }
   // 時計師の巻き戻し（吹っ飛ばされている最中でも使える。花で動けない間は使えない）。押している間だけ戻り、離すか記録が尽きたら終わる
   // ガンマン（2026-11-30）: カンがあれば、いつでも撃てる（攻撃中・攻撃のあと・吹っ飛び中・構え中も。攻撃は止めない）
-  if (chd.id === "gunman" && !p.isClone && !neutral && p.bk > 0 && !(p.s > 0 && p.cmL) && canOf(p) && gunmanSkill(p)) p.bk = 0;
+  if (chd.id === "gunman" && !p.isClone && !neutral && p.bk > 0 && !p.cmL && canOf(p) && ((cT && comboSkill(p, cT, "gunman")) || gunmanSkill(p))) p.bk = 0;
   if (chd.id === "clock" && !p.isClone) {
-    if (p.rw > 0) { if (!kin || p.tl.length < 2) endRewind(p); else { rewindStep(p); return; } }
+    if (p.rw > 0) { if (p.rwA > 0 ? --p.rwA === 0 : !kin || p.tl.length < 2) endRewind(p); else { rewindStep(p); return; } }
     else if (kpress && p.kc === 0 && p.fz === 0 && p.a === 0 && !(p.s > 0 && p.cmL) && useSkill(p)) { p.bk = 0; rewindStep(p); return; }
   }
   if (p.wb > 0) { webStep(p); return; }         // 蜘蛛: 糸で崖へ引き上げられている・急降下している間は、糸のとおりに動くだけ
@@ -2650,14 +2695,6 @@ function physics(p, inp, neutral) {
   const wm = neutral ? { mv: 1, jp: 1 } : windMul(p);   // 天狗の風の場
   const zone = (chd.id === "swapper" && !neutral && !p.isClone) ? zoneOf(p) : null;   // スワッパー: 張っている ゾーン
   let canSkill = false;                          // スキルを使える状態か（ふつうのとき・吹っ飛ばされている最中）
-  let quick = 0;                                 // 連打コンボ: いまから出す攻撃が、当てたあとの 2・3 発目なら 1・2
-  if (p.a > 0 && p.cx && p.s <= 0 && p.fz <= 0 && p.a > (ATKS[p.ak] || ATKS[0]).off) {
-    const kp = kpress && p.kc === 0, g = p.ground && cmbKind(p.ak, true) === 1;
-    if (upress || kp || (apress && !(g && p.chn >= 2))) {        // 地上の 3 発目のあとは、ジャンプかスキルだけ
-      quick = g && apress && !upress && !kp ? p.chn + 1 : 0;
-      p.a = 0; p.ak = 0; p.cd = 0; p.sl = 0; p.cx = 0; p.ahit = 0; p.chn = 0;
-    }
-  }
   if (p.s > 0) {                                 // 吹っ飛ばされ中: 動けないが、スキルは使える
     p.s--; p.vx *= p.ground ? 0.92 : 0.985;
     if (u || p.bu > 0) p.bu = INPUT_BUF;         // 吹っ飛び中に押した（押している）ジャンプは、硬直が解けるまで覚えておき、解けた瞬間に出す
@@ -2693,7 +2730,7 @@ function physics(p, inp, neutral) {
     const lock = (p.a > 0 && ak0.lock) || p.mc > 0 || p.bm > 0;   // 突進突き: 構え・突進・そのあとの隙の間は動けない（突進だけ進む）。魔法使いの詠唱中も動けない
     if (p.a > 0 && ak0.dash && p.a < ak0.dashFrom) spm = 0;     // 居合斬りのため中は動けない
     if (p.ach > 0) spm = 0;                                     // ため攻撃をためている間も動けない
-    if (lock || (p.a > 0 && p.chn > 0 && p.a <= ak0.on)) spm = 0;   // 連打の 2・3 発目は、当たるまで決まった長さだけ踏み込む
+    if (lock || (p.a > 0 && p.cmg && p.a <= ak0.on)) spm = 0;   // 連打の 2・3 発目は、当たるまで決まった長さだけ踏み込む
     if (p.ks > 0 && !tpAim) spm = Math.min(spm, 0.45);      // ためている間は動きが鈍る（テレポーターは 2026-11-22 から、ふつうに歩ける。ジャンプはできない）
     if (p.um > 0) spm = Math.min(spm, UMB_SLOW); // 傘を開いている間も少し遅い
     if (p.bsl > 0) spm *= BREATH_SLOW;           // ヤニ猫の臭い息
@@ -2707,6 +2744,10 @@ function physics(p, inp, neutral) {
     if (p.a === 0 && p.ks === 0 && p.cn === 0 && p.um === 0) { if (ff) p.f = ff; else if (dir && turnOk) p.f = dir; }   // 傘を開いている間は向きを変えられない（2026-11-21 から）
     const acc = turnOk ? 0.4 : 0.12;
     p.vx += (dir * sp - p.vx) * acc;
+    if (cT && !p.ground && p.a === 0) {            // 打ち上げた相手を追いかける（反対を押していれば追わない。崖の外へは追いすぎない）
+      const dx = ecx(cT) - ecx(p), m = platforms().find(q => q.main);
+      if (dir !== -Math.sign(dx) && (!m || (ecx(p) + dx * 0.5 > m.x - 70 && ecx(p) + dx * 0.5 < m.x + m.w + 70))) p.vx += (Math.max(-11, Math.min(11, dx * 0.22)) - p.vx) * 0.5;
+    }
     if (p.jh > 0) {                                // 小ジャンプ: 押したフレームを 1 として、SHORT_HOP_F フレーム目までに離したら、上がる勢いを弱める
       if (!u) { const rem = jumpHeight(S) * wm.jp * klJump(p) * SHORT_HOP_H -(p.jy0 - p.y), v = rem > 0 ? -jumpVel(rem) : 0; if (p.vy < v) p.vy = v; p.jh = 0; }   // 跳び始めから数えて、ふつうの SHORT_HOP_H 倍の高さで止まる
       else if (++p.jh > SHORT_HOP_F) p.jh = 0;
@@ -2734,22 +2775,29 @@ function physics(p, inp, neutral) {
     const camp = chd.id === "camp" && !p.isClone && !neutral;
     if (camp && p.um > 0) {                      // キャンピングシェルター: 押している間は傘を開いたまま。離すと閉じる
       if (a) umbrellaStep(p); else { p.um = 0; p.umh = []; p.cd = ATK_COOLDOWN; }
-    } else if (apress && camp && !p.nsw && p.umR === 0 && !umbOut(p) && p.a === 0 && p.cd === 0 && p.ks === 0 && p.cn === 0 && p.mc === 0) {   // 飛ばした傘が残っている間は開けない（ふつうの通常攻撃になる）
+    } else if (apress && !cT && camp && !p.nsw && p.umR === 0 && !umbOut(p) && p.a === 0 && p.cd === 0 && p.ks === 0 && p.cn === 0 && p.mc === 0) {   // 飛ばした傘が残っている間は開けない（ふつうの通常攻撃になる）
       p.ba = 0; p.um = 1; p.umh = [];
       if (!p.ground && dir) p.f = dir;
       emit("umo", ecx(p) + p.f * 28, ecy(p), p.f);
-    } else if (apress && !p.nsw && p.a === 0 && p.cd === 0 && p.ks === 0 && p.cn === 0 && p.mc === 0) {   // nsw: 剣を奪われている間は攻撃できない
+    } else if (apress && !noAtk && !p.nsw && p.a === 0 && (p.cd === 0 || cT) && p.ks === 0 && p.cn === 0 && p.mc === 0 && (!cT || cmbReady(p, cT, zone))) {   // nsw: 剣を奪われている間は攻撃できない
       p.ba = 0;
-      let bair = !p.ground && (!chd.atk || chd.atk === 2) && dir === -p.f;   // 空中後ろ攻撃（剣の人と槍兵。振り向かない）
-      if (!p.ground && dir && !bair) p.f = dir;                 // 空中では、移動ボタンを押しながら攻撃すると、その方向へ振り向いて攻撃する（剣の人は、後ろを押すと空中後ろ攻撃）
+      if (cT) { const df = Math.sign(ecx(cT) - ecx(p)); if (df) p.f = df; }   // コンボ中は、いつも相手の方へ出す
+      let bair = !cT && !p.ground && (!chd.atk || chd.atk === 2) && dir === -p.f;   // 空中後ろ攻撃（剣の人と槍兵。振り向かない）
+      if (!cT && !p.ground && dir && !bair) p.f = dir;                 // 空中では、移動ボタンを押しながら攻撃すると、その方向へ振り向いて攻撃する（剣の人は、後ろを押すと空中後ろ攻撃）
       if (zone && !predicting && inZone(zone, p) && zoneWarp(p, zone)) bair = false;           // 円の中なら、敵の背後へ回り込んでから攻撃する（敵の方を向くので、後ろ攻撃にはしない。2026-12-27）
       if (chd.id === "wizard" && !p.isClone) { p.msA = p.msw > 0 ? 1 : 0; if (p.msw > 0 && --p.msw === 0) p.mswT = MSW_REGEN; }   // 魔法の剣で振る（1 回減る）
       p.a = 1; p.ak = chd.atk === 2 ? (p.ground ? 2 : bair ? LANCE_BAIR_AK : LANCE_AIR_AK) : chd.atk || (p.ground ? 0 : bair ? BAIR_AK : AIR_AK); p.hit = [];   // 通常攻撃（槍兵は長い槍）。剣は空中なら空中攻撃
-      if (quick && p.ground && cmbKind(p.ak, true) === 1) { p.a = ATKS[p.ak].on - CMB_ON; p.chn = quick; p.vx = p.f * comboStep(p) * 0.4; }   // 当てたあとの 2・3 発目: 出が速く、敵へ踏み込む（× 0.4: 毎フレーム 0.6 倍に遅くなり、合わせてこの長さ進む）
+      if (cT) {                                    // コンボの続き: 出が速く、敵へ寄る
+        const k = cmbKind(p.ak, p.ground);
+        p.cmg = 1; p.cd = 0;
+        if (chd.id === "samurai" && cT.cmU > 0 && p.ground) { p.ak = IAI_AK; p.a = 1; p.achL = 1; p.achC = 0; p.cmg = 0; emit("sl", ecx(p), ecy(p), p.ak); }   // 侍: ツバメ返しのあとは、居合で締める
+        else if (k === 1) { p.a = Math.max(1, ATKS[p.ak].on - CMB_ON); p.chn = Math.min(cmbLen(p) - 1, p.cnx); p.vx = p.f * comboStep(p) * 0.4; }   // 地上（× 0.4: 毎フレーム 0.6 倍に遅くなり、合わせてこの長さ進む）
+        else if (k === 2) p.a = Math.max(1, ATKS[p.ak].on - CMB_ON);
+      }
       emit("s", ecx(p), ecy(p));
     }
   }
-  if (canSkill && sk && !neutral && !predicting && !p.isClone && chd.id !== "clock" && skillInput(p, chd, kin, kpress, dir, zone)) p.bk = 0;   // スキル（時計師は上で処理する）
+  if (canSkill && sk && !neutral && !predicting && !p.isClone && chd.id !== "clock" && noAtk < 2 && !(cT && p.a > 0) && skillInput(p, chd, kin, kpress, dir, zone)) p.bk = 0;   // スキル（時計師は上で処理する）
   const ak = ATKS[p.ak] || ATKS[0];
   if (p.a > 0) {
     if (!p.ach && p.a === ACH_START && a && p.ak === 0 && p.ground && !p.isClone && !neutral && (chd.id === "samurai" || chd.id === "knight")) p.ach = 1;   // 押したまま: ために変わる
@@ -2766,11 +2814,12 @@ function physics(p, inp, neutral) {
   if (p.cd > 0) p.cd--;
   const gk = ((chd.id === "wizard" && (p.mgr || p.mc > 0 || p.bm > 0)) || (chd.id === "hadou" && p.hwr)) && !p.ground ? 0.6
     : chd.id === "vamp" && !p.isClone && !neutral && !p.ground && p.vy > 0 ? VAMP_FALL : 1;   // 吸血鬼: 落ちている間は、ゆっくり落ちる（2026-10-18）   // 魔法使い・波動士: 空中でためている（詠唱している）間は、落ちる速さが 0.6 倍
-  const gkm = gk * mnMul(p, "fall");            // モナドアーツの翔: 落ちる速さ 1.22 倍
+  const gkm = gk * mnMul(p, "fall") * (p.s > 0 && p.cmL && wm.mv < 1 ? 0.55 : 1);            // モナドアーツの翔: 落ちる速さ 1.22 倍
   p.vy += 0.6 * gkm;
   if (d && !p.ground && p.s === 0) p.vy += 0.4 * gkm;
   if (p.vy > 18 * gkm) p.vy = 18 * gkm;
 
+  if (p.cmg && cT && p.a > 0 && p.a <= (ATKS[p.ak] || ATKS[0]).on + 1) comboMag(p, cT);
   const prevBottom = p.y + phOf(p), ww = pwOf(p), hh = phOf(p);
   p.x += p.vx; p.y += p.vy;
   p.ground = false;
@@ -2861,11 +2910,11 @@ function comboStep(p) {
 }
 // 連打コンボの当たり: 当てる前に、たまる % を決める。返り値 1 = ひるむ / 2 = 打ち上げ / 3 = 空中攻撃 / 0 = ふつうに吹っ飛ばす（最後の 1 発）
 function comboHit(att, t, o) {
-  const up = (att.msA ? MSW_MUL : 1) * (att.wa ? ZONE_WARP_MUL : 1) * (att.kr && isKillua(att) ? KL_POW : 1);   // % を決めて渡すと knock の中で掛からない倍率（魔法の剣・回り込み攻撃・カンムル）
-  if (comboN(t) + 1 >= CMB_MAX) { o.frac = att.msA ? MSW_MUL : 1; o.ang = 45; o.dmf = CMB_END_DM * up; return 0; }
-  const n = Math.min(2, att.chn | 0);
-  o.dmf = (o.cmb === 2 ? CMB_AIR_DM : CMB_DM[n]) * up;
-  return o.cmb === 2 ? 3 : n < 2 ? 1 : 2;
+  const up = (att.msA ? CMB_MSW : 1) * (att.wa ? ZONE_WARP_MUL : 1) * (att.kr && isKillua(att) ? KL_POW : 1);   // % を決めて渡すと knock の中で掛からない倍率（魔法の剣・回り込み攻撃・カンムル）
+  if (comboN(t) + 1 >= cmbMax(att)) { o.frac = att.msA ? CMB_MSW : 1; o.ang = 45; o.dmf = CMB_END_DM * up; return 0; }
+  const L = cmbLen(att), n = Math.min(L - 1, att.chn | 0), last = n >= L - 1;
+  o.dmf = (o.cmb === 2 ? CMB_AIR_DM : CMB_DM[last ? 2 : Math.min(1, n)]) * up * (o.umb ? 0.5 : 1);
+  return o.cmb === 2 ? 3 : last ? 2 : 1;
 }
 // 当てたあと: knock で決まった飛び方を、ひるみ・打ち上げに置きかえる（返り値 false = 強い 3 発目なので、ふつうの吹っ飛ばしのまま）
 function comboSet(att, t, o, k) {
@@ -2873,19 +2922,303 @@ function comboSet(att, t, o, k) {
   if (k === 1) { t.vx = o.dir * CMB_VX; t.vy = -CMB_VY; t.s = CMB_S; }
   else if (k === 2) {
     if (M > CMB_KO_M) return false;
-    t.vx = o.dir * Math.max(2, Math.min(4, M * 0.2)); t.vy = -Math.max(CMB_UP0, Math.min(CMB_UP1, M * 0.9));
-    t.s = Math.max(CMB_UP_S, Math.round(M * STUN_SPEED)); t.fz = 0; t.dz = 0; t.rk = 0; t.bnd = 0;   // 花などで動けない相手も、打ち上げると外れる
-  } else t.s += CMB_AIR_S;
-  t.cmL = 1; att.cx = 1;
-  if (att.cpu) { att.cmT = t; att.cmGo = Math.random() < (AI_LEVELS[att.cpuLv] || AI_LEVELS[1]).combo ? 1 : 0; }   // CPU: 当てるたびに、続けるかを強さで決める
+    t.vx = o.dir * Math.max(1.5, Math.min(3, M * 0.2)); t.vy = -Math.max(CMB_UP0, Math.min(CMB_UP1, M * 0.9));
+    t.s = CMB_UP_S; t.fz = 0; t.dz = 0; t.rk = 0; t.bnd = 0;   // 花などで動けない相手も、打ち上げると外れる
+  } else { t.vx = o.dir * CMB_AIR_VX; t.vy = -CMB_AIR_VY; t.s = CMB_AIR_S; att.vy = Math.min(att.vy, -4); att.vx *= 0.4; }   // 空中: 相手も自分も少し浮く
+  cmbStay(t);
+  const w = CMB_WHEN[chOf(att).id]; if (k !== 1 && w && w[1] && (t.cmU | 0) < w[2]) att.ba = 0;   // 空中でスキルにつなぐキャラ: 当たる前に連打した分で、次の 1 発（締め）が勝手に出ないようにする
+  comboFeed(att, t, k === 1 ? (att.chn | 0) + 1 : 9);
   return true;
 }
-
+// このまま飛ぶと、足場から出てしまうか（flyOut に、着地したあとの滑りと、少しの余裕を足したもの）
+function cmbOut(t) {
+  const pls = platforms(), w = pwOf(t), h = phOf(t);
+  let x = t.x, y = t.y, vx = t.vx, vy = t.vy, on = null;
+  for (let f = 0; f < 240; f++) {
+    if (on && f >= t.s) return !!on.main && (x + w / 2 < on.x + 12 || x + w / 2 > on.x + on.w - 12);
+    vx *= f < t.s ? (on ? 0.92 : 0.985) : 0.88; vy = Math.min(18, vy + 0.6);
+    const pb = y + h; x += vx; y += vy; on = null;
+    if (vy >= 0) for (const pl of pls) if (pb <= pl.y + 0.01 + (pl.mv ? 4 : 0) && y + h >= pl.y && x + w > pl.x && x < pl.x + pl.w) { y = pl.y - h; vy = 0; on = pl; break; }
+    if (x + w / 2 < KO_L || x + w / 2 > KO_R || y > KO_B || y + h < KO_T) return true;
+  }
+  return !on;
+}
+// CMB_SAFE % より下から始まったコンボでは、撃墜しない: 崖の外まで飛ぶ当たりなら、届かないところまで勢いを弱める
+function cmbSafe(t) {
+  if (!(t.cmb >= 3) || !(t.cm0 < CMB_SAFE) || t.mb > 0 || !overStage(t)) return;
+  for (let i = 0; i < 16 && cmbOut(t); i++) { t.vx *= 0.86; t.vy *= 0.9; t.s = Math.max(20, Math.round(t.s * 0.93)); }
+}
+// つなぐ当たり（ひるみ・打ち上げ・スキル）で、低い % の相手を崖の外へ押し出さない: 横の勢いだけ弱める
+function cmbStay(t) { if (t.cm0 < CMB_SAFE && !(t.yk > 0) && overStage(t)) for (let i = 0; i < 8 && cmbOut(t); i++) t.vx *= 0.55; }
+// コンボが続く状態にする: 相手はスキルが使えない（cmL）、攻撃した人は、相手がひるんでいる間（cq）次をすぐ出せる。nx: 次が連打の何発目か（9 = 地上の連打はもう出ない。ジャンプかスキル）
+function comboFeed(p, t, nx) {
+  t.cmL = 1; t.cmO = p.own; t.cmK = CMB_KEEP;
+  p.cx = 1; p.cq = Math.max(t.s, t.fz, t.mb, t.hd, t.yk + (t.ykC | 0)) + 2;
+  if (nx !== undefined) p.cnx = nx;
+  if (p.cpu) {                                                   // CPU: 当てるたびに、続けるか・スキルを使うかを強さで決める
+    const B = AI_LEVELS[p.cpuLv] || AI_LEVELS[1];
+    if (comboN(t) + (t.cmS | 0) <= 1) p.cmSk = Math.random() < (B.cskill || 0) ? 4 : 0;
+    p.cmT = t; p.cmGo = Math.random() < B.combo ? 1 : 0;
+  }
+}
+// いま p がコンボしている（ひるんでいる）相手。参加者の先読みでは、だれのコンボかは分からないので、いちばん近い人
+function comboTgt(p) {
+  let best = null, bd = 1e9;
+  for (const e of ents()) {
+    if (e === p || ally(e.own, p.own) || !e.al || !e.cmL || !cmbHeld(e) || untouchable(e) || (!predicting && e.cmO !== p.own)) continue;
+    const d = Math.abs(ecx(e) - ecx(p)) + Math.abs(ecy(e) - ecy(p));
+    if (d < bd) { bd = d; best = e; }
+  }
+  return best;
+}
+// コンボの次の攻撃を、いま出してよいか（届かないときは、押したボタンを覚えたまま待つ）
+function cmbReady(p, t, zone) {
+  const dx = Math.abs(ecx(t) - ecx(p)) - (pwOf(p) + pwOf(t)) / 2, dy = Math.abs(ecy(t) - ecy(p)), rc = (ATKS[chOf(p).atk === 2 ? 2 : 0]).reach * szOf(p);
+  if (zone && inZone(zone, t) && inZone(zone, p)) return true;                       // スワッパー: 円の中なら、どこからでも回り込む
+  if (p.ground) return (p.cnx < 9 || dy < 40 * szOf(p)) && dx < rc + CMB_STEP && dy < 70 * szOf(p);
+  return dx < rc + 100 && dy < 105 * szOf(p);
+}
+// 空中の攻撃・コンボ中のスキル攻撃: 当たるまでの間、相手に届くところへ寄る（1 フレームに 15px まで）
+function comboMag(p, t) {
+  const n = Math.max(1, (ATKS[p.ak] || ATKS[0]).on - p.a + 1), lim = v => Math.max(-15, Math.min(15, v));
+  const want = ecx(t) - p.f * ((pwOf(p) + pwOf(t)) / 2 + 8);
+  if (!p.ground || p.cmg === 2) {
+    const dy = (t.y + phOf(t)) - (p.y + phOf(p));
+    if (!p.ground || dy < -24) { p.vy = lim(dy / n + t.vy * 0.6); }
+    if (p.ak !== 3) p.vx = lim((want - ecx(p)) / n + t.vx * 0.6);
+  }
+}
+// ---- スキルのつなぎ（2026-12-28 第2弾。35 キャラの案はユーザーが決めた）----
+// コンボの途中でスキルが当たったら、ふつうの当たりの代わりに、続けられる当たりにする。
+//   vx / vy: 相手の横・上の速さ / s: ひるむ長さ / dm: たまる %（攻撃力では変わらない）/ nx: 次が連打の何発目か（省くとそのまま）/ n: 1 コンボに何回まで（省くと 1）
+//   CMB_KO_M より強く吹っ飛ぶ % になったら、つながずに、スキルがふつうに当たる（決め手になる）。0% からコンボだけで撃墜できないように、大きい技はコンボ中だけ弱める
+const LK = {   // fr: % が高くてもつながる（相手を運ぶ・止めるだけのスキル）
+  bomber: { vx: 1, vy: 11, s: 54, dm: 8 }, samurai: { vx: 1.5, vy: 3, s: 46, dm: 6, nx: 2, fr: 1 }, archer: { vx: 0.8, vy: 7.5, s: 46, dm: 4, n: 2, fr: 1 },
+  berserker: { vx: 1.5, vy: 3, s: 46, dm: 3, nx: 1, fr: 1 }, ghost: { vx: 1, vy: 3, s: 44, dm: 5, nx: 1, fr: 1 }, giant: { vx: 1, vy: 9, s: 58, dm: 5, nx: 2, fr: 1 },
+  copern: { vx: 1, vy: 3, s: 40, dm: 3, n: 3, fr: 1 }, okure: { vx: 0, vy: 0, s: 52, dm: 5, nx: 2, fr: 1 }, clock: { vx: 0, vy: 0, s: 44, dm: 5, nx: 1, fr: 1 },
+  wrestler: { vx: 0.5, vy: 14, s: 62, dm: 5, fr: 1 }, tengu: { vx: 0.5, vy: 7, s: 70, dm: 4, fr: 1 },
+  boomer: { vx: 1, vy: 3, s: 40, dm: 3, n: 2, fr: 1 }, boomer2: { vx: 1, vy: 11, s: 54, dm: 3, n: 2, nx: 9 }, lancer: { vx: 13, vy: 4, s: 50, dm: 6, nx: 1 },
+  spiderD: { vx: 0, vy: 0, s: 44, dm: 6, n: 2, nx: 2, fr: 1 }, spiderP: { vx: 0, vy: 0, s: 44, dm: 3, n: 2, fr: 1 }, xbow: { vx: 0.6, vy: 4.5, s: 40, dm: 3, n: 3, fr: 1 },
+  gobg: { vx: 0.8, vy: 4, s: 46, dm: 4, n: 2, fr: 1 }, wiz1: { vx: 1.5, vy: 8, s: 46, dm: 5, fr: 1 }, wiz2: { vx: 2, vy: 9, s: 50, dm: 7 },
+  yaku: { vx: 0.5, vy: 3, s: 54, dm: 6, nx: 2, fr: 1 }, yani: { vx: 0.5, vy: 3, s: 54, dm: 1, nx: 2, fr: 1 }, vamp: { vx: 2, vy: 7, s: 48, dm: 0, n: 2, fr: 1 },
+  hadou: { vx: 5, vy: 6, s: 50, dm: 8, nx: 2 }, ham: { vx: 1, vy: 10, s: 54, dm: 8 }, ham4: { vx: 0, vy: 2, s: 66, dm: 10, nx: 2, fr: 1 },
+  cf: { vx: 0, vy: 13.5, s: 62, dm: 8, fr: 1 }, splat: { vx: 8, vy: 2, s: 24, dm: 3, n: 2, fr: 1 }, splat2: { vx: 1, vy: 12, s: 58, dm: 6, n: 2 },
+  camp: { vx: 1, vy: 11, s: 58, dm: 6 }, killua: { vx: 0, vy: 0, s: 46, dm: 3, nx: 2, fr: 1 }, villager: { vx: 0, vy: 11, s: 62, dm: 8, n: 2 }, axe: { vx: 1.5, vy: 4, s: 50, dm: 8, n: 2 },
+  kobito: { vx: 0.6, vy: 4, s: 46, dm: 1, n: 3, fr: 1 }, gunman: { vx: 1, vy: 11, s: 56, dm: 8 },
+};
+const linkOk = (own, t, n) => !!t.cmL && t.cmb > 0 && t.cmO === own && cmbHeld(t) && (t.cmU | 0) < n && !untouchable(t);
+const kbOf = (p, t, frac) => KNOCK_BASE * atkMul(effA(p)) * defMul(effD(t)) * frac * dmgMul(t) * windKb(t) * mnMul(p, "kd") * mnMul(t, "kt");   // 飛ばす強さ（knock と同じ式）
+// p のスキルが t に当たった。コンボの途中なら、つなぐ当たりにして true
+function link(p, t, key, dir, over) {
+  const L = LK[key];
+  if (!L || !p || !p.al || p.isClone || !linkOk(p.own, t, L.n || 1) || (!L.fr && kbOf(p, t, 1) > CMB_KO_M)) return false;
+  dir = dir || Math.sign(ecx(t) - ecx(p)) || p.f;
+  grabBroken(t); releaseGrab(t); stopWeb(t); freeBind(t);
+  t.a = 0; t.ak = 0; t.cd = 0; t.ks = 0; t.cn = 0; t.mc = 0; t.hd = 0; t.fz = 0; t.dz = 0; t.rk = 0; t.bnd = 0; t.ykC = 0;
+  const dm = over !== undefined ? over : L.dm;
+  if (dm > 0) addDmg(t, dm * defMul(effD(t)) * mnMul(p, "dd"));
+  t.vx = dir * L.vx; t.vy = -L.vy; t.s = L.s;
+  if (key === "lancer") { const m = mainPlat(), d = m ? (dir > 0 ? m.x + m.w - ecx(t) : ecx(t) - m.x) - 60 : 0; t.vx = dir * Math.max(2, Math.min(L.vx, d / 33)); }   // 槍兵: 崖の近くまで運ぶ（落とさない）
+  t.ground = false; t.hf = 12;
+  cmbStay(t);
+  t.cmb++; t.cmS = (t.cmS | 0) + 1; t.cmU = (t.cmU | 0) + 1;
+  emit("cb", ecx(t), t.y, t.cmb); emit("h", ecx(t), ecy(t), dir, 0.7);
+  comboFeed(p, t, L.nx);
+  return true;
+}
+// コンボ中の相手を、n フレーム後に (x, y) へ運ぶ（たたき落とす・引き戻す）。着いてから st フレームひるむ
+function cmbCarry(p, t, x, y, n, st) { t.yk = n; t.ykx = x; t.yky = y; t.ykC = st; t.vx = t.vy = 0; p.cq = n + st + 2; }
+// コンボ中（相手 t がひるんでいる間）にスキルを押した: 構えなしで、相手に向けて出す。出したら true（false なら、ふつうのスキルとして動く）
+//   新しいキャラを足すときは、ここと LK・CMB_WHEN（CPU）・CMB_GUIDE（キャラ紹介の説明）に足す
+function comboSkill(p, t, id) {
+  const sg = Math.sign(ecx(t) - ecx(p)) || p.f, dx = Math.abs(ecx(t) - ecx(p)), dy = Math.abs(ecy(t) - ecy(p)), side = (pwOf(p) + pwOf(t)) / 2, U = t.cmU | 0, pl = p.ground ? platformUnder(p) : null;
+  const use = () => { p.f = sg; p.kc = skCd(p); emit("sk", ecx(p), ecy(p), p.ch); };
+  const on = (x, w, q) => q ? Math.max(q.x, Math.min(q.x + q.w - w, x)) : x;   // 足場 q の上からはみ出さない
+  const swing = (ak, n) => { p.a = Math.max(1, ATKS[ak].on - n); p.ak = ak; p.hit = []; p.cmg = 2; p.vx = p.ground ? sg * comboStep(p) * 0.4 : p.vx; };   // n フレーム後に当たる
+  if (id === "gunman") {                       // カンがあれば撃つ（相手へ向かって飛ぶ）。なければ放り投げる
+    const b = canOf(p);
+    if (!b) { if (p.kc > 0 || p.a > 0) return false; p.f = sg; return gunmanSkill(p); }
+    if (b.arm || U > 0) return false;
+    if (p.a === 0) p.f = Math.sign(b.x - ecx(p)) || p.f;
+    b.n++; b.pw = b.n; b.hit = []; b.tgt = t; b.tgN = 0;
+    emit("gsh", p.f > 0 ? p.x + pwOf(p) + 8 : p.x - 8, p.y + 28, b.x, b.y);
+    return true;
+  }
+  if (id === "spider") {                       // 空中: 相手をつかんで急降下し、たたきつける / 地上: 糸で引き寄せる
+    const m = p.ground ? 1 : 2, fl = floorOf(t), n = 8;
+    if (p.wk[m] > 0 || p.wb > 0 || dx > 260) return false;
+    if (m === 2) {
+      if (!fl || !linkTo(p, t, "spiderD", t.x, fl.y - phOf(t), n)) return false;
+      p.wb = n; p.wbm = 2; p.wbC = 1; p.wl = [ecx(t), fl.y]; p.wbx = on(ecx(t) - sg * (side + 6) - pwOf(p) / 2, pwOf(p), fl); p.wby = fl.y - phOf(p); p.vx = p.vy = 0;
+    } else {
+      if (!linkTo(p, t, "spiderP", on(ecx(p) + sg * (side + 4) - pwOf(t) / 2, pwOf(t), pl), p.y + phOf(p) - phOf(t), n)) return false;
+      p.wlT = t; p.wl = [ecx(t), ecy(t)];
+    }
+    p.f = sg; p.wk[m] = p.wkm[m] = Math.round(WEB_CD[m] * cdMul()); emit("sk", ecx(p), ecy(p), p.ch, m);
+    return true;
+  }
+  if (id === "wizard") {                       // ためておいた魔法を、詠唱なしで撃つ（ためていなければ弱魔法）
+    if (p.bd <= 0 || U > 0 || p.mc > 0) return false;
+    p.f = sg; p.ml = p.mg ? magicLv(p.mg) : 1; p.mg = 0; p.mgr = 0; fireMagic(p);
+    return true;
+  }
+  if (id === "hadou") {                        // ためておいた波動を撃つ（ためていなければ、小さい玉）
+    if (U > 0 || (!p.hw && p.kc > 0)) return false;
+    p.f = sg; p.hw = Math.max(HW_MIN, p.hw); fireHadou(p);
+    const b = game.pj[game.pj.length - 1]; b.y += Math.max(-80, Math.min(80, ecy(t) - b.y));
+    return true;
+  }
+  if (p.kc > 0) return false;
+  const gapOk = dx < side + 110 && dy < 130;   // 相手がすぐ近くにいる
+  if (id === "bomber") {                       // 手前に放った爆弾が、相手の足もとですぐ爆発する
+    if (game.pj.some(b => b.cb && b.own === p.own)) return true;   // もう放ってある: 2 回押しても、2 個目は出さない
+    if (U > 0 || dx > 260 || bombsOf(p).length >= bombMax()) return false;
+    p.f = sg;
+    const h = bombHand(p), n = 9;
+    game.pj.push({ k: 0, x: h.x, y: h.y, vx: (ecx(t) - h.x) / n, vy: (t.y + phOf(t) - 10 - h.y) / n - 0.25 * (n + 1), own: p.own, t: BOMB_FUSE - n, hit: [t], cb: 1 });
+    emit("sk", ecx(p), ecy(p), p.ch);
+  } else if (id === "samurai") {
+    if (U > 0 || !gapOk) return false;
+    use(); swing(TSUBAME_AK, 7);
+  } else if (id === "archer") {                // 相手の動く先を狙う
+    if (U > 1 || p.am <= 0 || dx > 420) return false;
+    p.f = sg; p.am--; p.kc = 8;
+    const x = ecx(p) + sg * 24, y = p.y + 24, n = Math.max(3, Math.min(14, Math.round(dx / 26))), fl = floorOf(t);
+    let ty = ecy(t) + (t.ground ? 0 : t.vy * n + 0.3 * n * n); if (fl) ty = Math.min(ty, fl.y - phOf(t) / 2);
+    game.pj.push({ k: 1, x, y, vx: (ecx(t) + t.vx * n * 0.9 - x) / n, vy: (ty - y) / n - ARROW_G * (n + 1) / 2, own: p.own, pw: 0.6, t: 0, g: 1 });
+    emit("ar", x, y, sg, 0.5);
+  } else if (id === "teleporter") {            // 相手のすぐ横へ。続けてすぐ攻撃できる
+    if (U > 0 || dx > 420) return false;
+    const x0 = ecx(p), y0 = ecy(p), feet0 = p.y + phOf(p);
+    t.cmU = U + 1; t.vy = Math.min(t.vy, -4); t.s = Math.max(t.s, 46); comboFeed(p, t);
+    p.f = sg; p.x = Math.max(KO_L + 40, Math.min(KO_R - 40 - PLW, ecx(t) - sg * (side + 8) - pwOf(p) / 2)); p.y = t.y + phOf(t) - phOf(p) - 6;
+    p.vx = t.vx; p.vy = t.vy; p.ground = false; p.dj = 0; p.cd = 0; p.tpAx = p.tpAy = 0; p.tpM = 0;
+    tpLand(p, feet0); emit("tp", x0, y0, ecx(p), ecy(p));
+    p.kc = p.km = Math.round((TP_CD0 + 0.3) * 60 * cdMul());
+  } else if (id === "berserker") {
+    use(); p.bz = BZ_FRAMES; if (dx < 200) link(p, t, "berserker", sg);
+  } else if (id === "ghost") {                 // 相手をすり抜けて、背後に出る
+    if (U > 0 || !gapOk) return false;
+    use(); emit("gx", ecx(p), ecy(p)); p.gh = 24;
+    p.x = on(ecx(t) + sg * (side + 6) - pwOf(p) / 2, pwOf(p), pl); link(p, t, "ghost", -sg); p.f = Math.sign(ecx(t) - ecx(p)) || -sg;
+  } else if (id === "giant") {
+    use(); p.gt = GIANT_FRAMES; p.x -= PLW / 2; p.y -= PLH; if (dx < 220) link(p, t, "giant", sg);
+  } else if (id === "copern") {                // 分身は相手の向こう側に出て、すぐ攻撃する
+    use(); summonClone(p);
+    const c = game.cl[p.own]; c.f = -sg; c.x = on(ecx(t) + sg * (side + 14) - pwOf(c) / 2, pwOf(c), pl); if (!p.ground || !t.ground) { c.y = t.y + phOf(t) - phOf(c); c.vx = t.vx; c.vy = t.vy; c.ground = false; } c.a = ATKS[0].on - 11; c.ak = 0; c.hit = [];
+  } else if (id === "okure") {                 // 花が真下に咲いて、相手を地面に止める
+    const fl = floorOf(t), n = fl ? Math.max(3, Math.min(14, Math.round((fl.y - t.y - phOf(t)) / 14))) : 0;
+    if (!fl || !linkTo(p, t, "okure", t.x, fl.y - phOf(t), n)) return false;
+    use(); emit("fl", ecx(t), fl.y, 0);
+  } else if (id === "clock") {                 // 最後に地上にいたところまで、相手もいっしょに巻き戻す
+    let i = p.tl.length - 2; while (i >= 0 && !p.tl[i][4]) i--;
+    if (i < 0 || U > 0) return false;
+    const e = p.tl[i], N = p.tl.length - 1 - i, A = Math.max(5, Math.min(14, Math.ceil(N / 6))), q = platforms().find(o => Math.abs(e[1] + phOf(p) - o.y) < 2 && e[0] + pwOf(p) > o.x && e[0] < o.x + o.w) || null;
+    if (!linkTo(p, t, "clock", on(e[0] + pwOf(p) / 2 + e[2] * (side + 6) - pwOf(t) / 2, pwOf(t), q), e[1] + phOf(p) - phOf(t), A)) return false;
+    p.rwHit = [t]; p.rw = 1; p.rwN = 0; p.rwE = null; p.rwA = A + 1; p.rwSp = Math.ceil(N / A); p.vx = p.vy = 0; p.a = 0; p.ak = 0; p.cd = 0; p.ks = 0; p.ground = false;
+    emit("sk", ecx(p), ecy(p), p.ch);
+  } else if (id === "swapper") {               // すぐ円を張る（あとは、円の中での攻撃が回り込みになる）
+    if (U > 0 || zoneOf(p)) return false;
+    t.cmU = U + 1; t.s = Math.max(t.s, 44); comboFeed(p, t); p.f = sg; openZone(p, 60);
+  } else if (id === "wrestler") {              // よろけた相手をつかんで、真上へ投げる
+    if (U > 0 || !gapOk) return false;
+    use(); grabBroken(t); releaseGrab(t); freeBind(t); stopWeb(t);
+    t.hd = 2; t.a = 0; t.ak = 0; t.s = 0; t.fz = 0; t.dz = 0; t.vx = t.vy = 0; t.ground = false; t.esc = -99;
+    p.gr = 1; p.grT = t; p.grH = 12; p.grD = 0; p.f0 = -sg; p.grUp = 1; p.vx = 0; p.cq = 40; emit("gb", ecx(t), ecy(t));
+  } else if (id === "tengu") {
+    if (U > 0 || dx > 300) return false;
+    use();
+    const ww = WIND_W * 1.3, wh = WIND_H * 1.6, feet = (p.ground ? p : t).y + phOf(p);
+    game.wd = game.wd.filter(w => w.own !== p.own); game.wd.push({ own: p.own, x: ecx(t) - ww / 2, y: feet + 60 - wh, w: ww, h: wh, d: sg, t: 0 });
+    link(p, t, "tengu", sg);
+  } else if (id === "boomer") {                // 近くで折り返して、すぐ戻ってくる
+    if (p.sbk > 0 || p.bt > 0) return false;
+    use(); p.bt = 1; game.pj.push({ k: 2, x: ecx(p) + sg * 26, y: ecy(p), vx: sg * BOOM_V0 * 0.66, vy: 0, own: p.own, t: 0, ph: 0, dx: sg, hit: [] });
+  } else if (id === "lancer") {
+    if (U > 0 || dx > 280) return false;
+    use(); swing(3, 5); p.vx = 0;
+  } else if (id === "xbow") {
+    p.f = sg; useSkill(p); const c = cbsOf(p).pop(); if (c) c.rl = 6;
+  } else if (id === "gobg") {                  // 手下は相手の向こう側に出て、すぐ斬る
+    p.f = sg; useSkill(p); const m = game.mn.filter(o => o.own === p.own).pop();
+    if (m && m.t === 0 && dx < 260) { m.f = -sg; m.x = ecx(t) + sg * (pwOf(t) / 2 + 4) - (sg > 0 ? 0 : MN_W); m.y = t.y + phOf(t) - MN_H; m.vy = t.vy; m.a = 1; }
+  } else if (id === "yaku") {
+    if (dx > 220 || !link(p, t, "yaku", sg)) return false;
+    use(); const k = Math.floor(Math.random() * 3); t.yb.push([k, UP_FRAMES, -1]); t.ybs[k]--; t.ybt = Math.max(t.ybt, UP_FRAMES);
+    emit("syh", ecx(t), t.y + phOf(t));
+  } else if (id === "yani") {
+    if (dx > 200) return false;
+    use(); badBreath(p); link(p, t, "yani", sg);
+  } else if (id === "vamp") {
+    if (U > 0 || dx > 240 || dy > 240) return false;
+    use(); startBite(p, t); p.vbC = 1; p.vbAmt = Math.round(p.vbAmt * 0.6); p.wgT = VAMP_WING; p.cq = p.vbT + 4;
+  } else if (id === "gambler") {
+    if (U > 0 || dx > 200) return false;
+    p.f = sg; useSkill(p); swing(4, 8);
+  } else if (id === "cf") {
+    if (U > 0 || !gapOk) return false;
+    use(); p.x += sg * Math.max(0, dx - side - 6); cfMoonsault(p);
+  } else if (id === "splat") {
+    if (U > 0 || dx > 300) return false;
+    p.f = sg; useSkill(p); p.srT = Math.min(p.srT, 24);
+  } else if (id === "camp") {
+    if (U > 0) return false;
+    p.f = sg; useSkill(p); const b = game.pj[game.pj.length - 1]; b.y += Math.max(-80, Math.min(80, ecy(t) - b.y));
+  } else if (id === "killua") {                // 空中: 相手の真上からカミナリを落として、地面にたたきつける
+    const fl = floorOf(t);
+    if (p.ground || !fl || p.kz < KL_NK_COST || !linkTo(p, t, "killua", t.x, fl.y - phOf(t), 5)) return false;
+    p.f = sg; p.kz = Math.max(0, p.kz - KL_NK_COST); p.kc = p.km = KL_NK_CD; p.vy = Math.max(p.vy, 3);
+    emit("nk", ecx(t), t.y, fl.y);
+  } else if (id === "villager") {
+    const q = treeOf(p);
+    if (!q) {                                  // 苗木がない: 相手の足もとに植える（もう 1 回押すと、すぐ育つ）
+      if (!pl || pl.mv || U > 0) return false;
+      const x = Math.max(pl.x + 24, Math.min(pl.x + pl.w - 24, ecx(t)));
+      game.tr.push({ own: p.own, x, y: pl.y, st: 0, t: 0, fd: 0, ft: 0 }); p.f = sg; p.kc = p.km = 4; emit("vgp", x, pl.y);
+    } else if (q.st === 0) {                   // 水やり: すぐ大木に育って、相手が真上に飛ぶ
+      if (U > 0 || Math.abs(q.x - ecx(t)) > 150) return false;
+      if (link(p, t, "villager", sg) && t.y + phOf(t) > q.y - VG_TREE_H) t.x = q.x - sg * 8 - pwOf(t) / 2;
+      q.st = 1; q.t = 0; p.f = sg; p.kc = p.km = VG_WATER_CD;
+      emit("vgw", p.f > 0 ? p.x + pwOf(p) : p.x, p.y + 30, p.f); emit("vgg", q.x, q.y); treeGrowHit(q, ents().filter(e => e !== t || !(t.cmU > U)));
+    } else {
+      if (U > 1 || !gapOk) return false;
+      p.f = sg; p.kc = p.km = VG_AXE_CD; swing(AXE_AK, 8);
+    }
+  } else if (id === "kobito") {
+    const d = dwFollow(p)[0];
+    if (d) {                                   // すぐ相手に届くように投げる
+      if (U > 2 || dx > 300) return false;
+      throwDwarf(p, d, sg); const n = 5; d.vx = (ecx(t) + t.vx * n - d.x) / n; d.vy = (ecy(t) + 12 - d.y) / n - 1.5; p.kc = p.km = 8;
+    } else { if (!p.ground || dwOf(p).length >= DW_MAX) return false; p.f = sg; pluckDwarf(p); p.kc = p.km = 4; }
+  } else return false;
+  return true;
+}
+// いまスキルを押したら、コンボ用のスキルが出そうか（連打で始まった次の攻撃を、当たる前にやめてスキルに変えるとき）
+function comboCan(p, t, id) {
+  const w = CMB_WHEN[id];
+  if (!w || (t.cmU | 0) >= w[2]) return false;
+  if (id === "spider") return p.wk[p.ground ? 1 : 2] === 0;
+  if (id === "gunman") return !!canOf(p);
+  if (id === "killua") return !p.ground && p.kc === 0 && p.kz >= KL_NK_COST;
+  if (id === "hadou") return p.hw > 0 || p.kc === 0;
+  if (id === "wizard") return p.bd > 0;
+  if (id === "archer") return p.kc === 0 && p.am > 0;
+  if (id === "boomer") return p.kc === 0 && p.sbk === 0 && p.bt === 0;
+  return p.kc === 0;
+}
+// CPU がスキルでつなぐとき: [通常攻撃を何発当てたあとか, 空中にいるときだけか, 1 コンボに何回まで]
+const CMB_WHEN = { bomber: [2, 0, 1], samurai: [2, 0, 1], archer: [2, 0, 2], teleporter: [3, 0, 1], berserker: [2, 0, 1], ghost: [2, 0, 1], giant: [2, 0, 1], copern: [2, 0, 1], okure: [4, 1, 1], clock: [4, 1, 1],
+  swapper: [2, 0, 1], wrestler: [2, 0, 1], tengu: [3, 0, 1], boomer: [1, 0, 1], lancer: [3, 0, 1], spider: [4, 1, 2], xbow: [1, 0, 1], gobg: [2, 0, 1], wizard: [2, 0, 1], yaku: [2, 0, 1], yani: [2, 0, 1], vamp: [3, 0, 1],
+  hadou: [2, 0, 1], gambler: [3, 0, 1], cf: [2, 0, 1], splat: [2, 0, 1], camp: [1, 0, 1], killua: [4, 1, 1], villager: [2, 0, 1], kobito: [2, 0, 3], gunman: [3, 0, 1] };
+const linkTo = (p, t, key, x, y, n) => link(p, t, key) && (cmbCarry(p, t, x, y, n, LK[key].s), true);
+// 相手の真下の足場（なければ null）
+const floorOf = t => { let b = null; for (const q of platforms()) if (ecx(t) > q.x + 4 && ecx(t) < q.x + q.w - 4 && q.y >= t.y + phOf(t) - 6 && (!b || q.y < b.y)) b = q; return b; };
 function breakShield(t) { t.sh = 0; t.sbk = SHIELD_BREAK_FRAMES; t.shi = 0; t.bf = 14; }
 // frac: 盾なしで当たったときの吹っ飛ばしに対する割合（0 なら横には飛ばず、少し浮いてよろけるだけ）
 function knock(att, t, frac, dir, cap, dmgAmt, ang) {   // ang: 吹っ飛ばしの角度（度。通常攻撃だけ。省くと上向き 9 で一定）                 // cap: 強さの上限（ふだんは 1.3。究極魔法だけ上げる）/ dmgAmt: たまる % を決めて渡す（吸血鬼。省くとふつうの計算）
   if (att.wa) { frac *= ZONE_WARP_MUL; att.wa = 0; }               // スワッパーの回り込み攻撃
-  t.cmb = comboN(t) + 1; t.cmL = 0;                               // 続けて受けた数（スキルの当たりも数える）
+  const cmI = t.cmL && t.cmO === att.own && t.cmU > 0;            // スキルでつないだコンボの途中
+  t.cmb = (t.cmb | 0) + 1; t.cmL = 0;                             // 続けて受けた数（スキルの当たりも数える）
   if (t.cmb >= 2) emit("cb", ecx(t), t.y, t.cmb);
   frac = Math.min(cap || 1.3, frac);
   if (att.kr && isKillua(att)) frac *= KL_POW;                   // キルアのカンムル中は、攻撃の威力（吹っ飛ばし・たまる %）が 1.2 倍
@@ -2904,9 +3237,11 @@ function knock(att, t, frac, dir, cap, dmgAmt, ang) {   // ang: 吹っ飛ばし�
     if (att.own === t.mbo) {                                     // かけた魔法使い（と分身）の攻撃: 吹っ飛びをためておき、拘束が解けた瞬間にまとめて飛ばす
       const v = t.mbv || (t.mbv = { vx: 0, vy: 0, s: 0, n: 0 });
       v.vx += t.vx; v.vy = Math.max(-15, Math.min(v.vy, t.vy) - (v.n ? 1.5 : 0)); v.s = Math.min(120, v.s + t.s); v.n++;
+      if (cmI) v.vx = Math.sign(v.vx) * Math.min(Math.abs(v.vx), Math.abs(t.vx) * 1.25);   // コンボ中は、たまる吹っ飛びに上限（低い % で撃墜しないように）
       t.vx = t.vy = 0; t.s = 0;
     } else { const v = freeBind(t); if (v) { t.vx += v.vx; t.vy = Math.min(t.vy, v.vy); t.s = Math.max(t.s, v.s); } }   // ほかの人の攻撃: 拘束が解けて、たまっていたぶんも足して飛ぶ
   }
+  cmbSafe(t);
   keepRoot(t, fz0, dz0);                                         // 花で動けない相手は、崖の外まで飛ばない限り動けないまま
 }
 // 拘束魔法を解く（ほかの人の攻撃・つかみ・糸など）。たまっていた吹っ飛び（なければ null）を返す
@@ -2916,7 +3251,7 @@ function releaseBind(p) {
   const v = freeBind(p);
   emit("mbx", ecx(p), ecy(p));
   if (!v) return;
-  p.vx = v.vx; p.vy = v.vy; p.s = Math.max(1, v.s); p.ground = false; p.hf = 12;
+  p.vx = v.vx; p.vy = v.vy; p.s = Math.max(1, v.s); p.ground = false; p.hf = 12; cmbSafe(p);
   emit("h", ecx(p), ecy(p), Math.sign(v.vx) || 1, Math.min(1.5, 0.5 + 0.25 * v.n));
   if (flyOut(p)) game.hs = Math.max(game.hs, 10);
 }
@@ -2947,18 +3282,22 @@ function impact(kind, att, t, frac, dir, soft) {   // soft: 連打コンボの�
 function counterHit(kn, att) {
   const dir = Math.sign(ecx(att) - ecx(kn)) || -kn.f;
   att.vx = dir * KNOCK_BASE * atkMul(effA(att)) * defMul(effD(att)) * CN_MUL * dmgMul(att);
+  const dm0 = att.dm || 0;
   addDmg(att, DMG_BASE * atkMul(effA(att)) * defMul(effD(att)) * CN_MUL);
   grabBroken(att); freeBind(att);
-  att.cmb = 1; att.cmL = 0;
-  att.vy = -9; att.s = 48; att.a = 0; att.ak = 0; att.cd = 0; att.ks = 0; att.cn = 0; att.fz = 0; att.dz = 0; att.mc = 0; att.ground = false; att.hf = 14; releaseGrab(att); att.hd = 0; stopWeb(att);
+  att.cmb = 1; att.cmS = att.cmU = 0; att.cmL = 0;
+  const cbo = Math.abs(ecx(att) - ecx(kn)) < CN_CMB_D && Math.abs(att.vx) <= CMB_KO_M && !kn.isClone;   // 近くの相手は、吹っ飛ばさずによろけさせる（連打につながる。% が高ければ、今までどおり吹っ飛ぶ）
+  if (cbo) { att.dm = Math.max(dm0, att.dm - (att.dm - dm0) * 0.4); att.vx = dir * 2; }
+  att.vy = cbo ? -3 : -9; att.s = cbo ? 56 : 48; att.a = 0; att.ak = 0; att.cd = 0; att.ks = 0; att.cn = 0; att.fz = 0; att.dz = 0; att.mc = 0; att.ground = false; att.hf = 14; releaseGrab(att); att.hd = 0; stopWeb(att);
   kn.cn = 0; kn.cnHit = true;
+  if (cbo) { att.cmU = 1; att.al && comboFeed(kn, att, 0); kn.f = dir; }
   emit("cn", ecx(kn), ecy(kn), dir);
   if (flyOut(att)) game.hs = Math.max(game.hs, 12);
 }
 
 // キルアの感電（盾無視）: KL_SHOCK % と、地上なら KL_SHOCK_F フレーム動けない（相手の % で長さが変わる）
 function klShock(p, t) {
-  addDmg(t, KL_SHOCK); t.hf = 12;
+  addDmg(t, t.cmL && t.cmO === p.own ? 2 : KL_SHOCK); t.hf = 12;   // コンボの途中は、触れるたびのダメージを抑える
   const fly = !t.ground && t.s > 0;              // ふっとんでいる最中の相手は、勢いを変えない（2026-12-27。前は、ここで止まって撃墜にならなかった）
   if (t.ground) {
     grabBroken(t); releaseGrab(t); stopWeb(t); freeBind(t);
@@ -3058,6 +3397,7 @@ function treeGrowHit(t, list) {                // 大木に育った瞬間: 幹�
     if (ally(e.own, t.own) || !e.al || untouchable(e)) continue;
     if (hbR(e) < r.l || hbL(e) > r.r || e.y + phOf(e) < r.top || e.y > r.b) continue;
     const dir = Math.sign(ecx(e) - t.x) || 1;
+    if (link(game.p[t.own], e, "villager", dir)) continue;
     knock(att, e, VG_GROW_FRAC, dir, VG_GROW_FRAC, undefined, VG_GROW_ANG); impact("h", att, e, VG_GROW_FRAC, dir);
   }
   hitObjs(t.own, r.l, r.top, r.r, r.b, []);
@@ -3086,6 +3426,7 @@ function updateTrees(list) {
       for (const e of list) {
         if (ally(e.own, t.own) || !e.al || untouchable(e)) continue;
         if (hbR(e) < x0 || hbL(e) > x1 || e.y + phOf(e) < t.y - 70 || e.y > t.y) continue;
+        if (link(game.p[t.own], e, "axe", t.fd)) continue;
         knock(att, e, VG_FALL_FRAC, t.fd, VG_FALL_FRAC, undefined, VG_FALL_ANG); impact("h", att, e, VG_FALL_FRAC, t.fd);
       }
       hitObjs(t.own, x0, t.y - 70, x1, t.y, []);
@@ -3134,6 +3475,7 @@ function dwarfHit(d, e) {                      // 飛んでいる小人が相手
     e.shi = 0; e.sh -= 1 / SHIELD_HITS;
     if (e.sh <= 0.001) { breakShield(e); impact("k", o, e, 0, dir); } else { e.bf = 10; emit("b", ecx(e) - dir * 18, ecy(e), dir, 0); }
   };
+  if (d.c !== 4 && link(o, e, "kobito", dir)) { d.st = 3; d.tg = e; d.t = 0; d.vx = d.vy = 0; emit("dws", ecx(e), ecy(e), d.c); return; }   // コンボの途中: 張り付いて、ひるませる
   if (d.c === 3) {                             // 白: 盾に弾かれず、張り付く（盾は 1 段階削る）
     if (blocked) chip();
     d.st = 3; d.tg = e; d.t = 0; d.vx = d.vy = 0; emit("dws", ecx(e), ecy(e), 3); return;
@@ -3143,7 +3485,7 @@ function dwarfHit(d, e) {                      // 飛んでいる小人が相手
   else if (d.c !== 4) {                        // 赤・黄・青: 張り付く
     d.st = 3; d.tg = e; d.t = 0; d.vx = d.vy = 0; emit("dws", ecx(e), ecy(e), d.c); return;
   } else {
-    const amt = DMG_BASE * atkMul(effA(o)) * defMul(effD(e)) * DW_FRAC[d.c] * DW_DMGF[d.c];
+    const amt = DMG_BASE * atkMul(effA(o)) * defMul(effD(e)) * DW_FRAC[d.c] * DW_DMGF[d.c] * (linkOk(d.own, e, 9) ? 0.6 : 1);
     knock(o, e, DW_FRAC[d.c], dir, DW_FRAC[d.c], amt); impact("h", o, e, DW_FRAC[d.c], dir);
   }
   d.vx = -dir * 2.5; d.vy = -5;
@@ -3166,7 +3508,7 @@ function updateDwarfs(list) {
       d.x = ecx(e) - d.f * 8; d.y = e.y + 34;
       if (d.t % DW_STICK_EVERY === 0) {
         addDmg(e, DW_STICK_DMG[d.c]); e.hf = 6; emit("dwd", ecx(e), ecy(e), d.c);
-        if (d.c === 1 && !e.mb) { e.a = 0; e.ak = 0; e.mc = 0; e.s = Math.max(e.s, DW_STUN_Y); }   // 黄: 少しひるませる
+        if (d.c === 1 && !e.mb && !(e.s > 0)) { e.a = 0; e.ak = 0; e.mc = 0; e.s = Math.max(e.s, DW_STUN_Y); }   // 黄: 少しひるませる
       }
       continue;
     }
@@ -3202,6 +3544,7 @@ function updateDwarfs(list) {
 }
 // ---- ガンマン ----
 const canOf = p => game.pj.find(b => b.k === 10 && b.own === p.own && !b.dead) || null;
+const CAN_CMB_V = 18;
 function gunmanSkill(p) {
   const b = canOf(p);
   if (!b) {                                    // カンを前へ放り投げる（飛ぶ向きは、このときの向きで決まる）
@@ -3225,7 +3568,10 @@ function monadoStep(p, inp, kin, dir, u, d, neutral) {
   const keys = inp & (KEY.l | KEY.r | KEY.u | KEY.d);
   if (neutral) { p.mnH = 0; p.mnB = -1; p.mnS = -1; return; }
   if (kin) {                                   // 押している間: 今向いている漢字を覚えるだけ（2026-11-29 から、離した瞬間に発動）
-    if (!p.mnH) { p.mnH = 1; p.mnB = keys; p.mnS = -1; }   // mnB: 押した瞬間に押していた方向キー（走りながら押しただけでは選ばない）
+    if (!p.mnH) { p.mnH = 1; p.mnB = keys; p.mnS = -1;
+      const t = p.cq > 0 ? comboTgt(p) : null;
+      if (t && t.s > 0 && !(t.cmU > 0)) { t.cmU = 1; t.s = Math.max(t.s, 64); if (t.ground) t.vx = 0; else t.vy = Math.min(t.vy, -5); comboFeed(p, t); }   // コンボ中は 1 回だけ、選んでいる間もひるみが続く
+    }   // mnB: 押した瞬間に押していた方向キー（走りながら押しただけでは選ばない）
     let deg = null;
     const ai = (inp >> AIM_SHIFT) & 63;
     if (ai) deg = -(ai - 1) * 360 / AIM_N;
@@ -3270,6 +3616,11 @@ function updateCan(b, list, pls) {
   const done = () => { if (o) o.kc = o.km = Math.round(CAN_CD * cdMul()); return true; };
   if (!o || !o.al) return true;
   if (b.t >= CAN_LIFE || (b.arm && ++b.arm > 24)) { canBlast(b, list); return done(); }
+  if (b.tgt) {                               // コンボ中に撃ったカン: 相手へ向かって飛ぶ
+    const e = b.tgt, dx = ecx(e) - b.x, dy = ecy(e) - b.y, d = Math.hypot(dx, dy) || 1, v = Math.min(CAN_CMB_V, Math.max(6, d));
+    if (!e.al || untouchable(e) || ++b.tgN > 40) b.tgt = null;
+    else { b.vx = dx / d * v; b.vy = dy / d * v - 0.45; b.dir = Math.sign(dx) || b.dir; }
+  }
   b.vy = Math.min(16, b.vy + 0.45);
   const oy = b.y; b.x += b.vx; b.y += b.vy;
   if (b.vy > 0) for (const pl of pls) {        // 足場で跳ねて、転がって止まる
@@ -3293,13 +3644,19 @@ function updateCan(b, list, pls) {
 // 近接攻撃と矢の命中処理。o: { dir 飛んでくる向き, frac 盾なしの強さ, recoil 反動, breaker 盾を一撃で壊す（吹っ飛ばさない）}
 function strike(att, t, o) {
   if (untouchable(t)) return;
+  if (o.lk && link(game.p[att.own], t, o.lk, o.dir, o.lkd)) return;   // コンボ中のスキルの当たり
+  if ((o.tch || o.umb || !att.al) && t.cmO === att.own && game.p[att.own] && comboN(t) >= cmbMax(game.p[att.own])) return;   // コンボの締めのあと、相手が動けるようになって少したつまでは、触れるだけ・自動の当たり（開いた傘・ためている波動・手下・クロスボウ）は当たらない（いつまでも続くため）
+  if (o.pas && t.cmL && t.cmO === att.own && cmbHeld(t)) { addDmg(t, 1); t.hf = 6; emit("h", ecx(t), ecy(t), o.dir, 0.2); return; }   // 自動で出る攻撃（背中のゴブリンの槍など）は、自分のコンボを切らない
   if (t.cn > 0 && att.al) { counterHit(t, att); return; }
   if (umbrellaBlock(att, t, o)) return;                      // キャンピングシェルターの傘（前からの攻撃）
   const open = !shieldUp(t) || t.f !== -o.dir;               // 盾がない・外れている・背後から → 盾は効かない
   if (open) {
+    const bd = o.cmb && t.mb > 0 && t.cmO === att.own && t.cmU > 0; if (bd) o.dmf = 0.5 * (att.msA ? MSW_MUL : 1);   // 拘束魔法でつないだ相手: 吹っ飛びをためながら、連打が続く
     let cb = o.cmb && !(t.mb > 0) ? comboHit(att, t, o) : 0;   // 連打コンボ（拘束魔法で止まっている相手には、今までどおり吹っ飛びをためる）
     knock(att, t, o.frac, o.dir, o.cap, o.dmf ? DMG_BASE * atkMul(effA(att)) * defMul(effD(t)) * o.dmf * dzMul(t) : undefined, o.ang);
     if (cb && !comboSet(att, t, o, cb)) cb = 0;
+    if (o.stg && comboN(t) < CMB_MAX && t.s > 0 && Math.abs(t.vx) <= CMB_KO_M) { t.vx = o.dir * 2; t.vy = -3; t.s = 50; comboFeed(att, t, 1); }   // キャンプの飛ばした傘: よろけて、連打につながる
+    if (bd && comboN(t) < cmbMax(att)) comboFeed(att, t, 1);
     if (o.pop && !t.mb && t.s > 0 && t.cmb <= CMB_MAX) { t.vx = o.dir * ARROW_POP_VX; t.vy = -ARROW_POP_VY; t.s = ARROW_POP_S; }   // アーチャーの矢: 少しだけ浮かせる（吹っ飛ばさない）
     impact("h", att, t, cb ? [0, 0.5, 0.95, 0.6][cb] : o.frac, o.dir, cb > 0); return;
   }   // dmf: たまる % だけ別の倍率（CF のクリティカル）
@@ -3346,13 +3703,14 @@ function hitsOf(p, list) {
       if (ak.hammer) hammerHit(p, t);
       else if (!ak.back && !p.isClone && !p.ground && chOf(p).id === "cf" && !(hx0 + (p.f > 0 ? CF_ROOT * sz : reach) < hbL(t) || hx0 + (p.f > 0 ? 0 : reach - CF_ROOT * sz) > hbR(t))) {
         // CF の空中攻撃の根元（体に近い CF_ROOT px）が当たった: クリティカル（2 倍の威力と吹っ飛ばし。盾で受けられたらふつうの盾の削り）
-        const s0 = t.s;
-        strike(p, t, { dir: p.f, frac: CF_CRIT_KB, cap: CF_CRIT, dmf: CF_CRIT, recoil: true, ang: CF_CRIT_ANG });   // 根元のクリティカルだけ 30°（2026-11-21）
+        const s0 = t.s, cb = t.cmL && t.cmO === p.own && cmbHeld(t);   // コンボの締め: 威力を抑える（0% から撃墜しない）
+        strike(p, t, cb ? { dir: p.f, frac: CMB_CRIT, cap: 1.3, dmf: CMB_CRIT, recoil: true, ang: CF_CRIT_ANG } : { dir: p.f, frac: CF_CRIT_KB, cap: CF_CRIT, dmf: CF_CRIT, recoil: true, ang: CF_CRIT_ANG });   // 根元のクリティカルだけ 30°（2026-11-21）
         if (t.s > 0 && t.s !== s0) { game.hs = Math.max(game.hs, Math.round(CF_HS * (8 + 3 * CF_CRIT))); emit("crit", ecx(t), ecy(t), p.f); }
       }
       else {
         const o = atkOpts(p, ak, hf, t, hf > 0 ? p.x + PLW * sz : p.x, reach), cn0 = t.cn > 0;
         if (!p.isClone) o.cmb = cmbKind(p.ak, p.ground);
+        o.lk = p.isClone ? "copern" : ak.disarm ? "samurai" : p.ak === 3 ? "lancer" : p.ak === AXE_AK ? "axe" : undefined;
         strike(p, t, o);
         if (o.tip) emit("tip", ecx(t), ecy(t), hf);                   // 騎士: 先端で当てた
         if (ak.disarm && !cn0 && t.al) {                              // ツバメ返し: 盾で受けられても、剣を奪う（騎士のカウンターには返される）
@@ -3391,12 +3749,13 @@ function explode(b, list, R, K, L) {
     const nx = Math.max(hbL(e), Math.min(b.x, hbR(e))), ny = Math.max(e.y, Math.min(b.y, e.y + phOf(e)));
     const dist = Math.hypot(b.x - nx, b.y - ny);
     if (dist > R) continue;
-    const dir = Math.sign(ecx(e) - b.x) || (e.f > 0 ? -1 : 1);
+    const dir = Math.sign(ecx(e) - b.x) || (e.f > 0 ? -1 : 1), lk = b.lk || (b.k === 0 ? "bomber" : b.k === 9 ? "camp" : b.k === 10 ? "gunman" : "");
+    if (lk && link(owner, e, lk)) continue;    // コンボの途中: 続けられる高さに浮く
     const bk = atkMul(A) * defMul(effD(e)) * K * dzMul(e) * (1 - 0.4 * dist / R);
     e.vx = dir * KNOCK_BASE * bk * dmgMul(e); addDmg(e, DMG_BASE * bk);
     grabBroken(e); const bv = freeBind(e); if (bv) e.vx += bv.vx;
-    const fz0 = e.fz, dz0 = e.dz; e.cmb = comboN(e) + 1; e.cmL = 0;
-    e.vy = -L; e.s = Math.max(34, bv ? bv.s : 0); e.a = 0; e.ak = 0; e.cd = 0; e.ks = 0; e.cn = 0; e.fz = 0; e.dz = 0; e.mc = 0; e.ground = false; e.hf = 12; releaseGrab(e); e.hd = 0; stopWeb(e);
+    const fz0 = e.fz, dz0 = e.dz; e.cmb = (e.cmb | 0) + 1; e.cmL = 0;
+    e.vy = -L; e.s = Math.max(34, bv ? bv.s : 0); e.a = 0; e.ak = 0; e.cd = 0; e.ks = 0; e.cn = 0; e.fz = 0; e.dz = 0; e.mc = 0; e.ground = false; e.hf = 12; releaseGrab(e); e.hd = 0; stopWeb(e); cmbSafe(e);
     keepRoot(e, fz0, dz0);
     if (flyOut(e)) any = true;
   }
@@ -3434,7 +3793,7 @@ function updateProjectiles(list) {
           hit.push(e);
           const dir = Math.abs(b.vx) > 0.3 ? Math.sign(b.vx) : (Math.sign(ecx(e) - b.x) || 1);
           const guard = e.cn === 0 && shieldUp(e) && e.f === -dir;
-          strike(game.p[b.own] || e, e, { dir, frac: BOMB_HIT_FRAC, recoil: false });   // 盾なら 1 段階削る / 盾がなければ少し吹っ飛ばす（騎士の構えには返される）
+          strike(game.p[b.own] || e, e, { dir, frac: BOMB_HIT_FRAC, recoil: false, pas: 1 });   // 盾なら 1 段階削る / 盾がなければ少し吹っ飛ばす（騎士の構えには返される）
           if (guard) { b.vx = -dir * Math.max(BOMB_RECOIL, Math.abs(b.vx) * 0.6); b.vy = Math.min(b.vy, -3.5); }   // 盾に当たった: 跳ね返る
           else { b.vx = -dir * 1.2; b.vy = Math.min(b.vy, -2); }                                                 // 人に当たった: その場で軽く跳ねて落ちる
           b.x = dir > 0 ? Math.min(b.x, hbL(e) - BOMB_R - 1) : Math.max(b.x, hbR(e) + BOMB_R + 1);              // 体の外へ出す
@@ -3470,7 +3829,7 @@ function updateProjectiles(list) {
         let m = b.mh.find(q => q[0] === e); if (!m) b.mh.push(m = [e, 0]);
         if (++m[1] < UMB_MULTI_N) { b.hit.push([e, UMB_MULTI_GAP]); if (o) umbMultiHit(o, e, side); continue; }
         m[1] = 0; b.hit.push([e, UMB_TICK]);                  // 最後の 1 回: ふつうに当てて飛ばす
-        if (o) strike(o, e, { dir: side, frac: UMB_SHOT, recoil: false });   // 押している向き（後ろから触れた敵は後ろへ）
+        if (o) strike(o, e, { dir: side, frac: UMB_SHOT, recoil: false, stg: 1, dmf: e.cmL && e.cmO === b.own && comboN(e) > 1 ? 0.4 : undefined });   // 押している向き（後ろから触れた敵は後ろへ）
       }
       if (!b.hitO) b.hitO = [];
       hitObjs(b.own, xa, ya, xb, yb, b.hitO);
@@ -3518,7 +3877,7 @@ function updateProjectiles(list) {
         if (hbL(e) > xb || hbR(e) < xa || e.y > yb || e.y + phOf(e) < ya) continue;
         done.push(e);
         const dir = Math.abs(b.vx) > 1 ? Math.sign(b.vx) : (Math.sign(ecx(e) - ecx(o)) || 1);   // 盾の進む向き（真上・真下へ戻るときは、投げた人から離れる向き）
-        strike(o, e, { dir, frac: BOOM_FRAC, recoil: false });
+        strike(o, e, { dir, frac: BOOM_FRAC, recoil: false, lk: b.ph === 1 ? "boomer2" : "boomer", pas: 1 });
       }
       hitObjs(b.own, xa, ya, xb, yb, done);                  // 盾は手下とクロスボウにも当たる（飛び続ける）
       if (caught) {                                          // 受け止めた: 盾がなければ手元に戻る（新しい盾がもう出ていれば、そのまましまう）
@@ -3548,7 +3907,7 @@ function updateProjectiles(list) {
         if (Math.hypot(b.x - nx, b.y - ny) > r) continue;
         const d = dir * (ecx(e) - b.x); if (d < bd) { bd = d; best = e; }
       }
-      if (best) { if (o) strike(o, best, { dir, frac: hwFrac(b.pw), recoil: false }); gone = true; }
+      if (best) { if (o) strike(o, best, { dir, frac: hwFrac(b.pw), recoil: false, lk: "hadou", lkd: 5 + 6 * b.pw }); gone = true; }
       else if (hitObjs(b.own, b.x - r, b.y - r, b.x + r, b.y + r, null, false, CB_PAD)) gone = true;
       if (gone || b.d >= HW_RANGE || b.x < KO_L - 60 || b.x > KO_R + 60) { game.pj.splice(i, 1); emit("hwx", b.x, b.y, Math.round(b.pw * 10) / 10); }
     } else if (b.k === 5) {                                  // 魔法使いの魔法: 真横へ飛ぶ。射程を過ぎたら消える。究極魔法は人を貫通する
@@ -3623,10 +3982,10 @@ function updateProjectiles(list) {
         if (hbL(e) < xb && hbR(e) > xa && b.y > e.y && b.y < e.y + phOf(e)) { hit = e; break; }
       }
       if (hit) {
-        if (b.xid) autoStrike(b.own, hit, { dir: Math.sign(b.vx), frac: b.pw, recoil: false }, () => { const c = game.cb.find(q => q.id === b.xid); if (c) removeCb(c); });   // クロスボウの矢: 騎士のカウンターでは、クロスボウが壊れるだけ
+        if (b.xid) autoStrike(b.own, hit, { dir: Math.sign(b.vx), frac: b.pw, recoil: false, lk: "xbow" }, () => { const c = game.cb.find(q => q.id === b.xid); if (c) removeCb(c); });   // クロスボウの矢: 騎士のカウンターでは、クロスボウが壊れるだけ
         else {
           const owner = game.p[b.own] || { ch: 0, bz: 0, f: Math.sign(b.vx), al: false };
-          strike(owner, hit, { dir: Math.sign(b.vx), frac: b.pw, recoil: false, pop: b.g && b.pw < ARROW_POP_PW });   // 少し浮かせる
+          strike(owner, hit, { dir: Math.sign(b.vx), frac: b.pw, recoil: false, pop: b.g && b.pw < ARROW_POP_PW, lk: "archer" });   // 少し浮かせる
         }
         game.pj.splice(i, 1); continue;
       }
@@ -3810,9 +4169,9 @@ function updateCigs(list) {
 //   skill スキルを使う確率 / punish 1 で、間合いの外で敵の出方を待つ / dodge 矢・爆弾・花を避ける確率
 //   recover 落ちかけて戻ろうとする確率 / clones 敵の分身も狙うか
 const AI_LEVELS = [
-  { name: "よわい", desc: "反応が遅く、よく空振りする。盾の向きも読まない", think: 14, miss: 0.4, flank: 0.2, chip: 0.5, skill: 0.25, punish: 0, dodge: 0, recover: 0.5, combo: 0.6, clones: false },
-  { name: "ふつう", desc: "ひととおり動く。スキルもほどよく使う", think: 10, miss: 0.2, flank: 0.6, chip: 0.35, skill: 0.6, punish: 0, dodge: 0.4, recover: 0.9, combo: 0.8, clones: true },
-  { name: "つよい", desc: "反応が速く、盾の向きや間合いを読んで戦う", think: 4, miss: 0.05, flank: 1, chip: 0.25, skill: 1, punish: 0, dodge: 0.9, recover: 1, combo: 0.95, clones: true },
+  { name: "よわい", desc: "反応が遅く、よく空振りする。盾の向きも読まない", think: 14, miss: 0.4, flank: 0.2, chip: 0.5, skill: 0.25, punish: 0, dodge: 0, recover: 0.5, combo: 0.6, cskill: 0, clones: false },
+  { name: "ふつう", desc: "ひととおり動く。スキルもほどよく使う", think: 10, miss: 0.2, flank: 0.6, chip: 0.35, skill: 0.6, punish: 0, dodge: 0.4, recover: 0.9, combo: 0.8, cskill: 0.4, clones: true },
+  { name: "つよい", desc: "反応が速く、盾の向きや間合いを読んで戦う", think: 4, miss: 0.05, flank: 1, chip: 0.25, skill: 1, punish: 0, dodge: 0.9, recover: 1, combo: 0.95, cskill: 0.9, clones: true },
 ];
 const AI_CLONE = { think: 3, miss: 0, flank: 1, chip: 0.35, skill: 0, punish: 0, dodge: 0, recover: 1, clones: false };   // 分身（味方）。スキルは使えない
 const AI_EDGE = 24;                       // 足場の端で止まる距離（px）
@@ -4249,17 +4608,17 @@ function aiWarpAvoid(c, inp) {
 // 連打コンボの続き（CPU）: ひるんでいる相手を続けて殴り、打ち上げたら追いかけて跳び、体が重なる少し前に空中攻撃を出す
 function aiCombo(c, inp) {
   const t = c.cmT, id = chOf(c).id;
-  if (!t.al || t.s <= 0 || t.cmb >= CMB_MAX || c.s > 0 || c.fz > 0 || c.hd > 0 || untouchable(t)) { c.cmT = null; return inp; }
+  if (!t.al || !t.cmL || t.cmO !== c.own || !cmbHeld(t) || comboN(t) >= cmbMax(c) || c.s > 0 || c.fz > 0 || c.hd > 0 || untouchable(t)) { c.cmT = null; return inp; }
   if (!c.cmGo || (id === "camp" && !umbOut(c) && c.umR === 0)) return inp;
+  if (c.gr > 0 || c.vbT > 0 || c.wb > 0 || c.srT > 0 || c.rw > 0 || c.mc > 0) return 0;
   const dx = ecx(t) - ecx(c), sg = Math.sign(dx) || c.f, sd = (pwOf(c) + pwOf(t)) / 2, to = sg > 0 ? KEY.r : KEY.l;
-  const ready = c.a === 0 ? c.cd === 0 : c.cx && c.a > (ATKS[c.ak] || ATKS[0]).off;
-  let k = Math.abs(dx) > sd * 0.6 ? to : 0;
-  if (c.ground && !(c.chn >= 2) && Math.abs(ecy(t) - ecy(c)) < 44) return ready ? KEY.a | (c.a === 0 ? k : 0) : k;   // 地上の 2・3 発目
-  if (c.ground) return ready && ecy(c) - ecy(t) > 30 ? k | KEY.u : k;                                                 // 打ち上げた: 跳ぶ
-  const ak = ATKS[chOf(c).atk === 2 ? LANCE_AIR_AK : chOf(c).atk || AIR_AK], n = ak.on + 1, sz = szOf(c);              // n フレーム後の位置で、届くかを見る
-  const ty = t.y + t.vy * n + 0.3 * n * n, cy = c.y + c.vy * n + 0.3 * n * n, gx = Math.abs(dx + (t.vx - c.vx) * n * 0.7) - sd;
-  if (ready && cy + (PLH - 8) * sz > ty + 6 && cy + 8 * sz < ty + phOf(t) - 6 && gx < ak.reach * sz - 6) return KEY.a | to;
-  if (!c.dj && !c.jp && c.vy > -4 && cy - ty > 40) k |= KEY.u;                                                         // 届かない: 二段ジャンプ
+  const ready = c.a === 0 || (c.cx && c.a > (ATKS[c.ak] || ATKS[0]).off), W = CMB_WHEN[id];
+  if (c.cmSk && W && ready && !c.kp && (c.kc === 0 || id === "spider") && (t.cmU | 0) < (W[2] || 1) && comboN(t) >= W[0] && (!W[1] || !c.ground)) { c.cmSk--; return KEY.k; }   // スキルでつなぐ
+  const k = Math.abs(dx) > sd * 0.6 ? to : 0;
+  if (c.ground && cmbReady(c, t)) return ready && !c.ap ? KEY.a : 0;
+  if (c.ground) return ready && ecy(c) - ecy(t) > 30 ? k | KEY.u : k;                     // 打ち上げた: 跳ぶ
+  if (cmbReady(c, t)) return ready && !c.ap ? KEY.a : 0;
+  if (!c.dj && !c.jp && c.vy > 0 && ecy(c) - ecy(t) > 90) return k | KEY.u;                // 届かない: 二段ジャンプ
   return k;
 }
 function aiInput(c, owner, B) {                                // 毎フレーム: ボタンの状態を返す
@@ -4443,7 +4802,7 @@ function serEnt(p) {                                         // 見た目に必�
            gh: p.gh, bz: p.bz, cn: p.cn, fz: p.fz, iv: p.iv, ks: p.ks, gt: p.gt, dz: p.dz, rw: p.rw, gs: grabState(p), hd: p.hd };
   if (p.tl && p.tl.length) o.rp = [r1(p.tl[0][0]), r1(p.tl[0][1])];   // 時計師だけ（戦闘中しか記録しないので、ロビーでキャラは漏れない）
   if (p.mnA || (p.mnC && p.mnC.some(v => v > 0))) o.mn = [p.mnA, p.mnT, ...p.mnC];   // モナドアーツ: 今のアーツ・残り・漢字ごとのクールタイム
-  if (p.s > 0 && p.cmL) o.cl = 1;                             // コンボ中でスキルが使えない（スキルボタンの表示用）
+  if (p.cmL && cmbHeld(p)) o.cl = 1;                             // コンボ中でスキルが使えない（スキルボタンの表示用）
   if (p.slw > 0) o.slw = p.slw;                               // 蜘蛛の糸で引き寄せられて、糸が絡んでいる間（見た目用）
 
   if (p.wl) o.wl = [r1(p.wl[0]), r1(p.wl[1])];                // 蜘蛛の糸の先（糸を使っている間だけ）
@@ -4546,7 +4905,7 @@ function meState(slot) {
   const hard = p.hd > 0 || p.yk > 0 || p.mb > 0 || p.gr > 0 || p.rw > 0 || p.vbT > 0 || p.wb > 0 || p.ws > 0 || p.srT > 0;   // 自分の入力だけでは動きが決まらない間
   const fl = (p.ground ? 1 : 0) | (p.dj ? 2 : 0) | (p.jp ? 4 : 0) | (p.ap ? 8 : 0) | (p.kp ? 16 : 0) | (p.nsh ? 32 : 0) | (p.spU ? 64 : 0) | (p.mnUp ? 128 : 0) | (p.rk ? 256 : 0) | (hard ? 512 : 0);
   const a = [ackQ[slot], ackAge[slot], game.hold ? 99 : game.hs | 0, r2(p.vx), r2(p.vy), fl, p.jg, p.jh, p.jh ? r1(p.jy0) : 0, p.ba, p.bu, p.cd, p.pdir, p.dtT, p.dtT ? p.dtD : 0, p.dtT ? p.dtF : 0, p.dsC, p.wpc, p.spc, p.sl, p.bsl, p.bm,
-    p.sp > 0 ? p.spD : 0, p.sp > 0 ? r2(p.spV) : 0, p.sp > 0 ? p.spK : 0, p.spN, p.spW, p.spC, p.a > 0 ? p.cx : 0, p.a > 0 ? p.chn : 0].map(v => +v || 0);
+    p.sp > 0 ? p.spD : 0, p.sp > 0 ? r2(p.spV) : 0, p.sp > 0 ? p.spK : 0, p.spN, p.spW, p.spC, p.a > 0 ? p.cx : 0, p.a > 0 ? p.chn : 0, p.cq, p.cq > 0 ? p.cnx : 0, p.a > 0 ? p.cmg : 0].map(v => +v || 0);
   while (a.length && !a[a.length - 1]) a.pop();
   return JSON.stringify(a);
 }
@@ -4950,7 +5309,7 @@ function prMake(p, n, me) {
   c.x = n.x; c.y = n.y; c.vx = g(3); c.vy = g(4); c.ground = !!(F & 1); if (c.ground) c.y -= 0.06;   // 送るときに丸めたぶんで、足場をすり抜けないように
   c.dj = F & 2 ? 1 : 0; c.jp = F & 4 ? 1 : 0; c.ap = F & 8 ? 1 : 0; c.kp = F & 16 ? 1 : 0; c.nsh = F & 32 ? 1 : 0; c.spU = F & 64 ? 1 : 0; c.mnUp = F & 128 ? 1 : 0; c.rk = F & 256 ? 1 : 0;
   c.jg = g(6); c.jh = g(7); c.jy0 = g(8); c.bk = 0; c.ba = g(9); c.bu = g(10); c.cd = g(11); c.pdir = g(12); c.dtT = g(13); c.dtD = g(14); c.dtF = g(15) || 1; c.dsC = g(16); c.wpc = g(17); c.spc = g(18); c.sl = g(19); c.bsl = g(20); c.bm = g(21);
-  c.spD = g(22) || 1; c.spV = g(23); c.spK = g(24); c.spN = g(25); c.spW = g(26); c.spC = g(27); c.cx = g(28); c.chn = g(29); c.ahit = c.cx;
+  c.spD = g(22) || 1; c.spV = g(23); c.spK = g(24); c.spN = g(25); c.spW = g(26); c.spC = g(27); c.cx = g(28); c.chn = g(29); c.cq = g(30); c.cnx = g(31); c.cmg = g(32); c.ahit = c.cx;
   c.yk = 0; c.wb = 0; c.gr = 0; c.ws = 0; c.srT = 0; c.mb = 0; c.cnHit = false;
   c.pH = g(2); c.pT = game.stT;
   return c;
@@ -6146,6 +6505,50 @@ function flatPreview(canvas, idx) {
   c.clearRect(-8, -14, 80, 110);
   drawChar(c, idx, 0, 0, 1, charStd(idx), false);
 }
+// キャラ紹介に出すスキルのコンボ（2026-12-28。ユーザーの希望: コンボはキャラ紹介で説明する）
+// [押す順, 説明]。A3 = 攻撃を 3 回 / Ah = 攻撃を長押し / J = ジャンプ / K = スキル。() の中は、コンボの前にしておくこと
+const CMB_GUIDE = {
+  normal: ["A3 J A3", "スキルがないかわりに、ほかのキャラより1発多く、6発までつながる"],
+  nao: ["A4 J A1", "地上の連打が、ほかのキャラより1発多く、4発まで続く"],
+  bomber: ["A2 K J A3", "爆弾を相手の足もとに放る。爆風で相手が真上に浮く"],
+  samurai: ["A2 K A1", "ツバメ返しで剣を奪うと、相手がよろける。最後の攻撃は居合になる"],
+  archer: ["A2 K K J A3", "矢は2本続けて当てられる。相手が浮いたら跳んで追う"],
+  teleporter: ["A3 K A2", "浮いた相手のすぐ横へ飛ぶ（スライドしなくてよい）。飛んだらすぐ攻撃できる"],
+  berserker: ["A2 K A2 J A1", "狂化した瞬間に近くの相手がよろけて、連打を1発目からやり直せる"],
+  knight: ["K A3 J A1", "カウンターが決まると、近くの相手はよろける。そのまま連打につながる"],
+  ghost: ["A2 K A2 J A1", "相手をすり抜けて背後に出る。そのまま背中から連打できる"],
+  giant: ["A2 K A1 J A2", "巨大化した瞬間に相手が浮く。大きい体のまま追いかける"],
+  copern: ["A2 K A1 J A2", "分身が相手の向こう側に出て、2人ではさんで攻撃する"],
+  okure: ["A3 J A1 K A1", "空中から落とした花がすぐに咲いて、相手を地面に止める。下りて締める"],
+  clock: ["A3 J A1 K A1", "地上にいたところまで、相手もいっしょに巻き戻す（スキルは押すだけでよい）"],
+  swapper: ["A2 K A3", "円がすぐに広がる。円の中の攻撃は、相手の背後へ回り込む"],
+  wrestler: ["A2 K J A3", "よろけた相手をつかんで、真上へ投げる。跳んで追う"],
+  tengu: ["A3 K J A2", "風の中では、浮いた相手がゆっくり落ちる"],
+  boomer: ["A1 K A2 J A2", "投げた盾はすぐに戻ってきて、相手の背中に当たって浮かせる"],
+  lancer: ["A3 K", "浮いた相手を、崖の近くまで突いて運ぶ"],
+  monado: ["A2 K A1 J A3", "コンボ中は、漢字を選んでいる間も相手がよろけている。翔なら空中攻撃が1発増える。撃なら締めが強い"],
+  spider: ["A3 J A1 K K A1", "急降下で相手を地面にたたきつけて、糸で引き寄せて締める"],
+  xbow: ["A1 K A2 J A2", "置いたクロスボウの矢がすぐに当たる。連打の間も撃ち続ける"],
+  gobg: ["A2 K A1 J A2", "手下が相手の向こう側に出て、斬って止める"],
+  wizard: ["A2 K A3", "先に魔法をためておくと、すぐに撃てる。拘束魔法なら、止まった相手を連打してまとめて吹っ飛ばす。強い魔法なら、相手が浮く"],
+  yaku: ["A2 K A1 J A2", "注射器がすぐ相手に当たって、よろけさせる"],
+  yani: ["A2 K A1 J A2", "臭い息がすぐに出て、雲の中で相手が長くよろける"],
+  vamp: ["A3 K A2", "浮いた相手を羽で追いかけて、空中で噛みつく。離したあとも攻撃が続く"],
+  hadou: ["A2 K A1 J A2", "先に波動をためておくと、強い玉になる。押された相手を追いかけて連打する"],
+  gambler: ["A3 K J A2", "出目で変わる。2・3は相手が浮く。4は相手が止まる。5は強い締め。1は外れ"],
+  cf: ["A2 K J A1", "蹴り上げた相手を、空中攻撃の根元でクリティカル（コンボの中では、クリティカルの威力が弱くなる）"],
+  splat: ["A2 K J A3", "サメで相手を運んで、最後の爆発で浮かせる"],
+  camp: ["Ah K J A3", "飛ばした傘に当たった相手はよろける。そこへウルトラショットを当てて浮かせる"],
+  killua: ["A3 J A1 K A1", "カンムル中に始めると強い。空中のナルカミで、相手を地面にたたきつける"],
+  villager: ["A2 K J A3", "先に苗木を植えておく。コンボ中に水をやると、木がすぐに育って相手を真上へ飛ばす"],
+  kobito: ["A2 K K A1 K", "先に小人を引き抜いておく。小人がすぐに飛んで、相手に張り付いて止める。最後に紫を投げると強い"],
+  gunman: ["A3 K J A2", "先にカンを投げておく。コンボ中に撃ったカンは、相手へ向かって飛んで爆発する"],
+};
+const cmbSteps = s => `<div class="cs">${s.split(" ").map(q => q[0] === "J" ? `<i class="j">ジャンプ</i>` : q[0] === "K" ? `<i class="k">スキル</i>` : q === "Ah" ? `<i class="a">攻撃 長押し</i>` : `<i class="a">攻撃${q[1] > 1 ? " ×" + q[1] : ""}</i>`).join("<s></s>")}</div>`;
+function cmbHtml(c) {
+  const g = CMB_GUIDE[c.id]; if (!g) return "";
+  return `<div class="cmbg"><b>コンボ</b>${c.skill ? `<div class="cl">どのキャラもできる連打</div>${cmbSteps("A3 J A2")}<div class="cl">スキルを使うコンボ</div>` : ""}${cmbSteps(g[0])}<div>${esc(g[1])}</div></div>`;
+}
 function paintSelect() {
   const root = ui.querySelector(".setup"); if (!root) return;
   root.querySelectorAll(".chip").forEach(b => b.classList.toggle("on", Number(b.dataset.i) === draft.c));
@@ -6159,7 +6562,7 @@ function paintSelect() {
     STATS.map((s, k) => `<div class="st-r"><span class="nm" style="color:${s.color}">${s.label}</span>${barHtml(vals[k], s.color)}</div>`).join("") +
     `<div class="skl">${c.skill
       ? `<b>スキル「${esc(c.skill.name)}」</b>（クールタイム ${esc(c.skill.cdText || c.skill.cd + "秒")}${c.skill.hold ? "・ためて発動" : ""}）<br>${esc(c.skill.text)}`
-      : "スキルなし"}${c.auto ? `<br><b>パッシブスキル</b><br>${esc(c.auto)}` : ""}${traits}</div>`;
+      : "スキルなし"}${c.auto ? `<br><b>パッシブスキル</b><br>${esc(c.auto)}` : ""}${traits}${cmbHtml(c)}</div>`;
 }
 // チームを選ぶボタン（なし・赤・青・緑・黄）。id: 入れ物の id / cur: 今のチーム
 const teamSeg = (id, cur) => `<span class="seg team" id="${id}">${TEAM_NAMES.map((nm, t) => `<button type="button" data-v="${t}"${t === cur ? ' class="on"' : ""}${t ? ` style="color:${TEAM_COLORS[t]}"` : ""}>${nm}</button>`).join("")}</span>`;
@@ -6660,7 +7063,7 @@ function ymCharDetail(i) {
     (c.back ? `<br><span class="trait">背中のゴブリンのぶん、当たり判定が後ろへ大きい</span>` : "");
   return `<h2>${esc(c.name)}</h2><canvas class="ym-show" id="ymShow" width="600" height="330"></canvas><div class="tag">${esc(c.tag)}</div>` +
     STATS.map((s, k) => `<div class="st-r"><span class="nm" style="color:${s.color}">${s.label}</span>${barHtml(vals[k], s.color)}</div>`).join("") +
-    `<div class="skl">${c.skill ? `<b>スキル「${esc(c.skill.name)}」</b>（クールタイム ${esc(c.skill.cdText || c.skill.cd + "秒")}${c.skill.hold ? "・ためて発動" : ""}）<br>${esc(c.skill.text)}` : "スキルなし"}${c.auto ? `<br><b>パッシブスキル</b><br>${esc(c.auto)}` : ""}${traits}</div>`;
+    `<div class="skl">${c.skill ? `<b>スキル「${esc(c.skill.name)}」</b>（クールタイム ${esc(c.skill.cdText || c.skill.cd + "秒")}${c.skill.hold ? "・ためて発動" : ""}）<br>${esc(c.skill.text)}` : "スキルなし"}${c.auto ? `<br><b>パッシブスキル</b><br>${esc(c.auto)}` : ""}${traits}${cmbHtml(c)}</div>`;
 }
 function showCharInfo() {
   const st = ymStageWrap("ym-info", `<div class="ym-top"><div class="ym-seg ym-back" data-a="back">←</div><div class="ym-seg ym-title">キャラ説明</div></div>
@@ -7227,11 +7630,12 @@ addEventListener("online", () => { if (uiKey === "title") { uiKey = ""; renderUI
 addEventListener("offline", () => { if (uiKey === "title") { uiKey = ""; renderUI(); } });
 // アップデートのお知らせ（2026-11-21 から）: この版をまだ見ていない人にだけ、開いたときに 1 回出す（localStorage の shieldfight-upnote に見た版を覚える）。
 // 次にお知らせを出すときは UPNOTE_VER を変えて、UPNOTE の中身を書きかえる
-const UPNOTE_VER = "2026-12-28";   // 連打コンボ
+const UPNOTE_VER = "2026-12-28b";   // スキルコンボ
 const UPNOTE = [
   ["戦い方", [
-    "連打コンボ: 攻撃ボタンを連打すると3発つながり、相手が浮く。ジャンプして空中攻撃でさらに追撃できる",
-    "コンボ中のスキル: コンボを受けている間は、スキルが使えない",
+    "スキルコンボ: 全キャラに、スキルを使うコンボを追加。やり方はキャラ説明で見られる",
+    "つなぎやすさ: コンボ中は、攻撃が相手の方へ自動で向かう。ボタンを早めに押してもつながる",
+    "騎士: カウンターが近くの相手に決まると、相手がよろけて、連打につながる",
   ]],
 ];
 function showUpnote() {
