@@ -335,6 +335,7 @@
   /* ===== 新しいメニュー（2026-11-27）: ホーム・キャラ選択・ステージ選択・キャラ説明 ===== */
   body.ym #home, body.ym #quit, body.ym #rot{display:none}
   #rot, #mute{display:none !important}   /* 右上の縦横・音のボタンは出さない（ホームの「画面の向き」「音声」タイルで切り替える。2026-11-28） */
+  html:not(.rot90) [data-k="flip"]{display:none !important}   /* 「上下反対」は、90° 回しているときだけ（本当の横画面では出さない） */
   .ym-root{position:absolute;inset:0;pointer-events:auto;overflow:hidden;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#eef1f6 0%,#dfe4ec 55%,#f3e6da 100%);color:#15171c;font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;text-align:left}
   .ym-root svg{width:100%;height:100%;display:block}
   .ym-heavy{font-weight:900;letter-spacing:.02em;font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif}
@@ -7640,7 +7641,7 @@ homeBtn.onclick = () => {
 // CPU 戦の「やめる」ボタン: 2 回押すと、いまの試合を終えて設定画面へ戻る（押し間違い防止）
 // 2026-12-23: 上の 2 つのボタンは画面に出さなくなった。左上の ≡ から開くメニュー（全部のゲームで同じ並び。ykg-ui.js）にまとめた
 const sfSound = { get muted() { return Sfx.muted; }, toggle() { document.getElementById("mute").onclick(); } };
-const sfTools = () => ({ sound: sfSound, layout: () => openPadEditor(), flip: isTouchUi() && canFlip() ? rotFlip : null, full: fsSupported && coarseMq.matches ? () => fsBtn.onclick() : null, labels: { layout: isTouchUi() ? "ボタン配置" : "キー配置" } });
+const sfTools = () => ({ sound: sfSound, layout: () => openPadEditor(), flip: isTouchUi() ? rotFlip : null, full: fsSupported && coarseMq.matches ? () => fsBtn.onclick() : null, labels: { layout: isTouchUi() ? "ボタン配置" : "キー配置" } });
 function sfCorner(bar) { const c = YkgUI.corner({ skin: "sf", items: sfTools() }); if (bar) c.classList.add("bar"); return c; }
 const menuB = YkgUI.menuButton({ skin: "sf", onTap: () => {
   down.clear(); touchDown.clear(); recalcKeys();
@@ -7708,49 +7709,22 @@ function paintFs() {
   fsBtn.setAttribute("aria-label", on ? "全画面をやめる" : "全画面にする");
   document.body.classList.toggle("fson", on);
   document.body.classList.toggle("fsok", fsSupported && coarseMq.matches);     // 全画面ボタンは、全画面にできるスマホ・タブレットでだけ出す
-  document.body.classList.toggle("rotok", canLock && coarseMq.matches);       // 縦横の切り替えボタンも同じ
 }
 fsBtn.onclick = () => { fsAutoDone = true; if (fsNow()) exitFs(); else enterFs(); fsBtn.blur(); };
-// 縦画面 ↔ 横画面の切り替え: 画面の向きを固定する機能（screen.orientation.lock）を使う。ブラウザの決まりで全画面のときしか固定できないので、全画面にしてから固定する。
-// 全画面をやめると固定も外れ、スマホの自動回転に戻る。iPhone はこの機能がないので、ボタンを出さない
+// 2026-12-29: 画面の向きは固定しない（screen.orientation.lock は使わない）。スマホが縦のときは、ゆび卓球のメニューと同じく、縦のまま 90° 回して横長に映す（applyRot）
 const rotBtn = document.getElementById("rot");
-const canLock = (fsSupported || standalone) && !!(screen.orientation && screen.orientation.lock);   // インストールしたアプリの中では、全画面にしなくても固定できる
 rotBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 9a9 9 0 0 1 4-5M21 15a9 9 0 0 1-4 5"/><path d="M3 4v5h5M21 20v-5h-5"/></svg>';
-function lockOrientation(land) {
-  try { const r = screen.orientation.lock(land ? "landscape" : "portrait"); if (r && r.catch) r.catch(() => {}); } catch (e) {}
-}
-// 2026-12-13: ゆび卓球と同じ方式。縦のときはいつも 90° 回すので、縦画面へ戻す切り替えはなくした。ボタンは「上下反対」だけ:
-//  - 回しているとき: 回す向きを反対にする（スマホの上を左に倒す ↔ 右に倒す）
-//  - 本当の横画面で、向きを固定できる端末（Android の全画面・インストールしたアプリ）: 横向きの左右を入れ替えて固定する（前は縦に固定していた）
-//  - 本当の横画面で、固定できない端末（iPhone など）: ボタンを出さない
-const canFlip = () => rotOn || (canLock && coarseMq.matches);
+// ボタンは「上下反対」だけ: 回しているときに、回す向きを反対にする（スマホの上を左に倒す ↔ 右に倒す）。
+// 本当の横画面のときは使わないので隠す（CSS の html:not(.rot90) [data-k="flip"]）
 function flipRotDir() {
   rotDir = -rotDir; rotStore.set("shieldfight-rotdir", String(rotDir));
   touchDown.clear(); slide = null; recalcKeys();
   applyRot();
 }
-function rotFlip() {
-  if (rotOn) { flipRotDir(); return; }
-  if (!canLock) return;
-  const o = (window.screen.orientation.type || "").includes("secondary") ? "landscape-primary" : "landscape-secondary";
-  const lock = () => { try { const r = window.screen.orientation.lock(o); if (r && r.catch) r.catch(() => {}); } catch (e) {} };
-  if (fsNow() || standalone) { lock(); return; }
-  try {
-    const r = docEl.requestFullscreen ? docEl.requestFullscreen({ navigationUI: "hide" }) : docEl.webkitRequestFullscreen();
-    if (r && r.then) r.then(lock, () => {}); else setTimeout(lock, 300);
-  } catch (e) {}
-}
-rotBtn.onclick = () => { rotBtn.blur(); fsAutoDone = true; landAutoDone = true; rotFlip(); };
-// 開いたらすぐ横画面にする（2026-11-18）: インストールしたアプリ（Android）なら読み込んだ瞬間に横へ固定。ブラウザでは全画面のときしか固定できないので、
-// 最初に画面のどこかに触れたときに全画面にして横へ固定する。そのあとは縦横の切り替えボタンで変えられる。iPhone はこの機能がないので、スマホを横にしてもらう
-let landAutoDone = false;
-function autoLand() {
-  if (landAutoDone || !canLock || !coarseMq.matches) return;
-  if (standalone || fsNow()) { landAutoDone = true; lockOrientation(true); }
-}
-autoLand();
-document.addEventListener("pointerdown", () => { autoFs(); autoLand(); }, { capture: true, passive: true });
-["fullscreenchange", "webkitfullscreenchange"].forEach(ev => document.addEventListener(ev, () => { paintFs(); cam.init = false; if (fsNow()) autoLand(); }));
+function rotFlip() { if (rotOn) flipRotDir(); }
+rotBtn.onclick = () => { rotBtn.blur(); fsAutoDone = true; rotFlip(); };
+document.addEventListener("pointerdown", autoFs, { capture: true, passive: true });   // 最初に触れたときに全画面にする（向きは固定しない）
+["fullscreenchange", "webkitfullscreenchange"].forEach(ev => document.addEventListener(ev, () => { paintFs(); cam.init = false; }));
 paintFs();
 // アプリとしてのインストール: サービスワーカー（sw.js）を登録する（Chrome がインストールできると判断するのに必要）。https か localhost のときだけ
 try { if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) navigator.serviceWorker.register("../sw.js").catch(() => {}); } catch (e) {}
